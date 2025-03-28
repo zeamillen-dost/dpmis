@@ -1,0 +1,59 @@
+<?php
+
+use App\Http\Controllers\ProfileController;
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Home', [
+        'canLogin' => Route::has('login'),
+        'canRegister' => Route::has('register'),
+        'laravelVersion' => Application::VERSION,
+        'phpVersion' => PHP_VERSION,
+    ]);
+})->name('home');
+
+Route::get('/track', function () {
+    return Inertia::render('Track');
+})->name('track');
+
+Route::get('/execom', function () {
+    return Inertia::render('Execom');
+})->name('execom');
+
+Route::get('/faqs', function () {
+    return Inertia::render('Faqs');
+})->name('faqs');
+
+Route::get('/about-us', function () {
+    return Inertia::render('AboutUs');
+})->name('about-us');
+
+Route::get('/announcements', function () {
+    return Inertia::render('Announcements');
+})->name('announcements');
+
+Route::get('/call-for-proposal', function () {
+    return Inertia::render('CallForProposals');
+})->name('call-for-proposal');
+
+Route::get('/downloads', function () {
+    return Inertia::render('Downloads');
+})->name('downloads');
+
+Route::get('/contact-us', function () {
+    return Inertia::render('ContactUs');
+})->name('contact-us');
+
+Route::get('/dashboard', function () {
+    return Inertia::render('Dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+require __DIR__.'/auth.php';
