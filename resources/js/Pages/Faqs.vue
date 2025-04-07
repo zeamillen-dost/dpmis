@@ -1,14 +1,18 @@
 <script setup>
-import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head } from '@inertiajs/vue3';
 </script>
 
 <template>
-  <GuestLayout>
     <Head title="FAQs" />
 
-    <div class="max-w-4xl mx-auto p-8">
-      <h1 class="text-3xl font-bold mb-8">Frequently Asked Questions (FAQs)</h1>
+    <div class="container mx-auto p-6">
+
+      <div class="mb-6">
+        <h3 class="text-2xl font-bold text-gray-700">Frequently Asked Questions (FAQs)</h3>
+        <hr class="border-t border-gray-300 my-4" />
+      </div>
+
+      <!-- <h1 class="text-3xl font-bold mb-8">Frequently Asked Questions (FAQs)</h1> -->
 
       <div class="space-y-8">
         <div>
@@ -54,5 +58,4 @@ import { Head } from '@inertiajs/vue3';
         <p class="text-gray-700 font-bold">*For questions/clarifications, please email the DPMIS Helpdesk at <a href="mailto:pmis@dost.gov.ph" class="text-blue-600 underline">pmis@dost.gov.ph</a>.</p>
       </div>
     </div>
-  </GuestLayout>
 </template>

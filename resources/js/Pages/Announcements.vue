@@ -1,12 +1,18 @@
 
 <script setup>
-import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head } from '@inertiajs/vue3';
 </script>
 
 <template>
-  <GuestLayout>
-    <Head title="CY 2025 Call for Proposals - Priority Areas" />
+    <Head title="Announcements" />
+
+    
+  <div class="container mx-auto p-6">
+
+    <div class="mb-6">
+      <h3 class="text-2xl font-bold text-gray-700">Announcements</h3>
+      <hr class="border-t border-gray-300 my-4" />
+    </div>
 
     <article class="p-8 max-w-3xl mx-auto bg-white shadow-md rounded-lg">
       <!-- Details Section -->
@@ -32,5 +38,5 @@ import { Head } from '@inertiajs/vue3';
         <p class="text-lg">DPMIS Admin</p>
       </section>
     </article>
-  </GuestLayout>
+  </div>
 </template>

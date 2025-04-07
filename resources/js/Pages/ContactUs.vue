@@ -1,14 +1,16 @@
 <script setup>
-import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head } from '@inertiajs/vue3';
 </script>
 
 <template>
-  <GuestLayout>
     <Head title="Contact Us" />
 
     <div class="container mx-auto p-6">
-      <h2 class="text-3xl font-bold mb-6">Contact Us</h2>
+      
+      <div class="mb-6">
+        <h3 class="text-2xl font-bold text-gray-700">Contact Us</h3>
+        <hr class="border-t border-gray-300 my-4" />
+      </div>
 
       <div class="flex flex-col md:flex-col">
         <div class="md:w-2/3">
@@ -30,5 +32,4 @@ import { Head } from '@inertiajs/vue3';
         </div>
       </div>
     </div>
-  </GuestLayout>
 </template>

@@ -1,10 +1,8 @@
 <script setup>
-import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 </script>
 
 <template>
-  <GuestLayout>
     <Head title="Home" />
 
     <!-- Notification Section -->
@@ -31,5 +29,4 @@ import { Head, Link } from '@inertiajs/vue3';
         <Link href="/register" class="bg-blue-500 text-white px-6 py-3 text-lg rounded-lg shadow-lg hover:bg-blue-600">Register Now!</Link>
       </div>
     </div>
-  </GuestLayout>
 </template>

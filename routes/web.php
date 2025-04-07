@@ -5,6 +5,7 @@ use App\Http\Controllers\TrackController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Auth;
 
 Route::get('/', function () {
     return Inertia::render('Home', [
@@ -51,7 +52,16 @@ Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/debug-auth', function () {
+    return Inertia::render('Dashboard', [
+        'auth' => [
+            'user' => Auth::user(),
+        ]
+    ]);
+});
+
 Route::post('/getSubmissionStatuses', [TrackController::class, 'getSubmissionStatuses'])->name('submission.statuses');
+Route::get('/getCallForProposals', [TrackController::class, 'getCallForProposals'])->name('call_for_proposals');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

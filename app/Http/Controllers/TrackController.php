@@ -5,14 +5,67 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Support\Facades\DB;
+
 use App\Models\Submissions;
 use App\Models\SubmissionStatuses;
+use App\Models\CallProposals;
 
 class TrackController extends Controller
 {    
     //
     public function index(){
         return Inertia::render('Track');
+    }
+
+    public function getCallForProposals(Request $request)
+    {
+        $search = $request->input('search');
+        $sortBy = $request->input('sortBy', 'call_proposal_id');
+        $sortDir = $request->input('sortDir', 'desc');
+        $limit = $request->input('limit', 10); // default 10 per page
+    
+        $query = CallProposals::with('agency')
+            ->where('enabled', 1);
+    
+        // Search by title
+        if (!empty($search)) {
+            $query->where('title', 'like', '%' . $search . '%');
+        }
+    
+        // Sorting
+        switch ($sortBy) {
+            case 'agency.title':
+                $query->join('utxvj_pm_agencies as ag', 'ag.agency_id', '=', 'utxvj_pm_call_proposals.agency_id')
+                      ->orderBy('ag.title', $sortDir)
+                      ->select('utxvj_pm_call_proposals.*');
+                break;
+    
+            case 'activecall':
+                $query->orderByRaw("
+                    CASE
+                        WHEN enabled = 1 AND start_date <= NOW() AND end_date >= NOW() THEN 1
+                        WHEN start_date > NOW() THEN 2
+                        ELSE 0
+                    END $sortDir
+                ");
+                break;
+    
+            case 'title':
+            case 'start_date':
+            case 'end_date':
+            case 'year_funded':
+            case 'remarks':
+                $query->orderBy($sortBy, $sortDir);
+                break;
+    
+            default:
+                $query->orderBy('call_proposal_id', 'desc');
+                break;
+        }
+    
+        // Return paginated result
+        return response()->json($query->paginate($limit));
     }
 
     public function getSubmissionStatuses(Request $request)

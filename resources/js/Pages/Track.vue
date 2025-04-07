@@ -1,54 +1,34 @@
 <script setup>
-import { ref } from 'vue';
-import axios from 'axios';
-import GuestLayout from '@/Layouts/GuestLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import { ref } from 'vue'
+import axios from 'axios'
+import { Head, Link } from '@inertiajs/vue3';
 
-// Form data
-const proposal_code = ref('');
-const submission = ref(null);
-const errorMessage = ref(null);
-const loading = ref(false);
+const proposal_code = ref('')
+const submission = ref(null)
+const loading = ref(false)
+const errorMessage = ref(null)
 
-  // Function to fetch submission statuses
-  const submitForm = async () => {
-    loading.value = true;
-    errorMessage.value = null;
-    submission.value = null;
+const submitForm = async () => {
+  loading.value = true
+  errorMessage.value = null
+  submission.value = null
 
-    try {
-      const response = await axios.post('/getSubmissionStatuses', {
-        proposal_code: proposal_code.value
-      }, {
-        headers: {
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-        }
-      });
+  try {
+    const response = await axios.post('/getSubmissionStatuses', {
+      proposal_code: proposal_code.value,
+    })
 
-      submission.value = response.data;
-      await refreshCsrfToken();
-    } catch (error) {
-      console.log(error);
-      errorMessage.value = error.response?.data?.message || 'An error occurred';
-    } finally {
-      loading.value = false;
-    }
-  };
-
-  const refreshCsrfToken = async () => {
-    try {
-        const response = await axios.get('/sanctum/csrf-cookie'); // Laravel refreshes CSRF token
-        console.log("CSRF token refreshed", response);
-    } catch (error) {
-        console.error("Failed to refresh CSRF token", error);
-    }
-  };
+    submission.value = response.data
+  } catch (error) {
+    errorMessage.value = error.response?.data?.message || 'An error occurred'
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
-  <GuestLayout>
-    <Head title="Track Submission Status" />
-
+    <Head title="Track" />
     <div class="container mx-auto p-6">
       <div class="mb-6">
         <h3 class="text-2xl font-bold text-gray-700">Track Submission Status</h3>
@@ -142,5 +122,4 @@ const loading = ref(false);
         </div>
       </div>
     </div>
-  </GuestLayout>
 </template>

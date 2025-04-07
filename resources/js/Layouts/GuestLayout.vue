@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
@@ -8,14 +9,15 @@ import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
+const sidebarOpen = ref(true);
+const user = usePage().props.auth?.user;
 </script>
+
 
 <template>
     <div>
         <div class="min-h-screen bg-gray-100 flex flex-col">
-            <nav
-                class="border-b border-gray-100 bg-[#0067a2]"
-            >
+            <nav class="border-b border-gray-100 bg-[#0067a2]">
                 <!-- Primary Navigation Menu -->
                 <div class="mx-auto max-w-7xl px-2 sm:px-2 lg:px-4">
                     <div class="flex h-18 justify-between">

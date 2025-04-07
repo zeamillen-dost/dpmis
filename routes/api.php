@@ -17,10 +17,6 @@ Route::get('/public-data', function () {
     ]);
 });
 
-
-Route::get('/getSubmissionStatuses', [TrackController::class, 'getSubmissionStatuses'])->name('submission.statuses');
-
-
 Route::post('/login', function (Request $request) {
     $user = User::where('username', $request->username)->first();
 
