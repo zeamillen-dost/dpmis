@@ -11,7 +11,7 @@ use App\Models\Submissions;
 use App\Models\SubmissionStatuses;
 use App\Models\CallProposals;
 
-class TrackController extends Controller
+class GuessController extends Controller
 {    
     //
     public function index(){
@@ -105,5 +105,13 @@ class TrackController extends Controller
             })
         ]);
 
+    }
+
+    public function getDownloadableFiles(){
+
+    }
+
+    public function getActiveExecomFile(){
+        
     }
 }

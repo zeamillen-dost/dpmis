@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\TrackController;
+use App\Http\Controllers\GuessController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -60,8 +60,8 @@ Route::get('/debug-auth', function () {
     ]);
 });
 
-Route::post('/getSubmissionStatuses', [TrackController::class, 'getSubmissionStatuses'])->name('submission.statuses');
-Route::get('/getCallForProposals', [TrackController::class, 'getCallForProposals'])->name('call_for_proposals');
+Route::post('/getSubmissionStatuses', [GuessController::class, 'getSubmissionStatuses'])->name('submission.statuses');
+Route::get('/getCallForProposals', [GuessController::class, 'getCallForProposals'])->name('call_for_proposals');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
