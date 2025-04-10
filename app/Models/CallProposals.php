@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+use App\Models\Libraries\Agencies;
+
 class CallProposals extends Model
 {
     protected $table = 'utxvj_pm_call_proposals';
