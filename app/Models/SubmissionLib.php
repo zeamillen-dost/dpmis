@@ -1,0 +1,13 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class SubmissionLib extends Model
+{
+    //
+    protected $table = 'utxvj_pm_submission_lib';
+    protected $primaryKey = 'lib_id';
+}

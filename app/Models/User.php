@@ -47,4 +47,24 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function userData()
+    {
+        return $this->hasOne(UserData::class, 'user_id');
+    }
+
+    public function roles()
+    {
+        return $this->belongsToMany(Roles::class, 'utxvj_pm_user_roles', 'user_id', 'role_id');
+    }
+
+    public function userEducations()
+    {
+        return $this->hasMany(UserEducations::class, 'user_id');
+    }
+
+    public function userProjects()
+    {
+        return $this->hasMany(UserProjects::class, 'user_id');
+    }
 }

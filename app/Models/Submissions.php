@@ -18,18 +18,6 @@ class Submissions extends Model
         return $this->hasOne(SubmissionData::class, 'submission_id', 'submission_id');
     }
 
-    // public function statuses(): HasManyThrough
-    // {
-    //     return $this->hasManyThrough(
-    //         Statuses::class, // Final model (Statuses)
-    //         SubmissionStatuses::class, // Pivot table (SubmissionStatuses)
-    //         'submission_id', // Foreign key on SubmissionStatuses
-    //         'status_id', // Foreign key on Statuses
-    //         'submission_id', // Local key on Submissions
-    //         'status_id' // Local key on SubmissionStatuses
-    //     );
-    // }
-
     public function currentStatus(): BelongsTo
     {
         return $this->belongsTo(Statuses::class, 'current_status', 'status_id');

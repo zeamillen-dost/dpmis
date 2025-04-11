@@ -16,4 +16,16 @@ class Province extends Model
     {
         return $this->belongsTo(Region::class, 'province_id', 'province_id');
     }
+
+    
+    public function municipality(): HasMany
+    {
+        return $this->hasmany(Municipality::class,'municipality_id','municipality_id');
+    }
+
+    
+    public function barangay(): HasMany
+    {
+        return $this->hasmany(Barangay::class,'barangay_id','barangay_id');
+    }
 }

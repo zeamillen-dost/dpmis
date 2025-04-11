@@ -85,3 +85,9 @@ const emit = defineEmits(['update:modelValue'])
     />
   </div>
 </template>
+
+<style>
+.tox-promotion {
+  display: none !important;
+}
+</style>
