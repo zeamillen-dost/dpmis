@@ -10,4 +10,9 @@ class SubmissionLib extends Model
     //
     protected $table = 'utxvj_pm_submission_lib';
     protected $primaryKey = 'lib_id';
+    
+    public function submission(): BelongsTo
+    {
+        return $this->belongsTo(Submissions::class, 'submission_id', 'submission_id');
+    }
 }
