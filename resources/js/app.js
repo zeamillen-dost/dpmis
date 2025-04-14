@@ -28,6 +28,7 @@ createInertiaApp({
 
     page.layout ??= () => {
       const auth = usePage().props;
+      // const auth = $page.props.auth
       const layout = auth?.auth?.user ? AuthenticatedLayout : GuestLayout;
       return h(layout, null, {
         default: () => h(page, auth),

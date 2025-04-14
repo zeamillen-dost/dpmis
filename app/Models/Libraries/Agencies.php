@@ -17,4 +17,9 @@ class Agencies extends Model
     {
         return $this->hasMany(CallProposals::class, 'agency_id', 'agency_id');
     }
+
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'region_id', 'region_id');
+    }
 }

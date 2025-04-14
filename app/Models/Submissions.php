@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,18 @@ class Submissions extends Model
     public function submissionData(): HasOne
     {
         return $this->hasOne(SubmissionData::class, 'submission_id', 'submission_id');
+    }
+
+    // Parent: this submission belongs to a program (another submission)
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(Submissions::class, 'program_id', 'submission_id');
+    }
+
+    // Children: this submission has many sub-submissions (if it's a program)
+    public function subSubmissions(): HasMany
+    {
+        return $this->hasMany(Submissions::class, 'program_id', 'submission_id');
     }
 
     public function currentStatus(): BelongsTo
@@ -33,5 +46,40 @@ class Submissions extends Model
         )->withPivot('submission_status_id', 'transition_id', 'user_id'); // Include pivot details
     }
 
+    public function lib(): HasMany
+    {
+        return $this->hasMany(SubmissionLib::class, 'submission_id', 'submission_id');
+    }
 
+    public function files(): HasMany
+    {
+        return $this->hasMany(SubmissionFiles::class, 'submission_id', 'submission_id');
+    }
+
+    public function teams(): HasMany
+    {
+        return $this->hasMany(SubmissionProponents::class, 'submission_id', 'submission_id');
+    }
+
+    public function projectLead()
+    {
+        return $this->hasOne(SubmissionProponents::class, 'submission_id', 'submission_id')
+                    ->where('role_id', 1);
+    }
+
+    public function implementationSites(): HasMany
+    {
+        return $this->hasMany(SubmissionImplementationSites::class, 'submission_id', 'submission_id');
+    }
+
+    public function history(): HasMany
+    {
+        return $this->hasMany(SubmissionDataAuditTrail::class, 'submission_id', 'submission_id');
+    }
+
+    public function cfp(): BelongsTo
+    {
+        return $this->belongsTo(CallProposals::class, 'call_proposal_id', 'call_proposal_id');
+    }
+    
 }

@@ -10,7 +10,11 @@ class ConceptSubmissionsController extends Controller
 {
     //
     public function index(){
-        return Inertia::render('Dashboard');
+        return Inertia::render('Submissions/ConceptList');
+    }
+
+    public function add(){
+        return Inertia::render('Submissions/Concept');
     }
 
 }

@@ -9,7 +9,7 @@ import { Link } from '@inertiajs/vue3';
 const sidebarOpen = ref(true);
 const openSections = ref({
     concept: true,
-    fullblown: false,
+    fullblown: true,
     accounts: false,
     reports: false,
     proposals: false,
@@ -57,11 +57,11 @@ function toggleSection(section) {
                         <font-awesome-icon  :icon="openSections.concept ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.concept" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Add New</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">All Concept Proposal</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Draft</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Endorsed</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Endorsed</NavLink>
+                        <NavLink :href="route('concept.add')"  class="block text-white font-semibold px-2 py-1">Add New</NavLink>
+                        <NavLink :href="route('concept.index')" class="block text-white font-semibold px-2 py-1">All Concept Proposal</NavLink>
+                        <!-- <NavLink href="/concept/endorsed" class="block text-white font-semibold px-2 py-1">Draft</NavLink>
+                        <NavLink href="/concept/endorse" class="block text-white font-semibold px-2 py-1">Endorsed</NavLink>
+                        <NavLink href="/concept/disapproved" class="block text-white font-semibold px-2 py-1">Not Endorsed</NavLink> -->
                     </div>
                 </div>
                 <hr/>
@@ -73,14 +73,14 @@ function toggleSection(section) {
                         <font-awesome-icon  :icon="openSections.fullblown ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.fullblown" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Add New</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">All Full Blown Proposals</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Draft</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Under Evaluation</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">For Revisions</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Approved</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Differed</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Disapproved</NavLink>
+                        <NavLink :href="route('fullblown.add')" class="block text-white font-semibold px-2 py-1">Add New</NavLink>
+                        <NavLink :href="route('fullblown.index')" class="block text-white font-semibold px-2 py-1">All Full Blown Proposals</NavLink>
+                        <!-- <NavLink href="/fullblown/under-evaluations" class="block text-white font-semibold px-2 py-1">Under Evaluation</NavLink>
+                        <NavLink href="/fullblown/for-revisions" class="block text-white font-semibold px-2 py-1">For Revisions</NavLink>
+                        <NavLink href="/fullblown/approved" class="block text-white font-semibold px-2 py-1">Approved</NavLink>
+                        <NavLink href="/fullblown/differed" class="block text-white font-semibold px-2 py-1">Differed</NavLink>
+                        <NavLink href="/fullblown/disapproved" class="block text-white font-semibold px-2 py-1">Disapproved</NavLink>
+                        <NavLink href="/fullblown/drafts" class="block text-white font-semibold px-2 py-1">Draft</NavLink> -->
                     </div>
                 </div>
                 <hr/>

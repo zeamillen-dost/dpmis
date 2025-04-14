@@ -2,6 +2,12 @@
 
 namespace App\Http\Controllers\Proponents;
 
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Illuminate\Support\Facades\Auth;
+
 use App\Models\Libraries\HNRDA;
 use App\Models\Libraries\HNRDAItems;
 use App\Models\Libraries\SDG;
@@ -15,21 +21,89 @@ use App\Models\Libraries\Municipality;
 use App\Models\Libraries\Province;
 use App\Models\Libraries\Region;
 use App\Models\Libraries\Country;
+use App\Models\Submissions;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class FullBlownSubmissionsController extends Controller
 {
     //
-    public function index(){
-        return Inertia::render('Dashboard');
+    public function index(Request $request){
+        $user = Auth::user()->load('roles');
+    
+        if (!$user->hasRole(['Proponent'])) {} 
+        else if($user->hasRole('Project Monitoring Staff (NRCP)')){} 
+        else if($user->hasRole('Project Monitoring Staff (PCIEERD)')){}
+        else if($user->hasRole('Project Monitoring Staff (PCHRD)')){}
+        else if($user->hasRole('Project Monitoring Staff (PCAARRD)')){}
+        else if($user->hasRole('Proponent')){} 
+        else{
+            return redirect()->route('access.denied');
+        }
+
+        return Inertia::render('Submissions/FullBlownList', [
+            'user' => $user
+        ]);
+    }
+
+    public function fetchFullBlownList(Request $request){
+        $user = Auth::user()->load('roles');
+        
+        $search = $request->input('search');
+        $sortBy = $request->input('sortBy', 'submission_id');
+        $sortDir = $request->input('sortDir', 'desc');
+        $limit = $request->input('limit', 10); // default 10 per page
+
+        $query = Submissions::with(
+            "submissionData.implementingAgency.region",
+            "program.submissionData", 
+            "currentStatus", 
+            "statuses", 
+            "lib", 
+            "files",
+            "cfp",
+            "teams",
+            "projectLead"
+        );
+
+        // Search by title
+        if (!empty($search)) {
+            $query->whereHas('submissionData', function ($q) use ($search) {
+                $q->where('public_title', 'like', '%' . $search . '%');
+            });
+        }
+        $query->orderBy($sortBy, $sortDir);
+        $submissions = $query->paginate($limit);
+
+        if ($user->hasRole('Administrator')) {
+            //Get all Submissions
+
+        } else if($user->hasRole('Project Monitoring Staff (NRCP)'))
+        {
+
+        } else if($user->hasRole('Project Monitoring Staff (PCIEERD)'))
+        {
+
+        }else if($user->hasRole('Project Monitoring Staff (PCHRD)'))
+        {
+
+        }else if($user->hasRole('Project Monitoring Staff (PCAARRD)'))
+        {
+
+        }else if($user->hasRole('Proponent'))
+        {             
+            $query->where('user_id', $user->id);
+        } else{
+            return redirect()->route('access.denied');
+        }
+
+        $query->orderBy($sortBy, $sortDir);
+        $submissions = $query->paginate($limit);
+
+        return response()->json($submissions);
     }
 
     //Display
-    public function addNew(Request $request){        // Retrieve all libraries, or you can modify this as needed to pass specific data
+    public function addNew(Request $request){
         $hnrda = HNRDA::all();
         $hnrdaItems = HNRDAItems::all();
         $sdg = SDG::all();

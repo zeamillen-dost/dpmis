@@ -14,7 +14,7 @@ class Province extends Model
     
     public function region(): BelongsTo
     {
-        return $this->belongsTo(Region::class, 'province_id', 'province_id');
+        return $this->belongsTo(Region::class, 'region_id', 'region_id');
     }
 
     

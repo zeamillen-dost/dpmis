@@ -48,6 +48,22 @@ class User extends Authenticatable
         ];
     }
 
+    public function toArray()
+    {
+        return array_merge(parent::toArray(), [
+            'roles' => $this->roles,
+        ]);
+    }
+
+    public function hasRole(string|array $roleNames): bool
+    {
+        if (is_array($roleNames)) {
+            return $this->roles->pluck('title')->intersect($roleNames)->isNotEmpty();
+        }
+    
+        return $this->roles->contains('title', $roleNames);
+    }
+
     public function userData()
     {
         return $this->hasOne(UserData::class, 'user_id');

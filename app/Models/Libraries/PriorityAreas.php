@@ -7,6 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class PriorityAreas extends Model
 {
     //
-    protected $table = 'utxvj_pm_priority_areas';
+    protected $table = 'utxvj_pm_pillarspriorityareas';
     protected $primaryKey = 'pa_id';
 }

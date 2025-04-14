@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\GuessController;
 use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
+use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -53,13 +54,9 @@ Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
-Route::get('/debug-auth', function () {
-    return Inertia::render('Dashboard', [
-        'auth' => [
-            'user' => Auth::user(),
-        ]
-    ]);
-});
+Route::get('/access-denied', function () {
+    return Inertia::render('AccessDenied');
+})->name('access.denied');
 
 Route::post('/getSubmissionStatuses', [GuessController::class, 'getSubmissionStatuses'])->name('submission.statuses');
 Route::get('/getCallForProposals', [GuessController::class, 'getCallForProposals'])->name('call_for_proposals');
@@ -71,6 +68,14 @@ Route::middleware('auth')->group(function () {
     
     //Full Blown Submissions
     Route::get('/fullblown/add', [FullBlownSubmissionsController::class, 'addNew'])->name('fullblown.add');
+    Route::get('/fullblown/submissions', [FullBlownSubmissionsController::class, 'index'])->name('fullblown.index');
+    Route::get('/fullblown/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('fullblown.list');
+
+
+    Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');
+    Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
+    Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
+
 });
 
 require __DIR__.'/auth.php';
