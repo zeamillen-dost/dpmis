@@ -1,61 +1,72 @@
 <script setup>
 import { computed } from 'vue';
-import GuestLayout from '@/Layouts/GuestLayout.vue';
+//import GuestLayout from '@/Layouts/GuestLayout.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { onMounted } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import Swal from 'sweetalert2';
 
-const props = defineProps({
-    status: {
-        type: String,
-    },
-});
+  const props = defineProps({
+    email: String,
+    status: String,
+  });
 
-const form = useForm({});
+  const form = useForm({
+    email: props.email || '', // this should now be set correctly
+  });
 
-const submit = () => {
-    form.post(route('verification.send'));
-};
+  const submit = () => {
+    form.post('/resend-verification-link', {
+      onSuccess: () => {
+        Swal.fire({
+        icon: 'success',
+        title: 'Verification email resent successfully!',
+        text: 'Check your email for the verification link.',
+        confirmButtonText: 'OK'
+      }).then(() => {
+        router.visit(route('login')); 
+      });
+      },
+      onError: () => {
+         Swal.fire({
+          icon: 'error',
+          title: 'Verification email resent failed!',
+          text: 'Contact Admin.',
+          confirmButtonText: 'OK'
+        }).then(() => {
+          router.visit(route('login')); 
+        });
+      }
+    });
+  };
 
-const verificationLinkSent = computed(
-    () => props.status === 'verification-link-sent',
-);
+  const verificationLinkSent = computed(
+      () => props.status === 'verification-link-sent',
+  );
 </script>
 
 <template>
-    <GuestLayout>
-        <Head title="Email Verification" />
-
-        <div class="mb-4 text-sm text-gray-600">
-            Thanks for signing up! Before getting started, could you verify your
-            email address by clicking on the link we just emailed to you? If you
-            didn't receive the email, we will gladly send you another.
+   <div class="w-full max-w-md p-6 bg-red-100 shadow-md overflow-hidden sm:rounded-lg">
+      <div class="mb-4 text-sm text-black-600 text-center">
+        <b>You still haven't verified your email.</b><br />
+        Please check your inbox and click the verification link we've sent. If you didn’t receive it, we’d be happy to send you another.
+      </div>
+  
+      <div
+        class="mb-4 text-sm font-medium text-green-600"
+        v-if="verificationLinkSent"
+        aria-live="polite"
+      >
+        A new verification link has been sent to your email.
+      </div>
+  
+      <form @submit.prevent="submit">
+        <div class="mt-4 flex justify-center">
+          <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
+            Resend Verification Email
+          </PrimaryButton>
         </div>
-
-        <div
-            class="mb-4 text-sm font-medium text-green-600"
-            v-if="verificationLinkSent"
-        >
-            A new verification link has been sent to the email address you
-            provided during registration.
-        </div>
-
-        <form @submit.prevent="submit">
-            <div class="mt-4 flex items-center justify-between">
-                <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Resend Verification Email
-                </PrimaryButton>
-
-                <Link
-                    :href="route('logout')"
-                    method="post"
-                    as="button"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >Log Out</Link
-                >
-            </div>
-        </form>
-    </GuestLayout>
-</template>
+      </form>
+    </div>
+  </template>

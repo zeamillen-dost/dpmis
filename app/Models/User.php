@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-
-class User extends Authenticatable
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -19,10 +19,27 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'name',
-        'username',
-        'email',
-        'password',
+        'name', 
+        'username', 
+        'email', 
+        'password', 
+        'user_id',
+        'title',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'suffix_name',
+        'landline',
+        'mobile',
+        'nrcp_member',
+        'image',
+        'primary_institution',
+        'address',
+        'designation',
+        'employment_status',
+        'area_assignment_ids',
+        'expertise',
+        'funding_agency_id',
     ];
 
     /**

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -27,23 +29,37 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(Request $request)
     {
-        // $request->authenticate();
-
-        // $request->session()->regenerate();
-
-        // return redirect()->intended(route('dashboard', absolute: false));
+        $request->validate([
+            'username' => 'required',
+            'password' => 'required',
+        ]);
     
-        if (Auth::attempt($request->only('username', 'password'), $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended(route('dashboard'));
+        $user = User::where('username', $request->username)->first();
+    
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            return back()->withErrors([
+                'username' => 'The provided credentials do not match our records.',
+            ]);
         }
     
-        return back()->withErrors([
-            'username' => 'Invalid username or password.',
-        ]);
+        // If not verified, don't log in, just send back email
+        if (! $user->hasVerifiedEmail()) {
+            return Inertia::render('Auth/Login', [
+                'canResetPassword' => Route::has('password.request'),
+                'emailVerified' => false,
+                'email' => $user->email, // ✅ Include email
+            ]);
+        }
+    
+        // Verified → proceed with login
+        Auth::login($user, $request->filled('remember'));
+        $request->session()->regenerate();
+    
+        return redirect()->intended(route('dashboard'));
     }
+    
 
     /**
      * Destroy an authenticated session.
@@ -58,4 +74,6 @@ class AuthenticatedSessionController extends Controller
 
         return redirect('/');
     }
+
+    
 }

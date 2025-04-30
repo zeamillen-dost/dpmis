@@ -6,6 +6,8 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import VerifyEmail from '@/Pages/Auth/VerifyEmail.vue'; // update path if needed
+
 
 defineProps({
     canResetPassword: {
@@ -14,7 +16,13 @@ defineProps({
     status: {
         type: String,
     },
+    emailVerified: {
+        type: Boolean,
+        default: true, // default to true, hides VerifyEmail unless explicitly false
+    },
+    email: String,
 });
+
 
 const form = useForm({
     username: '',
@@ -32,6 +40,7 @@ const submit = () => {
 <template>
         <Head title="Log in" />
 
+        <!-- popup -->
         <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
             {{ status }}
         </div>
@@ -111,6 +120,8 @@ const submit = () => {
                     </div>
                 </form>
             </div>  
+            <!-- ✅ Inject VerifyEmail.vue here -->
+            <VerifyEmail v-if="!emailVerified" :email="email ?? ''" :status="status" />
 
         </div>
 </template>

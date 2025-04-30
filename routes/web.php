@@ -7,7 +7,7 @@ use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\Auth;
+
 
 Route::get('/', function () {
     return Inertia::render('Home', [

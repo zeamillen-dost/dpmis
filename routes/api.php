@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Controllers\TrackController;
+use App\Http\Controllers\FetchAgencies;
+use App\Http\Controllers\fetchPMpriority;
+use App\Http\Controllers\fetchProponentRoles;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -46,3 +49,12 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+Route::get('/agencies', [FetchAgencies::class, 'getAgencies']);
+Route::get('/fetchPMpriority', [fetchPMpriority::class, 'getPMpriority']);
+Route::get('/proponent_roles', [fetchProponentRoles::class, 'getProponentRoles']);
+
+Route::get('/recaptcha-sitekey', function () {
+    return response()->json([
+        'sitekey' => config('services.recaptcha.sitekey') // adjust depending on how you store it
+    ]);
+});

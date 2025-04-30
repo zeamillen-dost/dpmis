@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'recaptcha' => [
+    'sitekey' => env('VITE_RECAPTCHA_SITE_KEY'),
+    'secret' => env('VITE_RECAPTCHA_SECRET_KEY'),
+],
+
+
 ];
