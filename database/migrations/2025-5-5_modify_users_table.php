@@ -11,7 +11,7 @@ return new class extends Migration
         // Modify users table
         Schema::table('users', function (Blueprint $table) {
             $table->timestamp('email_verified_at')->nullable()->change();
-            $table->rememberToken(); // Adds remember_token (string 100, nullable)
+            $table->rememberToken();
         });
 
         // Modify utxvj_pm_user_data
@@ -23,6 +23,18 @@ return new class extends Migration
         // Modify utxvj_pm_user_data_educations
         Schema::table('utxvj_pm_user_data_educations', function (Blueprint $table) {
             $table->string('awards')->nullable()->change();
+        });
+
+        // Modify utxvj_pm_user_data_projects
+        Schema::table('utxvj_pm_user_data_projects', function (Blueprint $table) {
+            $table->string('title')->nullable()->change();
+            $table->date('start_date')->nullable()->change();
+            $table->unsignedBigInteger('funding_agency_id')->nullable()->change();
+            $table->string('other_funding_agency')->nullable()->change();
+            $table->unsignedBigInteger('proponent_role_id')->nullable()->change();
+            $table->string('project_status')->nullable()->change();
+            $table->string('reference')->nullable()->change();
+            $table->date('end_date')->nullable()->change();
         });
     }
 
@@ -43,6 +55,18 @@ return new class extends Migration
         // Revert utxvj_pm_user_data_educations
         Schema::table('utxvj_pm_user_data_educations', function (Blueprint $table) {
             $table->string('awards')->nullable(false)->change();
+        });
+
+        // Revert utxvj_pm_user_data_projects
+        Schema::table('utxvj_pm_user_data_projects', function (Blueprint $table) {
+            $table->string('title')->nullable(false)->change();
+            $table->date('start_date')->nullable(false)->change();
+            $table->unsignedBigInteger('funding_agency_id')->nullable(false)->change();
+            $table->string('other_funding_agency')->nullable(false)->change();
+            $table->unsignedBigInteger('proponent_role_id')->nullable(false)->change();
+            $table->string('project_status')->nullable(false)->change();
+            $table->string('reference')->nullable(false)->change();
+            $table->date('end_date')->nullable(false)->change();
         });
     }
 };

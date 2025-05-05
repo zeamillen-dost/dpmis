@@ -86,11 +86,27 @@
 
                 // Handle Image Upload
             $imagePath = null;
+
             if ($request->hasFile('image')) {
-                $extension = $request->file('image')->getClientOriginalExtension();
-                $filename = $user->id . '.' . $extension; // Set filename to user_id.extension
-                $imagePath = $request->file('image')->storeAs('public/uploads/idpics', $filename);
+                $file = $request->file('image');
+                $extension = $file->getClientOriginalExtension();
+                $filename = $user->id . '.' . $extension;
+            
+                // Full internal path (NOT public)
+                $destinationPath = storage_path('images/profile');
+            
+                // Make sure the directory exists
+                if (!file_exists($destinationPath)) {
+                    mkdir($destinationPath, 0755, true);
+                }
+            
+                // Move file to private storage
+                $file->move($destinationPath, $filename);
+            
+                // Save the internal relative path if needed for future reference
+                $imagePath = 'images/profile/' . $filename;
             }
+                
         
             // Create UserData
             $user->userData()->create([
@@ -111,7 +127,7 @@
                 'designation' => $request->designation,
                 'employment_status' => $request->employment_status,
                 'area_assignment_ids' => $request->area_assignment_ids,
-                'image' => $imagePath ? str_replace('public/', 'storage/', $imagePath) : null, // store as public path
+                'image' => $imagePath,
                 'nrcp_member' => $request->nrcp_member,
             ]);
 
