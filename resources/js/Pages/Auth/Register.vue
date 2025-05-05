@@ -263,23 +263,28 @@
        <hr class="h-px my-8 bg-gray-200 border-0 dark:bg-gray-700">
        
         <!-- Form Note Section -->
-        <div class="mb-6 p-4 bg-blue-200 border-l-4 text-black-900 rounded">
-            <h2 class="text-lg font-semibold mb-2">Form Note</h2>
-            <h2>Please read all the given instructions when filling-out each form and remember the following:</h2>
-            <ul class="list-decimal list-inside space-y-1 text-sm">
-            
-                <li>Registration will take five (5) minutes only. Prepare a 2x2 ID Picture to be uploaded during the registration process.</li>
-                <li>Each field marked with an Asterisk (<span class="text-red-500">*</span>) is required.</li>
-                <li>You may hover your mouse cursor to each Field Name/Label to read its definition.</li>
-                <li>Follow the given format in filling-out dates or click the Calendar button.</li>
-                <li>Some Steps/Fields have additional instructions, usually in Blue, Orange or Red.</li>
-                <li>Pop-up error boxes and red fonts indicate that there are invalid entries in the submission.</li>
-            </ul>
-            <br>
-            <div class="mb-2 p-2 bg-red-100 border-l-4 text-black-900 rounded">
-                <p class="text-center font-bold">Reminder: The account submitting the proposal will be automatically tagged as the program/project leader.</p>
-            </div>
-        </div>
+        <AlertBox
+  type="info"
+  :message="`
+    <div>
+      <h2 class='text-lg font-semibold mb-2'>Form Note</h2>
+      <p>Please read all the given instructions when filling-out each form and remember the following:</p>
+      <ul class='list-decimal list-inside space-y-1 text-sm text-left mt-2'>
+        <li>Registration will take five (5) minutes only. Prepare a 2x2 ID Picture to be uploaded during the registration process.</li>
+        <li>Each field marked with an Asterisk (<span class='text-red-500'>*</span>) is required.</li>
+        <li>You may hover your mouse cursor to each Field Name/Label to read its definition.</li>
+        <li>Follow the given format in filling-out dates or click the Calendar button.</li>
+        <li>Some Steps/Fields have additional instructions, usually in Blue, Orange or Red.</li>
+        <li>Pop-up error boxes and red fonts indicate that there are invalid entries in the submission.</li>
+      </ul>
+      <div class='mt-4 p-2 bg-red-100 border-l-4 border-red-500 rounded'>
+        <p class='text-center font-bold text-red-700'>
+          Reminder: The account submitting the proposal will be automatically tagged as the program/project leader.
+        </p>
+      </div>
+    </div>
+  `"
+/>
         
         <div class="max-w-7xl mx-auto bg-white p-6 rounded-xl shadow-lg space-y-4">
             <br>
@@ -347,45 +352,22 @@
 
             <!-- gender -->
             <div>
-                <InputLabel>Gender <span class="text-red-500">*</span></InputLabel>
+                <InputLabel for="gender">Sex <span class="text-red-500">*</span></InputLabel>
 
-                <div class="flex items-center space-x-6 mt-2">
-                    <label class="inline-flex items-center">
-                        <input
-                            type="radio"
-                            value="0"
-                            v-model="form.gender"
-                            required
-                            class="text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <span class="ml-2">Female</span>
-                    </label>
-
-                    <label class="inline-flex items-center">
-                        <input
-                            type="radio"
-                            value="1"
-                            v-model="form.gender"
-                            required
-                            class="text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <span class="ml-2">Male</span>
-                    </label>
-
-                    <label class="inline-flex items-center">
-                        <input
-                            type="radio"
-                            value="NA"
-                            v-model="form.gender"
-                            required
-                            class="text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <span class="ml-2">Prefer not to say</span>
-                    </label>
-                </div>
+                <select
+                    id="gender"
+                    v-model="form.gender"
+                    required
+                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                >
+                    <option value="" disabled selected>Select your sex</option>
+                    <option value="0">Female</option>
+                    <option value="1">Male</option>
+                </select>
 
                 <InputError class="mt-2" :message="form.errors.gender" />
             </div>
+
 
 
             <!-- Contact Info Fields in One Row -->
@@ -400,49 +382,33 @@
                 <!-- landline -->
                 <div class="w-1/3">
                     <InputLabel for="landline">Landline number</InputLabel>
-                    <TextInput id="landline" type="tel" class="mt-1 block w-full" v-model="form.landline" autocomplete="tel" />
+                    <TextInput id="landline" type="number" class="mt-1 block w-full" v-model="form.landline" autocomplete="tel" />
                     <InputError class="mt-2" :message="form.errors.landline" />
                 </div>
 
                 <!-- Mobile -->
                 <div class="w-1/3">
                     <InputLabel  for="mobile"> Mobile number (+63) <span class="text-red-500">*</span>     <span class="text-xs italic text-red-300">(10 digit number)</span></InputLabel>
-                    <TextInput id="mobile" type="tel" class="mt-1 block w-full" v-model="form.mobile" required  autocomplete="mobile" maxlength="10" pattern="\d{10}" @input="form.mobile = form.mobile.replace(/[^0-9]/g, '').slice(0, 10)" />
+                    <TextInput id="mobile" type="number" class="mt-1 block w-full" v-model="form.mobile" required  autocomplete="mobile" maxlength="10" pattern="\d{10}" @input="form.mobile = form.mobile.replace(/[^0-9]/g, '').slice(0, 10)" />
                     <InputError class="mt-2" :message="form.errors.mobile" />
                 </div>
             </div>
 
 
             <!-- NRCP -->
-            <div>
-                <InputLabel for="nrcp_member">Are you an NRCP member? <span class="text-red-500">*</span></InputLabel>
-                
-                <div class="mt-2 flex space-x-6">
-                    <label class="inline-flex items-center">
-                        <input
-                            type="radio"
-                            id="nrcp_member_yes"
-                            name="nrcp_member"
-                            value="0"
-                            v-model="form.nrcp_member"
-                            required
-                            class="text-indigo-600 border-gray-300 focus:ring-indigo-500"
-                        />
-                        <span class="ml-2">Yes</span>
-                    </label>
-
-                    <label class="inline-flex items-center">
-                        <input
-                            type="radio"
-                            id="nrcp_member_no"
-                            name="nrcp_member"
-                            value="1"
-                            v-model="form.nrcp_member"
-                            required
-                            class="text-indigo-600 border-gray-300 focus:ring-indigo-500"
-                        />
-                        <span class="ml-2">No</span>
-                    </label>
+            <div>               
+                <div class="mt-2">
+                    <InputLabel for="nrcp_member">Are you an NRCP member? <span class="text-red-500">*</span></InputLabel>
+                    <select
+                        id="nrcp_member"
+                        v-model="form.nrcp_member"
+                        required
+                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                        <option value="" disabled selected>Select an option</option>
+                        <option value="0">Yes</option>
+                        <option value="1">No</option>
+                    </select>
                 </div>
 
                 <InputError class="mt-2" :message="form.errors.nrcp_member" />
@@ -485,7 +451,7 @@
                 </select>
                 <input type="text" v-model="edu.school" :readonly="edu.isSaved" required class="border p-2" placeholder="Name of School" />
                 <input type="text" v-model="edu.degree" :readonly="edu.isSaved" required class="border p-2" placeholder="Degree/Course" />
-                <input type="text" v-model="edu.year_graduated" :readonly="edu.isSaved" required class="border p-2" placeholder="Year Graduated" />
+                <input type="number" v-model="edu.year_graduated" :readonly="edu.isSaved" required class="border p-2" placeholder="Year Graduated" />
                 <input type="text" v-model="edu.awards" :readonly="edu.isSaved" class="border p-2" placeholder="Honors" />
                 <div class="flex space-x-2">
                     <button @click="toggleEditSave(edu)" 
@@ -539,20 +505,21 @@
             </div>
             <div>
                 <InputLabel for="employment_status">Employment Status <span class="text-red-500">*</span></InputLabel>
-                
-                <div class="mt-2 flex space-x-6">
-                    <label class="inline-flex items-center">
-                        <input type="radio" id="permanent" name="employment_status" value="Permanent" v-model="form.employment_status" required class="text-indigo-600 border-gray-300 focus:ring-indigo-500"/>
-                        <span class="ml-2">Permanent</span>
-                    </label>
 
-                    <label class="inline-flex items-center">
-                        <input type="radio" id="cos" name="employment_status" value="Contract of Service" v-model="form.employment_status" required class="text-indigo-600 border-gray-300 focus:ring-indigo-500"/>
-                        <span class="ml-2">Contract of Service</span>
-                    </label>
-                </div>
+                <select
+                    id="employment_status"
+                    v-model="form.employment_status"
+                    required
+                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                >
+                    <option value="" disabled selected>Select employment status</option>
+                    <option value="Permanent">Permanent</option>
+                    <option value="Contract of Service">Contract of Service</option>
+                </select>
+
                 <InputError class="mt-2" :message="form.errors.employment_status" />
             </div>
+
 
             <div class="mt-4">
                 <InputLabel for="area_assignment_ids">Area of Assignment <span class="text-red-500">*</span></InputLabel>
