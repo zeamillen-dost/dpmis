@@ -166,13 +166,14 @@
         if (form.password !== form.password_confirmation) {
             errors.push('Password confirmation does not match.');
         }
+        if (!form.accept_privacy) {
+            errors.push('Accept Privacy Note!');
+        }
 
         if (!recaptchaToken.value) {
             errors.push('Please complete the reCAPTCHA.');
         }
-         if (!form.accept_privacy) {
-            errors.push('Accept Privacy Note!.');
-        }
+
 
         if (errors.length > 0) {
             alert.message = `
@@ -717,7 +718,7 @@
                 </div>
 
                 <div class="mt-4 flex items-start space-x-2">
-                    <input id="accept_privacy" type="checkbox" name="accept_privacy" class="mt-1 h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" required />
+                    <input id="accept_privacy" type="checkbox" name="accept_privacy" class="mt-1 h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" v-model="form.accept_privacy" required />
                     <label for="accept_privacy" class="text-sm text-gray-700">
                     Yes, I understand and accept the above DOST Privacy Notice. <span class="text-red-500">*</span>
                     </label>
