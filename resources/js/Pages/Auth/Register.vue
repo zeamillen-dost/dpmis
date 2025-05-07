@@ -13,6 +13,7 @@
     import AlertBox from '@/Components/AlertBox.vue';
     import TooltipLabel from '@/Components/TooltipLabel.vue'
     import { Head, Link } from '@inertiajs/vue3'
+    import { TrashIcon } from '@heroicons/vue/24/outline'
 
     const siteKey = '6Lcc8ygrAAAAAHTrSRrm9QfSK4ai5a3LXbIHrIGS'; 
     const recaptchaToken = ref(null);
@@ -26,6 +27,9 @@
     const onExpired = () => {
     recaptchaToken.value = null;
     };
+
+    const fileInputRef = ref(null);
+    const imagePreview = ref(null); // holds the base64 preview
 
     const form = useForm({
             username: '',
@@ -63,12 +67,29 @@
         const file = event.target.files[0];
         if (file) {
             form.image = file;
+
             const reader = new FileReader();
             reader.onload = (e) => {
+                imagePreview.value = e.target.result; // base64 preview
             };
             reader.readAsDataURL(file);
         }
     };
+
+    const selectedAgency = ref(null)
+    const onAgencySelected = (agency) => {
+    form.institution_id = agency?.agency_id || null
+    selectedAgency.value = agency
+    }
+
+    const selectedFAgency = ref(null)
+    const onFAgencySelected = (agency) => {
+    form.funding_agency_id = agency?.agency_id || null
+    selectedFAgency.value = agency
+    }
+
+
+
 
     const alert = reactive({
         show: false,
@@ -83,7 +104,7 @@
 
         const errors = [];
 
-        if (!form.title) {
+        if (!form.title_id) {
             errors.push('Invalid field: Title.');
         }
         if (!form.first_name) {
@@ -161,8 +182,17 @@
         }
 
         form.recaptcha_token = recaptchaToken.value;
-        form.area_assignment_ids = '"' + form.area_assignment_ids.map(item => item.pa_id).join('","') + '"';
+        if (Array.isArray(form.area_assignment_ids)) {
+            form.area_assignment_ids = '"' + form.area_assignment_ids.map(item => item.pa_id).join('","') + '"';
+        } else {
+            form.area_assignment_ids = '""'; 
+        }
+
         form.educations = educationList.value;
+        // Ensure the selected agency ID is pushed into the first project (if it exists)
+        if (proposalList.value.length > 0 && form.funding_agency_id) {
+            proposalList.value[0].funding_agency_id = form.funding_agency_id;
+        }
         form.projects = proposalList.value;
 
         form.post(route('register'), {
@@ -186,8 +216,6 @@
         });
     };
 
-
-
     const agencies = ref([]); //Fetch Agency Data
 
     function fetchAgencies() {
@@ -201,7 +229,6 @@
         });
     }
     onMounted(fetchAgencies);
-
 
     const pmpriority_areas = ref([]); //PM Priority Areas
 
@@ -243,18 +270,7 @@
             degree: '',
             year_graduated: '',
             awards: '',
-            isSaved: false // default: not saved
         });
-    };
-
-    const toggleEditSave = (edu) => {
-        // If not saved, save it
-        if (!edu.isSaved) {
-            edu.isSaved = true;
-        } else {
-            // If already saved, allow editing again
-            edu.isSaved = false;
-        }
     };
 
     const validateYear = (event, edu) => {
@@ -283,20 +299,7 @@
             project_status: '',
             proponent_role_id: '',
             reference: '',
-            isSaved: false // default: not saved
         });
-    };
-
-
-    
-    const toggleEditSaved = (proposal) => {
-        // If not saved, save it
-        if (!proposal.isSaved) {
-            proposal.isSaved = true;
-        } else {
-            // If already saved, allow editing again
-            proposal.isSaved = false;
-        }
     };
 
     const removeProposal = (index) => {
@@ -394,10 +397,10 @@
             </div>
             <!-- Title -->
             <div>
-                <TooltipLabel for-id="title" tooltip="Is a prefix or suffix added to someone's name in certain contexts. It may signify either veneration, an official position or a professional or academic qualification." :required="true">Title <span class="text-red-500">*</span> </TooltipLabel>
+                <TooltipLabel for-id="title_id" tooltip="Is a prefix or suffix added to someone's name in certain contexts. It may signify either veneration, an official position or a professional or academic qualification." :required="true">Title <span class="text-red-500">*</span> </TooltipLabel>
                 <select
-                    id="title"
-                    v-model="form.title"
+                    id="title_id"
+                    v-model="form.title_id"
                     required
                     autocomplete="honorific-prefix"
                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-indigo-200"
@@ -406,7 +409,7 @@
                     <option value="1">Mr.</option>
                     <option value="3">Ms.</option>
                     <option value="3">Mrs.</option>
-                    <option value="4">Ar.</option>x
+                    <option value="4">Ar.</option>
                     <option value="13">Dean</option>
                     <option value="6">Director</option>
                     <option value="2">Dr.</option>
@@ -415,7 +418,7 @@
                     <option value="11">Prof.</option>
                 </select>
 
-                <InputError class="mt-2" :message="form.errors.title" />
+                <InputError class="mt-2" :message="form.errors.title_id" />
             </div>
 
 
@@ -476,7 +479,7 @@
 
                 <!-- landline -->
                 <div class="w-1/3">
-                    <TooltipLabel for-id="landline" tooltip="Refers to a telephone number connected through a fixed telephone line, typically used for home or office communication. It usually includes an area code and follows the format (e.g., 02-1234-5678 for Metro Manila)." :required="true">Landline Number <span class="text-red-500">*</span> </TooltipLabel>
+                    <TooltipLabel for-id="landline" tooltip="Refers to a telephone number connected through a fixed telephone line, typically used for home or office communication. It usually includes an area code and follows the format (e.g., 02-1234-5678 for Metro Manila)." :required="true">Landline Number</TooltipLabel>
                     <TextInput id="landline" type="number" class="mt-1 block w-full" v-model="form.landline" autocomplete="tel" />
                     <InputError class="mt-2" :message="form.errors.landline" />
                 </div>
@@ -512,6 +515,10 @@
             <div>
                 <InputLabel for="image"> 2x2 ID Picture (JPEG/PNG Format only) <span class="text-red-500">*</span></InputLabel>
                 <input id="image" ref="fileInputRef" type="file" class="mt-1 block w-full" @change="handleFileUpload"   accept="image/*"  required autocomplete="off" />
+                    <div v-if="imagePreview" class="mt-4">
+                        <p class="text-sm text-gray-500">Image Preview:</p>
+                        <img :src="imagePreview" alt="Image Preview" class="h-32 w-32 object-cover rounded border" />
+                    </div>
                 <InputError class="mt-2" :message="form.errors.image" />
             </div>
         </div>
@@ -550,12 +557,9 @@
                 <input type="number" v-model="edu.year_graduated" :readonly="edu.isSaved"  class="border p-2" placeholder="Year Graduated" :max="9999" :min="1000"  @input="validateYear($event, edu)" />
                 <input type="text" v-model="edu.awards" :readonly="edu.isSaved" class="border p-2" placeholder="Honors" />
                 <div class="flex space-x-2">
-                    <button type = "button" @click="toggleEditSave(edu)" 
-                        :class="edu.isSaved ? 'text-blue-500 hover:text-blue-700' : 'text-green-500 hover:text-green-700'">
-                        <span v-if="!edu.isSaved">Save</span>
-                        <span v-else>Edit</span>
+                    <button @click="removeEducation(index)" class="text-red-500 hover:text-red-700">
+                        <TrashIcon class="w-5 h-5" />
                     </button>
-                    <button @click="removeEducation(index)" class="text-red-500 hover:text-red-700">Remove</button>
                 </div>
             </div>
         </div>
@@ -573,18 +577,12 @@
             </AlertBox>
 
             <InputLabel for="institution_id">Primary Institution <span class="text-red-500">*</span></InputLabel>
-            <select id="institution_id" name="institution_id" class="col-span-9 w-full border px-3 py-2" v-model="form.institution_id" required >
-                <option disabled value="">Select Primary Institution</option>
-                <option v-for="agency in agencies" :key="agency.agency_id" :value="agency.agency_id">
-                    {{ agency.title }}
-                </option>
-            </select>
-
+            <Multiselect id="institution_id" name="institution_id" class="w-full" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Primary Institution" label="title" track-by="agency_id" :model-value="selectedAgency" @update:modelValue="onAgencySelected"/>
             <InputError class="mt-2" :message="form.errors.primary_institution" />
 
             <!-- Show this input only if Other Agency (value: 4386) is selected -->
-            <div class="mt-4" v-if="form.institution_id == 4386">
-                <InputLabel for="institution_other" />  Other Agency <span class="text-red-500">*</span>
+            <div v-if="form.institution_id === 4386">
+                <InputLabel for="institution_other">  Other Agency <span class="text-red-500">*</span></InputLabel>
                 <TextInput id="institution_other" type="text" class="mt-1 block w-full" v-model="form.institution_other" required autocomplete="institution_other" />
                 <InputError class="mt-2" :message="form.errors.institution_other" />
             </div>
@@ -640,28 +638,23 @@
                     </span>
                 </h2>
             </div>                
-            <div class="grid grid-cols-8 gap-4 font-semibold bg-gray-100 p-2 rounded">
+            <div class="grid grid-cols-9 gap-4 font-semibold bg-gray-100 p-2 rounded">
             
                 <div>Program/Project Title</div>
                 <div>Start Date </div>
                 <div>End Date </div>
-                <div>Funding agency </div>
+                <div class="col-span-2">Funding agency</div>
                 <div>Project Status </div>
                 <div>Role </div>
                 <div>Reference/Link of publication </div>
                 <div>Action</div>
             </div>
 
-            <div v-for="(proposal, index) in proposalList" :key="index" class="grid grid-cols-8 gap-4 items-center p-2">
+            <div v-for="(proposal, index) in proposalList" :key="index" class="grid grid-cols-9 gap-4 items-center p-2">
                 <input type="text" v-model="proposal.title" :readonly="proposal.isSaved" required class="border p-2" placeholder="Program/Project Title" />
                 <input type="date" v-model="proposal.start_date" :readonly="proposal.isSaved" required class="border p-2" />
                 <input type="date" v-model="proposal.end_date" :readonly="proposal.isSaved" required class="border p-2"/>
-                <select id="funding_agency_id" name="funding_agency_id" class="border p-2" v-model="proposal.funding_agency_id" required> placeholder="Funding Agency" >
-                    <option disabled value="">Select Funding Agency</option>
-                    <option v-for="agency in agencies" :key="agency.agency_id" :value="agency.agency_id">
-                        {{ agency.title }}
-                    </option>
-                </select>
+                <Multiselect id="funding_agency_id" name="funding_agency_id" class="border col-span-2" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Funding Agency" label="title" track-by="agency_id" :model-value="selectedFAgency" @update:modelValue="onFAgencySelected"/>
                 <select v-model="proposal.project_status" :disabled="proposal.isSaved" required class="border p-2">
                     <option disabled value="">Select Status</option>
                     <option value="22">Completed</option>
@@ -675,12 +668,9 @@
                 </select>
                 <input type="text" v-model="proposal.reference" :readonly="proposal.isSaved" class="border p-2" placeholder="Reference Link" />
                 <div class="flex space-x-2">
-                    <button type = "button" @click="toggleEditSaved(proposal)" 
-                        :class="proposal.isSaved ? 'text-blue-500 hover:text-blue-700' : 'text-green-500 hover:text-green-700'">
-                        <span v-if="!proposal.isSaved">Save</span>
-                        <span v-else>Edit</span>
+                    <button @click="removeProposal(index)" class="text-red-500 hover:text-red-700">
+                        <TrashIcon class="w-5 h-5" />
                     </button>
-                    <button @click="removeProposal(index)" class="text-red-500 hover:text-red-700">Remove</button>
                 </div>
             </div>
         </div>

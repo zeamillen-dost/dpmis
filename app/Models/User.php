@@ -100,4 +100,10 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(UserProjects::class, 'user_id');
     }
+
+    public function userRoles()
+    {
+        return $this->hasMany(UserRoles::class, 'user_id');
+    }
+
 }

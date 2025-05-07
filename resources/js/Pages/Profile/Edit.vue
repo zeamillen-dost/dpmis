@@ -5,13 +5,11 @@ import UpdateProfileInformationForm from './Partials/UpdateProfileInformationFor
 import { Head } from '@inertiajs/vue3';
 
 defineProps({
-    mustVerifyEmail: {
-        type: Boolean,
-    },
-    status: {
-        type: String,
-    },
+  mustVerifyEmail: Boolean,
+  status: String,
+  userDetails: Object,
 });
+
 </script>
 
 <template>
@@ -30,18 +28,12 @@ defineProps({
             <div
                 class="bg-white p-4 shadow sm:rounded-lg sm:p-8"
             >
-                <UpdateProfileInformationForm
-                    :must-verify-email="mustVerifyEmail"
-                    :status="status"
-                    class="max-w-xl"
-                />
+            <UpdateProfileInformationForm :must-verify-email="mustVerifyEmail" :status="status" :user-details="userDetails" class="max-w-xl"/>
             </div>
 
-            <div
-                class="bg-white p-4 shadow sm:rounded-lg sm:p-8"
-            >
+            <!-- <div class="bg-white p-4 shadow sm:rounded-lg sm:p-8" >
                 <UpdatePasswordForm class="max-w-xl" />
-            </div>
+            </div> -->
 
             <div
                 class="bg-white p-4 shadow sm:rounded-lg sm:p-8"

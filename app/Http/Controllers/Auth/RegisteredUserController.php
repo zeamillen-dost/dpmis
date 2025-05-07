@@ -33,6 +33,7 @@
          */
         public function store(Request $request): RedirectResponse
         {
+            //dd($request->all());
             $request->validate([
                 'username' => 'required|string|max:255|unique:users,username',
                 'email' => 'required|string|email|max:255|unique:users,email',
@@ -44,7 +45,7 @@
                 'gender' => 'nullable|string|max:10',
                 'landline' => 'nullable|string|max:50',
                 'mobile' => 'nullable|string|max:50',
-                'title_id' => 'nullable|integer',
+                'title_id' => 'required|integer',
                 'expertise' => 'nullable|string|max:255',
                 'institution_id' => 'nullable|integer',
                 'institution_other' => 'nullable|string|max:255',
@@ -83,6 +84,14 @@
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
             ]); 
+
+            $user->userRoles()->create([
+                'division_id' => 2, // For SPD
+                'role_id' => 2,  // Proponent     
+                'enabled' => 1,
+                'notify' => 1,
+            ]);
+            
 
                 // Handle Image Upload
             $imagePath = null;
