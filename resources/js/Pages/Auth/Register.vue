@@ -170,6 +170,9 @@
         if (!recaptchaToken.value) {
             errors.push('Please complete the reCAPTCHA.');
         }
+         if (!form.accept_privacy) {
+            errors.push('Accept Privacy Note!.');
+        }
 
         if (errors.length > 0) {
             alert.message = `
@@ -577,8 +580,8 @@
             </AlertBox>
 
             <InputLabel for="institution_id">Primary Institution <span class="text-red-500">*</span></InputLabel>
-            <Multiselect id="institution_id" name="institution_id" class="w-full" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Primary Institution" label="title" track-by="agency_id" :model-value="selectedAgency" @update:modelValue="onAgencySelected"/>
-            <InputError class="mt-2" :message="form.errors.primary_institution" />
+        <Multiselect id="institution_id" name="institution_id" class="w-full" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Primary Institution" label="title" track-by="agency_id" :model-value="selectedAgency" @update:modelValue="onAgencySelected"/>
+        <InputError class="mt-2" :message="form.errors.primary_institution" />
 
             <!-- Show this input only if Other Agency (value: 4386) is selected -->
             <div v-if="form.institution_id === 4386">
