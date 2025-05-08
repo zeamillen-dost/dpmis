@@ -33,7 +33,7 @@
          */
         public function store(Request $request): RedirectResponse
         {
-            //dd($request->all());
+           // dd($request->all());
             $request->validate([
                 'username' => 'required|string|max:255|unique:users,username',
                 'email' => 'required|string|email|max:255|unique:users,email',

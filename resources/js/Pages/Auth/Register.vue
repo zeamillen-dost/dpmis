@@ -11,9 +11,12 @@
     import Swal from 'sweetalert2';
     import { router } from '@inertiajs/vue3';
     import AlertBox from '@/Components/AlertBox.vue';
-    import TooltipLabel from '@/Components/TooltipLabel.vue'
-    import { Head, Link } from '@inertiajs/vue3'
-    import { TrashIcon } from '@heroicons/vue/24/outline'
+    import TooltipLabel from '@/Components/TooltipLabel.vue';
+    import { Head, Link } from '@inertiajs/vue3';
+    import { TrashIcon } from '@heroicons/vue/24/outline';
+    import axios from 'axios';
+
+    
 
     const siteKey = '6Lcc8ygrAAAAAHTrSRrm9QfSK4ai5a3LXbIHrIGS'; 
     const recaptchaToken = ref(null);
@@ -109,9 +112,6 @@
         }
         if (!form.first_name) {
             errors.push('Invalid field: First Name.');
-        }
-        if (!form.middle_name ) {
-            errors.push('Invalid field: Middle Name.');
         }
         if (!form.last_name) {
             errors.push('Invalid field: Last Name.');
@@ -223,44 +223,43 @@
     const agencies = ref([]); //Fetch Agency Data
 
     function fetchAgencies() {
-    fetch('/api/agencies')
-        .then(response => response.json())
-        .then(data => {
-        agencies.value = data;
-        })
-        .catch(error => {
-        console.error('Error fetching agencies:', error);
-        });
+        axios.get('/api/agencies')
+            .then(response => {
+                agencies.value = response.data;
+            })
+            .catch(error => {
+                console.error('Error fetching agencies:', error);
+            });
     }
     onMounted(fetchAgencies);
 
     const pmpriority_areas = ref([]); //PM Priority Areas
 
     function fetchPMPriorityAreas() {
-        fetch('/api/fetchPMpriority')  
-            .then(response => response.json())
-            .then(data => {
-            pmpriority_areas.value = data;
+        axios.get('/api/fetchPMpriority')
+            .then(response => {
+                pmpriority_areas.value = response.data;
             })
             .catch(error => {
-            console.error('Error fetching PM Priority Areas:', error);
+                console.error('Error fetching PM Priority Areas:', error);
             });
-        }
+    }
+
     onMounted(fetchPMPriorityAreas);
 
 
     const proponent_role = ref([]); //Fetch Agency Data
 
     function fetchProponentRoles() {
-    fetch('/api/proponent_roles')
-        .then(response => response.json())
-        .then(data => {
-            proponent_role.value = data; // Store fetched data in the reactive variable
-        })
-        .catch(error => {
-            console.error('Error fetching proponent role:', error);
-        });
+        axios.get('/api/proponent_roles')
+            .then(response => {
+                proponent_role.value = response.data;
+            })
+            .catch(error => {
+                console.error('Error fetching proponent role:', error);
+            });
     }
+
 
     onMounted(fetchProponentRoles);
 
@@ -437,7 +436,7 @@
 
                 <!-- Middle Name -->
                 <div class="w-1/4">
-                    <TooltipLabel for-id="middle_name" tooltip="Refers to the individual's secondary given name or the mother's maiden name. It appears between the first and last names." :required="true">Middle Name <span class="text-red-500">*</span> </TooltipLabel>
+                    <TooltipLabel for-id="middle_name" tooltip="Refers to the individual's secondary given name or the mother's maiden name. It appears between the first and last names." :required="true">Middle Name </TooltipLabel>
                     <TextInput id="middle_name" type="text" class="mt-1 block w-full" v-model="form.middle_name" required autocomplete="additional-name" />
                     <InputError class="mt-2" :message="form.errors.middle_name" />
                 </div>
@@ -549,17 +548,17 @@
             </div>
 
             <div v-for="(edu, index) in educationList" :key="index" class="grid grid-cols-6 gap-4 items-center p-2">
-                <select v-model="edu.level" :disabled="edu.isSaved" class="border p-2">
+                <select v-model="edu.level" class="border p-2">
                     <option disabled value="">Select Level</option>
                     <option value="College">College</option>
                     <option value="Post Baccalaureate">Post Baccalaureate</option>
                     <option value="Master's Degree">Master's Degree</option>
                     <option value="Doctorate">Doctorate</option>
                 </select>
-                <input type="text" v-model="edu.school" :readonly="edu.isSaved"  class="border p-2" placeholder="Name of School" />
-                <input type="text" v-model="edu.degree" :readonly="edu.isSaved"  class="border p-2" placeholder="Degree/Course" />
-                <input type="number" v-model="edu.year_graduated" :readonly="edu.isSaved"  class="border p-2" placeholder="Year Graduated" :max="9999" :min="1000"  @input="validateYear($event, edu)" />
-                <input type="text" v-model="edu.awards" :readonly="edu.isSaved" class="border p-2" placeholder="Honors" />
+                <input type="text" v-model="edu.school" class="border p-2" placeholder="Name of School" />
+                <input type="text" v-model="edu.degree" class="border p-2" placeholder="Degree/Course" />
+                <input type="number" v-model="edu.year_graduated" class="border p-2" placeholder="Year Graduated" :max="9999" :min="1000"  @input="validateYear($event, edu)" />
+                <input type="text" v-model="edu.awards" class="border p-2" placeholder="Honors" />
                 <div class="flex space-x-2">
                     <button @click="removeEducation(index)" class="text-red-500 hover:text-red-700">
                         <TrashIcon class="w-5 h-5" />
@@ -655,22 +654,22 @@
             </div>
 
             <div v-for="(proposal, index) in proposalList" :key="index" class="grid grid-cols-9 gap-4 items-center p-2">
-                <input type="text" v-model="proposal.title" :readonly="proposal.isSaved" required class="border p-2" placeholder="Program/Project Title" />
-                <input type="date" v-model="proposal.start_date" :readonly="proposal.isSaved" required class="border p-2" />
-                <input type="date" v-model="proposal.end_date" :readonly="proposal.isSaved" required class="border p-2"/>
+                <input type="text" v-model="proposal.title" required class="border p-2" placeholder="Program/Project Title" />
+                <input type="date" v-model="proposal.start_date" required class="border p-2" />
+                <input type="date" v-model="proposal.end_date" required class="border p-2"/>
                 <Multiselect id="funding_agency_id" name="funding_agency_id" class="border col-span-2" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Funding Agency" label="title" track-by="agency_id" :model-value="selectedFAgency" @update:modelValue="onFAgencySelected"/>
-                <select v-model="proposal.project_status" :disabled="proposal.isSaved" required class="border p-2">
+                <select v-model="proposal.project_status" required class="border p-2">
                     <option disabled value="">Select Status</option>
                     <option value="22">Completed</option>
                     <option value="17">Ongoing</option>
                 </select>
-                <select v-model="proposal.proponent_role_id" :disabled="proposal.isSaved" class="border p-2" required>
+                <select v-model="proposal.proponent_role_id" class="border p-2" required>
                     <option disabled value="">Proponent Role</option>
                     <option v-for="role in proponent_role" :key="role.role_id" :value="role.role_id">
                         {{ role.title }}
                     </option>
                 </select>
-                <input type="text" v-model="proposal.reference" :readonly="proposal.isSaved" class="border p-2" placeholder="Reference Link" />
+                <input type="text" v-model="proposal.reference" class="border p-2" placeholder="Reference Link" />
                 <div class="flex space-x-2">
                     <button @click="removeProposal(index)" class="text-red-500 hover:text-red-700">
                         <TrashIcon class="w-5 h-5" />
