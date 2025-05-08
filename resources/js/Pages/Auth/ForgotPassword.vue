@@ -24,7 +24,7 @@ const submit = () => {
     <Head title="Forgot Password" />
 
     
-    <div class="max-w-7xl mx-auto bg-white p-6 rounded-xl shadow-lg space-y-4 mt-6">
+    <div class="max-w-6xl mx-auto bg-white p-6 rounded-xl shadow-lg space-y-4 mt-6">
 
         <div class="mb-4 text-sm text-gray-900 bg-gray-300 p-2">
             Forgot your password? No problem. Just let us know your email
