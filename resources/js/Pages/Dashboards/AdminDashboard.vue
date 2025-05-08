@@ -1,0 +1,73 @@
+<script setup>
+import { Head } from '@inertiajs/vue3'
+import { usePage } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+const menus = ref([
+    {
+        classification: 'Proposals',
+        icon: 'lightbulb',
+        menus: [
+            { name: 'NRCP-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200' },
+            { name: 'PCAARD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
+            { name: 'PCHRD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
+            { name: 'PCIEERD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
+            { name: "New Received Proposals From Council's CFP", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
+            { name: "New Received Technicom Proposals", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
+            { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
+            { name: "Forwarded Proposals", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
+            { name: "All Submissions", link: '/', icon: 'folder-open', color: 'bg-green-100'  }
+        ]
+    },
+    {
+        classification: 'Accounts',
+        icon: 'lightbulb',
+        menus: [
+            { name: 'Proponent Account For Activation', link: '/', icon: 'folder-open', color: 'bg-yellow-200' }
+        ]
+    },
+]);
+
+</script>
+
+<template>
+    <Head title="Dashboard" />
+
+    <div class="container mx-auto p-2">
+        
+        
+        <div>
+            <h3 class="text-2xl font-bold text-gray-700">Dashboard</h3>
+            <hr class="border-t border-gray-300 my-4" />
+        </div>
+
+        
+
+        Table of proposals per status, graph per year
+
+        Table fo proposals per category, graph per year
+
+        Graph Submissions per year
+
+        <div v-for="menu in menus" :key="menu.classification" class="mb-6">
+            <div class="bg-blue-600 text-white p-4 rounded-lg shadow-lg mb-2">
+                <h2 class="text-lg font-semibold">
+                    <font-awesome-icon :icon="menu.icon" /> {{ menu.classification }}
+                </h2>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <a v-for="menu in menu.menus" :key="menu.name" :href="menu.link" 
+                    class="w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer"
+                    :class="menu.color">
+                    <font-awesome-icon :icon="menu.icon" class="text-3xl mb-2 text-gray-700" />
+                    <span class="font-semibold text-gray-900 text-xl">{{ menu.name }}</span>
+                </a>
+            </div>
+        </div>
+
+
+
+
+
+    </div>
+</template>

@@ -14,6 +14,19 @@ class Submissions extends Model
     protected $table = 'utxvj_pm_submissions';
     protected $primaryKey = 'submission_id';
 
+    protected $fillable = [
+        'submission_id',
+        'proposal_type',
+        'proposal_classification',
+        'call_proposal_id',
+        'user_id',
+        'division_id',
+        'section_id',
+        'backlog',
+        'submission_progress',
+        'last_modified',
+    ];
+
     public function submissionData(): HasOne
     {
         return $this->hasOne(SubmissionData::class, 'submission_id', 'submission_id');

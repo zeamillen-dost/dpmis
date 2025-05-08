@@ -5,22 +5,24 @@
     import AlertBox from '@/Components/AlertBox.vue'
 
 
-    defineProps({
-        modelValue: Object
+    const props = defineProps({
+        modelValue: Object,
+        cfp: Object
     })
 
-    defineEmits(['update:modelValue', 'next']);
+    // defineEmits(['update:modelValue', 'next']);
+    const emit = defineEmits(['update:modelValue', 'next']);
 
-    const cfpList = ref([
-        {id:1, label:"Test1"},
-        {id:2, label:"Test2"},
-    ]);
+    const cfpList = props.cfp;
+    const submissionData = ref([]);
+    const localData = ref({ ...props.modelValue }) 
 
     const formRef = ref(null)
 
     function handleNext() {
         if (formRef.value.checkValidity()) {
-            $emit('next')
+            //Save Form 
+            emit('next');
         } else {
             formRef.value.reportValidity()
         }
@@ -49,70 +51,94 @@
             <h2 class="text-lg text-blue-700 font-bold">Call for Proposal</h2>
             <hr/>
         </div>
-
-        <AlertBox type="info" margin="mx-12 mb-2" message='Note: Please select the correct "Call for Proposal" in this field. Any proposal submitted in the wrong call will be automatically <strong>DISAPPROVED</strong>. Note that a specific time period for submission is allocated per call.'/>
-
-        <form ref="formRef" @submit.prevent="handleNext" class="mx-12 border border-black p-4">
-            <!-- Capsule Proposal -->
-            <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
-                <select id="concept" name="concept" class="col-span-9 w-full border px-3 py-2" required >
-                    <option value="">Select</option>
-                </select>
+        <AlertBox type="info" margin="mx-12 mb-2">
+            <h2 class="text-lg font-semibold">Note: </h2>
+            <p>Please select the correct "Call for Proposal" in this field. Any proposal submitted in the wrong call will be automatically <strong>DISAPPROVED</strong>. Note that a specific time period for submission is allocated per call.</p>
+        </AlertBox>
+        <form ref="formRef" @submit.prevent="handleNext">
+            <div class="mx-12 border border-black p-4">
+                <!-- Capsule Proposal -->
+                <div class="grid grid-cols-12 gap-4 mb-2 items-center">
+                    <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
+                    <select 
+                        v-model="localData.step1.concept_proposal"
+                        id="concept" 
+                        name="concept" 
+                        class="col-span-9 w-full border px-3 py-2" >
+                        <option value="">Select</option>
+                    </select>
+                </div>
+                <!-- Call for Proposal -->
+                <div class="grid grid-cols-12 gap-4 mb-2 items-center">
+                    <label class="col-span-3 block font-bold text-right">Call for Proposal: <span class="text-red-500">*</span></label>
+                    <select 
+                        v-model="localData.step1.call_for_proposal" 
+                        id="call_for_proposal" 
+                        name="call_for_proposal" 
+                        class="col-span-9 w-full border px-3 py-2" 
+                        required
+                    >
+                        <option value="">Select</option>
+                        <option v-for="cfp in cfpList" :key="cfp.call_proposal_id" :value="cfp.call_proposal_id">
+                            {{ cfp.title }}
+                        </option>
+                    </select>
+                </div>
+                <!-- Type of Proposal -->
+                <div class="grid grid-cols-12 gap-4 mb-2 items-center">
+                    <label class="col-span-3 block font-bold text-right"> Type of Proposal: <span class="text-red-500">*</span> </label>
+                    <select
+                        v-model="localData.step1.proposal_type"
+                        id="proposal_type"
+                        name="proposal_type"
+                        class="col-span-9 w-full border px-3 py-2"
+                        required
+                    >
+                    <optgroup label="R&D">
+                        <option value="1">R&D Program (Minimum of 2 component projects required)</option>
+                        <option value="2" selected>R&D Project</option>
+                    </optgroup>
+                    <optgroup label="Non-R&D">
+                        <option value="3">Non-R&D Program (Minimum of 2 component projects required)</option>
+                        <option value="4">Non-R&D Project</option>
+                    </optgroup>
+                    <optgroup label="Startup R&D">
+                        <option value="5">Startup R&D Program (Minimum of 2 component projects required)</option>
+                        <option value="6">Startup R&D Project</option>
+                    </optgroup>
+                    <optgroup label="TECHNICOM">
+                        <option value="7">TECHNICOM R&D Project</option>
+                    </optgroup>
+                    </select>
+                </div>
+                <!-- Proposal Classification -->
+                <div class="grid grid-cols-12 gap-4 mb-2 items-center">
+                    <label class="col-span-3 block font-bold text-right">
+                        Proposal Classification: <span class="text-red-500">*</span>
+                    </label>
+                    <select 
+                        v-model="localData.step1.proposal_classification"
+                        id="proposal_classification" 
+                        name="proposal_classification" 
+                        class="col-span-9 w-full border px-3 py-2"
+                        required
+                    >
+                        <option value="">Select</option>
+                        <option value="1">New proposal</option>
+                        <option value="2">Resubmitted proposal</option>
+                        <option value="3">Directed proposal</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- Call for Proposal -->
-            <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                <label class="col-span-3 block font-bold text-right">Call for Proposal: <span class="text-red-500">*</span></label>
-                <select id="call_for_proposal" name="call_for_proposal" class="col-span-9 w-full border px-3 py-2" required >
-                    <option value="">Select</option>
-                    <option v-for="cfp in cfpList" :key="cfp.id" :value="cfp.id">
-                        {{ cfp.label }}
-                    </option>
-                </select>
-            </div>
-            <!-- Type of Proposal -->
-            <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                <label class="col-span-3 block font-bold text-right"> Type of Proposal: <span class="text-red-500">*</span> </label>
-                <select
-                id="proposal_type"
-                name="proposal_type"
-                class="col-span-9 w-full border px-3 py-2"
-                required
-                >
-                <optgroup label="R&D">
-                    <option value="1">R&D Program (Minimum of 2 component projects required)</option>
-                    <option value="2" selected>R&D Project</option>
-                </optgroup>
-                <optgroup label="Non-R&D">
-                    <option value="3">Non-R&D Program (Minimum of 2 component projects required)</option>
-                    <option value="4">Non-R&D Project</option>
-                </optgroup>
-                <optgroup label="Startup R&D">
-                    <option value="5">Startup R&D Program (Minimum of 2 component projects required)</option>
-                    <option value="6">Startup R&D Project</option>
-                </optgroup>
-                <optgroup label="TECHNICOM">
-                    <option value="7">TECHNICOM R&D Project</option>
-                </optgroup>
-                </select>
-            </div>
-            <!-- Proposal Classification -->
-            <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                <label class="col-span-3 block font-bold text-right">
-                Proposal Classification: <span class="text-red-500">*</span>
-                </label>
-                <select
-                id="proposal_classification"
-                name="proposal_classification"
-                class="col-span-9 w-full border px-3 py-2"
-                required
-                >
-                <option value="">Select</option>
-                <option value="1">New proposal</option>
-                <option value="2">Resubmitted proposal</option>
-                <option value="3">Directed proposal</option>
-                </select>
+            <div class="mt-6 flex justify-between">
+                <a href="/dashboard" class="px-4 py-2 border rounded">
+                    Cancel
+                </a>
+                
+                <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+                    Next →
+                </button>
             </div>
         </form>
     </div>

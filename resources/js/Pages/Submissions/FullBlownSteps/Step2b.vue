@@ -121,8 +121,12 @@
                 <div class="grid grid-cols-12 gap-4 items-center">
                     <div class="col-span-2"></div>
                     <div class="col-span-10">
-                        <AlertBox type="warning"  margin="mb-2" message='Note: If you are unable to find the agency, please email the name and address of the agency at pmis@dost.gov.ph'/>
+                        <AlertBox type="warning" margin="mb-2">
+                            <h2 class="text-lg font-semibold">Note: </h2>
+                            <p>If you are unable to find the agency, please email the name and address of the agency at pmis@dost.gov.ph</p>
+                        </AlertBox>
                     </div>
+
                 </div>
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-2 block font-bold text-right">Implementing Agency: <span class="text-red-500">*</span></label>
@@ -741,10 +745,10 @@
                 <h2 class="text-md text-blue-700 font-bold">(15) GENDER AND DEVELOPMENT (GAD) SCORE </h2>
                 <hr class="mb-2"/>
                 <!-- GENDER AND DEVELOPMENT (GAD) SCORE -->
-                <AlertBox
-                type="warning"
-                :message="`Note: To get GAD Score, please <a href='https://dpmis.dost.gov.ph/images/gad_score.xlsx' target='_blank' class='underline text-blue-800 hover:text-blue-600'>CLICK HERE</a> to download the file and then upload in Step 6.`"
-                />
+                <AlertBox type="warning" margin="mb-2">
+                    <h2 class="text-lg font-semibold">Note: </h2>
+                    <p>To get GAD Score, please <a href='https://dpmis.dost.gov.ph/images/gad_score.xlsx' target='_blank' class='underline text-blue-800 hover:text-blue-600'>CLICK HERE</a> to download the file and then upload in Step 6.</p>
+                </AlertBox>
 
                 <div class="w-full mb-2 items-center">
                     <input type="number" v-model="form.gad_score" step="any" class="col-span-10 w-full border p-2" required>
