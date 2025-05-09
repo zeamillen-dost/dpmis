@@ -7,6 +7,7 @@ import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import VerifyEmail from '@/Pages/Auth/VerifyEmail.vue'; // update path if needed
+import Blocked from '@/Pages/Auth/Blocked.vue';
 
 
 defineProps({
@@ -21,6 +22,10 @@ defineProps({
         default: true, // default to true, hides VerifyEmail unless explicitly false
     },
     email: String,
+    blocked: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 
@@ -58,7 +63,7 @@ const submit = () => {
             </div>
 
             <div class="m-10 w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg">
-                
+            
 
                 <form @submit.prevent="submit">
                     <div>
@@ -123,5 +128,7 @@ const submit = () => {
             <!-- ✅ Inject VerifyEmail.vue here -->
             <VerifyEmail v-if="!emailVerified" :email="email ?? ''" :status="status" />
 
+           <!-- ✅ Inject Blocked.vue here -->
+           <Blocked v-if="blocked" :email="email ?? ''" />
         </div>
 </template>

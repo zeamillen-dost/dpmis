@@ -15,6 +15,8 @@
     use App\Mail\VerifyEmailCustom;
     use Illuminate\Support\Facades\Mail;
     use Illuminate\Support\Facades\URL;
+    use Illuminate\Support\Facades\DB;
+
 
     class RegisteredUserController extends Controller
     {
@@ -31,8 +33,11 @@
          *
          * @throws \Illuminate\Validation\ValidationException
          */
-        public function store(Request $request): RedirectResponse
+        public function store(Request $request)
         {
+            if ($request->expectsJson()) {
+                config(['inertia.response_type' => 'json']);
+            }
            // dd($request->all());
             $request->validate([
                 'username' => 'required|string|max:255|unique:users,username',
@@ -77,109 +82,117 @@
                 'projects.*.reference' => 'nullable|string|max:255',
             ]);
 
-            // Create User
-            $user = User::create([
-                'name' => $request->first_name . ' ' . $request->last_name,
-                'username' => $request->username,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
-            ]); 
+            DB::beginTransaction(); // Start transaction
+            try {   
+                // Create User
+                $user = User::create([
+                    'name' => $request->first_name . ' ' . $request->last_name,
+                    'username' => $request->username,
+                    'email' => $request->email,
+                    'password' => Hash::make($request->password),
+                    'block' => 1, //  Block user after registration
+                ]); 
 
-            $user->userRoles()->create([
-                'division_id' => 2, // For SPD
-                'role_id' => 2,  // Proponent     
-                'enabled' => 1,
-                'notify' => 1,
-            ]);
-            
-
-                // Handle Image Upload
-            $imagePath = null;
-
-            if ($request->hasFile('image')) {
-                $file = $request->file('image');
-                $extension = $file->getClientOriginalExtension();
-                $filename = $user->id . '.' . $extension;
-            
-                // Full internal path (NOT public)
-                $destinationPath = storage_path('images/profile');
-            
-                // Make sure the directory exists
-                if (!file_exists($destinationPath)) {
-                    mkdir($destinationPath, 0755, true);
-                }
-            
-                // Move file to private storage
-                $file->move($destinationPath, $filename);
-            
-                // Save the internal relative path if needed for future reference
-                $imagePath = 'images/profile/' . $filename;
-            }
+                $user->userRoles()->create([
+                    'division_id' => 2, // For SPD
+                    'role_id' => 2,  // Proponent     
+                    'enabled' => 1,
+                    'notify' => 1,
+                ]);
                 
-        
-            // Create UserData
-            $user->userData()->create([
-                'dost_researcher_id' => now()->year . '-' . $user->id,
-                'first_name' => $request->first_name,
-                'middle_name' => $request->middle_name,
-                'last_name' => $request->last_name,
-                'suffix_name' => $request->suffix_name,
-                'gender' => $request->gender,
-                'landline' => $request->landline,
-                'mobile' => $request->mobile,
-                'username' => $request->username,
-                'title_id' => $request->title_id,
-                'expertise' => $request->expertise,
-                'institution_id' => $request->institution_id,
-                'institution_other' => $request->institution_other,
-                'address' => $request->address,
-                'designation' => $request->designation,
-                'employment_status' => $request->employment_status,
-                'area_assignment_ids' => $request->area_assignment_ids,
-                'image' => $imagePath,
-                'nrcp_member' => $request->nrcp_member,
-            ]);
 
-            // Create User Educations
-            if ($request->has('educations')) {
-                foreach ($request->educations as $education) {
-                    $user->userEducations()->create([
-                        'level' => $education['level'],
-                        'school' => $education['school'],
-                        'degree' => $education['degree'] ?? null,
-                        'year_graduated' => $education['year_graduated'] ?? null,
-                        'awards' => $education['awards'] ?? null,
-                    ]);
+                    // Handle Image Upload
+                $imagePath = null;
+
+                if ($request->hasFile('image')) {
+                    $file = $request->file('image');
+                    $extension = $file->getClientOriginalExtension();
+                    $filename = $user->id . '.' . $extension;
+                
+                    // Full internal path (NOT public)
+                    $destinationPath = storage_path('images/profile');
+                
+                    // Make sure the directory exists
+                    if (!file_exists($destinationPath)) {
+                        mkdir($destinationPath, 0755, true);
+                    }
+                
+                    // Move file to private storage
+                    $file->move($destinationPath, $filename);
+                
+                    // Save the internal relative path if needed for future reference
+                    $imagePath = 'images/profile/' . $filename;
                 }
-            }
+                    
+            
+                // Create UserData
+                $user->userData()->create([
+                    'dost_researcher_id' => now()->year . '-' . $user->id,
+                    'first_name' => $request->first_name,
+                    'middle_name' => $request->middle_name,
+                    'last_name' => $request->last_name,
+                    'suffix_name' => $request->suffix_name,
+                    'gender' => $request->gender,
+                    'landline' => $request->landline,
+                    'mobile' => $request->mobile,
+                    'username' => $request->username,
+                    'title_id' => $request->title_id,
+                    'expertise' => $request->expertise,
+                    'institution_id' => $request->institution_id,
+                    'institution_other' => $request->institution_other,
+                    'address' => $request->address,
+                    'designation' => $request->designation,
+                    'employment_status' => $request->employment_status,
+                    'area_assignment_ids' => $request->area_assignment_ids,
+                    'image' => $imagePath,
+                    'nrcp_member' => $request->nrcp_member,
+                ]);
 
-            // Create User Projects
-            if ($request->has('projects')) {
-                foreach ($request->projects as $project) {
-                    $user->userProjects()->create([
-                        'title' => $project['title'],
-                        'start_date' => $project['start_date'] ?? null,
-                        'end_date' => $project['end_date'] ?? null,
-                        'funding_agency_id' => $project['funding_agency_id'] ?? null,
-                        'other_funding_agency' => $project['other_funding_agency'] ?? null,
-                        'proponent_role_id' => $project['proponent_role_id'] ?? null,
-                        'project_status' => $project['project_status'] ?? null,
-                        'reference' => $project['reference'] ?? null,
-                    ]);
+                // Create User Educations
+                if ($request->has('educations')) {
+                    foreach ($request->educations as $education) {
+                        $user->userEducations()->create([
+                            'level' => $education['level'],
+                            'school' => $education['school'],
+                            'degree' => $education['degree'] ?? null,
+                            'year_graduated' => $education['year_graduated'] ?? null,
+                            'awards' => $education['awards'] ?? null,
+                        ]);
+                    }
                 }
-            }
 
-            $verificationUrl = URL::temporarySignedRoute(
-                'verification.verify', now()->addMinutes(60), ['id' => $user->id, 'hash' => sha1($user->email)]
-            );
-            
-            Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
-            
-            // After sending email, continue your existing code
-        // event(new Registered($user));
-            //Auth::login($user->fresh());
-            
-            return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
-        
+                // Create User Projects
+                if ($request->has('projects')) {
+                    foreach ($request->projects as $project) {
+                        $user->userProjects()->create([
+                            'title' => $project['title'],
+                            'start_date' => $project['start_date'] ?? null,
+                            'end_date' => $project['end_date'] ?? null,
+                            'funding_agency_id' => $project['funding_agency_id'] ?? null,
+                            'other_funding_agency' => $project['other_funding_agency'] ?? null,
+                            'proponent_role_id' => $project['proponent_role_id'] ?? null,
+                            'project_status' => $project['project_status'] ?? null,
+                            'reference' => $project['reference'] ?? null,
+                        ]);
+                    }
+                }
+                DB::commit(); 
+                    // Send verification email
+                    $verificationUrl = URL::temporarySignedRoute(
+                        'verification.verify',
+                        now()->addMinutes(60),
+                        ['id' => $user->id, 'hash' => sha1($user->email)]
+                    );
+                    Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
+                    return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                    \Log::error('Registration error: '.$e->getMessage(), [
+        'request' => $request->all(),
+        'trace' => $e->getTraceAsString(),
+    ]);
+                report($e); 
+                return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
+            }        
         }
     }

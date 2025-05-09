@@ -23,6 +23,8 @@ class AuthenticatedSessionController extends Controller
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
+            'blocked' => session('blocked', false),
+            'email' => session('email'), 
         ]);
     }
 
@@ -49,9 +51,20 @@ class AuthenticatedSessionController extends Controller
             return Inertia::render('Auth/Login', [
                 'canResetPassword' => Route::has('password.request'),
                 'emailVerified' => false,
-                'email' => $user->email, // ✅ Include email
+                'email' => $user->email, //  Include email
             ]);
         }
+        
+        if ($user->block == 1) {
+            Auth::logout(); // ensure they are logged out
+        
+            return redirect()->route('login')->with([
+                'blocked' => true,
+                'email' => $user->email,
+            ]);
+        }
+        
+        
     
         // Verified → proceed with login
         Auth::login($user, $request->filled('remember'));

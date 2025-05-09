@@ -91,46 +91,32 @@
     selectedFAgency.value = agency
     }
 
-
-
-
     const alert = reactive({
         show: false,
         message: '',
         type: 'error'
     });
 
+    const isSubmitting = ref(false);
+
     const submit = () => {
+        if (isSubmitting.value) return;
+           isSubmitting.value = true;
         alert.show = false;
         alert.message = '';
         alert.type = 'error';
 
         const errors = [];
 
-        if (!form.title_id) {
-            errors.push('Invalid field: Title.');
-        }
-        if (!form.first_name) {
-            errors.push('Invalid field: First Name.');
-        }
-        if (!form.last_name) {
-            errors.push('Invalid field: Last Name.');
-        }
-        if (!form.gender) {
-            errors.push('Invalid field: Sex.');
-        }
-        if (!form.email) {
-            errors.push('Invalid field: Email.');
-        }
-        if (!form.mobile) {
-            errors.push('Invalid field: Mobile number.');
-        }
-        if (!form.nrcp_member) {
-            errors.push('Invalid field: NRCP Member.');
-        }
-        if (!form.image) {
-            errors.push('Invalid field: 2x2 ID Picture.');
-        }
+        if (!form.title_id) errors.push('Invalid field: Title.');
+        if (!form.first_name) errors.push('Invalid field: First Name.');
+        if (!form.last_name) errors.push('Invalid field: Last Name.');
+        if (!form.gender) errors.push('Invalid field: Sex.');
+        if (!form.email) errors.push('Invalid field: Email.');
+        if (!form.mobile) errors.push('Invalid field: Mobile number.');
+        if (!form.nrcp_member) errors.push('Invalid field: NRCP Member.');
+        if (!form.image) errors.push('Invalid field: 2x2 ID Picture.');
+        
         if (!educationList.value.length) {
             errors.push('Please add at least one educational background entry.');
         } else {
@@ -140,40 +126,17 @@
                 }
             });
         }
-        if (!form.institution_id) {
-            errors.push('Invalid field: Primary Institution.');
-        }
-        if (!form.address) {
-            errors.push('Invalid field: Address.');
-        }
-        if (!form.designation) {
-            errors.push('Invalid field: Designation/Position.');
-        }
-        if (!form.area_assignment_ids) {
-            errors.push('Invalid field: Area of Assignment.');
-        }
-        if (!form.expertise) {
-            errors.push('Invalid field: Expertise.');
-        }
-        if (!form.username || form.username.length < 4) {
-            errors.push('Username must be at least 4 characters.');
-        }
 
-        if (!form.password || form.password.length < 6) {
-            errors.push('Password must be at least 6 characters.');
-        }
-
-        if (form.password !== form.password_confirmation) {
-            errors.push('Password confirmation does not match.');
-        }
-        if (!form.accept_privacy) {
-            errors.push('Accept Privacy Note!');
-        }
-
-        if (!recaptchaToken.value) {
-            errors.push('Please complete the reCAPTCHA.');
-        }
-
+        if (!form.institution_id) errors.push('Invalid field: Primary Institution.');
+        if (!form.address) errors.push('Invalid field: Address.');
+        if (!form.designation) errors.push('Invalid field: Designation/Position.');
+        if (!form.area_assignment_ids) errors.push('Invalid field: Area of Assignment.');
+        if (!form.expertise) errors.push('Invalid field: Expertise.');
+        if (!form.username || form.username.length < 4) errors.push('Username must be at least 4 characters.');
+        if (!form.password || form.password.length < 6) errors.push('Password must be at least 6 characters.');
+        if (form.password !== form.password_confirmation) errors.push('Password confirmation does not match.');
+        if (!form.accept_privacy) errors.push('Accept Privacy Note!');
+        if (!recaptchaToken.value) errors.push('Please complete the reCAPTCHA.');
 
         if (errors.length > 0) {
             alert.message = `
@@ -185,40 +148,99 @@
             return;
         }
 
-        form.recaptcha_token = recaptchaToken.value;
-        if (Array.isArray(form.area_assignment_ids)) {
-            form.area_assignment_ids = '"' + form.area_assignment_ids.map(item => item.pa_id).join('","') + '"';
-        } else {
-            form.area_assignment_ids = '""'; 
+        // Prepare form data
+        const payload = new FormData();
+        payload.append('username', form.username);
+        payload.append('email', form.email);
+        payload.append('password', form.password);
+        payload.append('password_confirmation', form.password_confirmation);
+        payload.append('first_name', form.first_name);
+        payload.append('middle_name', form.middle_name || '');
+        payload.append('last_name', form.last_name);
+        payload.append('suffix_name', form.suffix_name || '');
+        payload.append('gender', form.gender);
+        payload.append('landline', form.landline || '');
+        payload.append('mobile', form.mobile);
+        payload.append('title_id', form.title_id);
+        payload.append('expertise', form.expertise);
+        payload.append('institution_id', form.institution_id);
+        payload.append('institution_other', form.institution_other || '');
+        payload.append('address', form.address);
+        payload.append('designation', form.designation);
+        payload.append('employment_status', form.employment_status);
+        payload.append('nrcp_member', form.nrcp_member);
+        payload.append('recaptcha_token', recaptchaToken.value);
+
+        // Area assignments
+        const areaAssignments = Array.isArray(form.area_assignment_ids)
+            ? '"' + form.area_assignment_ids.map(item => item.pa_id).join('","') + '"'
+            : '""';
+            
+        // Image
+        if (form.image) {
+            payload.append('image', form.image);
         }
 
-        form.educations = educationList.value;
-        // Ensure the selected agency ID is pushed into the first project (if it exists)
+        // Educations
+        payload.append('educations', JSON.stringify(educationList.value));
+
+        // Projects
         if (proposalList.value.length > 0 && form.funding_agency_id) {
             proposalList.value[0].funding_agency_id = form.funding_agency_id;
         }
-        form.projects = proposalList.value;
+        payload.append('projects', JSON.stringify(proposalList.value));
 
-        form.post(route('register'), {
-            onSuccess: () => {
+        axios.post(route('register'), {
+            username: form.username,
+            email: form.email,
+            password: form.password,
+            password_confirmation: form.password_confirmation,
+            first_name: form.first_name,
+            middle_name: form.middle_name || '',
+            last_name: form.last_name,
+            suffix_name: form.suffix_name || '',
+            gender: form.gender,
+            landline: form.landline || '',
+            mobile: form.mobile,
+            title_id: form.title_id,
+            expertise: form.expertise,
+            institution_id: form.institution_id,
+            institution_other: form.institution_other || '',
+            address: form.address,
+            designation: form.designation,
+            employment_status: form.employment_status,
+            nrcp_member: form.nrcp_member,
+            recaptcha_token: recaptchaToken.value,
+            area_assignment_ids: areaAssignments,
+            educations: educationList.value,
+            projects: proposalList.value.length > 0 ? proposalList.value : [],
+        }, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => {
                 Swal.fire({
                     icon: 'success',
                     title: 'Successfully Registered!',
                     text: 'Please check your email to verify your account.',
                 }).then(() => {
+                    isSubmitting.value = false;
                     router.visit(route('login'));
                 });
-            },
-            onError: (errors) => {
-                // If server-side validation fails
+            })
+            .catch(error => {
+                isSubmitting.value = false;
                 Swal.fire({
                     icon: 'error',
                     title: 'Registration Failed',
                     text: 'Please check the form for missing or incorrect fields.',
                 });
-            }
-        });
-    };
+                console.error('Registration error:', error.response?.data || error);
+            });
+        };
+
 
     const agencies = ref([]); //Fetch Agency Data
 
@@ -579,9 +601,10 @@
                 <h2>If you are unable to find your Primary Institutional Affiliation, please select “Other Agency” and type the complete name in the box provided.</h2>
             </AlertBox>
 
-            <InputLabel for="institution_id">Primary Institution <span class="text-red-500">*</span></InputLabel>
-        <Multiselect id="institution_id" name="institution_id" class="w-full" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Primary Institution" label="title" track-by="agency_id" :model-value="selectedAgency" @update:modelValue="onAgencySelected"/>
-        <InputError class="mt-2" :message="form.errors.primary_institution" />
+            <TooltipLabel for-id="institution_id" tooltip="Your main institutional affiliation. If employed by more than one organization, select your primary employer.">
+                Primary Institution <span class="text-red-500">*</span></TooltipLabel>            
+            <Multiselect id="institution_id" name="institution_id" class="w-full" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Primary Institution" label="title" track-by="agency_id" :model-value="selectedAgency" @update:modelValue="onAgencySelected"/>
+            <InputError class="mt-2" :message="form.errors.primary_institution" />
 
             <!-- Show this input only if Other Agency (value: 4386) is selected -->
             <div v-if="form.institution_id === 4386">
@@ -591,18 +614,20 @@
             </div>
 
             <div class="mt-4">
-                <InputLabel for="address">Address <span class="text-red-500">*</span></InputLabel>
+                <TooltipLabel for-id="address" tooltip="Provide the complete address of your primary institution, including region/province/city if applicable.">
+                    Address <span class="text-red-500">*</span></TooltipLabel>                
                 <TextInput id="address" type="text" class="mt-1 block w-full" v-model="form.address" required autocomplete="address"/>
                 <InputError class="mt-2" :message="form.errors.address" />
             </div>
             <div class="mt-4">
-                <InputLabel for="designation">Designation/Position <span class="text-red-500">*</span><span class="text-xs italic text-red-300">(Do not abbreviate)</span></InputLabel>
+                <TooltipLabel for-id="designation" tooltip="Enter your current job title or position. Please do not abbreviate.">
+                    Designation/Position <span class="text-red-500">*</span><span class="text-xs italic text-red-300">(Do not abbreviate)</span></TooltipLabel>                
                 <TextInput id="designation" type="text" class="mt-1 block w-full" v-model="form.designation" required autocomplete="designation"/>
                 <InputError class="mt-2" :message="form.errors.designation" />
             </div>
             <div>
-                <InputLabel for="employment_status">Employment Status <span class="text-red-500">*</span></InputLabel>
-
+                <TooltipLabel for-id="employment_status" tooltip="Indicate whether your employment is permanent or under a service contract.">
+                    Employment Status <span class="text-red-500">*</span></TooltipLabel>
                 <select
                     id="employment_status"
                     v-model="form.employment_status"
@@ -619,7 +644,8 @@
 
 
             <div class="mt-4">
-                <InputLabel for="area_assignment_ids">Area of Assignment <span class="text-red-500">*</span></InputLabel>
+                <TooltipLabel for-id="area_assignment_ids" tooltip="Specify your functional or geographic area(s) of responsibility or service. Multiple selections allowed.">
+                    Area of Assignment <span class="text-red-500">*</span></TooltipLabel>                
                 <Multiselect id="area_assignment_ids" v-model="form.area_assignment_ids" :options="pmpriority_areas"  :multiple="true" :close-on-select="false" :clear-on-select="false" :preserve-search="true"  label="title" track-by="pa_id" placeholder="Select Area of Assignment" class="col-span-9 w-full" />
                 <InputError class="mt-2" :message="form.errors.area_assignment_ids" />
             </div>
@@ -745,14 +771,8 @@
                 Already registered?
             </Link>
 
-            <PrimaryButton
-                class="ms-4"
-                :class="{ 'opacity-25': form.processing }"
-                :disabled="form.processing"
-                 @click="submit"
-            >
-                Register
-            </PrimaryButton>
+            <PrimaryButton :disabled="isSubmitting">Submit</PrimaryButton>
+
         </div>
     </div>
 </form>
@@ -765,6 +785,11 @@
         <div class="mt-2">
             <div v-html="alert.message"></div>
         </div>
+    </div>
+
+    <!-- ✅ Fullscreen loading spinner (inside template!) -->
+    <div v-if="isSubmitting" class="fixed inset-0 bg-white bg-opacity-70 flex items-center justify-center z-50">
+        <img src="/images/loading.gif" alt="Loading..." style="width: 200px; height: 200px;" />
     </div>
 
 </template>

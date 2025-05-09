@@ -8,12 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use App\Models\User;
+use Inertia\Inertia;
 
 class VerifyEmailController extends Controller
 {
     public function __invoke(Request $request, $id, $hash)
     {
-    
         if (! $request->hasValidSignature()) {
             abort(403, 'Invalid or expired verification link.');
         }
@@ -24,15 +24,24 @@ class VerifyEmailController extends Controller
             abort(403, 'Invalid verification link.');
         }
     
-        if ($user->hasVerifiedEmail()) {
-            return redirect()->route('login');
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+            event(new Verified($user));
         }
     
-        $user->markEmailAsVerified();
+        // Custom block check
+        if ($user->block == 1) {
+            Auth::logout();
+        
+            return redirect()->route('login')->with([
+                'blocked' => true,
+                'email' => $user->email,
+            ]);
+        }
+        
     
-        event(new Verified($user));
-    
-        return redirect()->route('login');
+        return redirect()->route('login')->with('status', 'Email verified successfully. You may now log in.');
     }
+    
     
 }
