@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Libraries\Agencies;
+use App\Models\Libraries\ProponentRoles;
 use Illuminate\Database\Eloquent\Model;
+
 
 class UserProjects extends Model
 {
@@ -26,4 +29,17 @@ class UserProjects extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    public function proponentRole()
+    {
+        return $this->belongsTo(ProponentRoles::class, 'proponent_role_id', 'role_id');
+    }
+
+    public function fundingAgency()
+    {
+        return $this->belongsTo(Agencies::class, 'funding_agency_id', 'agency_id');
+    }
+
+
+
 }

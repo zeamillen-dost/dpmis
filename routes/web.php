@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\GuessController;
 use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
+use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -65,7 +67,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-    
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/projects', [ProfileController::class, 'storeProjects'])->name('profile.projects.store');
+    Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
+
+
+
+    Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
+
+
     //Full Blown Submissions
     Route::get('/fullblown/add', [FullBlownSubmissionsController::class, 'addNew'])->name('fullblown.add');
     Route::get('/fullblown/submissions', [FullBlownSubmissionsController::class, 'index'])->name('fullblown.index');
@@ -75,6 +85,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');
     Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
     Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
+
+Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])
+    ->middleware('auth')
+    ->name('profile.image');
 
 });
 

@@ -213,11 +213,12 @@
             recaptcha_token: recaptchaToken.value,
             area_assignment_ids: areaAssignments,
             educations: educationList.value,
+            image: form.image,
             projects: proposalList.value.length > 0 ? proposalList.value : [],
         }, {
             headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
+            'Content-Type': 'multipart/form-data',                
+            'Accept': 'application/json'
             }
         })
         .then(response => {
@@ -235,7 +236,9 @@
                 Swal.fire({
                     icon: 'error',
                     title: 'Registration Failed',
-                    text: 'Please check the form for missing or incorrect fields.',
+                     html: errorList
+                        ? `<ul class="text-left list-disc list-inside">${errorList}</ul>`
+                        : 'Please check the form for missing or incorrect fields.',
                 });
                 console.error('Registration error:', error.response?.data || error);
             });
@@ -433,8 +436,8 @@
                     <option value="" disabled>Select Title</option>
                     <option value="1">Mr.</option>
                     <option value="3">Ms.</option>
-                    <option value="3">Mrs.</option>
-                    <option value="4">Ar.</option>
+                    <option value="4">Mrs.</option>
+                    <option value="20">Ar.</option>
                     <option value="13">Dean</option>
                     <option value="6">Director</option>
                     <option value="2">Dr.</option>

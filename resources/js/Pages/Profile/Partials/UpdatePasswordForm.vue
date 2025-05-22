@@ -5,29 +5,52 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import Swal from 'sweetalert2';
 
 const passwordInput = ref(null);
 const currentPasswordInput = ref(null);
 
-const form = useForm({
-    current_password: '',
-    password: '',
-    password_confirmation: '',
+const passwordForm = useForm({
+  current_password: '',
+  password: '',
+  password_confirmation: '',
 });
+const showCurrentPassword = ref(false);
+const showNewPassword = ref(false);
+const showConfirmPassword = ref(false);
+
 
 const updatePassword = () => {
     form.put(route('password.update'), {
         preserveScroll: true,
-        onSuccess: () => form.reset(),
-        onError: () => {
+        onSuccess: () => {
+            passwordForm.reset();
+            Swal.fire({
+                icon: 'success',
+                title: 'Password Updated',
+                text: 'Your password has been successfully changed.',
+                confirmButtonColor: '#10B981',
+            });
+            },
+          onError: () => {
+            // Focus on the problematic field
             if (form.errors.password) {
                 form.reset('password', 'password_confirmation');
                 passwordInput.value.focus();
             }
+
             if (form.errors.current_password) {
                 form.reset('current_password');
                 currentPasswordInput.value.focus();
             }
+
+            // Show error swal
+            Swal.fire({
+                icon: 'error',
+                title: 'Update Failed',
+                text: 'Please check your current and new password fields.',
+                confirmButtonColor: '#EF4444', // Tailwind red-500
+            });
         },
     });
 };
@@ -47,58 +70,67 @@ const updatePassword = () => {
         </header>
 
         <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
-            <div>
-                <InputLabel for="current_password" value="Current Password" />
+<!-- Current Password -->
+<div class="relative">
+  <InputLabel for="current_password" value="Current Password" />
+  <TextInput
+    id="current_password"
+    v-model="form.current_password"
+    :type="showCurrentPassword ? 'text' : 'password'"
+    class="mt-1 block w-full pr-10"
+    autocomplete="current-password"
+  />
+  <button type="button"
+    @click="showCurrentPassword = !showCurrentPassword"
+    class="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
+  >
+    {{ showCurrentPassword ? '🙈' : '👁️' }}
+  </button>
+  <InputError :message="form.errors.current_password" class="mt-2" />
+</div>
 
-                <TextInput
-                    id="current_password"
-                    ref="currentPasswordInput"
-                    v-model="form.current_password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="current-password"
-                />
 
-                <InputError
-                    :message="form.errors.current_password"
-                    class="mt-2"
-                />
-            </div>
 
-            <div>
-                <InputLabel for="password" value="New Password" />
+<!-- New Password -->
+<div class="relative">
+  <InputLabel for="password" value="New Password" />
+  <TextInput
+    id="password"
+    v-model="form.password"
+    :type="showNewPassword ? 'text' : 'password'"
+    class="mt-1 block w-full pr-10"
+    autocomplete="new-password"
+  />
+  <button type="button"
+    @click="showNewPassword = !showNewPassword"
+    class="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
+  >
+    {{ showNewPassword ? '🙈' : '👁️' }}
+  </button>
+  <InputError :message="form.errors.password" class="mt-2" />
+</div>
 
-                <TextInput
-                    id="password"
-                    ref="passwordInput"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
 
-                <InputError :message="form.errors.password" class="mt-2" />
-            </div>
+<!-- Confirm Password -->
+<div class="relative">
+  <InputLabel for="password_confirmation" value="Confirm Password" />
+  <TextInput
+    id="password_confirmation"
+    v-model="form.password_confirmation"
+    :type="showConfirmPassword ? 'text' : 'password'"
+    class="mt-1 block w-full pr-10"
+    autocomplete="new-password"
+  />
+  <button type="button"
+    @click="showConfirmPassword = !showConfirmPassword"
+    class="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
+  >
+    {{ showConfirmPassword ? '🙈' : '👁️' }}
+  </button>
+  <InputError :message="form.errors.password_confirmation" class="mt-2" />
+</div>
 
-            <div>
-                <InputLabel
-                    for="password_confirmation"
-                    value="Confirm Password"
-                />
 
-                <TextInput
-                    id="password_confirmation"
-                    v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
-            </div>
 
             <div class="flex items-center gap-4">
                 <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
