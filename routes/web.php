@@ -6,6 +6,7 @@ use App\Http\Controllers\GuessController;
 use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -86,9 +87,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
     Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
 
-Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])
-    ->middleware('auth')
-    ->name('profile.image');
+    Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])->name('profile.image');
+
+    Route::get('/admin/users', [AdminUserController::class, 'index']);
+    Route::get('/admin/users-management', function () {
+    return Inertia::render('User/UsersManagement');
+})->name('admin.users.management');
+
+
 
 });
 

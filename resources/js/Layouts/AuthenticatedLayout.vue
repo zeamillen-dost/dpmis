@@ -98,7 +98,7 @@ function toggleSection(section) {
                         <font-awesome-icon  :icon="openSections.accounts ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.accounts" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Users</NavLink>
+                        <NavLink href="/admin/users-management" class="block text-white font-semibold px-2 py-1">Users</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Proponent account for activation</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Proponent Roles</NavLink>
                     </div>
