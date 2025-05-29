@@ -91,8 +91,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::get('/admin/users-management', function () {
-    return Inertia::render('User/UsersManagement');
-})->name('admin.users.management');
+        return Inertia::render('User/UsersManagement');
+    })->name('admin.users.management');
+    Route::get('/admin/users/export', [AdminUserController::class, 'export'])->name('admin.users.export');
+    Route::get('/admin/users/{id}', [AdminUserController::class, 'show'])->name('admin.users.show');
+
+    Route::post('/admin/users/{id}/login-as', [AdminUserController::class, 'loginAs'])
+        ->middleware(['auth']) // optional: add 'can:impersonate-users' if using policy
+        ->name('admin.users.loginAs');
+
+    Route::post('/admin/logout-as', [AdminUserController::class, 'logoutAs'])
+    ->middleware(['auth'])
+    ->name('admin.logoutAs');
+
+
+
+
 
 
 

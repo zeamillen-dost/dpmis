@@ -89,8 +89,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function roles()
     {
-        return $this->belongsToMany(Roles::class, 'utxvj_pm_user_roles', 'user_id', 'role_id');
+        return $this->belongsToMany(
+            \App\Models\Roles::class,
+            'utxvj_pm_user_roles',  // pivot table
+            'user_id',              // foreign key on pivot (for User)
+            'role_id',              // foreign key on pivot (for Role)
+            'id',                   // local key on User
+            'role_id'               // local key on Role
+        );
     }
+
+
 
     public function userEducations()
     {

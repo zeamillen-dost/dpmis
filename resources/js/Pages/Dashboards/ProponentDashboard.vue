@@ -1,7 +1,13 @@
 <script setup>
-import { Head } from '@inertiajs/vue3'
-import { usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, usePage, router } from '@inertiajs/vue3'
+import { ref, computed } from 'vue'
+
+const page = usePage();
+const isImpersonating = computed(() => !!page.props.impersonator_id);
+
+const logoutAs = () => {
+  router.post('/admin/logout-as')
+}
 
 const menus = ref([
     {
@@ -35,7 +41,12 @@ const menus = ref([
     <Head title="Dashboard" />
 
     <div class="container mx-auto p-2">
-        
+        <div class="mt-2 flex justify-center"   >
+            <button v-if="isImpersonating" @click="logoutAs" class="bg-red-600 text-white px-4 py-1 rounded hover:bg-red-700 transition">
+                Back as ADMIN 
+            </button>
+        </div>
+
         <div>
             <h3 class="text-2xl font-bold text-gray-700">Dashboard</h3>
             <hr class="border-t border-gray-300 my-4" />
