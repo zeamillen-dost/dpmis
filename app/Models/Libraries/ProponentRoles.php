@@ -8,4 +8,6 @@ class ProponentRoles extends Model
 {
     protected $table = 'utxvj_pm_proponent_roles';
     protected $primaryKey = 'role_id';
+    public $timestamps = false;
+    protected $fillable = ['title']; 
 }

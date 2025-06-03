@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, onMounted } from 'vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -8,7 +8,8 @@ import { Link, useForm, usePage, router } from '@inertiajs/vue3';
 import 'vue-multiselect/dist/vue-multiselect.min.css';
 import Multiselect from 'vue-multiselect';
 import Swal from 'sweetalert2';
-import { TrashIcon } from '@heroicons/vue/24/outline';
+import { PencilIcon, CheckIcon, XMarkIcon, TrashIcon } from '@heroicons/vue/24/solid';
+import axios from 'axios';
 
 const proposalList = ref([]);
 
@@ -40,6 +41,30 @@ const removeProposal = (index) => {
   proposalList.value.splice(index, 1);
 };
 
+const removeExistingProject = async (projectId) => {
+  const confirm = await Swal.fire({
+    title: 'Are you sure?',
+    text: 'This will permanently delete the project.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#e3342f',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Yes, delete it!',
+  });
+
+  if (confirm.isConfirmed) {
+    try {
+      await axios.delete(`/profile/projects/${projectId}`);
+      Swal.fire('Deleted!', 'Project has been removed.', 'success');
+      await router.reload();
+    } catch (err) {
+      console.error(err);
+      Swal.fire('Error', 'Failed to delete project.', 'error');
+    }
+  }
+};
+
+
 const saveProposals = async () => {
   try {
     await axios.post(route('profile.projects.store'), {
@@ -66,31 +91,35 @@ const saveProposals = async () => {
   }
 };
 
-const saveProjectUpdates = async () => {
-  const changed = editableProjects.value.filter(p =>
-    p.project_status !== p.original_status ||
-    p.proponent_role_id !== p.original_role
-  );
-
-  if (changed.length === 0) {
-    Swal.fire('No Changes', 'Nothing was modified.', 'info');
-    return;
-  }
+const saveProjectUpdates = async (i) => {
+  const project = editableProjects.value[i];
 
   try {
-    await axios.put('/profile/projects/update', { updates: changed });
+    const response = await axios.put('/profile/projects/update', { updates: [project] });
+
+    // Get updated role from role list
+    const updatedRole = proponent_role.value.find(
+      r => r.role_id === project.proponent_role_id
+    );
+
+    // Find and update the project in userDetails
+    const index = userDetails.user_projects.findIndex(
+      p => p.usr_project_id === project.usr_project_id
+    );
+
+    if (index !== -1) {
+      userDetails.user_projects[index].project_status = project.project_status;
+      userDetails.user_projects[index].proponent_role = updatedRole;
+    }
+
+    editingRowIndex.value = null;
 
     Swal.fire({
       icon: 'success',
       title: 'Updated!',
-      text: 'Project statuses and roles updated.',
+      text: 'Project updated successfully.',
       confirmButtonColor: '#10B981',
     });
-
-    isUpdatingProjects.value = false;
-
-    // ✅ Refresh the page data completely
-    await router.reload();
   } catch (err) {
     console.error(err);
     Swal.fire('Error', 'Failed to save changes.', 'error');
@@ -99,17 +128,18 @@ const saveProjectUpdates = async () => {
 
 
 
-const isUpdatingProjects = ref(false);
-const editableProjects = ref([]);
-const updateProposal = () => {
-  if (isUpdatingProjects.value) {
-    // Cancel update mode
-    isUpdatingProjects.value = false;
-    editableProjects.value = [];
-  } else {
-    // Enter update mode
-    isUpdatingProjects.value = true;
 
+
+
+const editingRowIndex= ref(null);
+const editableProjects = ref([]);
+const updateProposal = (index) => {
+  if (editingRowIndex.value === index) {
+    // Cancel editing
+    editingRowIndex.value = null;
+  } else {
+    // Enter editing mode for specific row
+    editingRowIndex.value = index;
     editableProjects.value = userDetails.user_projects.map(proj => ({
       usr_project_id: proj.usr_project_id,
       project_status: proj.project_status,
@@ -119,9 +149,6 @@ const updateProposal = () => {
     }));
   }
 };
-
-
-
 
 
 defineProps({
@@ -141,10 +168,9 @@ const selectedAgency = ref(null);
 
 const fetchAgencies = async () => {
   try {
-    const res = await axios.get('/api/agencies'); // Make sure this route exists
+    const res = await axios.get('/api/agencies'); 
     agencies.value = res.data;
 
-    // once loaded, match with institution_id
     selectedAgency.value = agencies.value.find(
       (a) => a.agency_id === form.institution_id
     ) || null;
@@ -218,7 +244,7 @@ const submitUpdate = () => {
         icon: 'success',
         title: 'Successfully Updated!',
         text: 'Your profile information has been saved.',
-        confirmButtonColor: '#10B981', // Tailwind green-500
+        confirmButtonColor: '#10B981', 
       });
     },
 
@@ -228,12 +254,140 @@ const submitUpdate = () => {
   });
 };
 
+const imagePreview = ref(null)
+const selectedImage = ref(null)
 
+const handleFileUpload = (event) => {
+  const file = event.target.files[0]
+  if (file) {
+    selectedImage.value = file
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      imagePreview.value = e.target.result
+    }
+    reader.readAsDataURL(file)
+  }
+}
+
+const submitProfileImage = async () => {
+  const formData = new FormData()
+  formData.append('image', selectedImage.value)
+
+  try {
+    await axios.post(route('profile.image.update'), formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+
+    await Swal.fire({
+      icon: 'success',
+      title: 'Success',
+      text: 'Profile picture updated successfully.',
+      confirmButtonColor: '#3085d6',
+    })
+
+    location.reload()
+  } catch (error) {
+    console.error('Error uploading image:', error.response?.data || error)
+
+    await Swal.fire({
+      icon: 'error',
+      title: 'Upload Failed',
+      text: error.response?.data?.message || 'Unknown error occurred.',
+      confirmButtonColor: '#d33',
+    })
+  }
+}
+
+
+const educationList = ref([])
+const editEducation = (edu) => {
+  edu.isEditing = true
+}
+
+onMounted(() => {
+  // Initialize from backend if needed
+  educationList.value = userDetails.user_educations.map(e => ({ ...e,  isEditing: false, }))
+
+})
+
+const addEducation = () => {
+  educationList.value.push({
+    level: '',
+    school: '',
+    degree: '',
+    year_graduated: '',
+    awards: '',
+    isEditing: true,
+  })
+}
+
+const saveEducation = async (edu) => {
+  const isNew = !edu.usr_edu_id
+
+  try {
+    const response = isNew
+      ? await axios.post(route('educations.store'), edu)
+      : await axios.put(route('educations.update', { id: edu.usr_edu_id }), edu)
+
+    if (isNew) {
+      Object.assign(edu, response.data) // set returned usr_edu_id etc
+    }
+    edu.isEditing = false
+    Swal.fire({
+      icon: 'success',
+      title: 'Saved',
+      text: isNew ? 'New education added' : 'Education updated',
+    })
+  } catch (err) {
+    console.error(err)
+    Swal.fire({
+      icon: 'error',
+      title: 'Error',
+      text: 'Something went wrong while saving.',
+    })
+  }
+}
+
+const removeEducation = async (index, edu) => {
+  if (edu.usr_edu_id) {
+    const confirmed = await Swal.fire({
+      icon: 'warning',
+      title: 'Confirm Deletion',
+      text: 'Are you sure you want to delete this entry?',
+      showCancelButton: true,
+      confirmButtonColor: '#e3342f',
+      confirmButtonText: 'Yes, delete it!',
+    })
+
+    if (!confirmed.isConfirmed) return
+
+    try {
+      await axios.delete(route('educations.destroy', { id: edu.usr_edu_id }))
+      Swal.fire('Deleted!', '', 'success')
+    } catch (err) {
+      console.error(err)
+      Swal.fire('Error!', 'Failed to delete entry.', 'error')
+      return
+    }
+  }
+
+  educationList.value.splice(index, 1)
+}
+
+    const validateYear = (event, edu) => {
+        const value = event.target.value;
+        if (value.length > 4) {
+            event.target.value = value.slice(0, 4);
+        }
+        edu.year_graduated = event.target.value.slice(0, 4);
+    };
 
 </script>
 
 <template>
-  <section class="w-full px-6 py-4 mx-auto max-w-screen-2xl">
+  <section class="px-6 py-4 mx-auto max-w-screen-2xl">
 
         <header>
           <h2 class="text-lg font-medium text-gray-900">Profile Information</h2>
@@ -265,7 +419,26 @@ const submitUpdate = () => {
 
             <div class="mt-6 flex flex-col items-center text-center text-sm font-semibold text-gray-700">
               <img :src="route('profile.image', userDetails.user_data?.image)" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
-              <div>
+              
+              <!-- Image Preview -->
+              <div v-if="imagePreview" class="mt-2">
+                <img :src="imagePreview" alt="Preview" class="h-24 w-24 object-cover rounded border" />
+              </div>
+
+              <!-- Upload Button -->
+              <button  type="button" class="mt-2 px-4 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700" @click="$refs.fileInput.click()">
+                Update Profile Picture
+              </button>
+
+              <!-- Hidden File Input -->
+              <input  ref="fileInput" type="file" class="hidden" @change="handleFileUpload" accept="image/*"/>
+
+              <!-- Optional Save Button -->
+              <button v-if="selectedImage" @click="submitProfileImage" class="mt-2 px-4 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
+                Save New Picture
+              </button>
+
+              <div class="mt-2">
                 DOST Researcher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
                 Date of Registration:
                 {{ new Date(userDetails.created_at).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
@@ -453,29 +626,51 @@ const submitUpdate = () => {
             </section>
 
             <!-- Educational Background -->
-            <section class="border">
-              <div class="bg-blue-200 px-4 py-2 font-bold text-sm text-gray-800">Educational Background</div>
-                <table class="w-full table-fixed text-sm border-t border-gray-300">
-                  <thead class="bg-gray-100 font-semibold">
-                    <tr>
-                      <th class="px-4 py-2 w-64 text-left">Level</th>
-                      <th class="px-4 py-2 text-left">Name of School</th>
-                      <th class="px-4 py-2 text-left">Degree/Course</th>
-                      <th class="px-4 py-2 text-left">Year Graduated</th>
-                      <th class="px-4 py-2 text-left">Academic Honor(s)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(edu, i) in userDetails.user_educations" :key="i">
-                      <td class="px-4 py-2 w-64">{{ edu.level }}</td>
-                      <td class="px-4 py-2">{{ edu.school }}</td>
-                      <td class="px-4 py-2">{{ edu.degree }}</td>
-                      <td class="px-4 py-2">{{ edu.year_graduated }}</td>
-                      <td class="px-4 py-2">{{ edu.awards || '—' }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-            </section>
+            <br>
+            <div class="max-w-7xl mx-auto bg-white p-6 rounded-xl shadow-lg space-y-4">
+              <div class="bg-blue-200 px-4 py-2 font-bold text-sm text-gray-800 flex justify-between items-center">
+                <span>Educational Background</span>
+                <div class="flex space-x-1">
+                  <button @click="addEducation" class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full hover:bg-blue-700">
+                   + New
+                  </button>
+                </div>              
+              </div>
+
+              <div class="grid grid-cols-6 gap-4 font-semibold bg-gray-100 p-2 rounded">
+                <div>Level <span class="text-red-500">*</span></div>
+                <div>Name of School <span class="text-red-500">*</span></div>
+                <div>Degree/Course <span class="text-red-500">*</span></div>
+                <div>Year Graduated <span class="text-red-500">*</span></div>
+                <div>Academic Honor(s) Received</div>
+                <div>Action</div>
+              </div>
+
+              <div v-for="(edu, index) in educationList" :key="index" class="grid grid-cols-6 gap-4 items-center p-2 border-b" >
+                <select v-model="edu.level" class="border p-2" :disabled="!edu.isEditing" >
+                  <option disabled value="">Select Level</option>
+                  <option value="College">College</option>
+                  <option value="Post Baccalaureate">Post Baccalaureate</option>
+                  <option value="Master's Degree">Master's Degree</option>
+                  <option value="Doctorate">Doctorate</option>
+                </select>
+                <input type="text" v-model="edu.school" class="border p-2"  :readonly="!edu.isEditing" placeholder="Name of School" />
+                <input type="text" v-model="edu.degree" class="border p-2"  :readonly="!edu.isEditing"  placeholder="Degree/Course" />
+                <input type="number" v-model="edu.year_graduated" class="border p-2"  :readonly="!edu.isEditing" placeholder="Year" :max="9999" :min="1000" @input="validateYear($event, edu)" />
+                <input type="text" v-model="edu.awards" class="border p-2"  :readonly="!edu.isEditing" placeholder="Honors" />
+                <div class="flex space-x-2">
+                  <template v-if="edu.isEditing">
+                    <button @click="saveEducation(edu)" class="text-green-600 font-semibold hover:underline"> <CheckIcon class="w-5 h-5" /></button>
+                    <button @click="removeEducation(index, edu)" class="text-red-500 hover:text-red-700"> <TrashIcon class="w-5 h-5" /></button>
+                  </template>
+                  <template v-else>
+                    <button @click="editEducation(edu)" class="text-blue-600 font-semibold hover:underline" title="Edit Education"><PencilIcon class="w-5 h-5" /></button>
+                    <button @click="removeEducation(index, edu)" class="text-red-500 hover:text-red-700" title="Delete Education"> <TrashIcon class="w-5 h-5" /></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+
 
 
             <!-- Projects -->
@@ -484,23 +679,14 @@ const submitUpdate = () => {
                 <span>Programs/Projects involved</span>
                 <div class="flex space-x-1">
                   <button @click="addProposal" class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full hover:bg-blue-700">
-                    New
-                  </button>
-                  <button @click="updateProposal" class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full hover:bg-blue-700">
-                    {{ isUpdatingProjects ? 'Cancel' : 'Update' }}
-                  </button>
-                  <button  v-if="isUpdatingProjects" @click="saveProjectUpdates" class="bg-green-600 text-white text-xs px-3 py-1 rounded-full hover:bg-green-700">
-                    Save Changes
-                  </button>
-                  <button v-if="proposalList.length" @click="saveProposals" class="bg-green-600 text-white text-xs px-3 py-1 rounded-full hover:bg-green-700">
-                    Save New
+                   + New
                   </button>
                 </div>              
               </div>
 
               <!-- Existing Projects -->
-              <table class="w-full text-sm border-t border-gray-300">
-                <thead class="bg-gray-100 font-semibold">
+              <table class="text-sm border-t border-gray-300">
+                <thead class="w-full bg-gray-100 font-semibold">
                   <tr>
                     <th class="px-4 py-2">Program/Project Title</th>
                     <th class="px-4 py-2">Implementation Period</th>
@@ -508,6 +694,7 @@ const submitUpdate = () => {
                     <th class="px-4 py-2">Project Status</th>
                     <th class="px-4 py-2">Role</th>
                     <th class="px-4 py-2">Reference/Link of Publication</th>
+                    <th class="px-4 py-2">Actions</th>                    
                   </tr>
                 </thead>
                 <tbody>
@@ -516,9 +703,9 @@ const submitUpdate = () => {
                     <td class="px-4 py-2">{{ proj.start_date }} - {{ proj.end_date }}</td>
                     <td class="px-4 py-2">{{ proj.funding_agency?.title || proj.other_funding_agency }}</td>
 
-                    <!-- Editable Project Status -->
+                    <!-- Project Status -->
                     <td class="px-4 py-2">
-                      <div v-if="isUpdatingProjects">
+                      <div v-if="editingRowIndex === i">
                         <select v-model="editableProjects[i].project_status" class="border p-1 rounded text-sm">
                           <option value="22">Completed</option>
                           <option value="17">Ongoing</option>
@@ -531,7 +718,7 @@ const submitUpdate = () => {
 
                     <!-- Editable Role -->
                     <td class="px-4 py-2">
-                      <div v-if="isUpdatingProjects">
+                      <div v-if="editingRowIndex === i">
                         <select v-model="editableProjects[i].proponent_role_id" class="border p-1 rounded text-sm">
                           <option disabled value="">Select Role</option>
                           <option v-for="role in proponent_role" :key="role.role_id" :value="role.role_id">
@@ -544,6 +731,23 @@ const submitUpdate = () => {
                       </div>
                     </td>
                     <td class="px-4 py-2">{{ proj.reference || '—' }}</td>
+                    <!-- Actions -->
+                    <td class="px-4 py-2 flex items-center space-x-2">
+                      <!-- Update/Cancel toggle -->
+                      <button @click="updateProposal(i)" class="text-blue-600 hover:text-blue-800" :title="editingRowIndex === i ? 'Cancel Edit' : 'Edit'">
+                        <component :is="editingRowIndex === i ? XMarkIcon : PencilIcon" class="w-5 h-5" />
+                      </button>
+
+                      <!-- Save button (only visible when editing) -->
+                      <button v-if="editingRowIndex === i" @click="saveProjectUpdates(i)" class="text-green-600 hover:text-green-800" title="Save Changes">
+                        <CheckIcon class="w-5 h-5" />
+                      </button>
+
+                      <!-- Trash icon (always visible) -->
+                      <button @click="removeExistingProject(proj.usr_project_id)" class="text-red-500 hover:text-red-700" title="Delete Project">
+                        <TrashIcon class="w-5 h-5" />
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -585,6 +789,9 @@ const submitUpdate = () => {
                   <input type="text" v-model="proposal.reference" class="border p-2" placeholder="Reference Link" />
 
                   <div class="flex space-x-2">
+                    <button v-if="proposalList.length" @click="saveProposals" class="text-green-600 hover:text-green-800" title="Save Changes">
+                      <CheckIcon class="w-5 h-5" />
+                    </button>
                     <button @click="removeProposal(index)" class="text-red-500 hover:text-red-700">
                       <TrashIcon class="w-5 h-5" />
                     </button>

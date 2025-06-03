@@ -41,6 +41,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'area_assignment_ids',
         'expertise',
         'funding_agency_id',
+        'params'
     ];
 
     /**

@@ -7,10 +7,13 @@ use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Libraries\AgenciesController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use App\Http\Controllers\EducationController;
 
 
 Route::get('/', function () {
@@ -72,8 +75,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/profile/projects', [ProfileController::class, 'storeProjects'])->name('profile.projects.store');
     Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
 
-
-
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
 
 
@@ -88,6 +89,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
 
     Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])->name('profile.image');
+    Route::post('/profile/image/update', [ProfileImageController::class, 'update'])->name('profile.image.update');
+
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::get('/admin/users-management', function () {
@@ -97,14 +100,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/users/{id}', [AdminUserController::class, 'show'])->name('admin.users.show');
 
     Route::post('/admin/users/{id}/login-as', [AdminUserController::class, 'loginAs'])
-        ->middleware(['auth']) // optional: add 'can:impersonate-users' if using policy
+        ->middleware(['auth']) 
         ->name('admin.users.loginAs');
 
     Route::post('/admin/logout-as', [AdminUserController::class, 'logoutAs'])
     ->middleware(['auth'])
     ->name('admin.logoutAs');
+    Route::get('/admin/proponent-activation-accounts', [AdminUserController::class, 'viewBlockedPage'])->middleware(['auth']);
+    Route::get('/admin/proponent-activation-data', [AdminUserController::class, 'blockedUsers'])->middleware(['auth']);
+    Route::post('/admin/activate-user/{id}', [AdminUserController::class, 'activateUser'])->middleware(['auth']);
+    Route::get('/admin/proponent-roles', function () {
+        return Inertia::render('Libraries/ProponentRoles');    
+    })->name('proponent-roles');
+    Route::post('/educations', [EducationController::class, 'store'])->name('educations.store');
+    Route::put('/educations/{id}', [EducationController::class, 'update'])->name('educations.update');
+    Route::delete('/educations/{id}', [EducationController::class, 'destroy'])->name('educations.destroy');
+
+    Route::get('/admin/roles', [AdminUserController::class, 'roles']);
+    Route::post('/admin/users/{id}/toggle-block', [AdminUserController::class, 'toggleBlock']);
+    Route::post('/admin/users/{id}/send-email', [AdminUserController::class, 'sendEmail']);
 
 
+
+
+
+    Route::get('/libraries/agencies', [AgenciesController::class, 'index'])
+        ->middleware(['auth'])
+        ->name('libraries.agencies');
 
 
 

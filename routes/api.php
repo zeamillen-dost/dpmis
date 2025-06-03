@@ -8,6 +8,8 @@ use App\Http\Controllers\TrackController;
 use App\Http\Controllers\FetchAgencies;
 use App\Http\Controllers\fetchPMpriority;
 use App\Http\Controllers\fetchProponentRoles;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ProfileImageController;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -52,6 +54,12 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::get('/agencies', [FetchAgencies::class, 'getAgencies']);
 Route::get('/fetchPMpriority', [fetchPMpriority::class, 'getPMpriority']);
 Route::get('/proponent_roles', [fetchProponentRoles::class, 'getProponentRoles']);
+Route::get('/proponent_roles', [RoleController::class, 'index']);
+Route::post('/proponent_roles', [RoleController::class, 'store']);
+Route::put('/proponent_roles/{id}', [RoleController::class, 'update']);
+Route::post('/admin/profile-image-update/{id}', [ProfileImageController::class, 'update']);
+
+
 
 Route::get('/recaptcha-sitekey', function () {
     return response()->json([

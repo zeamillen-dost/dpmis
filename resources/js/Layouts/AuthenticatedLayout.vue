@@ -1,10 +1,29 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import { Link } from '@inertiajs/vue3';
+import axios from 'axios'
+
+const blockedCount = ref(0)
+
+const fetchBlockedCount = async () => {
+  try {
+    const { data } = await axios.get('/admin/proponent-activation-data', {
+      params: {
+        status: 'blocked',
+        perPage: 1,
+      },
+    })
+    blockedCount.value = data.users.total
+  } catch (err) {
+    console.error('Fetch failed:', err)
+  }
+}
+
+onMounted(fetchBlockedCount)
 
 const sidebarOpen = ref(true);
 const openSections = ref({
@@ -99,8 +118,12 @@ function toggleSection(section) {
                     </button>
                     <div v-show="openSections.accounts" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink href="/admin/users-management" class="block text-white font-semibold px-2 py-1">Users</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Proponent account for activation</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Proponent Roles</NavLink>
+                        <NavLink href="/admin/proponent-activation-accounts" class="relative block text-white font-semibold px-2 py-1">Proponent account for activation
+                            <span v-if="blockedCount > 0" class="absolute -top-1 -right-3 bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                                {{ blockedCount }}
+                            </span>
+                        </NavLink>                        
+                        <NavLink href="/admin/proponent-roles" class="block text-white font-semibold px-2 py-1">Proponent Roles</NavLink>
                     </div>
                 </div>
 
@@ -156,7 +179,7 @@ function toggleSection(section) {
                         <font-awesome-icon  :icon="openSections.libraries ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.libraries" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Agencies</NavLink>
+                        <NavLink href="/libraries/agencies" class="block text-white font-semibold px-2 py-1">Agencies</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Statuses</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Countries</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Region</NavLink>

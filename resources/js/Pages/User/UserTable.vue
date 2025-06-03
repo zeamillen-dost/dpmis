@@ -3,6 +3,7 @@
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3';
+import { EyeIcon, ArrowRightStartOnRectangleIcon , UserMinusIcon, EnvelopeIcon } from '@heroicons/vue/24/outline';
 
 const users = ref({})
 const search = ref('')
@@ -11,6 +12,8 @@ const sortBy = ref('')
 const sortDesc = ref(false)
 const currentPage = ref(1)
 const authUser = ref({})
+const roleFilter = ref('')
+const roles = ref([]) 
 
 const viewProfile = (id) => {
   router.visit(`/admin/users/${id}`)
@@ -37,6 +40,7 @@ const fetchUsers = async () => {
       sortDesc: sortDesc.value,
       page: currentPage.value,
       perPage: perPage.value,
+      role: roleFilter.value, 
     },
   })
   users.value = data.users
@@ -45,8 +49,6 @@ const fetchUsers = async () => {
 
 const perPage = ref(50)
 const perPageOptions = [5, 10, 15, 20, 25, 30, 50, 100, 200, 500, 100000] // 100000 = "All"
-
-
 
 const changePage = (page) => {
   currentPage.value = page
@@ -89,11 +91,29 @@ const formatDate = (dateString) => {
   return dateString.split(' ')[0] // keeps only 'YYYY-MM-DD'
 }
 
+const fetchRoles = async () => {
+  const { data } = await axios.get('/admin/roles')
+  roles.value = data
+}
+
+onMounted(() => {
+  fetchRoles()
+  fetchUsers()
+})
+
+const toggleBlockUser = async (user) => {
+  const action = user.block ? 'enable' : 'block';
+  if (!confirm(`Are you sure you want to ${action} this user?`)) return;
+
+  try {
+    const response = await axios.post(`/admin/users/${user.id}/toggle-block`);
+    user.block = response.data.block; // update local state
+  } catch (error) {
+    console.error(`${action} failed:`, error);
+  }
+}
 
 </script>
-
-
-
 <template>
   <div class="flex flex-wrap justify-between items-center mb-4">
     
@@ -109,8 +129,15 @@ const formatDate = (dateString) => {
         <option value="name">Name</option>
         <option value="username">Username</option>
         <option value="email">Email</option>
-        <option value="role">Role</option>
+        <!-- <option value="role">Role</option> -->
       </select>
+
+      <select v-model="roleFilter" @change="fetchUsers"
+        class="border border-gray-300 rounded text-sm shadow-sm px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+        <option value="">All Roles</option>
+        <option v-for="role in roles" :key="role.role_id" :value="role.title">{{ role.title }}</option>
+      </select>
+
 
       <select v-model="sortDesc" @change="fetchUsers"
         class="border border-gray-300 rounded text-sm shadow-sm px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
@@ -150,7 +177,8 @@ const formatDate = (dateString) => {
               <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('id')">ID</th>
               <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('name')">Name</th>
               <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('username')">Username</th>
-              <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('email')">Email</th>
+              <th class = "border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('email')">Email</th>
+              <th class = "border-b border-gray-300 cursor-pointer text-blue-900">Email Verified</th>
               <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900" @click="sort('role')">Role</th>
               <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Date Registered</th>
               <th class="px-4 py-2 border-b border-gray-300 text-blue-900">Actions</th>
@@ -165,23 +193,30 @@ const formatDate = (dateString) => {
                 <td class="px-4 py-2">{{ user.id }}</td>
                 <td class="px-4 py-2">{{ user.name }}</td>
                 <td class="px-4 py-2">{{ user.username }}</td>
-                <td class="px-4 py-2">{{ user.email }}</td>
+                <td>{{ user.email }}</td>
+                <td>
+                  <span v-if="user.email_verified_at">Yes</span>
+                  <span v-else>No</span>
+                </td>                
                 <td class="px-4 py-2">{{ user.roles.map(role => role.title).join(', ') }}</td>
                 <td class="px-4 py-2">{{ formatDate(user.registerDate) }}</td>
                 <td class="px-4 py-2">
-                  <button @click="viewProfile(user.id)" class="bg-green-600 text-white px-4 py-1 text-sm rounded hover:bg-green-700 transition">
-                    View Profile
+                  <button @click="viewProfile(user.id)" class="bg-green-600 text-white p-2 rounded hover:bg-green-700 transition" title="View Profile">
+                    <EyeIcon class="h-5 w-5" />
                   </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white px-4 py-1 text-sm rounded hover:bg-blue-700 transition">
-                    Login As
+                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
+                    <ArrowRightStartOnRectangleIcon class="h-5 w-5" />
                   </button>
-                  
-
+                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="toggleBlockUser(user)" :class="[ user.block ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-red-600 hover:bg-red-700','text-white p-2 rounded transition']" :title="user.block ? 'Enable User' : 'Block User'">
+                    <UserMinusIcon class="h-5 w-5" />
+                  </button>
+                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="sendEmail(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
+                    <EnvelopeIcon class="h-5 w-5" />
+                  </button>
                 </td>
               </tr>
           </tbody>
         </table>
-
         <div class="mt-4 flex items-center justify-center space-x-4 text-sm">
             <button v-if="users.prev_page_url" @click="changePage(users.current_page - 1)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow">
                 Prev

@@ -39,7 +39,7 @@ console.log('UserDetails:', userDetails.value)
             <div class="mt-6 flex flex-col items-center text-center text-sm font-semibold text-gray-700">
             <img :src="route('profile.image', userDetails.user_data?.image)" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
             <div>
-                DOST Researcher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
+                DOST Researasdacher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
                 Date of Registration:
                 {{ new Date(userDetails.created_at).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
             </div>
