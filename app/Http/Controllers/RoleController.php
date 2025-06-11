@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Libraries\ProponentRoles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
 {
@@ -40,4 +41,22 @@ class RoleController extends Controller
 
         return response()->json($role);
     }
+
+    public function getProponentRolesWithCount()
+    {
+        $roles = DB::table('utxvj_pm_proponent_roles as roles')
+            ->leftJoin('utxvj_pm_submission_proponents as proponents', 'roles.role_id', '=', 'proponents.role_id')
+            ->select(
+                'roles.role_id',
+                'roles.title',
+                DB::raw('COUNT(proponents.proponent_id) as users_count')
+            )
+            ->groupBy('roles.role_id', 'roles.title')
+            ->orderBy('roles.role_id')
+            ->get();
+
+        return response()->json($roles);
+    }
+
+
 }

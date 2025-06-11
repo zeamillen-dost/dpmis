@@ -57,6 +57,8 @@ Route::get('/proponent_roles', [fetchProponentRoles::class, 'getProponentRoles']
 Route::get('/proponent_roles', [RoleController::class, 'index']);
 Route::post('/proponent_roles', [RoleController::class, 'store']);
 Route::put('/proponent_roles/{id}', [RoleController::class, 'update']);
+Route::get('/proponent_roles_with_count', [RoleController::class, 'getProponentRolesWithCount']);
+
 Route::post('/admin/profile-image-update/{id}', [ProfileImageController::class, 'update']);
 
 

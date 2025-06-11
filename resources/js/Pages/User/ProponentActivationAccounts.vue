@@ -5,7 +5,7 @@ import Swal from 'sweetalert2'
 
 
 const users = ref({ data: [] })
-const perPage = 10
+const perPage = 20
 const currentPage = ref(1)
 
 const total = ref(0)
@@ -101,22 +101,18 @@ const activateUser = async (id) => {
         </tr>
       </tbody>
     </table>
+      <div class="mt-4 flex items-center justify-center space-x-4 text-sm">
+          <button v-if="users.prev_page_url" @click="goToPage(users.current_page - 1)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow">
+              Prev
+          </button>
 
-    <div class="mt-4 flex justify-end space-x-2">
-      <button
-        :disabled="!users.prev_page_url"
-        @click="goToPage(users.current_page - 1)"
-        class="px-3 py-1 border rounded disabled:opacity-50"
-      >
-        Prev
-      </button>
-      <button
-        :disabled="!users.next_page_url"
-        @click="goToPage(users.current_page + 1)"
-        class="px-3 py-1 border rounded disabled:opacity-50"
-      >
-        Next
-      </button>
-    </div>
+          <span class="text-gray-700 font-medium">
+              Page <span class="text-blue-600">{{ users.current_page }}</span> of <span class="text-blue-600">{{ users.last_page }}</span>
+          </span>
+
+          <button v-if="users.next_page_url" @click="goToPage(users.current_page + 1)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow">
+              Next
+          </button>
+      </div>
   </div>
 </template>

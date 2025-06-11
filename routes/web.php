@@ -119,6 +119,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/roles', [AdminUserController::class, 'roles']);
     Route::post('/admin/users/{id}/toggle-block', [AdminUserController::class, 'toggleBlock']);
     Route::post('/admin/users/{id}/send-email', [AdminUserController::class, 'sendEmail']);
+    Route::post('/admin/send-email', [AdminUserController::class, 'sendCustomEmail']);
+    Route::put('/admin/users/{id}/update-info', [AdminUserController::class, 'updateUserInfo']);
+    Route::get('/admin/users/{id}/edit', [AdminUserController::class, 'edit']);
+    Route::post('/admin/users/enroll', [AdminUserController::class, 'enroll']);
+    Route::post('/admin/users/delete', [AdminUserController::class, 'bulkDelete']);
+
+
+
+
+
 
 
 

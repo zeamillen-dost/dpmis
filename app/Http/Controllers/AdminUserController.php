@@ -8,6 +8,11 @@ use Illuminate\Http\Request;
 use App\Exports\UsersExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\Mail;
+use App\Mail\AdminMessage;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;  
+
+
 use Inertia\Inertia;
 
 
@@ -197,21 +202,177 @@ class AdminUserController extends Controller
         ]);
     }
 
-    public function sendEmail(Request $request, $id)
+    public function sendCustomEmail(Request $request)
+    {
+        \Log::info('Request:', $request->all());
+
+        $request->validate([
+            'to' => 'required|email',
+            'cc' => 'nullable|string',
+            'bcc' => 'nullable|string',
+            'subject' => 'required|string',
+            'body' => 'required|string',
+            'attachment' => 'nullable|file|max:30720',
+            'no_reply' => 'nullable',
+        ]);
+
+        $email = new AdminMessage(
+            $request->subject,
+            $request->body,
+            $request->no_reply
+        );
+
+        if ($request->hasFile('attachment')) {
+            $email->attach($request->file('attachment')->getRealPath(), [
+                'as' => $request->file('attachment')->getClientOriginalName(),
+                'mime' => $request->file('attachment')->getMimeType(),
+            ]);
+        }
+
+        $mailer = Mail::to($request->to);
+
+        if (!empty(trim($request->cc))) {
+            $mailer->cc(explode(',', $request->cc));
+        }
+
+        if (!empty(trim($request->bcc))) {
+            $mailer->bcc(explode(',', $request->bcc));
+        }
+
+        $mailer->send($email);
+
+        return response()->json(['message' => 'Email sent']);
+    }
+
+    public function updateUserInfo(Request $request, $id)
     {
         $request->validate([
-            'message' => 'required|string',
+            'first_name' => 'required|string|max:255',
+            'middle_name' => 'nullable|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'email' => 'required|email',
+            'mobile' => 'nullable|string|max:20',
+            'landline' => 'nullable|string|max:20',
+            'designation' => 'nullable|string',
+            'employment_status' => 'nullable|string',
+            'address' => 'nullable|string',
+            'username' => 'required|string|max:255|unique:users,username,' . $id,
+            'password' => 'nullable|string|min:8|confirmed',
         ]);
 
         $user = User::findOrFail($id);
-        
-        Mail::raw($request->message, function ($mail) use ($user) {
-            $mail->to($user->email)
-                ->subject('Message from Admin');
-        });
 
-        return response()->json(['success' => true]);
+        $user->update([
+            'name' => $request->first_name . ' ' . $request->middle_name . ' ' . $request->last_name,
+            'email' => $request->email,
+            'username' => $request->username,
+            // Optional: only update password if provided
+            'password' => $request->password ? bcrypt($request->password) : $user->password,
+        ]);
+
+        $user->userData()->updateOrCreate(
+            ['user_id' => $user->id],
+            $request->only(
+                'first_name', 'middle_name', 'last_name', 'mobile', 'landline',
+                'designation', 'employment_status', 'address', 'title_id', 'expertise'
+            )
+        );
+        if ($request->has('area_assignment_ids')) {
+            $areaIds = collect($request->input('area_assignment_ids'))
+                ->map(fn($a) => '"' . (is_array($a) ? $a['pa_id'] : $a) . '"')
+                ->filter()
+                ->implode(',');
+
+            $user->userData->update([
+                'area_assignment_ids' => $areaIds,
+            ]);
+        }
+
+        $user->load([
+            'userData.institution',
+            'userEducations',
+            'userProjects.fundingAgency',
+            'userProjects.proponentRole',
+        ]);
+
+        $userDetails = $user->toArray();
+        $areaAssignments = $user->userData->area_assignments ?? collect();
+
+        $userDetails['user_data']['area_assignment_ids'] = $areaAssignments->map(fn($a) => [
+            'pa_id' => $a->pa_id,
+            'title' => $a->title,
+        ])->values();
+
+        return response()->json([
+            'message' => 'User info updated',
+            'user' => $userDetails,
+        ]);
     }
+
+    public function edit($id)
+    {
+        $user = User::with([
+            'userData.institution',
+            'userEducations',
+            'userProjects.fundingAgency',
+            'userProjects.proponentRole',
+        ])->findOrFail($id);
+
+        $userDetails = $user->toArray();
+        $areaAssignments = $user->userData->area_assignments ?? collect();
+
+        $userDetails['user_data']['area_assignment_ids'] = $areaAssignments->map(fn($a) => [
+            'pa_id' => $a->pa_id,
+            'title' => $a->title,
+        ])->values();
+
+        return response()->json([
+            'user' => $userDetails,
+        ]);
+    }
+
+    public function enroll(Request $request)
+    {
+        try {
+            $request->validate([
+                'user_ids' => 'required|array',
+                'user_ids.*' => 'integer|exists:users,id',
+                'role_id' => 'required|integer|exists:utxvj_pm_roles,role_id',
+            ]);
+
+            foreach ($request->user_ids as $userId) {
+                DB::table('utxvj_pm_user_roles')->updateOrInsert(
+                    [
+                        'user_id' => $userId,
+                        'role_id' => $request->role_id,
+                        'division_id' => 2,
+                    ],
+                    [
+                        'enabled' => 1,
+                        'notify' => 1,
+                    ]
+                );
+            }
+
+            return response()->json(['message' => 'Users enrolled successfully.']);
+        } catch (\Exception $e) {
+            Log::error('Enroll Failed', ['error' => $e->getMessage()]);
+            return response()->json(['message' => 'Server Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $request->validate([
+            'user_ids' => 'required|array',
+            'user_ids.*' => 'integer|exists:users,id',
+        ]);
+
+        DB::table('users')->whereIn('id', $request->user_ids)->delete();
+
+        return response()->json(['message' => 'Users deleted successfully.']);
+    }
+
 
 
 

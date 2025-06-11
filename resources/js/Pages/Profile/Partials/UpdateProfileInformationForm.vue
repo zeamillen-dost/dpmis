@@ -10,6 +10,7 @@ import Multiselect from 'vue-multiselect';
 import Swal from 'sweetalert2';
 import { PencilIcon, CheckIcon, XMarkIcon, TrashIcon } from '@heroicons/vue/24/solid';
 import axios from 'axios';
+import AddnewButton from '@/Components/AddnewButton.vue';
 
 const proposalList = ref([]);
 
@@ -126,11 +127,6 @@ const saveProjectUpdates = async (i) => {
   }
 };
 
-
-
-
-
-
 const editingRowIndex= ref(null);
 const editableProjects = ref([]);
 const updateProposal = (index) => {
@@ -159,8 +155,6 @@ defineProps({
 const userDetails = usePage().props.userDetails;
 const user = usePage().props.userDetails;
 const isEditing = ref(false);
-console.log('Component loaded, isEditing:', isEditing)
-
 const areaAssignments = usePage().props.areaAssignments;
 
 const agencies = ref([]);
@@ -211,6 +205,7 @@ const form = useForm({
   area_assignment_ids: areaAssignments || [],
   expertise: user.user_data?.expertise || '',
 });
+
 
 const passwordForm = useForm({
   current_password: '',
@@ -418,7 +413,7 @@ const removeEducation = async (index, edu) => {
           <div class="space-y-8">
 
             <div class="mt-6 flex flex-col items-center text-center text-sm font-semibold text-gray-700">
-              <img :src="route('profile.image', userDetails.user_data?.image)" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
+             <img :src="route('profile.image', { filename: userDetails.user_data?.image })" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
               
               <!-- Image Preview -->
               <div v-if="imagePreview" class="mt-2">
@@ -631,9 +626,7 @@ const removeEducation = async (index, edu) => {
               <div class="bg-blue-200 px-4 py-2 font-bold text-sm text-gray-800 flex justify-between items-center">
                 <span>Educational Background</span>
                 <div class="flex space-x-1">
-                  <button @click="addEducation" class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full hover:bg-blue-700">
-                   + New
-                  </button>
+                  <AddnewButton @click="addEducation"> New Education </AddnewButton>
                 </div>              
               </div>
 
@@ -678,9 +671,7 @@ const removeEducation = async (index, edu) => {
               <div class="bg-blue-200 px-4 py-2 font-bold text-sm text-gray-800 flex justify-between items-center">
                 <span>Programs/Projects involved</span>
                 <div class="flex space-x-1">
-                  <button @click="addProposal" class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full hover:bg-blue-700">
-                   + New
-                  </button>
+                  <AddnewButton @click="addProposal"> New Projects </AddnewButton>
                 </div>              
               </div>
 

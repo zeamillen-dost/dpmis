@@ -10,4 +10,10 @@ class ProponentRoles extends Model
     protected $primaryKey = 'role_id';
     public $timestamps = false;
     protected $fillable = ['title']; 
+
+    public function users()
+    {
+        return $this->hasMany(\App\Models\UserRoles::class, 'role_id');
+    }
+
 }

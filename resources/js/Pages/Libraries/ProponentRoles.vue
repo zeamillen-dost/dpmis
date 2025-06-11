@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
+import AddnewButton from '@/Components/AddnewButton.vue';
 
 const roles = ref([])
 const editingId = ref(null)
@@ -11,7 +12,7 @@ onMounted(fetchRoles)
 
 async function fetchRoles() {
   try {
-    const response = await axios.get('/api/proponent_roles')
+const response = await axios.get('/api/proponent_roles_with_count')
     roles.value = response.data
   } catch (err) {
     console.error('Error fetching roles:', err)
@@ -60,20 +61,23 @@ function createNewRole() {
     }
   })
 }
+
+
 </script>
 
 <template>
   <div class="p-6">
     <h3 class="text-3xl font-bold mb-4 text-blue-600">Proponent Roles</h3>
-    <button @click="createNewRole" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm mb-4">
-      + New Role
-    </button>
+    <AddnewButton @click="createNewRole" class=" mb-4">
+     New Role
+    </AddnewButton>
     <div v-if="roles.length">
       <table class="min-w-full text-sm bg-white border border-gray-300">
         <thead class="bg-blue-100 text-left">
           <tr>
             <th class="px-4 py-2 border-b">ID</th>
             <th class="px-4 py-2 border-b">Role</th>
+             <th class="px-4 py-2 border-b">Number of Users</th>
             <th class="px-4 py-2 border-b">Action</th>
           </tr>
         </thead>
@@ -88,6 +92,7 @@ function createNewRole() {
                 {{ role.title }}
               </template>
             </td>
+            <td class="px-4 py-2">{{ role.users_count }}</td>
             <td class="px-4 py-2">
               <template v-if="editingId === role.role_id">
                 <button @click="saveEdit(role.role_id)" class="bg-blue-600 text-white px-2 py-1 rounded mr-2 hover:bg-blue-700">
