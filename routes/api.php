@@ -10,6 +10,8 @@ use App\Http\Controllers\fetchPMpriority;
 use App\Http\Controllers\fetchProponentRoles;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ProfileImageController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\CallProposalsController;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -60,6 +62,16 @@ Route::put('/proponent_roles/{id}', [RoleController::class, 'update']);
 Route::get('/proponent_roles_with_count', [RoleController::class, 'getProponentRolesWithCount']);
 
 Route::post('/admin/profile-image-update/{id}', [ProfileImageController::class, 'update']);
+
+Route::prefix('locations')->group(function () {
+    Route::get('countries', [LocationController::class, 'getCountries']);
+    Route::get('regions/{countryId}', [LocationController::class, 'getRegions']);
+    Route::get('provinces/{regionId}', [LocationController::class, 'getProvinces']);
+    Route::get('municipalities/{provinceId}', [LocationController::class, 'getMunicipalities']);
+    Route::get('barangays/{municipalityId}', [LocationController::class, 'getBarangays']);
+});
+
+Route::get('/call-proposals', [CallProposalsController::class, 'index']);
 
 
 

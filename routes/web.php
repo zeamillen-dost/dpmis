@@ -124,16 +124,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/users/{id}/edit', [AdminUserController::class, 'edit']);
     Route::post('/admin/users/enroll', [AdminUserController::class, 'enroll']);
     Route::post('/admin/users/delete', [AdminUserController::class, 'bulkDelete']);
-
-
-
-
-
-
-
-
-
-
     Route::get('/libraries/agencies', [AgenciesController::class, 'index'])
         ->middleware(['auth'])
         ->name('libraries.agencies');
