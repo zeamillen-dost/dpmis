@@ -1,46 +1,48 @@
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import StepIntro from './FullBlownSteps/StepIntro.vue'
 import Step1 from './FullBlownSteps/Step1.vue'
 import Step2b from './FullBlownSteps/Step2b.vue'
 import Step3 from './FullBlownSteps/Step3.vue'
+import Step4 from './FullBlownSteps/Step4.vue'
+import Step5 from './FullBlownSteps/Step5.vue'
+import Step6 from './FullBlownSteps/Step6.vue'
+import Step7 from './FullBlownSteps/Step7.vue'
 import AlertBox from '@/Components/AlertBox.vue'
-// Add other step components when ready...
+import axios from 'axios';
+import { useProposalFormStore } from '@/stores/proposalFormStore'
+import { storeToRefs } from 'pinia'
 
 const props = defineProps({
-    cfp: Object
+    submission_id: 0,
+    cfp: Object,
+    agencies: Object,
+    country: Object,
+    dostPillars: Object,
+    hnrda: Object,
+    hnrdaItems: Object,
+    municipality: Object,
+    portfolio: Object,
+    priorityAreas: Object,
+    province: Object,
+    region: Object,
+    sdg: Object,
+    socioeconomic: Object,
 })
 
-const formRef = ref(null)
 
-const currentStep = ref(0)
-const formData = ref({
-    submission_id: '',
-    voucher_code: '',
-    submissionData: {},
-    step1: {
-        concept_proposal: '',
-        call_for_proposal: '',
-        submissionData: '',
-        proposal_type: '',
-        proposal_classification: ''
-    },
-    step2a:{},
-    step2b:{},
-    step3:{},
-    step4:{},
-    step5:{}
-})
+const proposalFormStore = useProposalFormStore()
+const { formData, currentStep } = storeToRefs(proposalFormStore)
 
 const steps = [
-  { label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp } },
-  { label: ['Step 2', 'Project Details'], component: Step2b },
-  { label: ['Step 3', 'Line-Item Budget'], component: Step3 },
-  { label: ['Step 4', 'Workplan'], component: 'div' },
-  { label: ['Step 5', 'Team Members'], component: 'div' },
-  { label: ['Step 6', 'Supplementary Files'], component: 'div' },
-  { label: ['Step 7', 'Review & Submit'], component: 'div' }
+  { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp,  agencies: props.agencies } },
+  { key: 'step2b', label: ['Step 2', 'Project Details'], component: Step2b, props: { agencies: props.agencies } },
+  { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
+  { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
+  { key: 'step5', label: ['Step 5', 'Team Members'], component: Step5 },
+  { key: 'step6', label: ['Step 6', 'Supplementary Files'], component: Step6 },
+  { key: 'step7', label: ['Step 7', 'Review & Submit'], component: Step7 }
 ]
 
 function goToStep(index) {
@@ -48,6 +50,13 @@ function goToStep(index) {
     currentStep.value = index
   }
 }
+
+onMounted(() => {
+    if (props.submission_id > 0) {
+        proposalFormStore.submissionId = props.submission_id
+    }
+});
+
 </script>
 
 <template>
@@ -73,25 +82,14 @@ function goToStep(index) {
             </button>
         </div>
 
-        <component 
-            :is="steps[currentStep].component" 
-            v-model="formData" 
-            @next="goToStep(currentStep + 1)" 
-            @prev="goToStep(currentStep - 1)"
+        <component
+            :is="steps[currentStep].component"
+            v-model="formData[steps[currentStep].key]"
+            @next="proposalFormStore.goToStep(currentStep + 1)"
+            @prev="proposalFormStore.goToStep(currentStep - 1)"
             v-bind="steps[currentStep].props"
         />
 
-        <!-- <div class="mt-6 flex justify-between">
-            <a v-if="currentStep === 0" href="/dashboard" class="btn">
-                Cancel
-            </a>
-            <button v-if="currentStep > 0" @click="goToStep(currentStep - 1)" class="btn">
-                ← Back
-            </button>
-            <button v-if="currentStep < steps.length - 1" @click="goToStep(currentStep + 1)" class="btn btn-primary">
-                Next →
-            </button>
-        </div> -->
     </div>
 </template>
   

@@ -19,6 +19,7 @@ import { Head } from '@inertiajs/vue3';
             <p class="mt-2">For any inquiries or assistance, please reach out to us via email.</p>
           </div>
 
+
           <div class="flex items-center mb-4">
             <img src="/media/contacts/images/emailButton.png" alt="Email Icon" class="w-6 h-6 mr-2" />
             <a href="mailto:pmis@dost.gov.ph" class="text-blue-600 hover:underline">pmis@dost.gov.ph</a>

@@ -92,8 +92,8 @@ function toggleSection(section) {
                         <font-awesome-icon  :icon="openSections.fullblown ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.fullblown" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink :href="route('fullblown.add')" class="block text-white font-semibold px-2 py-1">Add New</NavLink>
-                        <NavLink :href="route('fullblown.index')" class="block text-white font-semibold px-2 py-1">All Full Blown Proposals</NavLink>
+                        <NavLink :href="route('submissions.create')" class="block text-white font-semibold px-2 py-1">Add New</NavLink>
+                        <NavLink :href="route('submissions.index')" class="block text-white font-semibold px-2 py-1">All Full Blown Proposals</NavLink>
                         <!-- <NavLink href="/fullblown/under-evaluations" class="block text-white font-semibold px-2 py-1">Under Evaluation</NavLink>
                         <NavLink href="/fullblown/for-revisions" class="block text-white font-semibold px-2 py-1">For Revisions</NavLink>
                         <NavLink href="/fullblown/approved" class="block text-white font-semibold px-2 py-1">Approved</NavLink>

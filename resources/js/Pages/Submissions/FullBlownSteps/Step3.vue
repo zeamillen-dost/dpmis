@@ -1,7 +1,10 @@
 <template>
-    <div class="px-[5%]">
-      <h2 class="text-2xl font-bold mb-4">Counterpart</h2>
-      <div class="flex justify-end mb-4">
+    <div>
+      <h2 class="text-lg font-bold mb-2">Step 3: Line-Item Budget</h2>
+      <hr/>
+
+      <div class="flex justify-between mb-4">
+        <h3 class="text-xl font-bold mb-4">Counterpart</h3>
         <button @click="openModal()" class="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2">
           <i class="fa fa-plus"></i>
           <span>Add Counterpart</span>
@@ -19,13 +22,30 @@
         :formData="selectedCounterpart"
         @save="saveCounterpart"
       />
+      <div class="mt-6 flex justify-between">
+        <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
+            ← Back
+        </button>
+        <a href="/dashboard" class="px-4 py-2 border rounded">
+            Cancel
+        </a>
+        <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+            Next →
+        </button>
+      </div>
     </div>
   </template>
   
-  <script setup>
+<script setup>
   import { ref } from 'vue'
   import CounterpartTable from './CounterpartTable.vue'
   import CounterpartModal from './CounterpartModal.vue'
+  
+  const props = defineProps({
+      modelValue: Object,
+  })
+
+  const emit = defineEmits(['update:modelValue', 'next','prev']);
   
   const counterparts = ref([])
   const modalVisible = ref(false)
@@ -53,4 +73,11 @@
   const deleteCounterpart = (id) => {
     // delete logic
   }
-  </script>
+
+  function handleNext() {
+    emit('next')
+  }
+  function handlePrev() {
+    emit('prev')
+  }
+</script>

@@ -24,6 +24,7 @@ class SubmissionData extends Model
         'pillars_id',
         'pareas_id',
         'socioE_ids',
+        'description',
         'portfolio_ids',
         'scientific_title',
         'public_title',
@@ -87,6 +88,12 @@ class SubmissionData extends Model
         'gad_score',
         'marketing_commercial_viability',
         'results_rd_conducted',
+        'prexc_id',
+        'dost_outcome_id',
+        'pdp_id',
+        'pdp_item_id',
+        'function_id',
+        'revision_id',
     ];
 
     public function submission(): BelongsTo

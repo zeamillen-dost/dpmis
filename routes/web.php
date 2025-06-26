@@ -78,10 +78,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
 
 
-    //Full Blown Submissions
-    Route::get('/fullblown/add', [FullBlownSubmissionsController::class, 'addNew'])->name('fullblown.add');
-    Route::get('/fullblown/submissions', [FullBlownSubmissionsController::class, 'index'])->name('fullblown.index');
-    Route::get('/fullblown/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('fullblown.list');
+    //Full Blown Submissions custom routes
+    Route::get('/submissions/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('submissions.list');
+    Route::get('/submissions/{submission}/step1', [FullBlownSubmissionsController::class, 'getStep1']);
+    Route::get('/submissions/{submission}/step2b', [FullBlownSubmissionsController::class, 'getStep2b']);
+    // FullBlownSubmissions resource routes
+    Route::resource('submissions', FullBlownSubmissionsController::class);
 
 
     Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');

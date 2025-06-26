@@ -20,7 +20,7 @@ const isLoading = ref(false);
 const fetchSubmissions = async () => {
   isLoading.value = true;
   try {
-    const response = await axios.get(route('fullblown.list'), {
+    const response = await axios.get(route('submissions.list'), {
       params: {
         search: search.value,
         sortBy: sortBy.value,
@@ -150,7 +150,7 @@ onMounted(() => fetchSubmissions());
           <td class="px-4 py-2">{{ submission.current_status?.title }}</td>
           <td class="px-4 py-2">
             <div v-if="submission.current_status?.status_id == 1" class="flex gap-2">
-              <Link :href="`/submissions/${submission.submission_id}/resume`" class="text-blue-500 hover:underline">Resume</Link>
+              <Link :href="`/submissions/${submission.submission_id}/edit`" class="text-blue-500 hover:underline">Resume</Link>
               <Link :href="`/submissions/${submission.submission_id}/delete`" class="text-red-500 hover:underline">Delete</Link>
             </div>
           </td>

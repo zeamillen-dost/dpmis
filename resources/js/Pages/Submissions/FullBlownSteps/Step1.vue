@@ -1,33 +1,63 @@
 
 <script setup>
-    import { ref } from 'vue'
-    import axios from 'axios'
+    import { ref, computed, onMounted, watch } from 'vue'
     import AlertBox from '@/Components/AlertBox.vue'
+    import { useProposalFormStore } from '@/stores/proposalFormStore'
 
+    const proposalFormStore = useProposalFormStore()
+
+    const emit = defineEmits(['next'])
 
     const props = defineProps({
-        modelValue: Object,
-        cfp: Object
+        cfp: Object,
     })
 
-    // defineEmits(['update:modelValue', 'next']);
-    const emit = defineEmits(['update:modelValue', 'next']);
-
-    const cfpList = props.cfp;
-    const submissionData = ref([]);
-    const localData = ref({ ...props.modelValue }) 
-
+    const cfpList = props.cfp
     const formRef = ref(null)
 
-    function handleNext() {
+    const localData = computed({
+        get: () => proposalFormStore.formData.step1,
+        set: (val) => proposalFormStore.updateStep('step1', val)
+    })
+
+    async function handleNext() {
         if (formRef.value.checkValidity()) {
-            //Save Form 
-            emit('next');
+            if (!proposalFormStore.submissionId) {
+                await proposalFormStore.createSubmission()
+            } else {
+                await proposalFormStore.saveStep(1)
+            }
+            emit('next')
         } else {
             formRef.value.reportValidity()
         }
     }
 
+    // onMounted(async () => {
+    //     console.log("{proposalFormStore.submissionId}", proposalFormStore.submissionId);
+    //     if (proposalFormStore.submissionId) {
+    //         try {
+    //             const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step1`)
+    //             proposalFormStore.updateStep('step1', data)
+    //         } catch (err) {
+    //             console.error('Failed to load Step 1 data:', err)
+    //         }
+    //     }
+    // })
+
+    watch(() => proposalFormStore.submissionId,
+        async (newVal) => {
+            if (newVal) {
+                try {
+                    const { data } = await axios.get(`/submissions/${newVal}/step1`)
+                    proposalFormStore.updateStep('step1', data)
+                } catch (err) {
+                    console.error('Failed to load Step 1 data:', err)
+                }
+            }
+        },
+        { immediate: true }
+    )
 </script>
 
 <template>
@@ -55,13 +85,13 @@
             <h2 class="text-lg font-semibold">Note: </h2>
             <p>Please select the correct "Call for Proposal" in this field. Any proposal submitted in the wrong call will be automatically <strong>DISAPPROVED</strong>. Note that a specific time period for submission is allocated per call.</p>
         </AlertBox>
-        <form ref="formRef" @submit.prevent="handleNext">
+        <form  ref="formRef" @submit.prevent="handleNext">
             <div class="mx-12 border border-black p-4">
                 <!-- Capsule Proposal -->
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
                     <select 
-                        v-model="localData.step1.concept_proposal"
+                        v-model="localData.concept_proposal"
                         id="concept" 
                         name="concept" 
                         class="col-span-9 w-full border px-3 py-2" >
@@ -72,7 +102,7 @@
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right">Call for Proposal: <span class="text-red-500">*</span></label>
                     <select 
-                        v-model="localData.step1.call_for_proposal" 
+                        v-model="localData.call_for_proposal" 
                         id="call_for_proposal" 
                         name="call_for_proposal" 
                         class="col-span-9 w-full border px-3 py-2" 
@@ -88,7 +118,7 @@
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right"> Type of Proposal: <span class="text-red-500">*</span> </label>
                     <select
-                        v-model="localData.step1.proposal_type"
+                        v-model="localData.proposal_type"
                         id="proposal_type"
                         name="proposal_type"
                         class="col-span-9 w-full border px-3 py-2"
@@ -117,7 +147,7 @@
                         Proposal Classification: <span class="text-red-500">*</span>
                     </label>
                     <select 
-                        v-model="localData.step1.proposal_classification"
+                        v-model="localData.proposal_classification"
                         id="proposal_classification" 
                         name="proposal_classification" 
                         class="col-span-9 w-full border px-3 py-2"
@@ -136,7 +166,7 @@
                     Cancel
                 </a>
                 
-                <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+                <button type="submit" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
                     Next →
                 </button>
             </div>

@@ -4,6 +4,7 @@ import './bootstrap';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
+import { createPinia } from 'pinia';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { usePage } from '@inertiajs/vue3';
 
@@ -41,10 +42,13 @@ createInertiaApp({
   },
   setup({ el, App, props, plugin }) {
     const vueApp = createApp({ render: () => h(App, props) })
+    
+    const pinia = createPinia()
 
     vueApp
       .component('font-awesome-icon', FontAwesomeIcon)
       .use(plugin)
+      .use(pinia)
       .use(ZiggyVue)
       .mount(el)
   },
