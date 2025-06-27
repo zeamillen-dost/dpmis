@@ -37,7 +37,22 @@ const { formData, currentStep } = storeToRefs(proposalFormStore)
 
 const steps = [
   { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp,  agencies: props.agencies } },
-  { key: 'step2b', label: ['Step 2', 'Project Details'], component: Step2b, props: { agencies: props.agencies } },
+  { 
+    key: 'step2b', 
+    label: ['Step 2', 'Project Details'], 
+    component: Step2b, 
+    props: { 
+        agencies: props.agencies,
+        hnrda: props.hnrda,
+        hnrdaItems: props.hnrdaItems,
+        priorityAreas: props.priorityAreas,
+        sdg: props.sdg,
+        dostPillars: props.dostPillars,
+        priorityAreas: props.priorityAreas,
+        socioeconomic: props.socioeconomic,
+        portfolio: props.portfolio,
+     } 
+},
   { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
   { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
   { key: 'step5', label: ['Step 5', 'Team Members'], component: Step5 },

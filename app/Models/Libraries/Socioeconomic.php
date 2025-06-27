@@ -7,6 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class Socioeconomic extends Model
 {
     //
-    protected $table = 'utxvj_pm_countries';
-    protected $primaryKey = 'country_id';
+    protected $table = 'utxvj_pm_socioeconomic';
+    protected $primaryKey = 'socioE_id';
 }
