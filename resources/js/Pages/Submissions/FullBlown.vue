@@ -1,76 +1,87 @@
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import StepIntro from './FullBlownSteps/StepIntro.vue'
-import Step1 from './FullBlownSteps/Step1.vue'
-import Step2b from './FullBlownSteps/Step2b.vue'
-import Step3 from './FullBlownSteps/Step3.vue'
-import Step4 from './FullBlownSteps/Step4.vue'
-import Step5 from './FullBlownSteps/Step5.vue'
-import Step6 from './FullBlownSteps/Step6.vue'
-import Step7 from './FullBlownSteps/Step7.vue'
-import AlertBox from '@/Components/AlertBox.vue'
-import axios from 'axios';
-import { useProposalFormStore } from '@/stores/proposalFormStore'
-import { storeToRefs } from 'pinia'
+    import { ref, onMounted , watch} from 'vue'
+    import StepIntro from './FullBlownSteps/StepIntro.vue'
+    import Step1 from './FullBlownSteps/Step1.vue'
+    import Step2b from './FullBlownSteps/Step2b.vue'
+    import Step3 from './FullBlownSteps/Step3.vue'
+    import Step4 from './FullBlownSteps/Step4.vue'
+    import Step5 from './FullBlownSteps/Step5.vue'
+    import Step6 from './FullBlownSteps/Step6.vue'
+    import Step7 from './FullBlownSteps/Step7.vue'
+    import AlertBox from '@/Components/AlertBox.vue'
+    import axios from 'axios';
+    import { useProposalFormStore } from '@/stores/proposalFormStore'
+    import { storeToRefs } from 'pinia'
 
-const props = defineProps({
-    submission_id: 0,
-    cfp: Object,
-    agencies: Object,
-    country: Object,
-    dostPillars: Object,
-    hnrda: Object,
-    hnrdaItems: Object,
-    municipality: Object,
-    portfolio: Object,
-    priorityAreas: Object,
-    province: Object,
-    region: Object,
-    sdg: Object,
-    socioeconomic: Object,
-})
+    const props = defineProps({
+        submission_id: 0,
+        submission_progress:0,
+        cfp: Object,
+        agencies: Object,
+        country: Object,
+        dostPillars: Object,
+        hnrda: Object,
+        hnrdaItems: Object,
+        municipality: Object,
+        portfolio: Object,
+        priorityAreas: Object,
+        province: Object,
+        region: Object,
+        sdg: Object,
+        socioeconomic: Object,
+    })
 
 
-const proposalFormStore = useProposalFormStore()
-const { formData, currentStep } = storeToRefs(proposalFormStore)
+    const proposalFormStore = useProposalFormStore()
+    const { formData, currentStep } = storeToRefs(proposalFormStore)
 
-const steps = [
-  { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp,  agencies: props.agencies } },
-  { 
-    key: 'step2b', 
-    label: ['Step 2', 'Project Details'], 
-    component: Step2b, 
-    props: { 
-        agencies: props.agencies,
-        hnrda: props.hnrda,
-        hnrdaItems: props.hnrdaItems,
-        priorityAreas: props.priorityAreas,
-        sdg: props.sdg,
-        dostPillars: props.dostPillars,
-        priorityAreas: props.priorityAreas,
-        socioeconomic: props.socioeconomic,
-        portfolio: props.portfolio,
-     } 
-},
-  { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
-  { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
-  { key: 'step5', label: ['Step 5', 'Team Members'], component: Step5 },
-  { key: 'step6', label: ['Step 6', 'Supplementary Files'], component: Step6 },
-  { key: 'step7', label: ['Step 7', 'Review & Submit'], component: Step7 }
-]
+    const steps = [
+        { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp,  agencies: props.agencies } },
+        { 
+            key: 'step2b', 
+            label: ['Step 2', 'Project Details'], 
+            component: Step2b, 
+            props: { 
+                agencies: props.agencies,
+                hnrda: props.hnrda,
+                hnrdaItems: props.hnrdaItems,
+                priorityAreas: props.priorityAreas,
+                sdg: props.sdg,
+                dostPillars: props.dostPillars,
+                priorityAreas: props.priorityAreas,
+                socioeconomic: props.socioeconomic,
+                portfolio: props.portfolio,
+            } 
+        },
+        { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
+        { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
+        { key: 'step5', label: ['Step 5', 'Team Members'], component: Step5 },
+        { key: 'step6', label: ['Step 6', 'Supplementary Files'], component: Step6 },
+        { key: 'step7', label: ['Step 7', 'Review & Submit'], component: Step7 }
+    ]
 
-function goToStep(index) {
-  if (index >= 0 && index < steps.length) {
-    currentStep.value = index
-  }
-}
-
-onMounted(() => {
-    if (props.submission_id > 0) {
-        proposalFormStore.submissionId = props.submission_id
+    function goToStep(index) {
+        if (index >= 0 && index < steps.length) {
+            currentStep.value = index
+        }
     }
-});
+
+    onMounted(() => {
+        proposalFormStore.submissionId = props.submission_id
+    });
+
+    watch(() => props.submission_id,
+        async (newVal) => {
+            proposalFormStore.submissionId = newVal
+            if (props.submission_id > 0) {
+                proposalFormStore.currentStep = props.submission_progress - 1
+            }else{
+                proposalFormStore.currentStep = 0
+            }
+        },
+        { immediate: true }
+    )
 
 </script>
 

@@ -1,6 +1,6 @@
 
 <script setup>
-    import { ref,computed,onMounted } from 'vue';
+    import { ref,computed,onMounted, watch } from 'vue';
     import axios from 'axios';
     import TinyEditor from '@/Components/TinyEditor.vue'
     import AlertBox from '@/Components/AlertBox.vue'
@@ -160,13 +160,22 @@
         }
     });
 
-    function handleNext() {
-        if (formRef.value.checkValidity()) {
-            proposalFormStore.updateStep('step2b', {
-                public_title: 'Updated title'
-            })
+    // function handleNext() {
+    //     if (formRef.value.checkValidity()) {
+    //         proposalFormStore.updateStep('step2b', localData)
 
-            emit('next')
+    //         emit('next')
+    //     } else {
+    //         formRef.value.reportValidity()
+    //     }
+    // }
+
+    async function handleNext() {
+        if (formRef.value.checkValidity()) {
+            if (proposalFormStore.submissionId) {
+                await proposalFormStore.saveStep(2,"step2b")
+                emit('next')
+            }
         } else {
             formRef.value.reportValidity()
         }
@@ -176,16 +185,30 @@
          emit('prev')
     }
 
-    onMounted(async () => {
-        if (proposalFormStore.submissionId) {
-            try {
-                const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
-                proposalFormStore.updateStep('step2b', data)
-            } catch (err) {
-                console.error('Failed to load Step 2b data:', err)
+    // onMounted(async () => {
+    //     if (proposalFormStore.submissionId) {
+    //         try {
+    //             const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
+    //             proposalFormStore.updateStep('step2b', data)
+    //         } catch (err) {
+    //             console.error('Failed to load Step 2b data:', err)
+    //         }
+    //     }
+    // })
+
+    watch(() => proposalFormStore.submissionId,
+        async (newVal) => {
+            if (newVal) {
+                try {
+                    const { data } = await axios.get(`/submissions/${newVal}/step2b`)
+                    proposalFormStore.updateStep('step2b', data)
+                } catch (err) {
+                    console.error('Failed to load Step 2b data:', err)
+                }
             }
-        }
-    })
+        },
+        { immediate: true }
+    )
 
 </script>
 
@@ -283,8 +306,9 @@
                 <hr class="mb-2"/>
                 <!-- Cooperating Agencies -->
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                    <label class="col-span-2 block font-bold text-right">Cooperating Agencies: <span class="text-red-500">*</span></label>
-                    <div class="col-span-10 w-full border p-1">
+                    
+                    <!-- <label class="col-span-2 block font-bold text-right">Cooperating Agencies: <span class="text-red-500">*</span></label> -->
+                    <div class="col-span-12 w-full border p-1">
                             <Multiselect
                                 v-model="selectedCooperatingAgency"
                                 :options="agencies"
@@ -580,21 +604,21 @@
                     <hr class="mb-1"/>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
-                            <input type="checkbox" v-model="localData.pub_isoscopus_enabled"> Number of ISI- and/or SCOPUS- indexed publications 
+                            <input type="checkbox" v-model="localData.six_ps.pub_isoscopus_enabled"> Number of ISI- and/or SCOPUS- indexed publications 
                         </div>
-                        <input type="number" v-model="localData.pub_isoscopus" class="col-span-6 block rounded">
+                        <input type="number" v-model="localData.six_ps.pub_isoscopus" class="col-span-6 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
-                            <input type="checkbox" v-model="localData.pub_highimpact_enabled"> High impact factor journal publication
+                            <input type="checkbox" v-model="localData.six_ps.pub_highimpact_enabled"> High impact factor journal publication
                         </div>
-                        <textarea v-model="localData.pub_highimpact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_ps.pub_highimpact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
-                            <input type="checkbox" v-model="localData.pub_industry_enabled"> Industry Article Citation Impact (i.e., the influence and impact) 
+                            <input type="checkbox" v-model="localData.six_ps.pub_industry_enabled"> Industry Article Citation Impact (i.e., the influence and impact) 
                         </div>
-                        <textarea v-model="localData.pub_industry" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_ps.pub_industry" class="col-span-6 block rounded"></textarea>
                     </div>
                 </div>
 
@@ -604,63 +628,63 @@
                     <hr class="mb-1"/>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_volume_enabled">Total Patent Volume (registered under WIPO/ IPOPHL) 
+                            <input type="checkbox" v-model="localData.six_ps.pat_volume_enabled">Total Patent Volume (registered under WIPO/ IPOPHL) 
                         </div>
-                        <input type="number" v-model="localData.pat_volume" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_volume" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_success_enabled"> Total Patent Success (i.e., the ratio of patent application to grants over the assessed timeframe)
+                            <input type="checkbox" v-model="localData.six_ps.pat_success_enabled"> Total Patent Success (i.e., the ratio of patent application to grants over the assessed timeframe)
                         </div>
-                        <input type="number" v-model="localData.pat_success" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_success" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_globalPat_enabled"> Number of Global Patents (i.e., the percentage of patents for which coverage was sought with the US, European and Japanese patent offices)  
+                            <input type="checkbox" v-model="localData.six_ps.pat_globalPat_enabled"> Number of Global Patents (i.e., the percentage of patents for which coverage was sought with the US, European and Japanese patent offices)  
                         </div>
-                        <input type="number" v-model="localData.pat_globalPat" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_globalPat" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_um_enabled">Number of utility models (filed and granted by WIPO/IPOPHL)  
+                            <input type="checkbox" v-model="localData.six_ps.pat_um_enabled">Number of utility models (filed and granted by WIPO/IPOPHL)  
                         </div>
-                        <input type="number" v-model="localData.pat_um" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_um" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_citations_enabled">Patent Citations (i.e., total number of times a patent has been cited by other patents) 
+                            <input type="checkbox" v-model="localData.six_ps.pat_citations_enabled">Patent Citations (i.e., total number of times a patent has been cited by other patents) 
                         </div>
-                        <input type="number" v-model="localData.pat_citations" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_citations" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_percentCited_enabled">Percent of Patents Cited (i.e., the proportion of patents cited by other patents one or more times)
+                            <input type="checkbox" v-model="localData.six_ps.pat_percentCited_enabled">Percent of Patents Cited (i.e., the proportion of patents cited by other patents one or more times)
                         </div>
-                        <input type="number" v-model="localData.pat_percentCited" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_percentCited" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_umFiled_enabled">Number Utility Models filed
+                            <input type="checkbox" v-model="localData.six_ps.pat_umFiled_enabled">Number Utility Models filed
                         </div>
-                        <input type="number" v-model="localData.pat_umFiled" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_umFiled" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_umGranted_enabled">Number of Utility Models granted
+                            <input type="checkbox" v-model="localData.six_ps.pat_umGranted_enabled">Number of Utility Models granted
                         </div>
-                        <input type="number" v-model="localData.pat_umGranted" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_umGranted" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_ipFiled_enabled">Number IP Patents filed
+                            <input type="checkbox" v-model="localData.six_ps.pat_ipFiled_enabled">Number IP Patents filed
                         </div>
-                        <input type="number" v-model="localData.pat_ipFiled" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_ipFiled" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.pat_granted_enabled">Number of Patents granted
+                            <input type="checkbox" v-model="localData.six_ps.pat_granted_enabled">Number of Patents granted
                         </div>
-                        <input type="number" v-model="localData.pat_granted" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.pat_granted" class="col-span-4 block rounded">
                     </div>
                 </div>
 
@@ -670,109 +694,109 @@
                     <hr class="mb-1"/>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
-                            <input type="checkbox" v-model="localData.prod_rdIdeation_enabled"> R&D Ideation informed by industry, consumer, community, or market needs aligned with needs of industry 
+                            <input type="checkbox" v-model="localData.six_ps.prod_rdIdeation_enabled"> R&D Ideation informed by industry, consumer, community, or market needs aligned with needs of industry 
                         </div>
-                        <textarea v-model="localData.prod_rdIdeation" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_ps.prod_rdIdeation" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
-                            <input type="checkbox" v-model="localData.prod_techReadiness_enabled"> Technology Readiness (Determine the category that best fits the proposed R&D)
+                            <input type="checkbox" v-model="localData.six_ps.prod_techReadiness_enabled"> Technology Readiness (Determine the category that best fits the proposed R&D)
                         </div>
-                        <textarea v-model="localData.prod_techReadiness" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_ps.prod_techReadiness" class="col-span-6 block rounded"></textarea>
                     </div>
-                    <div class="grid grid-cols-12 gap-2 mb-2">
+                    <!-- <div class="grid grid-cols-12 gap-2 mb-2">
                         <span class="col-span-12 w-full font-semibold">R&D leading to any of the following Tech Transfer Modalities:</span>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Technology Readiness (Determine the category that best fits the proposed R&D)
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Assignments of intellectual property rights
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Confidentiality agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Collaborative research agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Consultancy agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Sponsored research agreement
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Material transfer agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Contract research agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Academic spin-off agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> University research-based start-up agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 ml-6 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Joint venture agreements
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> R&D leading to Extension (i.e., knowledge diffusion and skills transfer)
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Integrated and used market, customer/user. trade, system requirement information in the R&D 
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> Business canvas developed 
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-6">
                             <input type="checkbox" v-model="localData.six_p_product.isi"> R&D product is commercialized
                         </div>
-                        <textarea v-model="localData.six_p_product.pub_high_impact" class="col-span-6 block rounded"></textarea>
-                    </div>
+                        <textarea v-model="localData.six_p_product.six_ps.pub_high_impact" class="col-span-6 block rounded"></textarea>
+                    </div> -->
                     
                 </div>
 
@@ -782,45 +806,45 @@
                     <hr class="mb-1"/>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_gradStudies_enabled">  Number of faculty provided support for graduate studies (MS/PhD) 
+                            <input type="checkbox" v-model="localData.six_ps.ppl_gradStudies_enabled">  Number of faculty provided support for graduate studies (MS/PhD) 
                         </div>
-                        <input type="number" v-model="localData.ppl_gradStudies" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_gradStudies" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_profDev_enabled">  Number of faculty/ research staff provided support for continuing professional development
+                            <input type="checkbox" v-model="localData.six_ps.ppl_profDev_enabled">  Number of faculty/ research staff provided support for continuing professional development
                         </div>
-                        <input type="number" v-model="localData.ppl_profDev" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_profDev" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_policies_enabled">  Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed 
+                            <input type="checkbox" v-model="localData.six_ps.ppl_policies_enabled">  Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed 
                         </div>
-                        <input type="number" v-model="localData.ppl_policies" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_policies" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_stMsmes_enabled">  Number of S&T MSMEs assisted through skills transfer + Peso Value of S&T SMEs
+                            <input type="checkbox" v-model="localData.six_ps.ppl_stMsmes_enabled">  Number of S&T MSMEs assisted through skills transfer + Peso Value of S&T SMEs
                         </div>
-                        <input type="number" v-model="localData.ppl_stMsmes" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_stMsmes" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_stiJobs_enabled">  Number of STI jobs created
+                            <input type="checkbox" v-model="localData.six_ps.ppl_stiJobs_enabled">  Number of STI jobs created
                         </div>
-                        <input type="number" v-model="localData.ppl_stiJobs" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_stiJobs" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_stStartups_enabled">  Number of S&T startups or enterprises created
+                            <input type="checkbox" v-model="localData.six_ps.ppl_stStartups_enabled">  Number of S&T startups or enterprises created
                         </div>
-                        <input type="number" v-model="localData.ppl_stStartups" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_stStartups" class="col-span-4 block rounded">
                     </div>
                     <div class="grid grid-cols-12 gap-2 mb-2">
                         <div class="col-span-8">
-                            <input type="checkbox" v-model="localData.ppl_extension_enabled">  Number of extension beneficiaries trained, and extension materials produced
+                            <input type="checkbox" v-model="localData.six_ps.ppl_extension_enabled">  Number of extension beneficiaries trained, and extension materials produced
                         </div>
-                        <input type="number" v-model="localData.ppl_extension" class="col-span-4 block rounded">
+                        <input type="number" v-model="localData.six_ps.ppl_extension" class="col-span-4 block rounded">
                     </div>
                 </div>
 
@@ -830,57 +854,57 @@
                     <div class="col-span-10">
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_projects_enabled"> Number of projects conducted jointly with industry 
+                                <input type="checkbox" v-model="localData.six_ps.pp_projects_enabled"> Number of projects conducted jointly with industry 
                             </div>
-                            <input type="number" v-model="localData.pp_projects" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_projects" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_incubatees_enabled"> Number of incubatees assisted by Technology Business Incubators 
+                                <input type="checkbox" v-model="localData.six_ps.pp_incubatees_enabled"> Number of incubatees assisted by Technology Business Incubators 
                             </div>
-                            <input type="number" v-model="localData.pp_incubatees" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_incubatees" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_investment_enabled"> Total investments or grants received by the startups under the Technology Business incubators 
+                                <input type="checkbox" v-model="localData.six_ps.pp_investment_enabled"> Total investments or grants received by the startups under the Technology Business incubators 
                             </div>
-                            <input type="number" v-model="localData.pp_investment" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_investment" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_pesoValue_enabled"> Total Peso Value of industry-sponsored research expenditures 
+                                <input type="checkbox" v-model="localData.six_ps.pp_pesoValue_enabled"> Total Peso Value of industry-sponsored research expenditures 
                             </div>
-                            <input type="number" v-model="localData.pp_pesoValue" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_pesoValue" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_privateS_enabled"> Number of individual private sector entities funding research grants and contracts 
+                                <input type="checkbox" v-model="localData.six_ps.pp_privateS_enabled"> Number of individual private sector entities funding research grants and contracts 
                             </div>
-                            <input type="number" v-model="localData.pp_privateS" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_privateS" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_industryCollab_enabled"> Number of industry collaborators 
+                                <input type="checkbox" v-model="localData.six_ps.pp_industryCollab_enabled"> Number of industry collaborators 
                             </div>
-                            <input type="number" v-model="localData.pp_industryCollab" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_industryCollab" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_commCollab_enabled"> Number of community-based collaborators
+                                <input type="checkbox" v-model="localData.six_ps.pp_commCollab_enabled"> Number of community-based collaborators
                             </div>
-                            <input type="number" v-model="localData.pp_commCollab" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_commCollab" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_grants_enabled"> Number of grants, contracts and sub-agreements from private sector entities 
+                                <input type="checkbox" v-model="localData.six_ps.pp_grants_enabled"> Number of grants, contracts and sub-agreements from private sector entities 
                             </div>
-                            <input type="number" v-model="localData.pp_grants" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_grants" class="col-span-4 block rounded">
                         </div>
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pp_umCommercialized_enabled"> Number of utility models commercialized/adopted by communities, LGUs, independent enterprises
+                                <input type="checkbox" v-model="localData.six_ps.pp_umCommercialized_enabled"> Number of utility models commercialized/adopted by communities, LGUs, independent enterprises
                             </div>
-                            <input type="number" v-model="localData.pp_umCommercialized" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pp_umCommercialized" class="col-span-4 block rounded">
                         </div>
                     </div>
                 </div>
@@ -892,9 +916,9 @@
                     <div class="col-span-10">
                         <div class="grid grid-cols-12 gap-2 mb-2">
                             <div class="col-span-8">
-                                <input type="checkbox" v-model="localData.pol_policies_enabled"> Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed 
+                                <input type="checkbox" v-model="localData.six_ps.pol_policies_enabled"> Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed 
                             </div>
-                            <input type="number" v-model="localData.pol_policies" class="col-span-4 block rounded">
+                            <input type="number" v-model="localData.six_ps.pol_policies" class="col-span-4 block rounded">
                         </div>
                     </div>
                 </div>

@@ -6,7 +6,7 @@
       <div class="flex justify-between mb-4">
         <h3 class="text-xl font-bold mb-4">Counterpart</h3>
         <button @click="openModal()" class="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2">
-          <i class="fa fa-plus"></i>
+          <font-awesome-icon  icon="plus"/> 
           <span>Add Counterpart</span>
         </button>
       </div>
@@ -37,13 +37,16 @@
   </template>
   
 <script setup>
-  import { ref } from 'vue'
+  import { ref, watch  } from 'vue'
   import CounterpartTable from './CounterpartTable.vue'
   import CounterpartModal from './CounterpartModal.vue'
+
+  import { useProposalFormStore } from '@/stores/proposalFormStore'
+  const proposalFormStore = useProposalFormStore()
   
-  const props = defineProps({
-      modelValue: Object,
-  })
+  // const props = defineProps({
+  //     modelValue: Object,
+  // })
 
   const emit = defineEmits(['update:modelValue', 'next','prev']);
   
@@ -80,4 +83,18 @@
   function handlePrev() {
     emit('prev')
   }
+
+  watch(() => proposalFormStore.submissionId,
+    async (newVal) => {
+        if (newVal) {
+            try {
+                const { data } = await axios.get(`/submissions/${newVal}/step3`)
+                proposalFormStore.updateStep('step3', data)
+            } catch (err) {
+                console.error('Failed to load Step 3 data:', err)
+            }
+        }
+    },
+    { immediate: true }
+)
 </script>

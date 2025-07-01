@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Models\SubmissionSixPs;
 use App\Models\Libraries\{
     Agencies,
     DostPillars,
@@ -113,5 +115,10 @@ class SubmissionData extends Model
     public function priorityArea(): BelongsTo
     {
         return $this->belongsTo(PriorityAreas::class, 'pareas_id', 'pa_id');
+    }
+
+    public function sixPs(): HasOne
+    {
+        return $this->hasOne(SubmissionSixPs::class, 'submission_id', 'submission_id');
     }
 }

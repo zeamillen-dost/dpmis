@@ -155,7 +155,7 @@ const submitProfileImage = async () => {
   <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center overflow-y-auto">
     <div class="bg-white rounded-xl shadow-lg p-6 w-[90vw] max-w-[1200px] max-h-[90vh] overflow-y-auto relative space-y-6">
       <button @click="$emit('close')" class="absolute top-3 right-3 text-gray-600 hover:text-black">
-        <i class="fas fa-times"></i>
+        <font-awesome-icon  icon="times"/> 
       </button>
       <!-- Profile Header -->
         <div class="text-center">

@@ -25,7 +25,7 @@
             if (!proposalFormStore.submissionId) {
                 await proposalFormStore.createSubmission()
             } else {
-                await proposalFormStore.saveStep(1)
+                await proposalFormStore.saveStep(1,"step1")
             }
             emit('next')
         } else {

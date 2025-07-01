@@ -18,7 +18,7 @@ import { Head } from '@inertiajs/vue3';
       <!-- Details Section -->
       <aside class="mb-6">
         <h4 class="text-lg font-semibold">Details</h4>
-        <p class="text-gray-600"><i class="fa fa-calendar mr-2"></i> Created: 30 January 2025</p>
+        <p class="text-gray-600"><font-awesome-icon  icon="calendar" class="mr-2"/> Created: 30 January 2025</p>
       </aside>
 
       <!-- Header Section -->

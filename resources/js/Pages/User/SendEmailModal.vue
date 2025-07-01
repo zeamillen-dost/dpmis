@@ -59,6 +59,7 @@ const close = () => {
     <div class="bg-blue-100 rounded-2xl shadow-2xl p-10 w-[700px] min-h-[500px] relative">
       <button @click="close" class="absolute top-2 right-2 text-gray-600 hover:text-black">
         <i class="fas fa-times"></i>
+        <font-awesome-icon  icon="times"/> 
       </button>
 
       <h2 class="text-xl font-bold mb-4">Send New Email</h2>

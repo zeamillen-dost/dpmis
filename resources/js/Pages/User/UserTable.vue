@@ -3,7 +3,7 @@
   import { ref, onMounted } from 'vue'
   import axios from 'axios'
   import { router } from '@inertiajs/vue3';
-  import '@fortawesome/fontawesome-free/css/all.css';
+  // import '@fortawesome/fontawesome-free/css/all.css';
   import SendEmailModal from './SendEmailModal.vue';
   import EditUserModal from './EditUserModal.vue'
   import ExportButton from '@/Components/ExportButton.vue';
@@ -276,12 +276,12 @@ const deleteSelectedUsers = async () => {
   <div class="flex gap-2 items-center mb-4">
     <button @click="showEnrollForm = !showEnrollForm"
       class="border border-gray-400 text-sm px-4 py-1 rounded-full hover:bg-blue-100 flex items-center gap-1">
-      <i class="fas fa-search"></i> Enroll
+      <font-awesome-icon  icon="search"/>Enroll
     </button>
 
     <button @click="deleteSelectedUsers"
       class="border border-gray-400 text-sm px-4 py-1 rounded-full hover:bg-red-100 flex items-center gap-1">
-      <i class="fas fa-times"></i> Delete
+      <font-awesome-icon  icon="times"/> Delete
     </button>
   </div>
   <div v-if="showEnrollForm" class="flex gap-2 items-center mb-4">
@@ -330,19 +330,21 @@ const deleteSelectedUsers = async () => {
                 <td class="px-4 py-2">{{ formatDate(user.registerDate) }}</td>
                 <td class="px-4 py-2">
                   <button @click="viewProfile(user.id)" class="bg-green-600 text-white p-2 rounded hover:bg-green-700 transition" title="View Profile">
-                    <i class="fas fa-eye h-5 w-5"></i>
+                    <!-- <i class="fas fa-eye h-5 w-5"></i> -->
+                    <font-awesome-icon  icon="eye"/> 
                   </button>
                   <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
-                    <i class="fas fa-sign-in-alt h-5 w-5"></i>
+                    <font-awesome-icon  icon="sign-in-alt"/> 
                   </button>
                   <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="toggleBlockUser(user)" :class="[ user.block ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-red-600 hover:bg-red-700','text-white p-2 rounded transition']" :title="user.block ? 'Enable User' : 'Block User'">
-                    <i class="fas fa-user-slash h-5 w-5"></i>
+                    <!-- <i class="fas fa-user-slash h-5 w-5"></i> -->
+                     <font-awesome-icon  icon="fa-user-slash"/> 
                   </button>
                   <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
-                    <i class="fas fa-envelope h-5 w-5"></i>
+                    <font-awesome-icon  icon="fa-envelope"/> 
                   </button>
                   <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
-                    <i class="fas fa-edit"></i>
+                    <font-awesome-icon  icon="fa-edit"/> 
                   </button>
                 </td>
               </tr>

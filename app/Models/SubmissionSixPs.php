@@ -68,4 +68,10 @@ class SubmissionSixPs extends Model
     {
         return $this->belongsTo(Submissions::class, 'submission_id', 'submission_id');
     }
+
+    
+    public function submissionData(): BelongsTo
+    {
+        return $this->belongsTo(SubmissionData::class, 'submission_id', 'submission_id');
+    }
 }

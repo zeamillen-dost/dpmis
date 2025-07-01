@@ -82,6 +82,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submissions/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('submissions.list');
     Route::get('/submissions/{submission}/step1', [FullBlownSubmissionsController::class, 'getStep1']);
     Route::get('/submissions/{submission}/step2b', [FullBlownSubmissionsController::class, 'getStep2b']);
+    Route::get('/submissions/{submission}/step3', [FullBlownSubmissionsController::class, 'getStep3']);
     // FullBlownSubmissions resource routes
     Route::resource('submissions', FullBlownSubmissionsController::class);
 
