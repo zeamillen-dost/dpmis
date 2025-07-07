@@ -5,10 +5,10 @@
 
       <div class="flex justify-between mb-4">
         <h3 class="text-xl font-bold mb-4">Counterpart</h3>
-        <button @click="openModal()" class="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2">
+        <!-- <button @click="openModal()" class="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2">
           <font-awesome-icon  icon="plus"/> 
           <span>Add Counterpart</span>
-        </button>
+        </button> -->
       </div>
   
       <CounterpartTable
@@ -89,7 +89,8 @@
         if (newVal) {
             try {
                 const { data } = await axios.get(`/submissions/${newVal}/step3`)
-                proposalFormStore.updateStep('step3', data)
+                proposalFormStore.updateStep('step3', data.lib)
+                proposalFormStore.implementingAgencies = data.implementing_agencies
             } catch (err) {
                 console.error('Failed to load Step 3 data:', err)
             }

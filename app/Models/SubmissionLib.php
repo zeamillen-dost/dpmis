@@ -29,9 +29,19 @@ class SubmissionLib extends Model
     {
         return $this->belongsTo(Submissions::class, 'submission_id', 'submission_id');
     }
+    
+    public function submissionData(): BelongsTo
+    {
+        return $this->belongsTo(SubmissionData::class, 'submission_id', 'submission_id');
+    }
 
-        public function items(): HasMany
+    public function items(): HasMany
     {
         return $this->hasMany(SubmissionLibItems::class, 'lib_id', 'lib_id');
+    }
+
+    public function counterPartFunds(): HasMany
+    {
+        return $this->hasMany(SubmissionCounterpartFunds::class, 'lib_id', 'lib_id');
     }
 }

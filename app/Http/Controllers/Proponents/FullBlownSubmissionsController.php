@@ -319,10 +319,35 @@ class FullBlownSubmissionsController extends Controller
 
     public function getStep3($id)
     {
-        
-        $submissionLib = SubmissionLib::with("submission","items")->where('submission_id', $id)->get();
+        // 1. Get all LIB data
+        $submissionLib = SubmissionLib::with(
+            'submission',
+            'counterPartFunds.agency',
+            'items.counterpartAgency'
+        )->where('submission_id', $id)->get();
 
-        return response()->json($submissionLib);
+        // 2. Get the related submission data
+        $submissionData = SubmissionData::where('submission_id', $id)->first();
+
+        // 3. Build implementing agencies manually
+        $implementingAgencies = [];
+
+        if ($submissionData) {
+            // Main implementing agency (single)
+            $main = $submissionData->mainImplementingAgency;
+
+            // Co-implementing agencies (collection)
+            $co = $submissionData->coImplementingAgencies();
+
+            // Combine all
+            $implementingAgencies = $main ? $co->prepend($main)->values() : $co->values();
+        }
+
+        // 4. Return combined response
+        return response()->json([
+            'lib' => $submissionLib,
+            'implementing_agencies' => $implementingAgencies
+        ]);
     }
 
     public function update(Request $request, string $id)

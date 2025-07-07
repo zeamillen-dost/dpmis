@@ -5,6 +5,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
   state: () => ({
     submissionId: null,
     currentStep: 0,
+    implementingAgencies:[],
     formData: {
       step1: {
         concept_proposal: '',

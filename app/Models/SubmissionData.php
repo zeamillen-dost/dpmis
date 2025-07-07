@@ -121,4 +121,30 @@ class SubmissionData extends Model
     {
         return $this->hasOne(SubmissionSixPs::class, 'submission_id', 'submission_id');
     }
+    
+    public function mainImplementingAgency(): BelongsTo
+    {
+        return $this->belongsTo(Agencies::class, 'implementing_agency_id', 'agency_id');
+    }
+
+    public function coImplementingAgencies()
+    {
+        $idsString = $this->co_implementing_agency_ids;
+
+        if (!$idsString) {
+            return collect();
+        }
+
+        $ids = array_map('intval', explode(',', str_replace('"', '', $idsString)));
+
+        return Agencies::whereIn('agency_id', $ids)->get();
+    }
+
+    public function implementingAgencies()
+    {
+        $main = $this->mainImplementingAgency;
+        $co = $this->coImplementingAgencies();
+
+        return $main ? $co->prepend($main) : $co;
+    }
 }
