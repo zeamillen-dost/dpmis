@@ -11,6 +11,13 @@ class SubmissionCounterpartFunds extends Model
     //
     protected $table = 'utxvj_pm_submission_counterpart_funds';
     protected $primaryKey = 'counterpart_fund_id';
+    protected $fillable = [
+        'counterpart_fund_id',
+        'submission_id',
+        'counterpart_agency_id',
+        'counterpart_amount',
+        'lib_id',
+    ];
     
     public function submission(): BelongsTo
     {

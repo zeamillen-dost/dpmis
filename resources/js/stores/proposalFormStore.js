@@ -20,7 +20,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
         public_title:"",
         scientific_title:"",
         description:"",
-        implementing_agency_id:0,
+        implementing_agency_id:null,
         co_implementing_agency_ids:"",
         cooperating_agencies:"",
         research_type:0,
@@ -198,14 +198,50 @@ export const useProposalFormStore = defineStore('proposalForm', {
       step3: [],
       step4: {},
       step5: {}
-    }
+    },
+    libraries: {
+      cfp: [],
+      agencies: [],
+      country: [],
+      dostPillars: [],
+      hnrda: [],
+      hnrdaItems: [],
+      municipality: [],
+      portfolio: [],
+      priorityAreas: [],
+      province: [],
+      region: [],
+      sdg: [],
+      socioeconomic: [],
+    },
   }),
   actions: {
+    setLibraries(libs) {
+      this.libraries = {
+        ...this.libraries,
+        ...libs
+      };
+    },
     goToStep(step) {
       this.currentStep = step
     },
-    updateStep(key, data) {
-      this.formData[key] = { ...this.formData[key], ...data }
+    updateStep(key, data) {  
+      if (!data) return;
+      const existing = this.formData[key];
+      const updated = { ...existing }
+      for (const field in data) {
+        if (field === 'six_ps' && data[field] == null) {
+          // Don't overwrite six_ps if null
+          continue;
+        }
+        // If both are objects, merge deeply (optional)
+        if (typeof data[field] === 'object' && typeof existing[field] === 'object' && data[field] !== null) {
+          updated[field] = { ...existing[field], ...data[field] };
+        } else {
+          updated[field] = data[field];
+        }
+      }
+      this.formData[key] = updated;
     },
     async saveStep(step,key) {
       if (!this.submissionId) {
@@ -231,7 +267,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
         
-      console.log("Response", res);
+        console.log("Response", res);
         console.log(`Step ${step} saved`, res.data)
       } catch (err) {
         console.error(`Error saving step ${step}`, err.response?.data || err.message)

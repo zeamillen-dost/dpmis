@@ -37,7 +37,7 @@
     const { formData, currentStep } = storeToRefs(proposalFormStore)
 
     const steps = [
-        { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1, props: { cfp: props.cfp,  agencies: props.agencies } },
+        { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1},
         { 
             key: 'step2b', 
             label: ['Step 2', 'Project Details'], 
@@ -68,7 +68,24 @@
     }
 
     onMounted(() => {
-        proposalFormStore.submissionId = props.submission_id
+        proposalFormStore.submissionId = props.submission_id;
+
+        proposalFormStore.setLibraries({
+            cfp: props.cfp,
+            agencies: props.agencies,
+            country: props.country,
+            dostPillars: props.dostPillars,
+            hnrda: props.hnrda,
+            hnrdaItems: props.hnrdaItems,
+            municipality: props.municipality,
+            portfolio: props.portfolio,
+            priorityAreas: props.priorityAreas,
+            province: props.province,
+            region: props.region,
+            sdg: props.sdg,
+            socioeconomic: props.socioeconomic,
+        });
+
     });
 
     watch(() => props.submission_id,

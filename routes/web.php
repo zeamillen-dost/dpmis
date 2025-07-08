@@ -4,6 +4,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\GuessController;
 use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
+use App\Http\Controllers\Proponents\SubmissionLibController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\AdminUserController;
@@ -87,6 +88,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('submissions', FullBlownSubmissionsController::class);
 
 
+    // Submission LIB resource routes
+    Route::resource('lib', SubmissionLibController::class);
+    Route::post('/lib/{lib}/counterpartAgency', [SubmissionLibController::class, 'createCounterpartAgency']);
+    Route::put('/lib/{lib}/counterpartAgency/{cpId}', [SubmissionLibController::class, 'updateCounterpartAgency']);
+    Route::post('/lib/{lib}/createItem', [SubmissionLibController::class, 'createItem']);
+    Route::put('/lib/{lib}/updateItem/{itemId}', [SubmissionLibController::class, 'updateItem']);
+
     Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');
     Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
     Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
@@ -130,10 +138,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/libraries/agencies', [AgenciesController::class, 'index'])
         ->middleware(['auth'])
         ->name('libraries.agencies');
-
-
-
-
 
 });
 

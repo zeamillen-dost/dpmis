@@ -1,49 +1,38 @@
 
 <script setup>
     import { ref, computed, onMounted, watch } from 'vue'
+    import { storeToRefs } from 'pinia'
     import AlertBox from '@/Components/AlertBox.vue'
     import { useProposalFormStore } from '@/stores/proposalFormStore'
 
     const proposalFormStore = useProposalFormStore()
-
+    const { libraries } = storeToRefs(proposalFormStore)
     const emit = defineEmits(['next'])
-
-    const props = defineProps({
-        cfp: Object,
-    })
-
-    const cfpList = props.cfp
+    const cfpList = computed(() => libraries.value.cfp || [])
     const formRef = ref(null)
-
     const localData = computed({
         get: () => proposalFormStore.formData.step1,
         set: (val) => proposalFormStore.updateStep('step1', val)
     })
+    const saving = ref(false)
 
     async function handleNext() {
-        if (formRef.value.checkValidity()) {
+        if (!formRef.value.checkValidity()) {
+            return formRef.value.reportValidity()
+        }
+
+        saving.value = true
+        try {
             if (!proposalFormStore.submissionId) {
                 await proposalFormStore.createSubmission()
             } else {
-                await proposalFormStore.saveStep(1,"step1")
+                await proposalFormStore.saveStep(1, "step1")
             }
             emit('next')
-        } else {
-            formRef.value.reportValidity()
+        } finally {
+            saving.value = false
         }
     }
-
-    // onMounted(async () => {
-    //     console.log("{proposalFormStore.submissionId}", proposalFormStore.submissionId);
-    //     if (proposalFormStore.submissionId) {
-    //         try {
-    //             const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step1`)
-    //             proposalFormStore.updateStep('step1', data)
-    //         } catch (err) {
-    //             console.error('Failed to load Step 1 data:', err)
-    //         }
-    //     }
-    // })
 
     watch(() => proposalFormStore.submissionId,
         async (newVal) => {
@@ -165,9 +154,9 @@
                 <a href="/dashboard" class="px-4 py-2 border rounded">
                     Cancel
                 </a>
-                
-                <button type="submit" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
-                    Next →
+                <button type="submit" :disabled="saving" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+                    <span v-if="saving">Saving...</span>
+                    <span v-else>Next →</span>
                 </button>
             </div>
         </form>

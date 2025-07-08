@@ -1,6 +1,7 @@
 
 <script setup>
     import { ref,computed,onMounted, watch } from 'vue';
+    import { storeToRefs } from 'pinia'
     import axios from 'axios';
     import TinyEditor from '@/Components/TinyEditor.vue'
     import AlertBox from '@/Components/AlertBox.vue'
@@ -9,22 +10,22 @@
 
     import { useProposalFormStore } from '@/stores/proposalFormStore'
     const proposalFormStore = useProposalFormStore()
+    const { libraries } = storeToRefs(proposalFormStore)
 
-    const props = defineProps({
-        cfp: Object,
-        agencies: Object,
-        country: Object,
-        dostPillars: Object,
-        hnrda: Object,
-        hnrdaItems: Object,
-        municipality: Object,
-        portfolio: Object,
-        priorityAreas: Object,
-        province: Object,
-        region: Object,
-        sdg: Object,
-        socioeconomic: Object,
-    })
+    const cfp = computed(() => libraries.value.cfp || [])
+    const agencies = computed(() => libraries.value.agencies || [])
+    const country = computed(() => libraries.value.country || [])
+    const dostPillars = computed(() => libraries.value.dostPillars || [])
+    const hnrda = computed(() => libraries.value.hnrda || [])
+    const hnrdaItems = computed(() => libraries.value.hnrdaItems || [])
+    const municipality = computed(() => libraries.value.municipality || [])
+    const portfolio = computed(() => libraries.value.portfolio || [])
+    const priorityAreas = computed(() => libraries.value.priorityAreas || [])
+    const province = computed(() => libraries.value.province || [])
+    const region = computed(() => libraries.value.region || [])
+    const sdg = computed(() => libraries.value.sdg || [])
+    const socioeconomic = computed(() => libraries.value.socioeconomic || [])
+
 
     const emit = defineEmits(['next','prev']);
 
@@ -43,14 +44,14 @@
 
     const filteredHnrdaItems = computed(() => {
         return localData.value.hnrda_id
-            ? props.hnrdaItems.filter(item => item.hnrda_id === localData.value.hnrda_id)
+            ? hnrdaItems.value.filter(item => item.hnrda_id === localData.value.hnrda_id)
             : [];
     });
 
     // Computed value for multiselect binding
     const selectedImplementingAgency = computed({
         get() {
-            return props.agencies?.find(item => item.agency_id === localData.value.implementing_agency_id) || null;
+            return agencies.value.find(item => item.agency_id === localData.value.implementing_agency_id) || null;
         },
         set(selected) {
             localData.value.implementing_agency_id = selected?.agency_id ?? null;
@@ -60,7 +61,7 @@
         get() {
             const idList = localData.value.co_implementing_agency_ids ? localData.value.co_implementing_agency_ids
                 .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return props.agencies.filter(item => idList.includes(item.agency_id));
+            return agencies.value.filter(item => idList.includes(item.agency_id));
         },
         set(selectedArray) {
             const ids = selectedArray.map(item => `"${item.agency_id}"`);
@@ -71,7 +72,7 @@
         get() {
             const idList = localData.value.cooperating_agencies ? localData.value.cooperating_agencies
                 .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return props.agencies.filter(item => idList.includes(item.agency_id));
+            return agencies.value.filter(item => idList.includes(item.agency_id));
         },
         set(selectedArray) {
             const ids = selectedArray.map(item => `"${item.agency_id}"`);
@@ -90,7 +91,7 @@
     });
     const selectedHnrda = computed({
         get() {
-            return props.hnrda?.find(item => item.hnrda_id === localData.value.hnrda_id) || null;
+            return hnrda.value?.find(item => item.hnrda_id === localData.value.hnrda_id) || null;
         },
         set(selected) {
             localData.value.hnrda_id = selected?.hnrda_id ?? null;
@@ -98,7 +99,7 @@
     });
     const selectedHnrdaItem = computed({
         get() {
-            return props.hnrdaItems?.find(item => item.hnrda_item_id === localData.value.hnrda_item_id) || null;
+            return hnrdaItems.value?.find(item => item.hnrda_item_id === localData.value.hnrda_item_id) || null;
         },
         set(selected) {
             localData.value.hnrda_item_id = selected?.hnrda_item_id ?? null;
@@ -111,7 +112,7 @@
                 .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
 
             // Return full objects for multiselect
-            return props.sdg.filter(item => idList.includes(item.sdg_id));
+            return sdg.value.filter(item => idList.includes(item.sdg_id));
         },
 
         set(selectedArray) {
@@ -124,7 +125,7 @@
             const idList = localData.value.socioE_ids ? localData.value.socioE_ids
                 .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
 
-            return props.socioeconomic.filter(item => idList.includes(item.socioE_id));
+            return socioeconomic.value.filter(item => idList.includes(item.socioE_id));
         },
 
         set(selectedArray) {
@@ -136,7 +137,7 @@
         get() {
             const idList = localData.value.portfolio_ids ? localData.value.portfolio_ids
                 .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return props.portfolio.filter(item => idList.includes(item.portfolio_id));
+            return portfolio.value.filter(item => idList.includes(item.portfolio_id));
         },
         set(selectedArray) {
             const ids = selectedArray.map(item => `"${item.portfolio_id}"`);
@@ -145,7 +146,7 @@
     });
     const selectedDostPillars = computed({
         get() {
-            return props.dostPillars?.find(item => Number(item.pillars_id) === Number(localData.value.pillars_id)) || null;
+            return dostPillars.value?.find(item => Number(item.pillars_id) === Number(localData.value.pillars_id)) || null;
         },
         set(selected) {
             localData.value.pillars_id = selected?.pillars_id ?? null;
@@ -153,22 +154,12 @@
     });
     const selectedPriorityAreas = computed({
         get() {
-            return props.priorityAreas?.find(item => Number(item.pareas_id) === Number(localData.value.pareas_id)) || null;
+            return priorityAreas.value?.find(item => Number(item.pareas_id) === Number(localData.value.pareas_id)) || null;
         },
         set(selected) {
             localData.value.pareas_id = selected?.pareas_id ?? null;
         }
     });
-
-    // function handleNext() {
-    //     if (formRef.value.checkValidity()) {
-    //         proposalFormStore.updateStep('step2b', localData)
-
-    //         emit('next')
-    //     } else {
-    //         formRef.value.reportValidity()
-    //     }
-    // }
 
     async function handleNext() {
         if (formRef.value.checkValidity()) {
@@ -184,17 +175,6 @@
     function handlePrev() {
          emit('prev')
     }
-
-    // onMounted(async () => {
-    //     if (proposalFormStore.submissionId) {
-    //         try {
-    //             const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
-    //             proposalFormStore.updateStep('step2b', data)
-    //         } catch (err) {
-    //             console.error('Failed to load Step 2b data:', err)
-    //         }
-    //     }
-    // })
 
     watch(() => proposalFormStore.submissionId,
         async (newVal) => {
