@@ -12,6 +12,9 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\CallProposalsController;
+use App\Http\Controllers\Proponents\ConceptSubmissionsController;
+
+
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -80,3 +83,7 @@ Route::get('/recaptcha-sitekey', function () {
         'sitekey' => config('services.recaptcha.sitekey') // adjust depending on how you store it
     ]);
 });
+
+Route::post('/concept-proposal/save', [ConceptSubmissionsController::class, 'save']);
+Route::post('/component-project/save', [ConceptSubmissionsController::class, 'saveComponentProject']);
+

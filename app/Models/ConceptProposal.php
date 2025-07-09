@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Libraries\Agencies;
+use Illuminate\Database\Eloquent\Model;
+
+class ConceptProposal extends Model
+{
+    protected $table = 'utxvj_pm_submissions_conceptproposal';
+    protected $primaryKey = 'concept_id';
+    public $timestamps = false; 
+
+        protected $fillable = [
+        'submission_id',
+        'reference_id',
+        'user_id',
+        'call_proposal_id',
+        'proposal_type',
+        'proposal_classification',
+        'public_title',
+        'pillars_id',
+        'pareas_id',
+        'target_start_date',
+        'target_completion_date',
+        'estimated_budgetary',
+        'descriptive_summary',
+        'prqa_byProgram',
+        'user_department',
+        'user_role_responsibility',
+        'cooperating_agency_id',
+        'site_of_implementation_id',
+        'program_id',
+        'program_type',
+        'overall_summary',
+        'current_status',
+    ];
+
+
+    protected $casts = [
+        'cooperating_agencies' => 'array',
+        'rd_program' => 'array',
+        'target_start_date' => 'date',
+        'target_completion_date' => 'date',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+        public function program()
+    {
+        return $this->belongsTo(ConceptProposal::class, 'reference_id');
+    }
+
+    public function cooperatingAgency()
+    {
+        return $this->belongsTo(Agencies::class, 'cooperating_agency_id');
+    }
+
+    public function callProposal()
+    {
+        return $this->belongsTo(CallProposals::class, 'call_proposal_id');
+    }
+
+    public function status()
+    {
+        return $this->belongsTo(Statuses::class, 'current_status', 'status_id');
+    }
+
+
+}

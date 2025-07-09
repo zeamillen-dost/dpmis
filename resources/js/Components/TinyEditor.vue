@@ -1,6 +1,34 @@
 <script setup>
-import Editor from '@tinymce/tinymce-vue'
-import { defineProps, defineEmits } from 'vue'
+import { Editor } from '@tinymce/tinymce-vue';
+import { defineProps, defineEmits } from 'vue';
+
+// Required for local TinyMCE
+import 'tinymce/tinymce';
+import 'tinymce/themes/silver';
+import 'tinymce/icons/default';
+
+// Plugins you're using
+import 'tinymce/plugins/advlist';
+import 'tinymce/plugins/anchor';
+import 'tinymce/plugins/autolink';
+import 'tinymce/plugins/charmap';
+import 'tinymce/plugins/code';
+import 'tinymce/plugins/codesample';
+import 'tinymce/plugins/fullscreen';
+import 'tinymce/plugins/image';
+import 'tinymce/plugins/insertdatetime';
+import 'tinymce/plugins/link';
+import 'tinymce/plugins/lists';
+import 'tinymce/plugins/media';
+import 'tinymce/plugins/nonbreaking';
+import 'tinymce/plugins/preview';
+import 'tinymce/plugins/searchreplace';
+import 'tinymce/plugins/table';
+import 'tinymce/plugins/visualblocks';
+import 'tinymce/plugins/visualchars';
+import 'tinymce/plugins/wordcount';
+import 'tinymce/plugins/emoticons';
+import 'tinymce/plugins/directionality';
 
 const props = defineProps({
   modelValue: {
@@ -9,8 +37,9 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue']);
 </script>
+
 
 <template>
     
@@ -18,7 +47,6 @@ const emit = defineEmits(['update:modelValue'])
     <Editor
       :model-value="modelValue"
       @update:model-value="emit('update:modelValue', $event)"
-      :tinymce-script-src="'/tinymce/tinymce.min.js'"
       :init="{
         license_key: 'gpl',
         height: 300,
