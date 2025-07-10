@@ -10,11 +10,12 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\Libraries\AgenciesController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\EducationController;
+use App\Http\Controllers\Libraries\AgencyController;
+use App\Http\Controllers\Libraries\LocationController;
 
 
 Route::get('/', function () {
@@ -74,9 +75,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/projects', [ProfileController::class, 'storeProjects'])->name('profile.projects.store');
-    Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
+    Route::put('/pr ofile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
 
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
+
+    //Libraries Resources
+    Route::prefix('libraries')->group(function () {
+        Route::resource('agencies', AgencyController::class)->names('agencies');
+        Route::get('/api/agencies', [AgencyController::class, 'list'])->name('agencies.list');
+
+        
+        Route::get('locations/barangays', [LocationController::class, 'barangays'])->name('locations.barangays');
+        Route::resource('location', LocationController::class);
+    });
+
+
 
 
     //Full Blown Submissions custom routes
@@ -135,9 +148,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/users/{id}/edit', [AdminUserController::class, 'edit']);
     Route::post('/admin/users/enroll', [AdminUserController::class, 'enroll']);
     Route::post('/admin/users/delete', [AdminUserController::class, 'bulkDelete']);
-    Route::get('/libraries/agencies', [AgenciesController::class, 'index'])
-        ->middleware(['auth'])
-        ->name('libraries.agencies');
 
     Route::middleware(['auth', 'verified'])->prefix('concept')->name('concept.')->group(function () {
     Route::get('/', [ConceptSubmissionsController::class, 'index'])->name('index');
