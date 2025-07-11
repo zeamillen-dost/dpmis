@@ -9,13 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('utxvj_pm_submission_implementation_sites', function (Blueprint $table) {
-            $table->unsignedBigInteger('concept_id')->nullable()->after('id');
-            $table->unsignedBigInteger('region_id')->nullable()->after('id');
-            $table->unsignedBigInteger('province_id')->nullable()->after('id');
+            $table->unsignedBigInteger('concept_id')->nullable()->after('submission_id');
+            $table->unsignedBigInteger('region_id')->nullable()->after('submission_id');
+            $table->unsignedBigInteger('province_id')->nullable()->after('submission_id');
 
             // Make existing columns nullable
-            $table->unsignedBigInteger('site_id')->nullable()->change();
-            $table->unsignedBigInteger('submission_id')->nullable()->change();
             $table->string('site')->nullable()->change();
             $table->unsignedBigInteger('municipality_id')->nullable()->change();
             $table->unsignedBigInteger('barangay_id')->nullable()->change();
