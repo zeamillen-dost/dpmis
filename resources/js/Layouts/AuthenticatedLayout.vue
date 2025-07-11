@@ -181,8 +181,11 @@ function toggleSection(section) {
                     <div v-show="openSections.libraries" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink href="/libraries/agencies" class="block text-white font-semibold px-2 py-1">Agencies</NavLink>
                         <NavLink href="/libraries/status" class="block text-white font-semibold px-2 py-1">Statuses</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Countries</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Region</NavLink>
+                        <NavLink href="/libraries/country" class="block text-white font-semibold px-2 py-1">Countries</NavLink>
+                        <NavLink href="/libraries/region" class="block text-white font-semibold px-2 py-1">Region</NavLink>
+                        <NavLink href="/libraries/province" class="block text-white font-semibold px-2 py-1">Province</NavLink>
+                        <NavLink href="/libraries/municipality" class="block text-white font-semibold px-2 py-1">Municipality</NavLink>
+                        <NavLink href="/libraries/barangay" class="block text-white font-semibold px-2 py-1">Barangay</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">DOST Desired Outcomes</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">DOST Eleven-Point Agenda</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Fields of Science and Technology</NavLink>

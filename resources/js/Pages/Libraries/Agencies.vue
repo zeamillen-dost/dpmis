@@ -14,7 +14,6 @@
   });
 
   const agencies = ref([])
-  const pagination = ref({})
   const search = ref('')
   const perPage = ref(10)
   const sortField = ref('agency_id')
@@ -78,8 +77,8 @@
         }
       })
 
-      const isKeyboardEvent = url && url instanceof KeyboardEvent
-      if (isKeyboardEvent) url = null // Prevent [object KeyboardEvent] bug
+    const isKeyboardEvent = url instanceof KeyboardEvent || url instanceof Event
+    if (isKeyboardEvent) url = null
 
       const response = url
         ? await axios.get(url)
@@ -93,7 +92,6 @@
           })
 
       agencies.value = response.data.agencies
-      pagination.value = response.data.agencies
 
       Swal.close()
     } catch (error) {
@@ -172,6 +170,10 @@
 
 <template>
   <Head title="Agencies" />
+  <div class="mt-4">
+    <h2 class="text-2xl font-bold text-blue-800">LIST OF AGENCIES</h2>
+  <hr/>
+  </div>
   <div class="p-4">
     <!-- Top Controls -->
     <div class="flex justify-between items-center mb-4">

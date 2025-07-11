@@ -6,7 +6,6 @@
   import BaseModal from '@/Components/BaseModal.vue'
 
   const statuses = ref([])
-  const pagination = ref({})
   const search = ref('')
   const perPage = ref(10)
   const sortField = ref('status_id')
@@ -35,10 +34,12 @@
         }
       })
 
-      const isKeyboardEvent = url && url instanceof KeyboardEvent
-      if (isKeyboardEvent) url = null
+      const isEvent = url && url instanceof KeyboardEvent || url instanceof Event
+      if (isEvent) url = null
 
-      const response = await axios.get(route('statuses.list'), {
+      const apiUrl = url ? url : route('statuses.list');
+
+      const response = await axios.get(apiUrl, {
             params: {
               search: search.value,
               perPage: perPage.value,
@@ -48,7 +49,6 @@
           })
 
       statuses.value = response.data.statuses
-      pagination.value = response.data.statuses
 
       Swal.close()
     } catch (error) {
@@ -156,6 +156,10 @@
 
 <template>
   <Head title="Status" />
+  <div class="mt-4">
+    <h2 class="text-2xl font-bold text-blue-800">LIST OF STATUS</h2>
+    <hr/>
+  </div>
   <div class="p-4">
     <!-- Top Controls -->
     <div class="flex justify-between items-center mb-4">

@@ -13,6 +13,19 @@ class Barangay extends Model
     //
     protected $table = 'utxvj_pm_barangays';
     protected $primaryKey = 'barangay_id';
+    public $timestamps = false;
+
+    protected $fillable = [
+        'barangay_id',
+        'psgc_code',
+        'title', 
+        'reg_code', 
+        'prov_code', 
+        'citymun_code', 
+        'region_id', 
+        'province_id', 
+        'municipality_id', 
+    ];
 
     public function municipality(): BelongsTo
     {
@@ -26,6 +39,6 @@ class Barangay extends Model
 
     public function region(): BelongsTo
     {
-        return $this->belongsTo(Region::class, 'province_id', 'province_id');
+        return $this->belongsTo(Region::class, 'region_id', 'region_id');
     }
 }

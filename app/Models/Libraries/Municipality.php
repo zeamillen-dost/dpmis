@@ -11,6 +11,20 @@ class Municipality extends Model
     //
     protected $table = 'utxvj_pm_municipalities';
     protected $primaryKey = 'municipality_id';
+    public $timestamps = false;
+
+    protected $fillable = [
+        'municipality_id',
+        'psgc_code',
+        'title', 
+        'region_id', 
+        'province_id', 
+        'reg_code', 
+        'prov_code', 
+        'citymun_code', 
+        'district', 
+        'is_deleted', 
+    ];
 
     
     public function province(): BelongsTo

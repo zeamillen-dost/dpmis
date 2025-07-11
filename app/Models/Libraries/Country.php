@@ -11,4 +11,13 @@ class Country extends Model
     //
     protected $table = 'utxvj_pm_countries';
     protected $primaryKey = 'country_id';
+    public $timestamps = false;
+
+    protected $fillable = [
+        'country_id',
+        'title',
+        'code', 
+        'title_fr', 
+    ];
+
 }

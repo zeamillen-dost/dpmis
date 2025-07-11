@@ -98,6 +98,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         Route::resource('status', StatusController::class)->names('status');
         Route::get('/statuses/list', [StatusController::class, 'list'])->name('statuses.list');
+
+        Route::resource('country', CountryController::class)->names('country');
+        Route::get('/countries/list', [CountryController::class, 'list'])->name('countries.list');
+
+        Route::resource('region', RegionController::class)->names('region');
+        Route::get('/regions/list', [RegionController::class, 'list'])->name('regions.list');
+
+        Route::resource('province', ProvinceController::class)->names('province');
+        Route::get('/provinces/list', [ProvinceController::class, 'list'])->name('provinces.list');
+        
+        Route::resource('municipality', MunicipalityController::class)->names('municipality');
+        Route::get('/municipalities/list', [MunicipalityController::class, 'list'])->name('municipalities.list');
+        
+        Route::resource('barangay', BarangayController::class)->names('barangay');
+        Route::get('/barangays/list', [BarangayController::class, 'list'])->name('barangays.list');
     });
 
 

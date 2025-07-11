@@ -10,7 +10,17 @@ class Province extends Model
 {
     //
     protected $table = 'utxvj_pm_provinces';
-    protected $primaryKey = 'province_id';
+    protected $primaryKey = 'province_id';    
+    public $timestamps = false;
+
+    protected $fillable = [
+        'province_id',
+        'psgc_code',
+        'title', 
+        'reg_code', 
+        'prov_code', 
+        'region_id', 
+    ];
     
     public function region(): BelongsTo
     {

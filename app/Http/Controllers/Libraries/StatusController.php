@@ -14,10 +14,7 @@ class StatusController extends Controller
      */
     public function index()
     {
-        $statuses = Statuses::all();
-        return Inertia::render('Libraries/Status', [
-            'statuses' => $statuses,
-        ]);
+        return Inertia::render('Libraries/Status');
     }
 
     public function list(Request $request)

@@ -10,7 +10,17 @@ class Region extends Model
 {
     //
     protected $table = 'utxvj_pm_regions';
-    protected $primaryKey = 'region_id';
+    protected $primaryKey = 'region_id';    
+    public $timestamps = false;
+
+    protected $fillable = [
+        'region_id',
+        'psgc_code',
+        'title', 
+        'reg_code', 
+        'code', 
+    ];
+    
 
     
     public function region(): HasMany
