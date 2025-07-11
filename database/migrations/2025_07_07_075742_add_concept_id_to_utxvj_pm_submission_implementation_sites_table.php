@@ -9,13 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('utxvj_pm_submission_implementation_sites', function (Blueprint $table) {
-            $table->unsignedBigInteger('concept_id')->nullable()->after('id');
-            $table->unsignedBigInteger('region_id')->nullable()->after('id');
-            $table->unsignedBigInteger('province_id')->nullable()->after('id');
+            $table->unsignedBigInteger('concept_id')->nullable()->after('submission_id');
+            $table->unsignedBigInteger('region_id')->nullable()->after('submission_id');
+            $table->unsignedBigInteger('province_id')->nullable()->after('submission_id');
 
             // Make existing columns nullable
-            $table->unsignedBigInteger('site_id')->nullable()->change();
-            $table->unsignedBigInteger('submission_id')->nullable()->change();
             $table->string('site')->nullable()->change();
             $table->unsignedBigInteger('municipality_id')->nullable()->change();
             $table->unsignedBigInteger('barangay_id')->nullable()->change();
@@ -27,21 +25,21 @@ return new class extends Migration
         });
 
         // Update data to NULL except country_id
-        DB::table('utxvj_pm_submission_implementation_sites')->update([
-            'site_id' => null,
-            'concept_id' => null,
-            'submission_id' => null,
-            'site' => null,
-            'region_id' => null,
-            'municipality_id' => null,
-            'province_id' => null,
-            'barangay_id' => null,
-            'foreign_barangay' => null,
-            'foreign_municipality' => null,
-            'foreign_district' => null,
-            'foreign_province' => null,
-            'foreign_region' => null,
-        ]);
+        // DB::table('utxvj_pm_submission_implementation_sites')->update([
+        //     'site_id' => null,
+        //     'concept_id' => null,
+        //     'submission_id' => null,
+        //     'site' => null,
+        //     'region_id' => null,
+        //     'municipality_id' => null,
+        //     'province_id' => null,
+        //     'barangay_id' => null,
+        //     'foreign_barangay' => null,
+        //     'foreign_municipality' => null,
+        //     'foreign_district' => null,
+        //     'foreign_province' => null,
+        //     'foreign_region' => null,
+        // ]);
     }
 
 

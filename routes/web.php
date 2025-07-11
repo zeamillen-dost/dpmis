@@ -75,7 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/projects', [ProfileController::class, 'storeProjects'])->name('profile.projects.store');
-    Route::put('/pr ofile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
+    Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
 
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
 
