@@ -14,7 +14,16 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\EducationController;
-use App\Http\Controllers\Libraries\AgencyController;
+use App\Http\Controllers\Libraries\{
+    AgencyController,
+    StatusController,
+    CountryController,
+    RegionController,
+    ProvinceController,
+    MunicipalityController,
+    BarangayController
+
+};
 use App\Http\Controllers\Libraries\LocationController;
 
 
@@ -84,9 +93,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('agencies', AgencyController::class)->names('agencies');
         Route::get('/api/agencies', [AgencyController::class, 'list'])->name('agencies.list');
 
-        
         Route::get('locations/barangays', [LocationController::class, 'barangays'])->name('locations.barangays');
         Route::resource('location', LocationController::class);
+        
+        Route::resource('status', StatusController::class)->names('status');
+        Route::get('/statuses/list', [StatusController::class, 'list'])->name('statuses.list');
     });
 
 

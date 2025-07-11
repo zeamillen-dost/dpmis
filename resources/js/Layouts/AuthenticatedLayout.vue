@@ -180,7 +180,7 @@ function toggleSection(section) {
                     </button>
                     <div v-show="openSections.libraries" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink href="/libraries/agencies" class="block text-white font-semibold px-2 py-1">Agencies</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Statuses</NavLink>
+                        <NavLink href="/libraries/status" class="block text-white font-semibold px-2 py-1">Statuses</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Countries</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Region</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">DOST Desired Outcomes</NavLink>

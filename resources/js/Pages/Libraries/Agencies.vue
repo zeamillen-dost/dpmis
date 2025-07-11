@@ -195,7 +195,7 @@
     <!-- Data Table -->
     <table class="w-full border-collapse border">
       <thead>
-        <tr class="bg-gray-100">
+        <tr class="bg-blue-600 text-white">
           <th class="border p-2 cursor-pointer" @click="sortBy('agency_id')">
             ID <font-awesome-icon :icon="sortIcon('agency_id')" class="ml-1" />
           </th>
@@ -245,7 +245,7 @@
           :key="index"
           v-html="link.label"
           :disabled="!link.url"
-          :class="['px-3 py-1 border rounded', { 'bg-gray-300': link.active }]"
+          :class="['px-3 py-1 border rounded', { 'bg-blue-600 text-white': link.active }]"
           @click="link.url && fetchData(link.url)"
         />
       </div>
