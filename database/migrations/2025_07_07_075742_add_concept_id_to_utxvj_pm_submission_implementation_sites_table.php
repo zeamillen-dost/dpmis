@@ -27,21 +27,21 @@ return new class extends Migration
         });
 
         // Update data to NULL except country_id
-        DB::table('utxvj_pm_submission_implementation_sites')->update([
-            'site_id' => null,
-            'concept_id' => null,
-            'submission_id' => null,
-            'site' => null,
-            'region_id' => null,
-            'municipality_id' => null,
-            'province_id' => null,
-            'barangay_id' => null,
-            'foreign_barangay' => null,
-            'foreign_municipality' => null,
-            'foreign_district' => null,
-            'foreign_province' => null,
-            'foreign_region' => null,
-        ]);
+        // DB::table('utxvj_pm_submission_implementation_sites')->update([
+        //     'site_id' => null,
+        //     'concept_id' => null,
+        //     'submission_id' => null,
+        //     'site' => null,
+        //     'region_id' => null,
+        //     'municipality_id' => null,
+        //     'province_id' => null,
+        //     'barangay_id' => null,
+        //     'foreign_barangay' => null,
+        //     'foreign_municipality' => null,
+        //     'foreign_district' => null,
+        //     'foreign_province' => null,
+        //     'foreign_region' => null,
+        // ]);
     }
 
 

@@ -38,7 +38,7 @@ function getStatusColor(title) {
 }
 
 
-const allowedStatuses = [1, 2, 3, 11, 19, 16, 15]; // for non-admin users only
+const allowedStatuses = [1, 2, 3, 11, 19, 16, 15, -1]; // for non-admin users only
 
 const visibleStatuses = ref(
   statusCounts.value.filter((s) =>

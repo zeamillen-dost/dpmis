@@ -180,6 +180,7 @@
           overall_summary: projectSummary.value,
           program_id: categoryMap[selectedProgram.value.category] || null,
           program_type: typeMap[selectedProgram.value.type] || null,
+          current_status: 1
           
 
         };

@@ -20,7 +20,7 @@ class ConceptSubmissionsController extends Controller
     {
         $userId = auth()->id();
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
-        $isAdmin = in_array(1, $roleIds);
+        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
         // Base raw status counts
         $rawCounts = ConceptProposal::when(!$isAdmin, function ($query) use ($userId) {
@@ -32,8 +32,6 @@ class ConceptSubmissionsController extends Controller
         ->toArray();
 
         $statuses = \App\Models\Statuses::all();
-        // dd($statuses->pluck('title')->sort()->values());
-
 
         $keepTitlesLower = collect([
             'New proposal',
@@ -50,6 +48,7 @@ class ConceptSubmissionsController extends Controller
             'Forwarded to council',
             'Approved for COUNCIL-GIA Funding',
             'Approved for DOST-GIA Funding',
+            'Draft',
         ])->map(fn($title) => strtolower($title));
 
         $statusCounts = $statuses->filter(function ($status) use ($keepTitlesLower) {
@@ -62,8 +61,7 @@ class ConceptSubmissionsController extends Controller
             ];
         })->sortBy('title')->values();
 
-
-        // Compute special IN-PROGRESS EVALUATION count
+        // Special logic for virtual "IN-PROGRESS EVALUATION"
         $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
         $allowedProposalTypes = [2, 4, 6];
 
@@ -74,17 +72,18 @@ class ConceptSubmissionsController extends Controller
             ->whereIn('proposal_type', $allowedProposalTypes)
             ->count();
 
-        // Inject the "virtual" status
         $statusCounts->push([
             'id' => -1,
             'title' => 'IN-PROGRESS EVALUATION',
             'count' => $inProgressCount,
         ]);
 
-        // Return all proposals (admin sees all, others see only theirs)
-        $proposals = ConceptProposal::when(!$isAdmin, function ($query) use ($userId) {
-            $query->where('user_id', $userId);
-        })->get();
+        // Return all proposals for the table view (can be filtered per tile click)
+        $proposals = ConceptProposal::with(['status', 'program', 'cooperatingAgency', 'callProposal'])
+            ->when(!$isAdmin, function ($query) use ($userId) {
+                $query->where('user_id', $userId);
+            })
+            ->get();
 
         return Inertia::render('Submissions/ConceptList', [
             'statusCounts' => $statusCounts,
@@ -93,6 +92,7 @@ class ConceptSubmissionsController extends Controller
             'proposals' => $proposals,
         ]);
     }
+
 
     public function add($id = null): Response
     {
@@ -149,6 +149,7 @@ class ConceptSubmissionsController extends Controller
             'concept' => $concept,
             'componentProjects' => $componentProjects->map(function ($proj) {
                 $user = User::with('userData')->find($proj->user_id);
+            
 
                 return [
                     'concept_id' => $proj->concept_id,
@@ -279,7 +280,7 @@ class ConceptSubmissionsController extends Controller
 
         $conceptId = $data['concept_id'] ?? null;
         unset($data['concept_id']);
-        $data['current_status'] = $data['current_status'] ?? 3;
+        $data['current_status'] = $data['current_status'] ?? 1;
 
         $concept = ConceptProposal::updateOrCreate(
             ['concept_id' => $conceptId],
@@ -547,30 +548,125 @@ class ConceptSubmissionsController extends Controller
     public function status($status): Response
     {
         $userId = auth()->id();
-        $userRole = UserRoles::where('user_id', $userId)->value('role_id');
-        $isAdmin = $userRole == 1;
+        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
-        $statusInfo = \App\Models\Statuses::find($status);
-        $label = $statusInfo ? $statusInfo->title : 'Unknown';
+        if ($status == -1) {
+            $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
+            $allowedProposalTypes = [2, 4, 6];
 
-        $proposals = ConceptProposal::with([
-                'program',
-                'cooperatingAgency', 
-                'callProposal',      
-                'status'            
-            ])
-            ->when(!$isAdmin, function ($query) use ($userId) {
-                $query->where('user_id', $userId);
-            })
-            ->where('current_status', $status)
-            ->get();
+            $proposals = ConceptProposal::with([
+                    'program',
+                    'cooperatingAgency',
+                    'callProposal',
+                    'status',
+                    'user.userData'
+                ])
+                ->when(!$isAdmin, function ($query) use ($userId) {
+                    $query->where('user_id', $userId);
+                })
+                ->whereIn('current_status', $inProgressStatusIds)
+                ->whereIn('proposal_type', $allowedProposalTypes)
+                ->get();
+
+            $label = 'IN-PROGRESS EVALUATION';
+        } else {
+            $statusInfo = \App\Models\Statuses::find($status);
+            $label = $statusInfo ? $statusInfo->title : 'Unknown';
+
+            $proposals = ConceptProposal::with([
+                    'program',
+                    'cooperatingAgency',
+                    'callProposal',
+                    'status',
+                    'user.userData'
+                ])
+                ->when(!$isAdmin, function ($query) use ($userId) {
+                    $query->where('user_id', $userId);
+                })
+                ->where('current_status', $status)
+                ->get();
+        }
 
         return Inertia::render('Submissions/ConceptStatusList', [
             'statusLabel' => $status == 3 ? 'Under Evaluation' : $label,
             'proposals' => $proposals,
-            'roleId' => $userRole,
+            'roleId' => $roleIds,
         ]);
     }
+
+
+
+   public function view($id): Response
+    {
+        $userId = auth()->id();
+        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
+
+        $concept = ConceptProposal::with([
+            'program',
+            'cooperatingAgency',
+            'callProposal',
+            'status',
+            'user.userData.institution',
+        ])->findOrFail($id);
+
+        if (!$isAdmin && $concept->user_id !== $userId) {
+            abort(403, 'Unauthorized access to proposal.');
+        }
+
+        $user = User::with([
+            'userData.institution',
+            'userProjects.fundingAgency',
+            'userProjects.proponentRole'
+        ])->find($concept->user_id);
+
+        $userInfo = [
+            'id' => $user->id,
+            'name' => $user->userData?->first_name . ' ' . $user->userData?->last_name,
+            'position' => $user->userData?->designation,
+            'institution' => $user->userData?->institution?->title,
+            'department' => $user->userData?->department,
+            'email' => $user->email,
+            'phone' => $user->userData?->mobile,
+            'userProjects' => $user->userProjects->map(function ($p) {
+                return [
+                    'title' => $p->title,
+                    'funding_agency' => ['title' => optional($p->fundingAgency)->title],
+                    'proponent_role' => ['title' => optional($p->proponentRole)->title],
+                ];
+            }),
+        ];
+
+        $componentProjects = ConceptProposal::with(['user.userData.institution'])
+            ->where('reference_id', $concept->concept_id)
+            ->get()
+            ->map(function ($proj) {
+                return [
+                    'concept_id' => $proj->concept_id, 
+                    'title' => $proj->public_title,
+                    'amount' => $proj->estimated_budgetary,
+                    'leader' => $proj->user?->userData ? implode(' ', array_filter([
+                        optional($proj->user->userData->title)->title,
+                        $proj->user->userData->first_name,
+                        $proj->user->userData->middle_name,
+                        $proj->user->userData->last_name,
+                        $proj->user->userData->suffix_name,
+                    ])) : $proj->user->name,
+                    'designation' => optional($proj->user->userData)->designation,
+                    'institution' => optional($proj->user->userData->institution)->title,
+                ];
+            });
+
+
+        return Inertia::render('Submissions/ConceptView', [
+            'concept' => $concept,
+            'userInfo' => $userInfo,
+            'componentProjects' => $componentProjects,
+        ]);
+    }
+
+
 
 
 

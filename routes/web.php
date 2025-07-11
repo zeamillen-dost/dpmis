@@ -111,6 +111,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');
     Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
     Route::get('/concept/list', [ConceptSubmissionsController::class, 'fetchConceptList'])->name('concept.list');
+    Route::get('/concept/view/{id}', [ConceptSubmissionsController::class, 'view'])
+    ->name('concept.view');
 
     Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])->name('profile.image');
     Route::post('/profile/image/update', [ProfileImageController::class, 'update'])->name('profile.image.update');

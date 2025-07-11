@@ -410,7 +410,7 @@ async function goToMainStep(step) {
       return;
     }
 
-    const saved = await saveConceptProposal();
+    const saved = await saveConceptProposal(1); // Always save as draft
     if (!saved) return;
   }
 
@@ -486,7 +486,7 @@ async function goToMainStep(step) {
       return;
     }
 
-    const saved = await saveConceptProposal();
+    const saved = await saveConceptProposal(1); // Always save as draft
     if (!saved) return;
   }
   // ✅ All validations passed → proceed to step
@@ -565,7 +565,7 @@ const totalSteps = computed(() => {
 });
 
 
-async function saveConceptProposal() {
+async function saveConceptProposal(status = 1) {
   try {
     const payload = {
       concept_id: conceptId.value,
@@ -601,6 +601,7 @@ async function saveConceptProposal() {
       pillars_id: selectedPillar.value,
       pareas_id: selectedThemes.value,
       overall_summary: proposalSummary.value,
+      current_status: status,
 
     };
 
@@ -652,8 +653,7 @@ async function submitProposal() {
     return;
   }
 
-  const saved = await saveConceptProposal();
-
+  const saved = await saveConceptProposal(3); // Submit as final
   if (saved) {
     Swal.fire({
       icon: 'success',
@@ -711,17 +711,29 @@ const selectedProgramLabel = computed(() => {
 
 const selectedPillarLabel = computed(() => {
   const map = {
-    human: 'Human Wellbeing',
-    wealth: 'Wealth Creation',
-    protection: 'Wealth Protection',
-    sustainability: 'Sustainability'
+    1: 'Human Wellbeing',
+    2: 'Wealth Creation',
+    3: 'Wealth Protection',
+    4: 'Sustainability'
   };
   return map[selectedPillar.value] || '—';
 });
 
 const selectedThemeLabel = computed(() => {
-  return selectedThemes.value || '—';
+  const map = {
+    1: 'Learning, Education, and Culture',
+    2: 'Health and Wellbeing',
+    3: 'Food and Agriculture',
+    4: 'Industrial Solutions and Competitiveness Development',
+    5: 'Transport and Mobility',
+    8: 'Environment and Natural Resources',
+    6: 'Climate, Disaster Resilience, and Human Security',
+    7: 'Energy and Utilities System',
+    9: 'STI Governance'
+  };
+  return map[selectedThemes.value] || '—';
 });
+
 
 const getCountryName = (id) => {
   return countries.value.find(c => c.country_id === id)?.title || `ID ${id}`;
@@ -1322,84 +1334,84 @@ const isSaveAndNextVisible = computed(() => {
                   </div>
 
                   <div class="flex flex-col md:flex-row gap-8 mb-4">
-                    <!-- DOST Pillar Pursued -->
-                    <div class="flex-1">
-                                  <label class="block font-medium text-black-700 mb-2">
-                                    DOST Pillar Pursued <span class="text-red-500">*</span>
-                                  </label>
-                                  <div class="space-y-2 pl-2">
-                                    <label class="flex items-center gap-2">
-                                      <input type="radio" value="human" v-model="selectedPillar" /> Human Wellbeing
-                                    </label>
-                                    <label class="flex items-center gap-2">
-                                      <input type="radio" value="wealth" v-model="selectedPillar" /> Wealth Creation
-                                    </label>
-                                    <label class="flex items-center gap-2">
-                                      <input type="radio" value="protection" v-model="selectedPillar" /> Wealth Protection
-                                    </label>
-                                    <label class="flex items-center gap-2">
-                                      <input type="radio" value="sustainability" v-model="selectedPillar" /> Sustainability
-                                    </label>
-                                  </div>
+                      <!-- DOST Pillar Pursued -->
+                      <div class="flex-1">
+                        <label class="block font-medium text-black-700 mb-2">
+                          DOST Pillar Pursued <span class="text-red-500">*</span>
+                        </label>
+                        <div class="space-y-2 pl-2">
+                          <label class="flex items-center gap-2">
+                            <input type="radio" value="1" v-model="selectedPillar" /> Human Wellbeing
+                          </label>
+                          <label class="flex items-center gap-2">
+                            <input type="radio" value="2" v-model="selectedPillar" /> Wealth Creation
+                          </label>
+                          <label class="flex items-center gap-2">
+                            <input type="radio" value="3" v-model="selectedPillar" /> Wealth Protection
+                          </label>
+                          <label class="flex items-center gap-2">
+                            <input type="radio" value="4" v-model="selectedPillar" /> Sustainability
+                          </label>
+                        </div>
+                      </div>
+
+                      <!-- Thematic Areas Covered -->
+                      <div class="flex-1" v-if="selectedPillar">
+                        <label class="block font-medium text-black-700 mb-2">
+                          DOST Thematic Areas Covered <span class="text-red-500">*</span>
+                        </label>
+
+                        <div class="grid grid-cols-1 gap-y-2 pl-2">
+                          <template v-if="selectedPillar === '1'">
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="1" />
+                              Learning, Education, and Culture
+                            </label>
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="2" />
+                              Health and Wellbeing
+                            </label>
+                          </template>
+
+                          <template v-else-if="selectedPillar === '2'">
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="3" />
+                              Food and Agriculture
+                            </label>
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="4" />
+                              Industrial Solutions and Competitiveness
+                            </label>
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="5" />
+                              Transport and Mobility
+                            </label>
+                          </template>
+
+                          <template v-else-if="selectedPillar === '3'">
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="6" />
+                              Environment and Natural Resources
+                            </label>
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="7" />
+                              Climate, Disaster Resilience, and Human Security
+                            </label>
+                          </template>
+
+                          <template v-else-if="selectedPillar === '4'">
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="8" />
+                              Energy and Utilities System
+                            </label>
+                            <label class="flex items-center gap-2">
+                              <input type="radio" v-model="selectedThemes" value="9" />
+                              STI Governance
+                            </label>
+                          </template>
+                        </div>
+                      </div>
                     </div>
-
-                    <!-- Thematic Areas Covered -->
-                    <div class="flex-1" v-if="selectedPillar">
-                                  <label class="block font-medium text-black-700 mb-2">
-                                    DOST Thematic Areas Covered <span class="text-red-500">*</span>
-                                  </label>
-
-                                  <div class="grid grid-cols-1 gap-y-2 pl-2">
-                                    <template v-if="selectedPillar === 'human'">
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Learning, Education, and Culture" />
-                                        Learning, Education, and Culture
-                                      </label>
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Health and Wellbeing" />
-                                        Health and Wellbeing
-                                      </label>
-                                    </template>
-
-                                    <template v-else-if="selectedPillar === 'wealth'">
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Food and Agriculture" />
-                                        Food and Agriculture
-                                      </label>
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Industrial Solutions and Competitiveness" />
-                                        Industrial Solutions and Competitiveness
-                                      </label>
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Transport and Mobility" />
-                                        Transport and Mobility
-                                      </label>
-                                    </template>
-
-                                    <template v-else-if="selectedPillar === 'protection'">
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Environment and Natural Resources" />
-                                        Environment and Natural Resources
-                                      </label>
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Climate, Disaster Resilience, and Human Security" />
-                                        Climate, Disaster Resilience, and Human Security
-                                      </label>
-                                    </template>
-
-                                    <template v-else-if="selectedPillar === 'sustainability'">
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="Energy and Utilities System" />
-                                        Energy and Utilities System
-                                      </label>
-                                      <label class="flex items-center gap-2">
-                                        <input type="radio" v-model="selectedThemes" value="STI Governance" />
-                                        STI Governance
-                                      </label>
-                                    </template>
-                                  </div>
-                    </div>
-                  </div>
 
                 </div>
               </div>

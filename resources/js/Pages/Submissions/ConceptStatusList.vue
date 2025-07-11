@@ -1,53 +1,204 @@
 <script setup>
-import { usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import axios from 'axios';
+import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
+
+
 
 const page = usePage();
-const proposals = page.props.proposals || [];
-const statusLabel = page.props.statusLabel || 'Status';
+const initialProposals = page.props.proposals || [];
 
-console.log('Proposals:', proposals);
+const proposals = ref(initialProposals);
+const pagination = ref({}); // optional, if paginated from backend
+const search = ref('');
+const sortBy = ref('proposal_code');
+const sortDir = ref('asc');
+const limit = ref(10);
+const currentPage = ref(1);
+const isLoading = ref(false);
+
+// Optional: if you plan to implement paginated API fetch later
+const fetchProposals = async () => {
+  isLoading.value = true;
+  try {
+    const response = await axios.get(route('concept.status', page.props.statusId), {
+      params: {
+        search: search.value,
+        sortBy: sortBy.value,
+        sortDir: sortDir.value,
+        limit: limit.value,
+        page: currentPage.value,
+      }
+    });
+
+    proposals.value = response.data.data;
+    pagination.value = {
+      ...response.data,
+      data: undefined,
+    };
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const toggleSort = (column) => {
+  if (sortBy.value === column) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortBy.value = column;
+    sortDir.value = 'asc';
+  }
+};
+
+const sortedProposals = computed(() => {
+  return [...proposals.value].filter(p => {
+    return p.public_title?.toLowerCase().includes(search.value.toLowerCase());
+  }).sort((a, b) => {
+    const aVal = a[sortBy.value] ?? '';
+    const bVal = b[sortBy.value] ?? '';
+    return sortDir.value === 'asc'
+      ? String(aVal).localeCompare(bVal)
+      : String(bVal).localeCompare(aVal);
+  });
+});
+
+const selectedIds = ref([]);
+const selectAll = ref(false);
+
+function toggleSelectAll() {
+  if (selectAll.value) {
+    selectedIds.value = sortedProposals.value.map(p => p.concept_id);
+  } else {
+    selectedIds.value = [];
+  }
+}
+console.log('Loaded Proposals:', proposals.value);
 
 </script>
 
 <template>
+  <Head :title="`Submissions: ${page.props.statusLabel}`" />
+
   <div class="container mx-auto p-6">
-    <h3 class="text-2xl font-bold text-gray-700 mb-4">
-      Submissions: {{ statusLabel.toUpperCase() }}
-    </h3>
+    <h2 class="text-2xl font-bold mb-4">Submissions: {{ page.props.statusLabel }}</h2>
 
-    <div v-if="proposals.length > 0" class="overflow-x-auto bg-white rounded shadow">
-      <table class="min-w-full table-auto text-sm text-gray-700">
-        <thead class="bg-blue-100">
-          <tr>
-            <th class="px-4 py-2 text-left">Proposal Code</th>
-            <th class="px-4 py-2 text-left">Project Title</th>
-            <th class="px-4 py-2 text-left">Program Title</th>
-            <th class="px-4 py-2 text-left">Implementing Agency</th>
-            <th class="px-4 py-2 text-left">Call for Proposal</th>
-            <th class="px-4 py-2 text-left">Date Submitted</th>
-            <th class="px-4 py-2 text-left">Status</th>
-            <th class="px-4 py-2 text-left">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="proposal in proposals" :key="proposal.concept_id" class="hover:bg-gray-50">
-            <td class="px-4 py-2">{{ proposal.proposal_code }}</td>
-            <td class="px-4 py-2">{{ proposal.public_title }}</td>
-            <td class="px-4 py-2">
-              {{ proposal.reference_id ? proposal.program?.public_title ?? '-' : '-' }}
-            </td>
-            <td class="px-4 py-2">{{ proposal.cooperating_agency?.title ?? '-'}}</td>
-            <td class="px-4 py-2">{{ proposal.call_proposal?.title ?? '-' }}</td>
-            <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
-            <td class="px-4 py-2">{{  proposal.status?.title ?? '-' }}</td>
-            <td class="px-4 py-2"><a href="#">View</a></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+<div class="mb-4 flex flex-wrap justify-between items-center gap-4">
+  <div class="flex flex-col gap-2 w-full max-w-md">
+    <input
+      v-model="search"
+      type="text"
+      placeholder="Search by Project Title..."
+      class="border border-gray-300 rounded px-4 py-2"
+    />
+    <ForwardProposalButton @click="forwardSelectedProposals">Forward to Council </ForwardProposalButton>
 
-    <div v-else class="text-center text-gray-500 mt-10">
-      No proposals found for this status.
+  </div>
+
+  <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
+    <option :value="10">10</option>
+    <option :value="25">25</option>
+    <option :value="50">50</option>
+  </select>
+</div>
+
+
+    <div v-if="isLoading" class="text-gray-500">Loading proposals...</div>
+
+    <table class="min-w-full bg-white shadow rounded">
+      <thead>
+        <tr class="bg-gray-100 text-left text-sm uppercase text-gray-600">
+          <th class="px-4 py-3">
+            <input
+              type="checkbox"
+              v-model="selectAll"
+              @change="toggleSelectAll"
+              class="form-checkbox h-4 w-4 text-blue-600"
+            />
+          </th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">
+            Proposal Code
+            <font-awesome-icon v-if="sortBy === 'proposal_code'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
+            <font-awesome-icon v-else icon="sort" />
+          </th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('public_title')">
+            Project Title
+            <font-awesome-icon v-if="sortBy === 'public_title'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
+            <font-awesome-icon v-else icon="sort" />
+          </th>
+          <th class="px-4 py-3">Program Title</th>
+          <th class="px-4 py-3">Proposal Leader</th>
+          <th class="px-4 py-3">Implementing Agency</th>
+          <th class="px-4 py-3">Call for Proposal</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('date_submitted')">
+            Date Submitted
+            <font-awesome-icon v-if="sortBy === 'date_submitted'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
+            <font-awesome-icon v-else icon="sort" />
+          </th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="proposal in sortedProposals" :key="proposal.concept_id" class="border-t">
+          <td class="px-4 py-2">
+            <input
+              type="checkbox"
+              v-model="selectedIds"
+              :value="proposal.concept_id"
+              class="form-checkbox h-4 w-4 text-blue-600"
+            />
+          </td>
+          <td class="px-4 py-2">{{ proposal.proposal_code }}</td>
+          <td class="px-4 py-2 text-blue-600 hover:underline">
+            <Link :href="route('concept.view', proposal.concept_id)">
+              {{ proposal.public_title }}
+            </Link>
+          </td>
+          <td class="px-4 py-2 text-blue-600 hover:underline">
+            <Link v-if="proposal.reference_id && proposal.program"
+                  :href="route('concept.view', proposal.program.concept_id)">
+              {{ proposal.program.public_title }}
+            </Link>
+            <span v-else>-</span>
+          </td>
+          <td class="px-4 py-2">
+            {{ proposal.user?.user_data 
+                ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name 
+                : '-' }}
+          </td>
+
+          <td class="px-4 py-2">{{ proposal.cooperating_agency?.title ?? '-' }}</td>
+          <td class="px-4 py-2">{{ proposal.call_proposal?.title ?? '-' }}</td>
+          <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
+          <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>
+          <td class="px-4 py-2">
+            <Link :href="route('concept.view', proposal.concept_id)" class="text-blue-600 hover:underline">View</Link>
+          </td>
+        </tr>
+      </tbody>
+
+    </table>
+
+    <!-- Optional Pagination if you enable paginated API -->
+    <div v-if="pagination.total" class="mt-4 flex justify-between items-center text-sm text-gray-600">
+      <span>Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}</span>
+      <div class="flex gap-2">
+        <button
+          :disabled="currentPage <= 1"
+          @click="currentPage--"
+          class="px-3 py-1 border rounded hover:bg-gray-100"
+        >
+          Prev
+        </button>
+        <button
+          :disabled="currentPage >= pagination.last_page"
+          @click="currentPage++"
+          class="px-3 py-1 border rounded hover:bg-gray-100"
+        >
+          Next
+        </button>
+      </div>
     </div>
   </div>
 </template>
