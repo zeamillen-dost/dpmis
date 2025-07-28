@@ -9,4 +9,10 @@ class PriorityAreas extends Model
     //
     protected $table = 'utxvj_pm_pillarspriorityareas';
     protected $primaryKey = 'pa_id';
+    public $timestamps = false;
+    
+    protected $fillable = [
+        'title',
+        'enabled',
+    ];
 }

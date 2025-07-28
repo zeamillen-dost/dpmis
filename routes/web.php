@@ -21,8 +21,37 @@ use App\Http\Controllers\Libraries\{
     RegionController,
     ProvinceController,
     MunicipalityController,
-    BarangayController
+    BarangayController,
 
+    AgendaController,
+    AgendaItemsController,
+    AmendmentsController,
+    DostPillarsController,
+    EmailTemplatesController,
+    FileTypesController,
+    FunctionsController,
+    GADController,
+    HNRDAController,
+    MOOEController,
+    NUHRAController,
+    NUHRAClassificationsController,
+    NUHRAPrioritiesController,
+    OutcomesController,
+    PDPController,
+    PersonalServiceController,
+    PMpriorityAreasController,
+    PortfolioController,
+    PresidentAgendaController,
+    PREXCController,
+    PriorityAreasController,
+    ResearchGrantTypesController,
+    SADFieldsController,
+    SDGController,
+    SixPsController,
+    SocioeconomicController,
+    STActivityClassificationsController,
+    SupplementariesController,
+    TechnicomClassificationController,
 };
 use App\Http\Controllers\Libraries\LocationController;
 
@@ -113,6 +142,40 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         Route::resource('barangay', BarangayController::class)->names('barangay');
         Route::get('/barangays/list', [BarangayController::class, 'list'])->name('barangays.list');
+
+        Route::resource('agenda', AgendaController::class)->names('agenda');
+        Route::get('agenda-items/page', [AgendaItemsController::class,'page'])->name('agenda-items.page');
+        Route::resource('agenda-items', AgendaItemsController::class)->names('agenda-items');
+        
+        Route::get('amendments/page', [AmendmentsController::class,'page'])->name('amendments.page');
+        Route::resource('amendments', AmendmentsController::class)->names('amendments');
+
+        Route::resource('dost-pillars', DostPillarsController::class)->names('dost-pillars');
+        Route::resource('email-templates', EmailTemplatesController::class)->names('email-templates');
+        Route::resource('file-types', FileTypesController::class)->names('file-types');
+        Route::resource('functions', FunctionsController::class)->names('functions');
+        Route::resource('gad', GADController::class)->names('gad');
+        Route::resource('hnrda', HNRDAController::class)->names('hnrda');
+        Route::resource('mooe', MOOEController::class)->names('mooe');
+        Route::resource('nuhra', NUHRAController::class)->names('nuhra');
+        Route::resource('nuhra-classifications', NUHRAClassificationsController::class)->names('nuhra-classifications');
+        Route::resource('nuhra-priorities', NUHRAPrioritiesController::class)->names('nuhra-priorities');
+        Route::resource('outcomes', OutcomesController::class)->names('outcomes');
+        Route::resource('pdp', PDPController::class)->names('pdp');
+        Route::resource('personal-service', PersonalServiceController::class)->names('personal-service');
+        Route::resource('pm-priority-areas', PMpriorityAreasController::class)->names('pm-priority-areas');
+        Route::resource('portfolio', PortfolioController::class)->names('portfolio');
+        Route::resource('president-agenda', PresidentAgendaController::class)->names('president-agenda');
+        Route::resource('prexc', PREXCController::class)->names('prexc');
+        Route::resource('priority-areas', PriorityAreasController::class)->names('priority-areas');
+        Route::resource('research-grant-types', ResearchGrantTypesController::class)->names('research-grant-types');
+        Route::resource('sad-fields', SADFieldsController::class)->names('sad-fields');
+        Route::resource('sdg', SDGController::class)->names('sdg');
+        Route::resource('six-ps', SixPsController::class)->names('six-ps');
+        Route::resource('socioeconomic', SocioeconomicController::class)->names('socioeconomic');
+        Route::resource('st-activity-classifications', STActivityClassificationsController::class)->names('st-activity-classifications');
+        Route::resource('supplementaries', SupplementariesController::class)->names('supplementaries');
+        Route::resource('technicom-classification', TechnicomClassificationController::class)->names('classification');
     });
 
 

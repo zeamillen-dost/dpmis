@@ -10,13 +10,6 @@ use App\Models\Libraries\Country;
 class CountryController extends Controller
 {
     
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        return Inertia::render('Libraries/Countries');
-    }
 
     public function list(Request $request)
     {
@@ -46,6 +39,14 @@ class CountryController extends Controller
         return response()->json([
             'countries' => $countries
         ]);
+    }
+    
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        return Inertia::render('Libraries/Countries');
     }
 
     /**

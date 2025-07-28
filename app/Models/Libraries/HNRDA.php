@@ -12,6 +12,13 @@ class HNRDA extends Model
     
     protected $table = 'utxvj_pm_hnrda';
     protected $primaryKey = 'hnrda_id';
+    public $timestamps = false;
+    
+    protected $fillable = [
+        'title',
+        'description',
+        'enabled',
+    ];
 
     public function items(): HasMany
     {
