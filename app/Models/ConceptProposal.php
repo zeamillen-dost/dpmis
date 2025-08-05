@@ -69,5 +69,11 @@ class ConceptProposal extends Model
         return $this->belongsTo(Statuses::class, 'current_status', 'status_id');
     }
 
+    public function siteOfImplementations()
+    {
+        return $this->hasMany(SiteOfImplementation::class, 'concept_id', 'concept_id');
+    }
+    
+
 
 }

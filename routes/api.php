@@ -13,6 +13,8 @@ use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
+use App\Http\Controllers\CSFController;
+use App\Http\Controllers\Libraries\SupplementariesController;
 
 
 
@@ -86,4 +88,29 @@ Route::get('/recaptcha-sitekey', function () {
 
 Route::post('/concept-proposal/save', [ConceptSubmissionsController::class, 'save']);
 Route::post('/component-project/save', [ConceptSubmissionsController::class, 'saveComponentProject']);
+Route::get('/estimated-budgetary/{concept_id}', [ConceptSubmissionsController::class, 'getEstimatedBudgetary']);
+
+Route::get('/csf/questions', [CSFController::class, 'getQuestions']);
+Route::get('/csf/header', [CSFController::class, 'getCsfHeader']); // optional
+Route::post('/csf/submit', [CSFController::class, 'submit']);
+Route::get('/concept/user-info/{concept_id}', [ConceptSubmissionsController::class, 'getUserInfo']);
+Route::post('/component-project/save-lib', [ConceptSubmissionsController::class, 'saveComponentLIB']);
+Route::get('/component-projects', [ConceptSubmissionsController::class, 'getComponentProjects']);
+Route::get('/supplementaries', [SupplementariesController::class, 'index']);
+Route::get('/concept/{concept}/supplementary-files', [ConceptSubmissionsController::class, 'indexSupplementaryFiles']);
+Route::get('/concept/supplementary-files/{conceptFileId}/download',[ConceptSubmissionsController::class, 'downloadSupplementaryFile']);
+// List all component projects for a concept (keeps your existing one too)
+Route::get('/concept/{concept}/component-projects',
+    [ConceptSubmissionsController::class, 'getComponentProjectsByConcept']);
+
+// Get ONE component project (for editing)
+Route::get('/concept/{concept}/component-projects/{project}',
+    [ConceptSubmissionsController::class, 'getSingleComponentProject']);
+
+// Delete ONE component project
+Route::delete('/concept/{concept}/component-projects/{project}',
+    [ConceptSubmissionsController::class, 'deleteComponentProject']);
+// routes/api.php
+Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::class, 'getComponentLIB']);
+
 

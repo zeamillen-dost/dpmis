@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Proponents;
 
 use App\Http\Controllers\Controller;
+use App\Models\Libraries\Agencies;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Models\User;
 use App\Models\ConceptProposal;
 use App\Models\CallProposals;
-use App\Models\ImplementationSite;
 use App\Models\UserRoles;
-
+use App\Models\EstimatedBudgetary;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Carbon\Carbon;
+use App\Models\Libraries\Country;
+use App\Models\Libraries\Region;
+use App\Models\Libraries\Province;
+use App\Models\Libraries\Municipality;
+use App\Models\Libraries\Barangay;
 
 class ConceptSubmissionsController extends Controller
 {
@@ -103,6 +111,7 @@ class ConceptSubmissionsController extends Controller
         $user = auth()->user();
 
         $userData = User::with(['userData.institution', 'userProjects'])->find($user->id);
+        
 
         $allUsers = User::with([
             'userData.institution',
@@ -137,26 +146,79 @@ class ConceptSubmissionsController extends Controller
 
         $concept = $id ? ConceptProposal::find($id) : null;
 
+        if ($concept) {
+            $concept->rd_program = $concept->rd_program ? json_decode($concept->rd_program, true) : [];
+            $concept->pillars_id = $concept->pillars_id ?? '';
+            $concept->pareas_id = $concept->pareas_id ?? '';
+            $concept->socioE_ids = $concept->socioE_ids ? explode(',', $concept->socioE_ids) : [];
+
+            $concept->site_of_implementations = DB::table('utxvj_pm_submission_implementation_sites')
+                ->where('concept_id', $concept->concept_id)
+                ->get()
+                ->unique(function ($item) {
+                    return implode('-', [
+                        $item->country_id,
+                        $item->region_id,
+                        $item->province_id,
+                        $item->municipality_id,
+                        $item->barangay_id,
+                        $item->foreign_region,
+                        $item->foreign_province,
+                        $item->foreign_municipality,
+                        $item->foreign_barangay,
+                    ]);
+                })
+                ->map(function ($site) {
+                    return [
+                        'site' => $site->site,
+                        'country_id' => $site->country_id,
+                        'region_id' => $site->region_id,
+                        'province_id' => $site->province_id,
+                        'municipality_id' => $site->municipality_id,
+                        'barangay_id' => $site->barangay_id,
+                        'foreign_region' => $site->foreign_region,
+                        'foreign_province' => $site->foreign_province,
+                        'foreign_municipality' => $site->foreign_municipality,
+                        'foreign_barangay' => $site->foreign_barangay,
+                    ];
+                });
+
+        }
+
+        $libEntries = [];
+        if ($concept) {
+            $libEntries = EstimatedBudgetary::where('concept_id', $concept->concept_id)
+                ->orderBy('lib_id')
+                ->get()
+                ->values()
+                ->map(function ($lib, $index) {
+                    return [
+                        'yearLabel' => 'Year ' . ($index + 1),
+                        'estimatedBudget' => (float) $lib->eb_amount,
+                    ];
+                });
+        }
+
         $componentProjects = $concept
             ? ConceptProposal::where('reference_id', $concept->concept_id)->get()
             : collect();
-
-        
 
         return Inertia::render('Submissions/Concept', [
             'userInfo' => $userData,
             'allUsers' => $allUsers,
             'concept' => $concept,
+            'estimatedBudgets' => $libEntries,
+            
             'componentProjects' => $componentProjects->map(function ($proj) {
                 $user = User::with('userData')->find($proj->user_id);
-            
-
+                $sites = DB::table('utxvj_pm_submission_implementation_sites')
+                ->where('concept_id', $proj->concept_id)
+                ->get();
                 return [
                     'concept_id' => $proj->concept_id,
                     'title' => $proj->public_title,
                     'startDate' => $proj->target_start_date,
                     'endDate' => $proj->target_completion_date,
-                    'amount' => $proj->estimated_budgetary,
                     'descriptiveSummary' => $proj->descriptive_summary,
                     'proposalSummary' => $proj->overall_summary,
                     'institution_id' => $proj->cooperating_agency_id,
@@ -165,7 +227,7 @@ class ConceptSubmissionsController extends Controller
                     'selectedThemes' => $proj->pareas_id,
                     'selectedUserId' => $user?->id,
                     'user_id' => $user?->id,
-                  'full_name' => $user->userData ? implode(' ', array_filter([
+                    'full_name' => $user->userData ? implode(' ', array_filter([
                         optional($user->userData->title)->title,
                         $user->userData->first_name,
                         $user->userData->middle_name,
@@ -175,7 +237,6 @@ class ConceptSubmissionsController extends Controller
                     'position' => optional($user->userData)->designation,
                     'organization' => optional($user->userData->institution)->title,
                     'department' => $proj->user_department ?? null,
-          
                     'phone' => optional($user->userData)->mobile,
                     'email' => $user->email,
                     'ongoingProjects' => $user->userProjects->map(function ($p) {
@@ -187,18 +248,27 @@ class ConceptSubmissionsController extends Controller
                     })->toArray(),
                     'program_id' => $proj->program_id,
                     'program_type' => $proj->program_type,
-                    'site' => [
-                        'country' => $proj->country_id,
-                        'region' => $proj->region_id,
-                        'province' => $proj->province_id,
-                        'municipality' => $proj->municipality_id,
-                        'barangay' => $proj->barangay_id,
-                    ]
-                    
+                    'sitesOfImplementation' => $sites->map(function ($site) {
+                        return [
+                            'site' => $site->site,
+                            'country_id' => $site->country_id,
+                            'region_id' => $site->region_id,
+                            'province_id' => $site->province_id,
+                            'municipality_id' => $site->municipality_id,
+                            'barangay_id' => $site->barangay_id,
+                            'foreign_region' => $site->foreign_region,
+                            'foreign_province' => $site->foreign_province,
+                            'foreign_municipality' => $site->foreign_municipality,
+                            'foreign_barangay' => $site->foreign_barangay,
+                        ];
+                    }),
+                     'amount' => EstimatedBudgetary::where('concept_id', $proj->concept_id)->sum('eb_amount'),
                 ];
+                
             }),
         ]);
     }
+
 
     public function store(Request $request)
     {
@@ -208,7 +278,6 @@ class ConceptSubmissionsController extends Controller
             'public_title' => 'required|string|max:255',
             'target_start_date' => 'required|date',
             'target_completion_date' => 'required|date',
-            'estimated_budgetary' => 'required|numeric',
             'principal_research' => 'required|string',
             'department' => 'nullable|string',
             'institution_id' => 'nullable|integer',
@@ -220,8 +289,8 @@ class ConceptSubmissionsController extends Controller
             'barangay_id' => 'nullable|integer',
             'country_id' => 'nullable|integer',
             'rd_program' => 'nullable|array',
-            'pillars_id' => 'nullable|integer',
-            'pareas_id' => 'nullable|integer',
+            'pillars_id' => 'nullable|string',
+            'pareas_id' => 'nullable|string',
             'current_status' => 'nullable|integer'
         ]);
 
@@ -230,7 +299,6 @@ class ConceptSubmissionsController extends Controller
             'public_title' => $data['public_title'],
             'target_start_date' => $data['target_start_date'],
             'target_completion_date' => $data['target_completion_date'],
-            'estimated_budgetary' => $data['estimated_budgetary'],
             'principal_research' => $data['principal_research'],
             'user_department' => $validated['department'] ?? null,            
             'institution_id' => $data['institution_id'],
@@ -250,270 +318,352 @@ class ConceptSubmissionsController extends Controller
         return redirect()->route('concepts.index')->with('success', 'Concept proposal submitted successfully.');
     }
 
+    // public function save(Request $request)
+    // {
+    //     $data = $request->validate([
+    //         'concept_id' => 'nullable|integer',
+    //         'submission_id' => 'nullable|integer',
+    //         'user_id' => 'required|integer',
+    //         'call_proposal_id' => 'nullable|integer',
+    //         'proposal_type' => 'nullable|integer',
+    //         'proposal_classification' => 'nullable|integer',
+    //         'public_title' => 'nullable|string',
+    //         'pillars_id' => 'nullable|string',
+    //         'pareas_id' => 'nullable|string',
+    //         'target_start_date' => 'nullable|date',
+    //         'target_completion_date' => 'nullable|date',
+    //         'descriptive_summary' => 'nullable|string',
+    //         'prqa_byProgram' => 'nullable|string',
+    //         'user_department' => 'nullable|string',
+    //         'user_role_responsibility' => 'nullable|string',
+    //         'cooperating_agency_id' => 'nullable|integer',
+    //         'country_id' => 'nullable|integer',
+    //         'site_of_implementation_id' => 'nullable|integer',
+    //         'program_id' => 'nullable|integer',
+    //         'program_type' => 'nullable|integer',
+    //         'overall_summary' => 'nullable|string',
+    //         'current_status' => 'nullable|integer'
+    //     ]);
+
+    //     $conceptId = $data['concept_id'] ?? null;
+    //     unset($data['concept_id']);
+    //     $data['current_status'] = $data['current_status'] ?? 1;
+    //     $data['proposal_classification'] = 1;
+
+    //     $concept = ConceptProposal::updateOrCreate(
+    //         ['concept_id' => $conceptId],
+    //         $data
+    //     );
+
+    //      $concept->proposal_code = $this->generateProposalCode(
+    //         $concept->call_proposal_id,
+    //         $concept->proposal_type,
+    //         $concept->concept_id
+    //     );
+    //     $concept->save();
+
+    //     if ($request->has('estimated_budgetary_years')) {
+    //         EstimatedBudgetary::where('concept_id', $concept->concept_id)->delete();
+
+    //         foreach ($request->input('estimated_budgetary_years') as $budget) {
+    //             EstimatedBudgetary::create([
+    //                 'concept_id' => $concept->concept_id,
+    //                 'lib_id' => null, // or just omit this field if nullable
+    //                 'submission_id' => $request->input('submission_id'),
+    //                 'eb_amount' => $budget['eb_amount'] ?? 0,
+    //             ]);
+    //         }
+    //     }
+
+
+    //     if ($concept->proposal_type != 1 && $concept->proposal_type != 3 && $concept->proposal_type != 5) {
+    //         // Save Site of Implementation
+    //             if (!empty($request->site_of_implementations)) {
+    //                 foreach ($request->site_of_implementations as $site) {
+    //                     $isPH = $site['country_id'] == 177; // 177 = Philippines
+
+    //                     $siteData = [
+    //                         'concept_id' => $concept->concept_id,
+    //                         'submission_id' => $concept->submission_id ?? null,
+    //                         'site' => $site['site'] ?? null,
+    //                         'country_id' => $site['country_id'],
+    //                         'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
+    //                         'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
+    //                         'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
+    //                         'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
+    //                         'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
+    //                         'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
+    //                         'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
+    //                         'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
+    //                         'foreign_district' => !$isPH ? ($site['foreign_district'] ?? null) : null,
+    //                     ];
+
+    //                     $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId($siteData);
+
+    //                     $concept->site_of_implementation_id = $siteId;
+    //                     $concept->save();
+    //                 }
+
+    //             } else {
+    //                 // Fallback for top-level site values
+    //                 $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId([
+    //                     'concept_id' => $concept->concept_id,
+    //                     'submission_id' => $concept->submission_id ?? null,
+    //                     'site' => null,
+    //                     'country_id' => $request->country_id,
+    //                     'region_id' => $request->region_id, 
+    //                     'province_id' => $request->province_id,
+    //                     'municipality_id' => $request->municipality_id,
+    //                     'barangay_id' => $request->barangay_id,
+    //                     'foreign_barangay' => null,
+    //                     'foreign_municipality' => null,
+    //                     'foreign_district' => null,
+    //                     'foreign_province' => null,
+    //                     'foreign_region' => null,
+
+    //                 ]);
+
+    //                 $concept->site_of_implementation_id = $siteId;
+    //                 $concept->save();
+    //             }
+    //         }
+
+
+
+    //     return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
+    // }
+
     public function save(Request $request)
     {
-        $data = $request->validate([
-            'concept_id' => 'nullable|integer',
-            'submission_id' => 'nullable|integer',
-            'user_id' => 'required|integer',
-            'call_proposal_id' => 'nullable|integer',
-            'proposal_type' => 'nullable|integer',
-            'proposal_classification' => 'nullable|integer',
-            'public_title' => 'nullable|string',
-            'pillars_id' => 'nullable|string',
-            'pareas_id' => 'nullable|string',
-            'target_start_date' => 'nullable|date',
-            'target_completion_date' => 'nullable|date',
-            'estimated_budgetary' => 'nullable|numeric',
-            'descriptive_summary' => 'nullable|string',
-            'prqa_byProgram' => 'nullable|string',
-            'user_department' => 'nullable|string',
-            'user_role_responsibility' => 'nullable|string',
-            'cooperating_agency_id' => 'nullable|integer',
-            'country_id' => 'nullable|integer',
-            'site_of_implementation_id' => 'nullable|integer',
-            'program_id' => 'nullable|integer',
-            'program_type' => 'nullable|integer',
-            'overall_summary' => 'nullable|string',
-            'current_status' => 'nullable|integer'
-        ]);
+        $step = $request->input('step');
+        $proposal_type = $request->input('proposal_type');
 
-        $conceptId = $data['concept_id'] ?? null;
-        unset($data['concept_id']);
-        $data['current_status'] = $data['current_status'] ?? 1;
+        // Step 1: Initial Basic Setup (for both Project and Program)
+        if ($step == 1) {
+            $data = $request->validate([
+                'concept_id' => 'nullable|integer',
+                'user_id' => 'required|integer',
+                'call_proposal_id' => 'nullable|integer',
+                'proposal_type' => 'required|integer'
+            ]);
 
-        $concept = ConceptProposal::updateOrCreate(
-            ['concept_id' => $conceptId],
-            $data
-        );
+            $concept = ConceptProposal::updateOrCreate(
+                ['concept_id' => $data['concept_id'] ?? null],
+                [
+                    'user_id' => $data['user_id'],
+                    'call_proposal_id' => $data['call_proposal_id'],
+                    'proposal_type' => $data['proposal_type'],
+                    'proposal_classification' => 1,
+                    'current_status' => 1
+                ]
+            );
 
-         $concept->proposal_code = $this->generateProposalCode(
-            $concept->call_proposal_id,
-            $concept->proposal_type,
-            $concept->concept_id
-        );
-        $concept->save();
-        if ($concept->proposal_type != 1 && $concept->proposal_type != 3 && $concept->proposal_type != 5) {
-            // Save Site of Implementation
-                if (!empty($request->site_of_implementations)) {
-                    foreach ($request->site_of_implementations as $site) {
-                        $isPH = $site['country_id'] == 177; // 177 = Philippines
+            $concept->proposal_code = $this->generateProposalCode(
+                $concept->call_proposal_id,
+                $concept->proposal_type,
+                $concept->concept_id
+            );
+            $concept->save();
 
-                        $siteData = [
-                            'concept_id' => $concept->concept_id,
-                            'submission_id' => $concept->submission_id ?? null,
-                            'site' => $site['site'] ?? null,
-                            'country_id' => $site['country_id'],
-                            'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
-                            'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
-                            'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
-                            'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
-                            'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
-                            'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
-                            'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
-                            'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
-                            'foreign_district' => !$isPH ? ($site['foreign_district'] ?? null) : null,
-                        ];
-
-                        $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId($siteData);
-
-                        $concept->site_of_implementation_id = $siteId;
-                        $concept->save();
-                    }
-
-                } else {
-                    // Fallback for top-level site values
-                    $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId([
-                        'concept_id' => $concept->concept_id,
-                        'submission_id' => $concept->submission_id ?? null,
-                        'site' => null,
-                        'country_id' => $request->country_id,
-                        'region_id' => $request->region_id, 
-                        'province_id' => $request->province_id,
-                        'municipality_id' => $request->municipality_id,
-                        'barangay_id' => $request->barangay_id,
-                        'foreign_barangay' => null,
-                        'foreign_municipality' => null,
-                        'foreign_district' => null,
-                        'foreign_province' => null,
-                        'foreign_region' => null,
-
-                    ]);
-
-                    $concept->site_of_implementation_id = $siteId;
-                    $concept->save();
-                }
-            }
-
-
-
-        return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
-    }
-
-    public function saveComponentProject(Request $request)
-    {
-        $validated = $request->validate([
-            'concept_id' => 'nullable|integer',
-            'submission_id' => 'nullable|integer',
-            'user_id' => 'required|integer',
-            'call_proposal_id' => 'nullable|integer',
-            'proposal_type' => 'nullable|integer',
-            'proposal_classification' => 'nullable|integer',
-            'public_title' => 'nullable|string',
-            'pillars_id' => 'nullable|string',
-            'pareas_id' => 'nullable|string',
-            'target_start_date' => 'nullable|date',
-            'target_completion_date' => 'nullable|date',
-            'estimated_budgetary' => 'nullable|numeric',
-            'descriptive_summary' => 'nullable|string',
-            'prqa_byProgram' => 'nullable|string',
-            'user_department' => 'nullable|string',
-            'user_role_responsibility' => 'nullable|string',
-            'cooperating_agency_id' => 'nullable|integer',
-            'site_of_implementation_id' => 'nullable|integer',
-            'program_id' => 'nullable|integer',
-            'program_type' => 'nullable|integer',
-            'overall_summary' => 'nullable|string',
-            'current_status' => 'nullable|integer',
-        ]);
-
-        $component = ConceptProposal::create([
-            'reference_id' => $validated['concept_id'] ?? null,
-            'submission_id' => $validated['submission_id'] ?? null,
-            'user_id' => $validated['user_id'],
-            'call_proposal_id' => $validated['call_proposal_id'] ?? null,
-            'proposal_type' => 2,
-            'proposal_classification' => $validated['proposal_classification'] ?? null,
-            'public_title' => $validated['public_title'] ?? null,
-            'pillars_id' => $validated['pillars_id'] ?? null,
-            'pareas_id' => $validated['pareas_id'] ?? null,
-            'target_start_date' => $validated['target_start_date'] ?? null,
-            'target_completion_date' => $validated['target_completion_date'] ?? null,
-            'estimated_budgetary' => $validated['estimated_budgetary'] ?? null,
-            'descriptive_summary' => $validated['descriptive_summary'] ?? null,
-            'prqa_byProgram' => $validated['prqa_byProgram'] ?? null,
-            'user_department' => $validated['user_department'] ?? null,
-            'user_role_responsibility' => $validated['user_role_responsibility'] ?? null,
-            'cooperating_agency_id' => $validated['cooperating_agency_id'] ?? null,
-            'program_id' => $validated['program_id'] ?? null,
-            'program_type' => $validated['program_type'] ?? null,
-            'overall_summary' => $validated['overall_summary'] ?? null,
-            'current_status' => 3,
-        ]);
-
-        $component->proposal_code = $this->generateProposalCode(
-                    $component->call_proposal_id,
-                    $component->proposal_type,
-                    $component->concept_id
-                );
-        $component->save();
-
-       $user = User::with([
-            'userData.institution',
-            'userProjects.fundingAgency',
-            'userProjects.proponentRole',
-        ])->find($validated['user_id']);
-
-
-        if (!empty($request->site_of_implementations)) {
-            foreach ($request->site_of_implementations as $site) {
-                $isPhilippines = $site['country_id'] == 177;
-
-                $siteData = [
-                    'concept_id' => $component->concept_id,
-                    'submission_id' => $component->submission_id ?? null,
-                    'site' => $site['site'] ?? null,
-                    'country_id' => $site['country_id'],
-
-                    // Ensure these are always set (required for DB NOT NULL)
-                    'region_id' => null,
-                    'province_id' => null,
-                    'municipality_id' => null,
-                    'barangay_id' => null,
-                ];
-
-
-                if ($isPhilippines) {
-                    $siteData['region_id'] = $site['region_id'] ?? null;
-                    $siteData['province_id'] = $site['province_id'] ?? null;
-                    $siteData['municipality_id'] = $site['municipality_id'] ?? null;
-                    $siteData['barangay_id'] = $site['barangay_id'] ?? null;
-                } else {
-                    $siteData['foreign_region'] = $site['foreign_region'] ?? null;
-                    $siteData['foreign_province'] = $site['foreign_province'] ?? null;
-                    $siteData['foreign_municipality'] = $site['foreign_municipality'] ?? null;
-                    $siteData['foreign_barangay'] = $site['foreign_barangay'] ?? null;
-                    $siteData['foreign_district'] = $site['foreign_district'] ?? null;
-                }
-
-                $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId($siteData);
-
-                $component->site_of_implementation_id = $siteId;
-                $component->save();
-            }
-
+            return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
         }
 
+        // Step 2: Details + Site(s) of Implementation (differs for Project vs Program)
+        if ($step == 2) {
+            if (in_array($proposal_type, [1, 3, 5])) { // PROGRAM
+                $data = $request->validate([
+                    'concept_id' => 'required|integer',
+                    'public_title' => 'required|string',
+                    'target_start_date' => 'required|date',
+                    'target_completion_date' => 'required|date',
+                    'prqa_byProgram' => 'nullable|string',
+                    'user_department' => 'nullable|string',
+                    'user_role_responsibility' => 'nullable|string',
+                    'overall_summary' => 'nullable|string'
+                ]);
+            } else { // PROJECT
+                $data = $request->validate([
+                    'concept_id' => 'required|integer',
+                    'public_title' => 'required|string',
+                    'target_start_date' => 'required|date',
+                    'target_completion_date' => 'required|date',
+                    'pillars_id' => 'nullable|string',
+                    'pareas_id' => 'nullable|string',
+                    'descriptive_summary' => 'nullable|string',
+                    'prqa_byProgram' => 'nullable|string',
+                    'user_department' => 'nullable|string',
+                    'user_role_responsibility' => 'nullable|string',
+                    'cooperating_agency_id' => 'nullable|integer',
+                    'country_id' => 'nullable|integer',
+                    'site_of_implementation_id' => 'nullable|integer',
+                    'program_id' => 'nullable|integer',
+                    'program_type' => 'nullable|integer',
+                    'overall_summary' => 'nullable|string',
+                    'current_status' => 'nullable|integer'
+                ]);
+            }
 
+            ConceptProposal::where('concept_id', $data['concept_id'])->update($data);
 
-        return response()->json([
-            'success' => true,
-            'component_id' => $component->concept_id,
-            'data' => [
-                'concept_id' => $component->concept_id,
-                'title' => $component->public_title,
-                'startDate' => $component->target_start_date,
-                'endDate' => $component->target_completion_date,
-                'amount' => $component->estimated_budgetary,
-                'proposalSummary' => $component->overall_summary,
-                'institution_id' => $component->cooperating_agency_id,
-                'agency_role_responsibility' => $component->user_role_responsibility,
-                'selectedPillar' => $component->pillars_id,
-                'selectedThemes' => $component->pareas_id,
+            // Save Site(s) of Implementation (shared for project and program)
+            $concept_id = $request->input('concept_id');
+            $submission_id = $request->input('submission_id');
 
-                // User info
-                'user_id' => $user->id,
-                'selectedUserId' => $user->id,
-                'full_name' => $user->userData ? implode(' ', array_filter([
-                    optional($user->userData->title)->title,
-                    $user->userData->first_name,
-                    $user->userData->middle_name,
-                    $user->userData->last_name,
-                    $user->userData->suffix_name,
-                ])) : $user->name,
-                'position' => optional($user->userData)->designation,
-                'organization' => optional($user->userData->institution)->title,
-                'department' => $component->user_department,
-                'phone' => optional($user->userData)->mobile,
-                'email' => $user->email,
+            DB::table('utxvj_pm_submission_implementation_sites')
+                ->where('concept_id', $concept_id)
+                ->delete();
 
-                // R&D Program
-                'program_id' => $component->program_id,
-                'program_type' => $component->program_type,
+            foreach ($request->input('site_of_implementations', []) as $site) {
+                $isPH = $site['country_id'] == 177;
+                DB::table('utxvj_pm_submission_implementation_sites')->insert([
+                    'concept_id' => $concept_id,
+                    'submission_id' => $submission_id,
+                    'site' => $site['site'] ?? null,
+                    'country_id' => $site['country_id'],
+                    'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
+                    'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
+                    'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
+                    'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
+                    'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
+                    'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
+                    'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
+                    'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
+                ]);
+            }
 
-                'ongoingProjects' => $user->userProjects->map(function ($p) {
-                    return [
-                        'title' => $p->title,
-                        'agency' => optional($p->fundingAgency)->title,
-                        'involvement' => optional($p->proponentRole)->title,
+            return response()->json(['success' => true]);
+        }
+
+        // Step 3: Project - Estimated Budget | Program - Component Projects handled separately
+        if ($step == 3) {
+            $concept_id = $request->input('concept_id');
+            $submission_id = $request->input('submission_id');
+
+            // PROJECT types: Save Estimated Budget
+            if (!in_array($proposal_type, [1, 3, 5])) {
+                EstimatedBudgetary::where('concept_id', $concept_id)->delete();
+
+                foreach ($request->input('estimated_budgetary_years', []) as $budget) {
+                    EstimatedBudgetary::create([
+                        'concept_id' => $concept_id,
+                        'lib_id' => null,
+                        'submission_id' => $submission_id,
+                        'eb_amount' => $budget['eb_amount'] ?? 0,
+                    ]);
+                }
+
+                return response()->json(['success' => true]);
+            }
+
+            // PROGRAM types: Step 3 handled on front-end using /api/component-project/save and /saveComponentLIB
+            return response()->json(['success' => true]);
+        }
+
+        // Step 4: Supplementary Files (PDF-only, concept_id as the only FK)
+        if ($step == 4) {
+            $conceptId = (int) $request->input('concept_id');
+
+            if (!$request->hasFile('files')) {
+                return response()->json(['success' => true, 'saved_files' => []]);
+            }
+
+            $request->validate([
+                'files'         => 'array|min:1',
+                'files.*'       => 'file|mimes:pdf|max:51200', // PDF only
+                'types'         => 'array',
+                'types.*'       => 'required|string|max:255',
+                'concept_id'    => 'required|integer',         // ✅ concept_id required
+                // NO submission_id here
+            ]);
+
+            $files = $request->file('files', []);
+            $types = $request->input('types', []);
+
+            if (count($files) !== count($types)) {
+                return response()->json(['success' => false, 'message' => 'Files and types count mismatch'], 422);
+            }
+
+            $saved = [];
+
+            foreach ($files as $i => $file) {
+                if (!$file) continue;
+
+                $typeLabel  = $types[$i] ?? 'Supplementary';
+                $origName   = $file->getClientOriginalName();
+                $ext        = 'pdf'; // enforced
+
+                DB::beginTransaction();
+                try {
+                    // 1) Create row first to get concept_file_id
+                    $conceptFileId = DB::table('utxvj_pm_submissions_concept_files')->insertGetId([
+                        'concept_id'    => $conceptId,
+                        'title'         => '',              // placeholder; update after saving
+                        'type'          => $typeLabel,
+                        'size'          => 0,               // update after saving
+                        'title_orig'    => $origName,
+                        'upload_type'   => 'supplementary',
+                        'date_uploaded' => now(),
+                    ]);
+
+                    // 2) Final filename (unique & traceable)
+                    $baseName  = "{$conceptId}-{$conceptFileId}-concept-supplementary";
+                    $fileName  = "{$baseName}.{$ext}";
+
+                    // 3) Private storage absolute path
+                    $absDir = storage_path("submissions/{$conceptId}/supplementary");
+                    File::ensureDirectoryExists($absDir);
+
+                    // 4) Save bytes to private storage (no public copy)
+                    $absPath = $absDir . DIRECTORY_SEPARATOR . $fileName;
+                    File::put($absPath, File::get($file->getRealPath()));
+
+                    // 5) Update DB (title + size)
+                    $bytes = $file->getSize();
+                    DB::table('utxvj_pm_submissions_concept_files')
+                        ->where('concept_file_id', $conceptFileId)
+                        ->update([
+                            'title' => $fileName,
+                            'size'  => $bytes,
+                        ]);
+
+                    DB::commit();
+
+                    // 6) Return without public_url
+                    $saved[] = [
+                        'concept_file_id' => $conceptFileId,
+                        'concept_id'      => $conceptId,
+                        'title'           => $fileName,
+                        'title_orig'      => $origName,
+                        'type'            => $typeLabel,
+                        'size'            => $bytes,
+                        'date_uploaded'   => now()->toDateTimeString(),
+                        // 'public_url'    => null, // omitted entirely
                     ];
-                })->toArray(),
+                } catch (\Throwable $e) {
+                    DB::rollBack();
+                    throw $e;
+                }
+            }
 
-                // Site(s) of Implementation
-                'sitesOfImplementation' => DB::table('utxvj_pm_submission_implementation_sites')
-                    ->where('concept_id', $component->concept_id)
-                    ->get()
-                    ->map(function ($site) {
-                        return [
-                            'country' => $site->country_id,
-                            'region' => $site->foreign_region ?? null,
-                            'province' => $site->foreign_province ?? null,
-                            'municipality' => $site->municipality_id,
-                            'barangay' => $site->barangay_id,
-                        ];
-                    }),
-            ]
-        ]);
+            return response()->json(['success' => true, 'saved_files' => $saved]);
+        }
+
+        // Step 5: Final Submission (mark status only)
+        if ($step == 5) {
+            $concept_id = $request->input('concept_id');
+
+            // (Optional) You can add validations here:
+            // - If Program: ensure component projects exist, etc.
+            // - If Project: ensure LIB exists, etc.
+
+            ConceptProposal::where('concept_id', $concept_id)->update([
+                'current_status' => 3
+            ]);
+
+            return response()->json(['success' => true]);
+        }
+
+        return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
 
     private function generateProposalCode($callProposalId, $proposalType, $conceptId)
@@ -527,8 +677,164 @@ class ConceptSubmissionsController extends Controller
             1 => 'A1', 2 => 'A2', 3 => 'B1', 4 => 'B2', 5 => 'C1', 6 => 'C2', 7 => 'D2',
             default => 'XX',
         };
-        return "$year-$month-$prefix-{$call->code}-$conceptId";
+        return "CP-$year-$month-$prefix-{$call->code}-$conceptId";
     }
+
+    public function saveComponentProject(Request $request)
+    {
+        $data = $request->all();
+        $componentId = $data['concept_id'] ?? null;
+
+        try {
+            if ($componentId) {
+                $component = $this->updateComponentProject($data);
+            } else {
+                $component = $this->createComponentProject($data);
+            }
+
+            $component->siteOfImplementations()->delete();
+            foreach ($data['site_of_implementations'] ?? [] as $site) {
+                $component->siteOfImplementations()->create([
+                    'country_id' => $site['country_id'],
+                    'region_id' => $site['region_id'],
+                    'province_id' => $site['province_id'],
+                    'municipality_id' => $site['municipality_id'],
+                    'barangay_id' => $site['barangay_id'],
+                    'foreign_region' => $site['foreign_region'],
+                    'foreign_province' => $site['foreign_province'],
+                    'foreign_municipality' => $site['foreign_municipality'],
+                    'foreign_barangay' => $site['foreign_barangay'],
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'component_id' => $component->concept_id,
+                'data' => $component,
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error saving component: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    public function createComponentProject(array $validated)
+    {
+
+        \Log::info('Creating NEW Component:', ['data' => $validated]);
+
+        $component = ConceptProposal::create([
+            'reference_id' => $validated['reference_id'],
+            'submission_id' => $validated['submission_id'] ?? null,
+            'user_id' => $validated['user_id'],
+            'call_proposal_id' => $validated['call_proposal_id'] ?? null,
+            'proposal_type' => $validated['proposal_type'] ?? 2,
+            'proposal_classification' => $validated['proposal_classification'] ?? 1,
+            'public_title' => $validated['public_title'] ?? null,
+            'pillars_id' => $validated['pillars_id'] ?? null,
+            'pareas_id' => $validated['pareas_id'] ?? null,
+            'target_start_date' => $validated['target_start_date'] ?? null,
+            'target_completion_date' => $validated['target_completion_date'] ?? null,
+            'descriptive_summary' => $validated['descriptive_summary'] ?? null,
+            'prqa_byProgram' => $validated['prqa_byProgram'] ?? null,
+            'user_department' => $validated['user_department'] ?? null,
+            'user_role_responsibility' => $validated['user_role_responsibility'] ?? null,
+            'cooperating_agency_id' => $validated['cooperating_agency_id'] ?? null,
+            'program_id' => $validated['program_id'] ?? null,
+            'program_type' => $validated['program_type'] ?? null,
+            'overall_summary' => $validated['overall_summary'] ?? null,
+            'current_status' => $validated['current_status'] ?? 3,
+        ]);
+
+        $component->proposal_code = $this->generateProposalCode(
+            $component->call_proposal_id,
+            $component->proposal_type,
+            $component->concept_id
+        );
+
+        $component->save();
+
+        return $component;
+    }
+
+    public function updateComponentProject(array $validated)
+    {
+        \Log::info('Updating Component:', ['concept_id' => $validated['concept_id']]);
+
+        $component = ConceptProposal::where('concept_id', $validated['concept_id'])->first();
+
+        if (!$component) {
+            throw new \Exception('Component project not found.');
+        }
+
+        // Only update details if present (at least one known field)
+        $updatableFields = [
+            'submission_id', 'user_id', 'call_proposal_id', 'proposal_type', 'proposal_classification',
+            'public_title', 'pillars_id', 'pareas_id', 'target_start_date', 'target_completion_date',
+            'descriptive_summary', 'prqa_byProgram', 'user_department', 'user_role_responsibility',
+            'cooperating_agency_id', 'program_id', 'program_type', 'overall_summary', 'current_status'
+        ];
+
+        $fieldsToUpdate = [];
+        foreach ($updatableFields as $field) {
+            if (array_key_exists($field, $validated)) {
+                $fieldsToUpdate[$field] = $validated[$field];
+            }
+        }
+
+        if (!empty($fieldsToUpdate)) {
+            $component->update($fieldsToUpdate);
+        }
+
+        // Conditionally update site_of_implementations
+        if (!empty($validated['site_of_implementations'])) {
+            DB::table('utxvj_pm_submission_implementation_sites')
+                ->where('concept_id', $component->concept_id)
+                ->delete();
+
+            foreach ($validated['site_of_implementations'] as $site) {
+                DB::table('utxvj_pm_submission_implementation_sites')->insert([
+                    'concept_id' => $component->concept_id,
+                    'submission_id' => $component->submission_id,
+                    'site' => $site['site'] ?? null,
+                    'country_id' => $site['country_id'] ?? null,
+                    'region_id' => $site['country_id'] == 177 ? $site['region_id'] ?? null : null,
+                    'province_id' => $site['country_id'] == 177 ? $site['province_id'] ?? null : null,
+                    'municipality_id' => $site['country_id'] == 177 ? $site['municipality_id'] ?? null : null,
+                    'barangay_id' => $site['country_id'] == 177 ? $site['barangay_id'] ?? null : null,
+                    'foreign_region' => $site['country_id'] != 177 ? $site['foreign_region'] ?? null : null,
+                    'foreign_province' => $site['country_id'] != 177 ? $site['foreign_province'] ?? null : null,
+                    'foreign_municipality' => $site['country_id'] != 177 ? $site['foreign_municipality'] ?? null : null,
+                    'foreign_barangay' => $site['country_id'] != 177 ? $site['foreign_barangay'] ?? null : null,
+                ]);
+            }
+        }
+
+        // Conditionally update LIB entries
+        if (!empty($validated['estimated_budgetary'])) {
+            DB::table('utxvj_pm_submissions_estimatedbudgetary')
+                ->where('concept_id', $component->concept_id)
+                ->delete();
+
+            foreach ($validated['estimated_budgetary'] as $row) {
+                DB::table('utxvj_pm_submissions_estimatedbudgetary')->insert([
+                    'concept_id' => $component->concept_id,
+                    'submission_id' => $component->submission_id,
+                    'lib_id' => $row['lib_id'] ?? null,
+                    'eb_amount' => $row['eb_amount'],
+                ]);
+            }
+        }
+
+        return $component;
+    }
+
+
+
 
     public function statusCounts()
     {
@@ -595,9 +901,7 @@ class ConceptSubmissionsController extends Controller
         ]);
     }
 
-
-
-   public function view($id): Response
+    public function view($id): Response
     {
         $userId = auth()->id();
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
@@ -609,6 +913,7 @@ class ConceptSubmissionsController extends Controller
             'callProposal',
             'status',
             'user.userData.institution',
+            'siteOfImplementations',
         ])->findOrFail($id);
 
         if (!$isAdmin && $concept->user_id !== $userId) {
@@ -643,9 +948,8 @@ class ConceptSubmissionsController extends Controller
             ->get()
             ->map(function ($proj) {
                 return [
-                    'concept_id' => $proj->concept_id, 
+                    'concept_id' => $proj->concept_id,
                     'title' => $proj->public_title,
-                    'amount' => $proj->estimated_budgetary,
                     'leader' => $proj->user?->userData ? implode(' ', array_filter([
                         optional($proj->user->userData->title)->title,
                         $proj->user->userData->first_name,
@@ -655,16 +959,326 @@ class ConceptSubmissionsController extends Controller
                     ])) : $proj->user->name,
                     'designation' => optional($proj->user->userData)->designation,
                     'institution' => optional($proj->user->userData->institution)->title,
+                     'amount' => EstimatedBudgetary::where('concept_id', $proj->concept_id)->sum('eb_amount'),
                 ];
             });
 
+        $estimatedBudgetary = EstimatedBudgetary::where('concept_id', $concept->concept_id)
+            ->orderBy('concept_id')
+            ->get();
+
+        $totalProgramBudget = null;
+        if (in_array($concept->proposal_type, [1, 3, 5])) {
+            // If it's a program, sum the budgets of component projects
+            $totalProgramBudget = EstimatedBudgetary::whereIn(
+                'concept_id',
+                ConceptProposal::where('reference_id', $concept->concept_id)->pluck('concept_id')
+            )->sum('eb_amount');
+        } else {
+            // If it's a project, just use its own budget
+            $totalProgramBudget = EstimatedBudgetary::where('concept_id', $concept->concept_id)->sum('eb_amount');
+        }
 
         return Inertia::render('Submissions/ConceptView', [
             'concept' => $concept,
             'userInfo' => $userInfo,
             'componentProjects' => $componentProjects,
+            'estimatedBudgetary' => $estimatedBudgetary,
+            'totalProgramBudget' => $totalProgramBudget, 
+            'countries' => Country::select('country_id', 'title')->get(),
+            'regions' => Region::select('region_id', 'title')->get(),
+            'provinces' => Province::select('province_id', 'title')->get(),
+            'municipalities' => Municipality::select('municipality_id', 'title')->get(),
+            'barangays' => Barangay::select('barangay_id', 'title')->get(),
         ]);
     }
+
+
+    public function getEstimatedBudgetary($concept_id)
+    {
+        $budget = EstimatedBudgetary::where('concept_id', $concept_id)
+            ->orderBy('concept_id')
+            ->get();
+
+        return response()->json($budget);
+    }
+
+    public function getUserInfo($concept_id)
+    {
+        $concept = ConceptProposal::with('user.userData')->find($concept_id);
+
+        if (!$concept || !$concept->user) {
+            return response()->json(['error' => 'User not found'], 404);
+        }
+
+        $user = $concept->user;
+        $data = $user->userData;
+
+         // Lookup agency title
+        $agencyTitle = null;
+        if ($data && $data->institution_id) {
+            $agency = Agencies::find($data->institution_id); // or Institution::find()
+            $agencyTitle = $agency ? $agency->title : $data->institution_id;
+        }
+
+        return response()->json([
+            'user_id' => $user->id, 
+            'name' => trim("{$data->first_name} {$data->middle_name} {$data->last_name} {$data->suffix_name}"),
+            'sex' => $data->gender == 1 ? 'Male' : 'Female',
+            'organization' => $agencyTitle ??  ($data->institution_id ?: 'N/A'),
+        ]);
+    }
+
+    public function saveComponentLIB(Request $request)
+    {
+        $request->validate([
+            'concept_id' => 'required|integer',
+            'submission_id' => 'nullable|integer',
+            'estimated_budgetary_years' => 'required|array',
+        ]);
+
+        $concept_id = (int) $request->input('concept_id');
+        $submission_id = $request->input('submission_id');
+
+        // Clear existing rows for this child component
+        DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', $concept_id)
+            ->delete();
+
+        $now = Carbon::now(); 
+        // Build inserts
+        $rows = [];
+        foreach ($request->input('estimated_budgetary_years', []) as $budget) {
+            $rows[] = [
+                'concept_id'   => $concept_id,
+                'lib_id'       => null,
+                'submission_id'=> $submission_id,
+                'eb_amount'    => $budget['eb_amount'] ?? 0,
+                'created_at'     => $now,  
+            ];
+        }
+
+        if (!empty($rows)) {
+            DB::table('utxvj_pm_submissions_estimatedbudgetary')->insert($rows);
+        }
+
+        // 👇 compute fresh total in SQL (no type issues)
+        $total = (float) DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', $concept_id)
+            ->sum('eb_amount');
+
+        return response()->json([
+            'success' => true,
+            'concept_id' => $concept_id,
+            'computedAmount' => $total,
+            'saved_rows' => count($rows),
+        ]);
+    }
+
+
+    public function indexSupplementaryFiles($concept)
+    {
+        $rows = DB::table('utxvj_pm_submissions_concept_files')
+            ->where('concept_id', (int) $concept)
+            ->orderByDesc('date_uploaded')
+            ->get();
+
+        $files = $rows->map(function ($f) {
+            $dir  = "concept_files/concept_{$f->concept_id}";
+            $path = "{$dir}/{$f->title}";
+
+            $publicUrl = null;
+            if (Storage::disk('public')->exists($path)) {
+                $base = rtrim(config('filesystems.disks.public.url', asset('storage')), '/');
+                $publicUrl = $base . '/' . ltrim($path, '/');
+            }
+
+            return [
+                'concept_file_id' => $f->concept_file_id,
+                'concept_id'      => $f->concept_id,
+                'title'           => $f->title,
+                'title_orig'      => $f->title_orig,
+                'type'            => $f->type,
+                'size'            => (int) $f->size,
+                'date_uploaded'   => $f->date_uploaded,
+                'public_url'      => $publicUrl,
+            ];
+        })->values(); 
+
+        return response()->json(['files' => $files]);
+    }
+
+
+    public function downloadSupplementaryFile($conceptFileId)
+    {
+        $row = DB::table('utxvj_pm_submissions_concept_files')
+            ->where('concept_file_id', (int) $conceptFileId)
+            ->first();
+
+        if (!$row) {
+            return response()->json(['message' => 'Not found'], 404);
+        }
+
+        // TODO: add your authorization check here (the current user must be allowed)
+
+        $absPath = storage_path("submissions/{$row->concept_id}/supplementary/{$row->title}");
+        if (!File::exists($absPath)) {
+            return response()->json(['message' => 'File not found on server'], 404);
+        }
+
+        // Use original filename if present; fallback to stored filename
+        $downloadName = $row->title_orig ?: $row->title;
+
+        return response()->download($absPath, $downloadName, [
+            // force a download; set content-type if you want (PDF)
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
+    public function getComponentProjectsByConcept($conceptId)
+    {
+        $rows = DB::table('utxvj_pm_submissions_conceptproposal as c')
+            ->leftJoin('users as u', 'u.id', '=', 'c.user_id') // or adjust if full_name is in user_data
+            ->where('c.reference_id', (int) $conceptId)
+            ->orderBy('c.concept_id', 'asc')
+            ->get([
+                'c.concept_id',
+                'c.reference_id',
+                'c.public_title',
+                'c.target_start_date',
+                'c.target_completion_date',
+                'c.cooperating_agency_id',
+                'c.pillars_id',
+                'c.pareas_id',
+                'c.user_department',
+                'c.user_role_responsibility',
+                'c.program_id',
+                'c.program_type',
+                'c.overall_summary',
+                'c.user_id',
+                'u.name as full_name', // or 'u.full_name' or from user_data table
+            ]);
+
+        $projects = [];
+
+        foreach ($rows as $r) {
+            $sites = DB::table('utxvj_pm_submission_implementation_sites')
+                ->where('concept_id', $r->concept_id)
+                ->get([
+                    'site',
+                    'country_id','region_id','province_id','municipality_id','barangay_id',
+                    'foreign_region','foreign_province','foreign_municipality','foreign_barangay',
+                ]);
+
+            $estimatedBudgetary = DB::table('utxvj_pm_submissions_estimatedbudgetary')
+                ->where('concept_id', $r->concept_id)
+                ->get(['concept_id','submission_id','eb_amount','lib_id']);
+
+            $totalAmount = (float) DB::table('utxvj_pm_submissions_estimatedbudgetary')
+                ->where('concept_id', $r->concept_id)
+                ->sum('eb_amount');
+
+            $projects[] = [
+                'concept_id'         => $r->concept_id,
+                'reference_id'       => $r->reference_id,
+                'title'              => $r->public_title,
+                'startDate'          => $r->target_start_date,
+                'endDate'            => $r->target_completion_date,
+                'computedAmount'     => $totalAmount,
+                'estimatedBudgetary' => $estimatedBudgetary,
+                'institution_id'     => $r->cooperating_agency_id,
+                'selectedPillar'     => $r->pillars_id,
+                'selectedThemes'     => $r->pareas_id,
+                'department'         => $r->user_department,
+                'agency_role_responsibility' => $r->user_role_responsibility,
+                'program_id'         => $r->program_id,
+                'program_type'       => $r->program_type,
+                'proposalSummary'    => $r->overall_summary,
+                'site_of_implementations' => $sites,
+                'user_id' => $r->user_id,
+                'full_name' => $r->full_name,
+            ];
+        }
+
+        return response()->json(['projects' => $projects]);
+    }
+
+
+
+
+    // GET /api/concept/{concept}/component-projects/{project}
+    public function getSingleComponentProject($conceptId, $projectId)
+    {
+        $r = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('concept_id', (int) $conceptId)
+            ->where('concept_id', (int) $projectId)
+            ->first([
+                'concept_id',
+                'title',
+                'start_date',
+                'end_date',
+                'amount',
+                // add any other fields you need to prefill the edit form
+            ]);
+
+        if (!$r) {
+            return response()->json(['message' => 'Not found'], 404);
+        }
+
+        $project = [
+            'title'       => $r->title,
+            'startDate'   => $r->start_date,
+            'endDate'     => $r->end_date,
+            'amount'      => (float) $r->amount,
+        ];
+
+        return response()->json(['project' => $project]);
+    }
+
+    // DELETE /api/concept/{concept}/component-projects/{project}
+    public function deleteComponentProject($conceptId, $projectId)
+    {
+        $deleted = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('concept_id', (int) $projectId) 
+            ->where('reference_id', (int) $conceptId) 
+            ->delete();
+
+        if (!$deleted) {
+            return response()->json(['deleted' => false, 'message' => 'Not found or already deleted'], 404);
+        }
+
+        return response()->json(['deleted' => true]);
+    }
+
+
+    // ConceptSubmissionsController.php
+    public function getComponentLIB($conceptId)
+    {
+        $rows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', (int) $conceptId)
+            ->orderBy('concept_lib', 'asc') // or by created_at if you prefer
+            ->get(['concept_lib', 'lib_id', 'submission_id', 'concept_id', 'eb_amount', 'created_at']);
+
+        $total = (float) DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', (int) $conceptId)
+            ->sum('eb_amount');
+
+        return response()->json([
+            'estimatedBudgetary' => $rows,
+            'computedAmount' => $total,
+        ]);
+    }
+
+
+
+
+
+
+    
+
+
 
 
 

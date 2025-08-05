@@ -73,6 +73,22 @@ function toggleSelectAll() {
     selectedIds.value = [];
   }
 }
+
+const groupedProposals = computed(() => {
+  const all = proposals.value;
+  const mainPrograms = all.filter(p => [1, 3, 5].includes(p.proposal_type));
+  const results = [];
+
+  mainPrograms.forEach(program => {
+    results.push(program); // Add the main program first
+
+    const components = all.filter(p => p.reference_id === program.concept_id);
+    results.push(...components); // Then add its components
+  });
+
+  return results;
+});
+const currentUserRoleId = 2 
 console.log('Loaded Proposals:', proposals.value);
 
 </script>
@@ -85,14 +101,8 @@ console.log('Loaded Proposals:', proposals.value);
 
 <div class="mb-4 flex flex-wrap justify-between items-center gap-4">
   <div class="flex flex-col gap-2 w-full max-w-md">
-    <input
-      v-model="search"
-      type="text"
-      placeholder="Search by Project Title..."
-      class="border border-gray-300 rounded px-4 py-2"
-    />
-    <ForwardProposalButton @click="forwardSelectedProposals">Forward to Council </ForwardProposalButton>
-
+    <input v-model="search" type="text" placeholder="Search by Project Title..." class="border border-gray-300 rounded px-4 py-2"/>
+    <ForwardProposalButton  v-if="currentUserRoleId !== 2 && selectedIds.length > 0" @click="forwardSelectedProposals"> Forward to Council</ForwardProposalButton>
   </div>
 
   <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
@@ -109,13 +119,16 @@ console.log('Loaded Proposals:', proposals.value);
       <thead>
         <tr class="bg-gray-100 text-left text-sm uppercase text-gray-600">
           <th class="px-4 py-3">
-            <input
-              type="checkbox"
-              v-model="selectAll"
-              @change="toggleSelectAll"
-              class="form-checkbox h-4 w-4 text-blue-600"
-            />
+            <template v-if="currentUserRoleId !== 2">
+              <input
+                type="checkbox"
+                v-model="selectAll"
+                @change="toggleSelectAll"
+                class="form-checkbox h-4 w-4 text-blue-600"
+              />
+            </template>
           </th>
+
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">
             Proposal Code
             <font-awesome-icon v-if="sortBy === 'proposal_code'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
@@ -142,26 +155,34 @@ console.log('Loaded Proposals:', proposals.value);
       <tbody>
         <tr v-for="proposal in sortedProposals" :key="proposal.concept_id" class="border-t">
           <td class="px-4 py-2">
-            <input
-              type="checkbox"
-              v-model="selectedIds"
-              :value="proposal.concept_id"
-              class="form-checkbox h-4 w-4 text-blue-600"
-            />
+            <template v-if="currentUserRoleId !== 2">
+              <input
+                type="checkbox"
+                v-model="selectedIds"
+                :value="proposal.concept_id"
+                class="form-checkbox h-4 w-4 text-blue-600"
+              />
+            </template>
           </td>
+
           <td class="px-4 py-2">{{ proposal.proposal_code }}</td>
+
+          <!-- Project Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <Link :href="route('concept.view', proposal.concept_id)">
+            <Link v-if="![1, 3, 5].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
               {{ proposal.public_title }}
-            </Link>
-          </td>
-          <td class="px-4 py-2 text-blue-600 hover:underline">
-            <Link v-if="proposal.reference_id && proposal.program"
-                  :href="route('concept.view', proposal.program.concept_id)">
-              {{ proposal.program.public_title }}
             </Link>
             <span v-else>-</span>
           </td>
+
+          <!-- Program Title -->
+          <td class="px-4 py-2 text-blue-600 hover:underline">
+            <Link v-if="[1, 3, 5].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
+              {{ proposal.public_title }}
+            </Link>
+            <span v-else>-</span>
+          </td>
+
           <td class="px-4 py-2">
             {{ proposal.user?.user_data 
                 ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name 
@@ -177,8 +198,8 @@ console.log('Loaded Proposals:', proposals.value);
           </td>
         </tr>
       </tbody>
-
     </table>
+
 
     <!-- Optional Pagination if you enable paginated API -->
     <div v-if="pagination.total" class="mt-4 flex justify-between items-center text-sm text-gray-600">

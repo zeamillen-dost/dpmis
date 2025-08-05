@@ -11,9 +11,6 @@ const isAdmin = ref(page.props.isAdmin === true);
 const statusCounts = ref(page.props.statusCounts);
 const activeStatus = ref(page.props.activeStatus || null);
 
-console.log('🚀 role_ids:', roleIds);
-console.log('👑 isAdmin:', isAdmin.value);
-console.log('🔢 statusCounts:', statusCounts.value);
 
 const statusColors = {
   'Approved for COUNCIL-GIA Funding': 'bg-emerald-600',
