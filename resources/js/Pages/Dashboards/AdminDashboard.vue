@@ -1,10 +1,10 @@
 <script setup>
-import { Head, usePage, router } from '@inertiajs/vue3'
+import { Head, usePage, router,computed } from '@inertiajs/vue3'
 import { ref } from 'vue';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
+// import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 
 const page = usePage();
-const isImpersonating = computed(() => !!page.props.impersonator_id);
+// const isImpersonating = computed(() => !!page.props.impersonator_id);
 
 const logoutAs = () => {
   router.post('/admin/logout-as')
@@ -39,7 +39,7 @@ const menus = ref([
 
 <template>
     <Head title="Dashboard" />
-     <AuthenticatedLayout>
+     <!-- <AuthenticatedLayout> -->
 
     <div class="container mx-auto p-2">
         
@@ -78,5 +78,5 @@ const menus = ref([
 
 
     </div>
-    </AuthenticatedLayout>
+    <!-- </AuthenticatedLayout> -->
 </template>
