@@ -747,7 +747,7 @@ class ConceptSubmissionsController extends Controller
             'program_id' => $validated['program_id'] ?? null,
             'program_type' => $validated['program_type'] ?? null,
             'overall_summary' => $validated['overall_summary'] ?? null,
-            'current_status' => $validated['current_status'] ?? 3,
+            'current_status' => 3,
         ]);
 
         $component->proposal_code = $this->generateProposalCode(
@@ -833,9 +833,6 @@ class ConceptSubmissionsController extends Controller
         return $component;
     }
 
-
-
-
     public function statusCounts()
     {
         $userId = auth()->id();
@@ -856,17 +853,19 @@ class ConceptSubmissionsController extends Controller
         $userId = auth()->id();
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
+        $isRegularUser = collect($roleIds)->contains(2);
 
         if ($status == -1) {
+            // In-progress proposals logic
             $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
             $allowedProposalTypes = [2, 4, 6];
 
             $proposals = ConceptProposal::with([
-                    'program',
+                    'program.user.userData', // ✅ Fetch the program's user and userData
                     'cooperatingAgency',
                     'callProposal',
                     'status',
-                    'user.userData'
+                    'user.userData',
                 ])
                 ->when(!$isAdmin, function ($query) use ($userId) {
                     $query->where('user_id', $userId);
@@ -876,18 +875,20 @@ class ConceptSubmissionsController extends Controller
                 ->get();
 
             $label = 'IN-PROGRESS EVALUATION';
+
         } else {
             $statusInfo = \App\Models\Statuses::find($status);
             $label = $statusInfo ? $statusInfo->title : 'Unknown';
 
             $proposals = ConceptProposal::with([
-                    'program',
+                    'program.user.userData', // ✅ Include program leader info here as well
                     'cooperatingAgency',
                     'callProposal',
                     'status',
-                    'user.userData'
+                    'user.userData',
                 ])
-                ->when(!$isAdmin, function ($query) use ($userId) {
+                ->when($status == 1 && $isRegularUser && !$isAdmin, function ($query) use ($userId) {
+                    // Special condition: if draft and role_id is 2, show only own drafts
                     $query->where('user_id', $userId);
                 })
                 ->where('current_status', $status)
@@ -1205,9 +1206,6 @@ class ConceptSubmissionsController extends Controller
         return response()->json(['projects' => $projects]);
     }
 
-
-
-
     // GET /api/concept/{concept}/component-projects/{project}
     public function getSingleComponentProject($conceptId, $projectId)
     {
@@ -1270,6 +1268,55 @@ class ConceptSubmissionsController extends Controller
             'computedAmount' => $total,
         ]);
     }
+
+    public function edit($id)
+    {
+        $concept = ConceptProposal::with(['user.userData', 'cooperatingAgency', 'callProposal'])
+            ->findOrFail($id);
+
+        return Inertia::render('Concept/Edit', [
+            'concept' => $concept,
+        ]);
+    }
+
+    public function getConceptDetails($conceptId)
+    {
+        $concept = ConceptProposal::where('concept_id', $conceptId)->first();
+
+        if (!$concept) {
+            return response()->json(['message' => 'Concept not found'], 404);
+        }
+
+        $sites = DB::table('utxvj_pm_submission_implementation_sites')
+            ->where('concept_id', $conceptId)
+            ->get();
+
+        $budget = DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', $conceptId)
+            ->sum('eb_amount');
+
+        return response()->json([
+            'concept_id' => $concept->concept_id,
+            'call_proposal_id' => $concept->call_proposal_id,
+            'proposal_type' => $concept->proposal_type,
+            'proposal_classification' => $concept->proposal_classification,
+            'public_title' => $concept->public_title,
+            'target_start_date' => $concept->target_start_date,
+            'target_completion_date' => $concept->target_completion_date,
+            'descriptive_summary' => $concept->descriptive_summary,
+            'prqa_byProgram' => $concept->prqa_byProgram,
+            'pillars_id' => $concept->pillars_id,
+            'pareas_id' => $concept->pareas_id,
+            'user_department' => $concept->user_department,
+            'user_role_responsibility' => $concept->user_role_responsibility,
+            'cooperating_agency_id' => $concept->cooperating_agency_id,
+            'country_id' => $concept->country_id,
+            'site_of_implementations' => $sites,
+            'estimated_budgetary' => $budget,
+        ]);
+    }
+
+    
 
 
 

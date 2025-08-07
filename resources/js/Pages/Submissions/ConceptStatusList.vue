@@ -53,7 +53,8 @@ const toggleSort = (column) => {
 
 const sortedProposals = computed(() => {
   return [...proposals.value].filter(p => {
-    return p.public_title?.toLowerCase().includes(search.value.toLowerCase());
+    const title = p.public_title ?? ''; // fallback to empty string
+    return title.toLowerCase().includes(search.value.toLowerCase());
   }).sort((a, b) => {
     const aVal = a[sortBy.value] ?? '';
     const bVal = b[sortBy.value] ?? '';
@@ -62,6 +63,7 @@ const sortedProposals = computed(() => {
       : String(bVal).localeCompare(aVal);
   });
 });
+
 
 const selectedIds = ref([]);
 const selectAll = ref(false);
@@ -88,7 +90,10 @@ const groupedProposals = computed(() => {
 
   return results;
 });
-const currentUserRoleId = 2 
+const currentUserRoles = page.props.roleId; // This is an array
+const isStaff = [1, 3, 5, 8].some(r => currentUserRoles.includes(r));
+const isRegularUser = currentUserRoles.includes(2);
+
 console.log('Loaded Proposals:', proposals.value);
 
 </script>
@@ -102,7 +107,7 @@ console.log('Loaded Proposals:', proposals.value);
 <div class="mb-4 flex flex-wrap justify-between items-center gap-4">
   <div class="flex flex-col gap-2 w-full max-w-md">
     <input v-model="search" type="text" placeholder="Search by Project Title..." class="border border-gray-300 rounded px-4 py-2"/>
-    <ForwardProposalButton  v-if="currentUserRoleId !== 2 && selectedIds.length > 0" @click="forwardSelectedProposals"> Forward to Council</ForwardProposalButton>
+    <ForwardProposalButton  v-if="isStaff && selectedIds.length > 0" @click="forwardSelectedProposals"> Forward to Council</ForwardProposalButton>
   </div>
 
   <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
@@ -166,36 +171,76 @@ console.log('Loaded Proposals:', proposals.value);
           </td>
 
           <td class="px-4 py-2">{{ proposal.proposal_code }}</td>
-
-          <!-- Project Title -->
+          <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <Link v-if="![1, 3, 5].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
+            <Link v-if="[2, 4, 6].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
               {{ proposal.public_title }}
             </Link>
             <span v-else>-</span>
           </td>
 
-          <!-- Program Title -->
+          <!-- PROGRAM TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
+            <!-- If it's a program -->
             <Link v-if="[1, 3, 5].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
               {{ proposal.public_title }}
             </Link>
+
+            <!-- If it's a component project with a parent program -->
+            <Link v-else-if="proposal.reference_id && proposal.program" :href="route('concept.view', proposal.program.concept_id)">
+              {{ proposal.program.public_title }}
+            </Link>
+
+            <!-- Otherwise -->
             <span v-else>-</span>
           </td>
+          <td class="px-4 py-2 leading-tight whitespace-normal">
+            <template v-if="proposal.reference_id">
+              <!-- If component project -->
+              <div>
+                <strong>Program Leader:</strong>
+                {{
+                  proposal.program?.user?.user_data
+                    ? proposal.program.user.user_data.first_name + ' ' + proposal.program.user.user_data.last_name
+                    : '-'
+                }}
+              </div>
+              <div>
+                <strong>Project Leader:</strong>
+                {{
+                  proposal.user?.user_data
+                    ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
+                    : '-'
+                }}
+              </div>
+            </template>
 
-          <td class="px-4 py-2">
-            {{ proposal.user?.user_data 
-                ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name 
-                : '-' }}
+            <template v-else>
+              <div>
+                <strong>Program Leader:</strong>
+              {{
+                proposal.user?.user_data
+                  ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
+                  : '-'
+              }}
+              </div>
+            </template>
           </td>
+
+
 
           <td class="px-4 py-2">{{ proposal.cooperating_agency?.title ?? '-' }}</td>
           <td class="px-4 py-2">{{ proposal.call_proposal?.title ?? '-' }}</td>
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
           <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>
           <td class="px-4 py-2">
-            <Link :href="route('concept.view', proposal.concept_id)" class="text-blue-600 hover:underline">View</Link>
-          </td>
+  <Link
+    :href="route(proposal.current_status === 1 ? 'concept.add' : 'concept.view', proposal.concept_id)"
+    class="text-blue-600 hover:underline"
+  >
+    {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
+  </Link>
+</td> 
         </tr>
       </tbody>
     </table>

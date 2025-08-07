@@ -1,10 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios'
 
 const blockedCount = ref(0)
@@ -40,6 +40,13 @@ const openSections = ref({
 function toggleSection(section) {
     openSections.value[section] = !openSections.value[section];
 }
+
+const page = usePage();
+const userRoles = (page.props.auth.user.roles || []).map(r => r.role_id);
+const canAccessAdminMenus = computed(() => {
+  const allowedRoles = [1, 3, 4, 5, 8];
+  return userRoles.some(role => allowedRoles.includes(role));
+});
 </script>
 
 <template>
@@ -110,7 +117,7 @@ function toggleSection(section) {
                 </NavLink>
                 <hr/>
                 <!-- For Admin account: Accounts -->
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('accounts')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="user-cog" class="text-lg"/>
                         <span class="text-lg">Accounts</span>
@@ -128,7 +135,7 @@ function toggleSection(section) {
                 </div>
 
                 <!-- For Admin account: Reports -->
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('reports')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="chart-line" class="text-lg"/>
                         <span class="text-lg">Reports</span>
@@ -141,7 +148,7 @@ function toggleSection(section) {
                     </div>
                 </div>
                 <!-- For Admin account: Proposals -->
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('proposals')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="file-alt" class="text-lg"/>
                         <span class="text-lg">Proposals</span>
@@ -159,7 +166,7 @@ function toggleSection(section) {
                     </div>
                 </div>
                 <!-- For Admin account: Projects -->
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('projects')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="project-diagram" class="text-lg"/>
                         <span class="text-lg">Projects</span>
@@ -172,7 +179,7 @@ function toggleSection(section) {
                     </div>
                 </div>
                 <!-- For Admin account: Lbraries -->
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('libraries')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="fa-database" class="text-lg"/>
                         <span class="text-lg">Libraries</span>
@@ -210,7 +217,7 @@ function toggleSection(section) {
                 </div>
 
                 <!-- For Admin account: Admin menus -->                
-                <div>
+                <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('admin')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="cogs" class="text-lg"/>
                         <span class="text-lg">Admin</span>

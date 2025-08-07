@@ -298,10 +298,28 @@ const totalSteps = computed(() => {
   return programTypes.includes(selected) ? 5 : 5;
 });
 
-// Save & navigation helpers
 function showValidationError(groupedErrors) {
+  validationErrors.value = [];
+
   let formatted = '';
+
+  const fieldLabels = {
+    public_title: "Project Title",
+    target_start_date: "Start Date",
+    target_completion_date: "End Date",
+    prqa_byProgram: "Principal Research Question",
+    descriptive_summary: "Principal Research Question",
+    institution_id: "Institution",
+    agency_role_description: "Role/Responsibility",
+    pillars_id: "DOST Pillar",
+    pareas_id: "Thematic Area",
+    'site_of_implementations.0.region': "Region (Site 1)",
+    'site_of_implementations.0.province': "Province (Site 1)",
+    'site_of_implementations.0.municipality': "Municipality (Site 1)",
+  };
+
   if (Array.isArray(groupedErrors)) {
+    // Frontend-style error array: ["Step X", "Field A", "Field B"]
     const grouped = {};
     for (let i = 0; i < groupedErrors.length; i++) {
       const line = groupedErrors[i];
@@ -324,12 +342,37 @@ function showValidationError(groupedErrors) {
         </ul>
       `;
     }).join('<br>');
+  } else if (typeof groupedErrors === 'object' && groupedErrors !== null) {
+    // Laravel backend-style error object: { field: [msg1, msg2] }
+    const fieldNames = Object.keys(groupedErrors).map((field) => {
+      return fieldLabels[field] || field;
+    });
+
+    const grouped = {
+      'Step 2 Invalid Fields': fieldNames
+    };
+
+    formatted = Object.entries(grouped).map(([step, fields]) => {
+      return `
+        <div><strong>${step}:</strong></div>
+        <ul class="list-disc list-inside ml-4">
+          ${fields.map(f => `<li>${f}</li>`).join('')}
+        </ul>
+      `;
+    }).join('<br>');
   } else {
+    // Fallback for string error
     formatted = `<div>${groupedErrors}</div>`;
   }
+
   validationErrors.value.push(formatted);
-  setTimeout(() => { validationErrors.value.shift(); }, 10000);
+
+  setTimeout(() => {
+    validationErrors.value.shift();
+  }, 5000);
 }
+
+
 
 function goToStep(stepNumber) {
   const stepErrors = [];
@@ -390,7 +433,7 @@ async function goToMainStep(step) {
     if (!saved) return;
   }
 
-  if (step === 3) {
+  if (step >= 3 ) {
     const errorsBeforeStep3 = [];
     const missing = [];
 
@@ -421,8 +464,8 @@ async function goToMainStep(step) {
     }
 
     if (missing.length) {
-      errorsBeforeStep3.push("Step 2", ...missing);
-      showValidationError(errorsBeforeStep3);
+      const errorList = ["Step 2", ...missing];
+      showValidationError(errorList);
       return;
     }
 
@@ -433,6 +476,14 @@ async function goToMainStep(step) {
   if (step === 5) {
     const ok = await saveConceptProposal(4);
     if (!ok) return;
+
+    if (isProgramType.value) {
+      // Program = get component projects
+      await fetchComponentProjects();
+    } else {
+      // Project = get budget entries
+      await fetchEstimatedBudgets();
+    }
   }
 
   // Switch step first
@@ -449,6 +500,27 @@ async function goToMainStep(step) {
     await hydrateStep2(fresh || props.concept);  // ← populate fields (dates/department/pareas/sites)
   }
 }
+
+async function fetchComponentProjects() {
+  if (!conceptId.value) return;
+  try {
+    const res = await axios.get(`/api/component-projects/${conceptId.value}`);
+    componentProjects.value = res.data;
+  } catch (e) {
+    console.error("Failed to load component projects", e);
+  }
+}
+
+async function fetchEstimatedBudgets() {
+  if (!conceptId.value) return;
+  try {
+    const res = await axios.get(`/api/concept/${conceptId.value}/budget`);
+    props.estimatedBudgets = res.data;
+  } catch (e) {
+    console.error("Failed to load estimated budgets", e);
+  }
+}
+
 
 
 async function handlePrevious() {
@@ -559,6 +631,33 @@ onMounted(async () => {
     //console.error('Failed to fetch estimated budgetary:', e);
   }
 });
+
+watch(mainStep, async (newStep) => {
+  if (newStep === 5) {
+    const cid = props.concept?.concept_id;
+
+    if (isProgramType.value) {
+      // Refetch component projects
+      try {
+        const { data: projects } = await axios.get(`/api/component-projects/${cid}`);
+        componentProjects.value = projects;
+      } catch (e) {
+        console.error('Failed to fetch component projects:', e);
+        componentProjects.value = [];
+      }
+    } else {
+      // Refetch estimated budgetary
+      try {
+        const { data: budgets } = await axios.get(`/api/estimated-budgetary/${cid}`);
+        estimatedBudgetary.value = budgets;
+      } catch (e) {
+        console.error('Failed to fetch estimated budgetary:', e);
+        estimatedBudgetary.value = [];
+      }
+    }
+  }
+});
+
 
 // Country dependent lists
 watch(selectedCountry, (id) => {
@@ -721,11 +820,14 @@ async function saveConceptProposal(status = 1) {
       return true;
     }
 
-    showValidationError(['Failed to save. Please try again.']);
-    return false;
-  } catch (error) {
-    //console.error(error);
-    showValidationError(['Failed to save. Please try again.']);
+    } catch (error) {
+    if (error.response && error.response.status === 422) {
+      // Laravel validation error
+      showValidationError(error.response.data.errors);
+    } else {
+      showValidationError('Something went wrong. Please try again.');
+    }
+
     return false;
   }
 }
@@ -956,10 +1058,10 @@ async function fetchExistingSupplementaryFiles() {
     existingFiles.value = [];
   }
 }
-watch(() => mainStep.value, (step) => { if (step === 4) fetchExistingSupplementaryFiles(); });
-watch(() => [conceptId.value, props?.userInfo?.concept_id], () => {
-  if (mainStep.value === 4) fetchExistingSupplementaryFiles();
-});
+  watch(() => mainStep.value, (step) => { if (step === 4) fetchExistingSupplementaryFiles(); });
+  watch(() => [conceptId.value, props?.userInfo?.concept_id], () => {
+    if (mainStep.value === 4) fetchExistingSupplementaryFiles();
+  });
 
 const acceptedTerms = ref(false);
 const isSubmitting = ref(false);
@@ -1017,19 +1119,16 @@ const selectedCallProposalTitle = computed(() => {
 });
 
 async function fetchConceptIfNeeded() {
-  // If props.concept was already provided and has an id, reuse it
-  if (props?.concept && props.concept.concept_id) return props.concept;
-
-  // Otherwise fetch by current conceptId (works after reload or after first save)
   if (!conceptId.value) return null;
   try {
-    const { data } = await axios.get(`/api/concept/${conceptId.value}`); // returns { concept: {...} }
-    return data?.concept ?? null;
-  } catch (e) {
-    //console.error('Failed to fetch concept (nav → Step 2)', e);
+    const { data } = await axios.get(`/api/concept/${conceptId.value}`);
+    return data;
+  } catch (error) {
+    console.error('Failed to fetch concept', error);
     return null;
   }
 }
+
 
 function syncSelectedAgencyFromId() {
   if (!form.value?.institution_id || !Array.isArray(agencies.value)) {

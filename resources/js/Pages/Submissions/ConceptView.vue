@@ -111,71 +111,66 @@ const selectCouncil = (council) => {
 
 
 <template>
-    <!-- Summary Panel Display (Normal view only) -->
-  <div class="max-w-6xl mx-auto mt-6 p-6 border rounded bg-white-50 shadow text-sm leading-snug">
-    <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">SUBMISSION DETAILS</h2>
-    <div class="grid grid-cols-2 gap-y-2">
-      <!-- PROJECT TITLE -->
-      <div class="font-semibold">PROJECT TITLE</div>
-      <div>
-        <template v-if="[1, 3, 5].includes(concept.proposal_type)">
-          —
-        </template>
-        <template v-else>
-          {{ concept.public_title || '—' }}
-        </template>
-      </div>
-
-      <!-- PROGRAM TITLE -->
-      <div class="font-semibold">PROGRAM TITLE</div>
-      <div>
-        <template v-if="[1, 3, 5].includes(concept.proposal_type)">
-          {{ concept.public_title || '-None-' }}
-        </template>
-        <template v-else>
-          {{ concept.program?.public_title || '-None-' }}
-        </template>
-      </div>
-
-
-      <div class="font-semibold">PROPOSAL CODE</div>
-      <div>{{ concept.proposal_code || '—' }}</div>
-
-      <div class="font-semibold">IMPLEMENTING AGENCY</div>
-      <div>{{ concept.user?.user_data?.institution?.title || '—' }}</div>
-
-      <div class="font-semibold">CALL FOR PROPOSAL REFERENCE</div>
-      <div>{{ concept.call_proposal?.title || '—' }}</div>
-
-      <div class="font-semibold">PROJECT LEADER</div>
-      <div>
-        {{ concept.user?.user_data?.last_name }}, {{ concept.user?.user_data?.first_name }}
-      </div>
-
-      <div class="font-semibold">DATE SUBMITTED</div>
-      <div>{{ concept.date_submitted || '—' }}</div>
-
-      <div class="font-semibold">LAST UPDATE</div>
-      <div>{{ concept.updated_at || '—' }}</div>
-
-      <div class="font-semibold">CURRENT STATUS</div>
-      <div>
-        <span
-          :class="{
-            'bg-red-200 text-red-800': concept.status?.title === 'Disapproved',
-            'bg-green-200 text-green-800': concept.status?.title === 'Approved',
-            'bg-blue-100 text-blue-800': concept.status?.title === 'Received',
-          }"
-          class="px-2 py-1 rounded text-xs"
-        >
+<div class="max-w-6xl mx-auto mt-6 border rounded shadow text-sm leading-snug">
+  <h2 class="text-lg font-bold px-4 py-2 bg-blue-100 text-blue-900 border-b">SUBMISSION DETAILS</h2>
+  <table class="w-full text-sm table-auto border-collapse">
+    <tbody>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2 w-1/3">PROJECT TITLE</td>
+        <td class="px-4 py-2">
+          <template v-if="[1, 3, 5].includes(concept.proposal_type)">—</template>
+          <template v-else>{{ concept.public_title || '—' }}</template>
+        </td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">PROGRAM TITLE</td>
+        <td class="px-4 py-2">
+          <template v-if="[1, 3, 5].includes(concept.proposal_type)">{{ concept.public_title || '-None-' }}</template>
+          <template v-else>{{ concept.program?.public_title || '-None-' }}</template>
+        </td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">PROPOSAL CODE</td>
+        <td class="px-4 py-2">{{ concept.proposal_code || '—' }}</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">IMPLEMENTING AGENCY</td>
+        <td class="px-4 py-2">{{ concept.user?.user_data?.institution?.title || '—' }}</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">CALL FOR PROPOSAL REFERENCE</td>
+        <td class="px-4 py-2">{{ concept.call_proposal?.title || '—' }}</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">PROJECT LEADER</td>
+        <td class="px-4 py-2">{{ concept.user?.user_data?.last_name }}, {{ concept.user?.user_data?.first_name }}</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">PROJECT MANAGER</td>
+        <td class="px-4 py-2">—</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">DATE SUBMITTED</td>
+        <td class="px-4 py-2">{{ concept.date_submitted || '—' }}</td>
+      </tr>
+      <tr class="border-b">
+        <td class="font-semibold px-4 py-2">LAST UPDATE</td>
+        <td class="px-4 py-2">{{ concept.updated_at || '—' }}</td>
+      </tr>
+      <tr class="border-b bg-cyan-100">
+        <td class="font-semibold px-4 py-2">CURRENT STATUS</td>
+        <td class="px-4 py-2 text-black">
           {{ concept.status?.title || '—' }}<span v-if="concept.status_updated_at">, since {{ concept.status_updated_at }}</span>
-        </span>
-      </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="font-semibold px-4 py-2">REMARKS</td>
+        <td class="px-4 py-2">{{ concept.remarks || '—' }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
 
-      <div class="font-semibold">REMARKS</div>
-      <div>{{ concept.remarks || '—' }}</div>
-    </div>
-  </div>
    
   <!-- Navigation Tiles -->
   <div class="max-w-6xl mx-auto mt-4 grid grid-cols-3 border border-gray-300 rounded overflow-hidden text-center text-blue-700 font-medium text-sm shadow-sm">
