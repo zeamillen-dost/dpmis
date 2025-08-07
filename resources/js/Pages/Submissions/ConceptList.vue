@@ -42,24 +42,30 @@ const visibleStatuses = ref(
     isAdmin.value ? true : allowedStatuses.includes(s.id)
   )
 );
+
+function slugify(str) {
+  return str.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '');
+}
+
 </script>
 
 
 <template>
   <div class="container mx-auto p-6">
-     <div class="bg-blue-600 p-3">
-        <h3 class="text-white font-bold uppercase">LIST OF CONCEPT PROPOSAL</h3>
+    <div>
+      <h3 class="text-2xl font-bold text-gray-700">List of Concept Proposals</h3>
+      <hr class="border-t border-gray-300 my-4" />
       </div>
-      <div class="bg-blue-100 p-2">
+      <div class="p-2">
         <h4 class="text-blue-600 text-sm font-semibold uppercase">Status of Concept Proposals</h4>
-      </div><br>
+      </div>
 
 
     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
       <Link
         v-for="status in visibleStatuses"
         :key="status.id"
-        :href="route('concept.status', status.id)"
+       :href="route('concept.status', slugify(status.title))"
         :class="[
           'rounded shadow-lg text-white p-4 text-center hover:shadow-xl cursor-pointer',
           getStatusColor(status.title),

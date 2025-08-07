@@ -143,11 +143,20 @@ const selectCouncil = (council) => {
       </tr>
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">PROJECT LEADER</td>
-        <td class="px-4 py-2">{{ concept.user?.user_data?.last_name }}, {{ concept.user?.user_data?.first_name }}</td>
+        <td class="px-4 py-2">
+          {{ concept.user?.user_data?.last_name }}, {{ concept.user?.user_data?.first_name }}
+        </td>
       </tr>
       <tr class="border-b">
-        <td class="font-semibold px-4 py-2">PROJECT MANAGER</td>
-        <td class="px-4 py-2">—</td>
+        <td class="font-semibold px-4 py-2">PROGRAM LEADER</td>
+        <td class="px-4 py-2">
+          <template v-if="concept.program?.user?.user_data">
+            {{ concept.program.user.user_data.last_name }}, {{ concept.program.user.user_data.first_name }}
+          </template>
+          <template v-else>
+            —
+          </template>
+        </td>
       </tr>
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">DATE SUBMITTED</td>
@@ -213,10 +222,6 @@ const selectCouncil = (council) => {
                 <td class="font-bold border-r border-black p-2">2. Project Duration <span class="italic">(in months)</span></td>
                 <td class="p-2">{{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}</td>
               </tr>
-              <!-- <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">3. Estimated Budgetary Requirement</td>
-                <td class="p-2"> {{ totalEstimatedBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}</td>
-              </tr> -->
               <tr class="border border-black">
                 <td class="font-bold border-r border-black p-2">
                       4. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>

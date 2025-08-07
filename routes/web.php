@@ -244,7 +244,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(['auth', 'verified'])->prefix('concept')->name('concept.')->group(function () {
     Route::get('/', [ConceptSubmissionsController::class, 'index'])->name('index');
-    Route::get('/status/{status}', [ConceptSubmissionsController::class, 'status'])->name('status');
+    Route::get('/{statusSlug}', [ConceptSubmissionsController::class, 'status'])->name('status');
     Route::get('/add/{id?}', [ConceptSubmissionsController::class, 'add'])->name('add');
     Route::post('/', [ConceptSubmissionsController::class, 'store'])->name('store');
     Route::get('/edit/{id}', [ConceptSubmissionsController::class, 'edit'])->name('edit');
