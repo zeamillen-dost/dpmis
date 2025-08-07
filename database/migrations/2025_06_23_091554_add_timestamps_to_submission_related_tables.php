@@ -8,6 +8,8 @@ return new class extends Migration {
     public function up(): void
     {
         $tables = [
+            'utxvj_pm_submissions',
+            'utxvj_pm_submission_data',
             'utxvj_pm_submissions_audit_trail',
             'utxvj_pm_submission_counterpart_funds',
             'utxvj_pm_submission_csf',
@@ -41,6 +43,8 @@ return new class extends Migration {
     public function down(): void
     {
         $tables = [
+            'utxvj_pm_submissions',
+            'utxvj_pm_submission_data',
             'utxvj_pm_submissions_audit_trail',
             'utxvj_pm_submission_counterpart_funds',
             'utxvj_pm_submission_csf',

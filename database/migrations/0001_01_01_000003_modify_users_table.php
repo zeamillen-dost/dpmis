@@ -10,12 +10,19 @@ return new class extends Migration
     {
         // Modify users table
         Schema::table('users', function (Blueprint $table) {
-            $table->timestamp('email_verified_at')->nullable()->change();
+            $table->datetime('registerDate')->nullable()->change();
+            $table->datetime('lastvisitDate')->nullable()->change();
+            $table->string('params')->nullable()->change();
+            $table->datetime('lastResetTime')->nullable()->change();
+            $table->timestamp('email_verified_at')->nullable();
             $table->rememberToken();
+            $table->timestamps();
         });
-
+        
         // Modify utxvj_pm_user_data
         Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
+            $table->unsignedBigInteger('title_id')->nullable(false)->change();
+            $table->string('middle_name')->nullable()->change();
             $table->string('suffix_name')->nullable()->change();
             $table->string('institution_other')->nullable()->change();
         });
@@ -48,6 +55,8 @@ return new class extends Migration
 
         // Revert utxvj_pm_user_data
         Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
+            $table->unsignedBigInteger('title_id')->nullable()->change();
+            $table->string('middle_name')->nullable(false)->change();
             $table->string('suffix_name')->nullable(false)->change();
             $table->string('institution_other')->nullable(false)->change();
         });
