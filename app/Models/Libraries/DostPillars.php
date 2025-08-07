@@ -3,6 +3,8 @@
 namespace App\Models\Libraries;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\SubmissionData;
 
 class DostPillars extends Model
 {
@@ -16,5 +18,10 @@ class DostPillars extends Model
         'title',
         'enabled', 
     ];
+
+    public function submissionData(): HasMany
+    {
+        return $this->hasMany(SubmissionData::class, 'pillars_id', 'pillars_id');
+    }
     
 }

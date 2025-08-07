@@ -150,7 +150,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('amendments/page', [AmendmentsController::class,'page'])->name('amendments.page');
         Route::resource('amendments', AmendmentsController::class)->names('amendments');
 
+        Route::get('dost-pillars/page', [DostPillarsController::class,'page'])->name('dost-pillars.page');
         Route::resource('dost-pillars', DostPillarsController::class)->names('dost-pillars');
+        
         Route::resource('email-templates', EmailTemplatesController::class)->names('email-templates');
         Route::resource('file-types', FileTypesController::class)->names('file-types');
         Route::resource('functions', FunctionsController::class)->names('functions');

@@ -112,6 +112,7 @@ class SubmissionData extends Model
     {
         return $this->belongsTo(DostPillars::class, 'pillars_id', 'pillars_id');
     }
+    
     public function priorityArea(): BelongsTo
     {
         return $this->belongsTo(PriorityAreas::class, 'pareas_id', 'pa_id');
