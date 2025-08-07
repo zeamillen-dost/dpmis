@@ -15,9 +15,9 @@ const menus = ref([
         icon: 'lightbulb',
         menus: [
             { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-red-200' },
-            { name: 'Drafts', link: '/concept/drafts', icon: 'file-pen', color: 'bg-red-200'  },
+            { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-red-200'  },
             { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200'  },
-            { name: 'All Submissions', link: '/concept/all', icon: 'folder-open', color: 'bg-red-200'  }
+            { name: 'All Submissions', link: '/concept', icon: 'folder-open', color: 'bg-red-200'  }
         ]
     },
     {

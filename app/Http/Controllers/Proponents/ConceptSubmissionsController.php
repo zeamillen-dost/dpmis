@@ -848,59 +848,66 @@ class ConceptSubmissionsController extends Controller
         return response()->json($statuses);
     }
 
-    public function status($status): Response
-    {
-        $userId = auth()->id();
-        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
-        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
-        $isRegularUser = collect($roleIds)->contains(2);
+public function status($statusSlug): Response
+{
+    $userId = auth()->id();
+    $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+    $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
+    $isRegularUser = collect($roleIds)->contains(2);
 
-        if ($status == -1) {
-            // In-progress proposals logic
-            $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
-            $allowedProposalTypes = [2, 4, 6];
+    // Handle 'in-progress' keyword as a special case
+    if ($statusSlug === 'in-progress') {
+        $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
+        $allowedProposalTypes = [2, 4, 6];
 
-            $proposals = ConceptProposal::with([
-                    'program.user.userData', // ✅ Fetch the program's user and userData
-                    'cooperatingAgency',
-                    'callProposal',
-                    'status',
-                    'user.userData',
-                ])
-                ->when(!$isAdmin, function ($query) use ($userId) {
-                    $query->where('user_id', $userId);
-                })
-                ->whereIn('current_status', $inProgressStatusIds)
-                ->whereIn('proposal_type', $allowedProposalTypes)
-                ->get();
-
-            $label = 'IN-PROGRESS EVALUATION';
-
-        } else {
-            $statusInfo = \App\Models\Statuses::find($status);
-            $label = $statusInfo ? $statusInfo->title : 'Unknown';
-
-            $proposals = ConceptProposal::with([
-                    'program.user.userData', // ✅ Include program leader info here as well
-                    'cooperatingAgency',
-                    'callProposal',
-                    'status',
-                    'user.userData',
-                ])
-                ->when($status == 1 && $isRegularUser && !$isAdmin, function ($query) use ($userId) {
-                    // Special condition: if draft and role_id is 2, show only own drafts
-                    $query->where('user_id', $userId);
-                })
-                ->where('current_status', $status)
-                ->get();
-        }
+        $proposals = ConceptProposal::with([
+            'program.user.userData',
+            'cooperatingAgency',
+            'callProposal',
+            'status',
+            'user.userData',
+        ])
+        ->when(!$isAdmin, fn($q) => $q->where('user_id', $userId))
+        ->whereIn('current_status', $inProgressStatusIds)
+        ->whereIn('proposal_type', $allowedProposalTypes)
+        ->get();
 
         return Inertia::render('Submissions/ConceptStatusList', [
-            'statusLabel' => $status == 3 ? 'Under Evaluation' : $label,
+            'statusLabel' => 'IN-PROGRESS EVALUATION',
             'proposals' => $proposals,
             'roleId' => $roleIds,
+            'statusId' => -1,
         ]);
     }
+
+    // Lookup status by title (slug-friendly)
+    $status = \App\Models\Statuses::whereRaw('LOWER(title) = ?', [strtolower($statusSlug)])->first();
+
+    if (!$status) {
+        abort(404, 'Status not found');
+    }
+
+    $proposals = ConceptProposal::with([
+        'program.user.userData',
+        'cooperatingAgency',
+        'callProposal',
+        'status',
+        'user.userData',
+    ])
+    ->when($status->status_id == 1 && $isRegularUser && !$isAdmin, function ($query) use ($userId) {
+        $query->where('user_id', $userId);
+    })
+    ->where('current_status', $status->status_id)
+    ->get();
+
+    return Inertia::render('Submissions/ConceptStatusList', [
+        'statusLabel' => $status->title,
+        'proposals' => $proposals,
+        'roleId' => $roleIds,
+        'statusId' => $status->status_id,
+    ]);
+}
+
 
     public function view($id): Response
     {
@@ -909,7 +916,7 @@ class ConceptSubmissionsController extends Controller
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
         $concept = ConceptProposal::with([
-            'program',
+            'program.user.userData',
             'cooperatingAgency',
             'callProposal',
             'status',
@@ -918,7 +925,15 @@ class ConceptSubmissionsController extends Controller
         ])->findOrFail($id);
 
         if (!$isAdmin && $concept->user_id !== $userId) {
-            abort(403, 'Unauthorized access to proposal.');
+            // Check if it's a component project and current user is the program leader
+            if ($concept->reference_id) {
+                $parentConcept = ConceptProposal::find($concept->reference_id);
+                if (!$parentConcept || $parentConcept->user_id !== $userId) {
+                    abort(403, 'Unauthorized access to proposal.');
+                }
+            } else {
+                abort(403, 'Unauthorized access to proposal.');
+            }
         }
 
         $user = User::with([

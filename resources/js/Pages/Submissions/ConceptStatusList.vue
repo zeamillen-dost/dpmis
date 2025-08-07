@@ -91,10 +91,27 @@ const groupedProposals = computed(() => {
   return results;
 });
 const currentUserRoles = page.props.roleId; // This is an array
-const isStaff = [1, 3, 5, 8].some(r => currentUserRoles.includes(r));
-const isRegularUser = currentUserRoles.includes(2);
+const isProponentOnly = computed(() => currentUserRoles.length === 1 && currentUserRoles[0] === 2);
+const isStaff = computed(() => currentUserRoles.length > 1);
 
 console.log('Loaded Proposals:', proposals.value);
+console.log('currentUserRoles', currentUserRoles);
+
+const showCouncilModal = ref(false);
+
+const selectCouncil = (council) => {
+  showCouncilModal.value = false;
+
+  // Placeholder for now — replace with real forward logic later
+  alert(`Forwarding proposal to ${council}...`);
+  
+  // TODO: API call goes here
+  // forwardSelectedProposals(council);
+};
+
+const openCouncilModal = () => {
+  showCouncilModal.value = true;
+};
 
 </script>
 
@@ -104,18 +121,18 @@ console.log('Loaded Proposals:', proposals.value);
   <div class="container mx-auto p-6">
     <h2 class="text-2xl font-bold mb-4">Submissions: {{ page.props.statusLabel }}</h2>
 
-<div class="mb-4 flex flex-wrap justify-between items-center gap-4">
-  <div class="flex flex-col gap-2 w-full max-w-md">
-    <input v-model="search" type="text" placeholder="Search by Project Title..." class="border border-gray-300 rounded px-4 py-2"/>
-    <ForwardProposalButton  v-if="isStaff && selectedIds.length > 0" @click="forwardSelectedProposals"> Forward to Council</ForwardProposalButton>
-  </div>
+    <div class="mb-4 flex flex-wrap justify-between items-center gap-4">
+      <div class="flex flex-col gap-2 w-full max-w-md">
+        <input v-model="search" type="text" placeholder="Search by Project Title..." class="border border-gray-300 rounded px-4 py-2"/>
+        <ForwardProposalButton v-if="isStaff && selectedIds.length > 0" @click="openCouncilModal"> Forward to Council </ForwardProposalButton>
+      </div>
 
-  <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
-    <option :value="10">10</option>
-    <option :value="25">25</option>
-    <option :value="50">50</option>
-  </select>
-</div>
+      <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
+        <option :value="10">10</option>
+        <option :value="25">25</option>
+        <option :value="50">50</option>
+      </select>
+    </div>
 
 
     <div v-if="isLoading" class="text-gray-500">Loading proposals...</div>
@@ -124,7 +141,7 @@ console.log('Loaded Proposals:', proposals.value);
       <thead>
         <tr class="bg-gray-100 text-left text-sm uppercase text-gray-600">
           <th class="px-4 py-3">
-            <template v-if="currentUserRoleId !== 2">
+            <template v-if="!isProponentOnly">
               <input
                 type="checkbox"
                 v-model="selectAll"
@@ -160,7 +177,7 @@ console.log('Loaded Proposals:', proposals.value);
       <tbody>
         <tr v-for="proposal in sortedProposals" :key="proposal.concept_id" class="border-t">
           <td class="px-4 py-2">
-            <template v-if="currentUserRoleId !== 2">
+            <template v-if="!isProponentOnly">
               <input
                 type="checkbox"
                 v-model="selectedIds"
@@ -234,13 +251,10 @@ console.log('Loaded Proposals:', proposals.value);
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
           <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>
           <td class="px-4 py-2">
-  <Link
-    :href="route(proposal.current_status === 1 ? 'concept.add' : 'concept.view', proposal.concept_id)"
-    class="text-blue-600 hover:underline"
-  >
-    {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
-  </Link>
-</td> 
+            <Link :href="route(proposal.current_status === 1 ? 'concept.add' : 'concept.view', proposal.concept_id)"  class="text-blue-600 hover:underline">
+              {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
+            </Link>
+          </td> 
         </tr>
       </tbody>
     </table>
@@ -267,4 +281,34 @@ console.log('Loaded Proposals:', proposals.value);
       </div>
     </div>
   </div>
+  <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+  <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+    <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
+    <ul class="space-y-3">
+      <li>
+        <button @click="selectCouncil('NRCP')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
+          NRCP
+        </button>
+      </li>
+      <li>
+        <button @click="selectCouncil('PCAARRD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
+          PCAARRD
+        </button>
+      </li>
+      <li>
+        <button @click="selectCouncil('PCIEERD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
+          PCIEERD
+        </button>
+      </li>
+      <li>
+        <button @click="selectCouncil('PCHRD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
+          PCHRD
+        </button>
+      </li>
+    </ul>
+    <div class="mt-6 text-right">
+      <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
+    </div>
+  </div>
+</div>
 </template>
