@@ -130,7 +130,7 @@ class ConceptSubmissionsController extends Controller
                     $user->userData->suffix_name,
                 ])) : $user->name,
                 'position' => optional($user->userData)->designation,
-                'organization' => optional($user->userData->institution)->title,
+                'organization' => optional(optional($user->userData)->institution)->title,
                 'phone' => optional($user->userData)->mobile,
                 'email' => $user->email,
                 'department' => optional($user->userData)->department,
