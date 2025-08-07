@@ -1,5 +1,5 @@
 <script setup>
-import { Head, usePage, router,computed } from '@inertiajs/vue3'
+import { Head, usePage, router } from '@inertiajs/vue3'
 import { ref } from 'vue';
 // import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 
