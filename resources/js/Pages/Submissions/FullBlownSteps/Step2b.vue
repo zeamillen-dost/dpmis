@@ -7,6 +7,8 @@
     import AlertBox from '@/Components/AlertBox.vue'
     import Multiselect from 'vue-multiselect'
     import 'vue-multiselect/dist/vue-multiselect.css'
+    import AddnewButton from '@/Components/AddnewButton.vue';
+
 
     import { useProposalFormStore } from '@/stores/proposalFormStore'
     const proposalFormStore = useProposalFormStore()
@@ -135,15 +137,18 @@
     });
     const selectedPortfolio = computed({
         get() {
-            const idList = localData.value.portfolio_ids ? localData.value.portfolio_ids
-                .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return portfolio.value.filter(item => idList.includes(item.portfolio_id));
+            const id = Number(localData.value.portfolio_ids?.replace(/"/g, '').trim());
+            return portfolio.value.find(item => item.portfolio_id === id) || null;
         },
-        set(selectedArray) {
-            const ids = selectedArray.map(item => `"${item.portfolio_id}"`);
-            localData.value.portfolio_ids = ids.join(',');
+        set(selected) {
+            if (selected && selected.portfolio_id) {
+                localData.value.portfolio_ids = `"${selected.portfolio_id}"`;
+            } else {
+                localData.value.portfolio_ids = null;
+            }
         }
     });
+
     const selectedDostPillars = computed({
         get() {
             return dostPillars.value?.find(item => Number(item.pillars_id) === Number(localData.value.pillars_id)) || null;
@@ -190,10 +195,150 @@
         { immediate: true }
     )
 
+    const countries = ref([]);
+    const regions = ref([]);
+    const provinces = ref([]);
+    const municipalities = ref([]);
+    const barangays = ref([]);
+
+    const selectedCountry = ref(177);
+    const selectedRegion = ref('');
+    const selectedProvince = ref('');
+    const selectedMunicipality = ref('');
+    const selectedBarangay = ref('');
+
+    onMounted(() => {
+    // Fetch country list
+    axios.get('/api/locations/countries').then(res => {
+        countries.value = res.data;
+    });
+
+    // For each site, watch its `country` change
+    sitesOfImplementation.value.forEach((site) => {
+        watch(() => site.country, async (countryId) => {
+        if (countryId === 177) {
+            const res = await axios.get(`/api/locations/regions/${countryId}`);
+            regions.value = res.data;
+        } else {
+            regions.value = [];
+        }
+        // Reset downstream fields
+        site.region = '';
+        site.province = '';
+        site.municipality = '';
+        site.barangay = '';
+        }, { immediate: true });
+    });
+    });
+
+    // Sites of implementation (default one row)
+    const sitesOfImplementation = ref([
+    {
+        country: 177,
+        region: '',
+        province: '',
+        municipality: '',
+        selectedProgrambarangay: '',
+        regions: [],
+        provinces: [],
+        municipalities: [],
+        barangays: [],
+        foreign_region: '',
+        foreign_province: '',
+        foreign_municipality: '',
+        foreign_barangay: '',
+        foreign_district: '',
+    }
+    ]);
+
+    function addSite() {
+        sitesOfImplementation.value.push({
+            country: 177,
+            region: '',
+            province: '',
+            municipality: '',
+            barangay: '',
+            provinces: [],
+            municipalities: [],
+            barangays: [],
+            foreign_region: '',
+            foreign_province: '',
+            foreign_municipality: '',
+            foreign_barangay: '',
+            foreign_district: '',
+        });
+    }
+
+        // Country dependent lists
+    watch(selectedCountry, (id) => {
+    selectedRegion.value = null;
+    selectedProvince.value = null;
+    selectedMunicipality.value = null;
+    selectedBarangay.value = null;
+
+    if (!id) return;
+    axios.get(`/api/locations/regions/${id}`).then(res => {
+        regions.value = res.data;
+        provinces.value = [];
+        municipalities.value = [];
+        barangays.value = [];
+    });
+    });
+
+    function onCountryChange(site) {
+        site.region = '';
+        site.province = '';
+        site.municipality = '';
+        site.barangay = '';
+        site.provinces = [];
+        site.municipalities = [];
+        site.barangays = [];
+
+        if (site.country === 177) {
+            axios.get(`/api/locations/regions/${site.country}`).then(res => {
+            site.regions = res.data;
+            });
+        } else {
+            site.regions = [];
+        }
+    }
+
+
+    async function onRegionChange(site) {
+    site.province = '';
+    site.municipality = '';
+    site.barangay = '';
+    site.provinces = [];
+    site.municipalities = [];
+    site.barangays = [];
+    if (site.region) {
+        const res = await axios.get(`/api/locations/provinces/${site.region}`);
+        site.provinces = res.data;
+    }
+    }
+    async function onProvinceChange(site) {
+    site.municipality = '';
+    site.barangay = '';
+    site.municipalities = [];
+    site.barangays = [];
+    if (site.province) {
+        const res = await axios.get(`/api/locations/municipalities/${site.province}`);
+        site.municipalities = res.data;
+    }
+    }
+    async function onMunicipalityChange(site) {
+    site.barangay = '';
+    site.barangays = [];
+    if (site.municipality) {
+        const res = await axios.get(`/api/locations/barangays/${site.municipality}`);
+        site.barangays = res.data;
+    }
+    }
+    
 </script>
 
 <template>
-    <div>
+    <div >
         <h2 class="text-lg font-bold mb-2">Step 2: Basic Information</h2>
         <hr/>
 
@@ -302,29 +447,102 @@
                 </div>
             </div>
             
-            <!-- (3) SITE(S) OF IMPLEMENTATION -->
-            <div class="mb-4">
-                <h2 class="text-md text-blue-700 font-bold">(3) SITE(S) OF IMPLEMENTATION</h2>
-                <hr class="mb-2"/>
-                <!-- SITE(S) OF IMPLEMENTATION -->
-                <div class="w-full mb-2 items-center">
-                    <button type="button" class="bg-blue-500 px-2 py-2 mb-2 text-sm text-white font-bold rounded"> <font-awesome-icon icon="plus" /> Add New</button>
-                    <table class="min-w-full bg-white border-collapse">
-                        <thead class="bg-blue-200">
-                            <tr>
-                                <th> Implementation Site No.</th>
-                                <th> Barangay </th>
-                                <th> Municipality/City </th>
-                                <th> District </th>
-                                <th> Province </th>
-                                <th> Region </th>
-                                <th> Country </th>
-                                <th> Action </th>
-                            </tr>
-                        </thead>
-                    </table>
-                </div>
-            </div>
+                                                   <!-- Site of Implementation -->
+                  <div class="flex justify-between items-center mb-1">
+                    <label class=" font-medium">
+                        Site(s) of Implementation <span class="text-red-500">*</span>
+                    </label>
+                    <AddnewButton label="New Site(s) of Implementation" @click="addSite">
+                        Another Site of Implementation
+                    </AddnewButton>
+                  </div>
+                  <div v-for="(site, index) in sitesOfImplementation" :key="index" class="mb-4 border p-4 rounded-md">
+                    <template v-if="site">
+                      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+
+                        <!-- Country -->
+                        <div>
+                          <label class="text-medium font-medium text-gray-700">
+                            Country <span class="text-red-500">*</span>
+                          </label>
+                          <select v-model="site.country" @change="onCountryChange(site)" class="w-full border rounded p-2">
+                            <option value="">Select Country</option>
+                            <option v-for="country in countries" :key="country.country_id" :value="country.country_id">
+                              {{ country.title }}
+                            </option>
+                          </select>
+                        </div>
+
+                        <!-- IF Philippines -->
+                        <template v-if="site.country == 177">
+                          <!-- Region -->
+                          <div>
+                            <label>Region <span class="text-red-500">*</span></label>
+                            <select v-model="site.region" @change="onRegionChange(site)" class="w-full border rounded p-2">
+                              <option value="">Select Region</option>
+                              <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
+                                {{ region.title }}
+                              </option>
+                            </select>
+                          </div>
+
+                          <!-- Province -->
+                          <div>
+                            <label>Province <span class="text-red-500">*</span></label>
+                            <select v-model="site.province" @change="onProvinceChange(site)" class="w-full border rounded p-2">
+                              <option value="">Select Province</option>
+                              <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
+                                {{ province.title }}
+                              </option>
+                            </select>
+                          </div>
+
+                          <!-- Municipality -->
+                          <div>
+                            <label>Municipality <span class="text-red-500">*</span></label>
+                            <select v-model="site.municipality" @change="onMunicipalityChange(site)" class="w-full border rounded p-2">
+                              <option value="">Select Municipality</option>
+                              <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
+                                {{ muni.title }}
+                              </option>
+                            </select>
+                          </div>
+
+                          <!-- Barangay -->
+                          <div>
+                            <label>Barangay <span class="text-red-500">*</span></label>
+                            <select v-model="site.barangay" class="w-full border rounded p-2">
+                              <option value="">Select Barangay</option>
+                              <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+                                {{ b.title }}
+                              </option>
+                            </select>
+                          </div>
+                        </template>
+
+                        <!-- ELSE: non-Philippines -->
+                        <template v-else>
+                          <div>
+                            <label>Region <span class="text-red-500">*</span></label>
+                            <input v-model="site.foreign_region" type="text" class="w-full border rounded p-2" placeholder="Enter Region" />
+                          </div>
+                          <div>
+                            <label>Province <span class="text-red-500">*</span></label>
+                            <input v-model="site.foreign_province" type="text" class="w-full border rounded p-2" placeholder="Enter Province" />
+                          </div>
+                          <div>
+                            <label>Municipality <span class="text-red-500">*</span></label>
+                            <input v-model="site.foreign_municipality" type="text" class="w-full border rounded p-2" placeholder="Enter Municipality" />
+                          </div>
+                          <div>
+                            <label>Barangay <span class="text-red-500">*</span></label>
+                            <input v-model="site.foreign_barangay" type="text" class="w-full border rounded p-2" placeholder="Enter District" />
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+                  </div>
+
 
             <!-- (4) R&D PROGRAM / Proposal Classification -->
             <div class="mb-4">
