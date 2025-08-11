@@ -14,6 +14,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\EducationController;
+use App\Http\Controllers\Proponents\CouncilAuthController;
+use App\Http\Controllers\Proponents\ForwardProposalController;
 use App\Http\Controllers\Libraries\{
     AgencyController,
     StatusController,
@@ -250,6 +252,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/edit/{id}', [ConceptSubmissionsController::class, 'edit'])->name('edit');
 
     });
+
+    Route::get('/councils/{code}/oauth-token', [CouncilAuthController::class, 'token']); // step 1
+    Route::post('/forward-proposal', [ForwardProposalController::class, 'store']);        // step 2
 
 
 });

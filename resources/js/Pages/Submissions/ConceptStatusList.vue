@@ -94,24 +94,63 @@ const currentUserRoles = page.props.roleId; // This is an array
 const isProponentOnly = computed(() => currentUserRoles.length === 1 && currentUserRoles[0] === 2);
 const isStaff = computed(() => currentUserRoles.length > 1);
 
-console.log('Loaded Proposals:', proposals.value);
-console.log('currentUserRoles', currentUserRoles);
+// console.log('Loaded Proposals:', proposals.value);
+// console.log('currentUserRoles', currentUserRoles);
 
-const showCouncilModal = ref(false);
-
-const selectCouncil = (council) => {
-  showCouncilModal.value = false;
-
-  // Placeholder for now — replace with real forward logic later
-  alert(`Forwarding proposal to ${council}...`);
-  
-  // TODO: API call goes here
-  // forwardSelectedProposals(council);
-};
+const showCouncilModal = ref(false)
+const currentConceptId = ref(null) // rename for clarity
+const loading = ref(false)
 
 const openCouncilModal = () => {
-  showCouncilModal.value = true;
-};
+  if (!selectedIds.value.length) {
+    alert('Pick a proposal first.')
+    return
+  }
+  currentConceptId.value = selectedIds.value[0] // use the first selected for now
+  showCouncilModal.value = true
+}
+
+async function getCouncilToken(code) {
+  const { data } = await axios.get(`/councils/${code}/oauth-token`)
+  if (!data?.ok) throw new Error(data?.message || 'Token request failed.')
+  return data
+}
+
+const selectCouncil = async (council) => {
+  if (!currentConceptId.value) {
+    alert('Pick a proposal first.')
+    return
+  }
+  showCouncilModal.value = false
+  loading.value = true
+  try {
+    const tokenInfo = await getCouncilToken(council)
+    console.log('TOKEN OK:', tokenInfo)
+
+    const { data } = await axios.post('/forward-proposal', {
+      council,
+      concept_id: currentConceptId.value, // <— send concept_id
+      debug: true,                        // set to false when done debugging
+    })
+console.log('RESPONSE:', data)              // entire response
+console.log('SERVER PAYLOAD:', data.payload) // <- this should have title, summary, etc.
+console.log('API INFO:', data.api)
+    if (data?.debug) {
+      console.log('DEBUG forward:', data)
+      alert('Debug: check console for token/endpoints/payload')
+    } else if (data?.ok) {
+      alert(data.message)
+    } else {
+      alert(data?.message || 'Forwarding failed.')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || err.message || 'Request failed.')
+  } finally {
+    loading.value = false
+  }
+}
+
 
 </script>
 

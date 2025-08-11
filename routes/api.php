@@ -15,6 +15,7 @@ use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\CSFController;
 use App\Http\Controllers\Libraries\SupplementariesController;
+use App\Http\Controllers\ForwardProposalController;
 
 
 
@@ -113,6 +114,9 @@ Route::delete('/concept/{concept}/component-projects/{project}',
 // routes/api.php
 Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::class, 'getComponentLIB']);
 Route::get('/concept/{conceptId}', [ConceptSubmissionsController::class, 'getConceptDetails']);
+
+
+
 
 
 
