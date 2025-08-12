@@ -578,7 +578,14 @@ class FullBlownSubmissionsController extends Controller
         ]);
 
         // Save Proponent Leader
-        $this->saveProponentLeader($id, $validated['submission']['proposal_type'], $validated['researcher_id']);
+       $proposalType = $validated['proposal_type']
+            ?? data_get($validated, 'submission.proposal_type')
+            ?? Submissions::where('submission_id', $id)->value('proposal_type');
+
+        if (!empty($validated['researcher_id']) && (int)$validated['researcher_id'] > 0) {
+            $this->saveProponentLeader($id, (int)$proposalType, (int)$validated['researcher_id']);
+        }
+
         
         //Create LIB
         $this->createLIB($id, $validated['target_start_date'], $validated['target_completion_date']);

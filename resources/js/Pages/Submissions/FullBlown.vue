@@ -105,7 +105,7 @@
 <template>
     <div class="container mx-auto p-2">
         <div>
-            <h3 class="text-2xl font-bold text-gray-700">Full-blown roposal Submission</h3>
+            <h3 class="text-2xl font-bold text-gray-700">Full-blown Proposal Submission</h3>
                 <hr class="border-t border-gray-300 my-4" />
             <AlertBox type="error" margin="mb-2">
                 <h2 class="text-lg font-semibold">Note: </h2>
