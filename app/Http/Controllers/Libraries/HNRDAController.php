@@ -4,15 +4,48 @@ namespace App\Http\Controllers\Libraries;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use App\Models\Libraries\{HNRDA, HNRDAItems};
 
 class HNRDAController extends Controller
 {
+
+    public function page()
+    {
+        $hnrdaList = HNRDA::all();
+        return Inertia::render('Libraries/HNRDAItems',['hnrdaList' => $hnrdaList]);
+    }
+
     /**
      * Display a listing of the resource.
      */
-    public function index()
-    {
-        //
+    public function index(Request $request)
+    { 
+
+        $query = HNRDAItems::with(['hnrda'])->withCount(["submissionData"]);
+
+        // Filter (search by title or description)
+        if ($request->filled('search')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('title', 'like', '%' . $request->search . '%');
+            });
+        }
+
+        // Sorting
+        if (
+            $request->filled('sort') &&
+            in_array($request->sort, ['hnrda_item_id', 'hnrda_id', 'title','description','enabled'])
+        ) {
+            $query->orderBy($request->sort, $request->direction === 'desc' ? 'desc' : 'asc');
+        }
+
+        // Pagination
+        $perPage = $request->input('perPage', 10);
+        $hnrdaItems = $query->paginate($perPage)->appends($request->all());
+
+        return response()->json([
+            'hnrdaItems' => $hnrdaItems
+        ]);
     }
 
     /**
@@ -27,16 +60,24 @@ class HNRDAController extends Controller
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
-    {
-        //
+    {        
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'hnrda_id' => 'required|integer',
+            'description' => 'nullable|string|max:255',
+            'enabled' => 'required|integer',
+        ]);
+
+        $hnrdaItem = HNRDAItems::create($validated);
+        return response()->json($hnrdaItem);
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(HNRDAItems $hnrdaItem)
     {
-        //
+        return response()->json($hnrdaItem);
     }
 
     /**
@@ -50,16 +91,25 @@ class HNRDAController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
-    {
-        //
+    public function update(Request $request, HNRDAItems $hnrdaItem )
+    {        
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'hnrda_id' => 'required|integer',
+            'description' => 'nullable|string|max:255',
+            'enabled' => 'required|integer',
+        ]);
+
+        $hnrdaItem->update($validated);
+        return response()->json($hnrdaItem);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
-    {
-        //
+    public function destroy(HNRDAItems $hnrdaItem)
+    {        
+        $hnrdaItem->delete();
+        return response()->json(['message' => 'Deleted']);
     }
 }

@@ -47,7 +47,7 @@ use App\Http\Controllers\Libraries\{
     PREXCController,
     PriorityAreasController,
     ResearchGrantTypesController,
-    SADFieldsController,
+    STFieldsController,
     SDGController,
     SixPsController,
     SocioeconomicController,
@@ -152,28 +152,46 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('amendments/page', [AmendmentsController::class,'page'])->name('amendments.page');
         Route::resource('amendments', AmendmentsController::class)->names('amendments');
 
+        Route::get('dost-outcomes/page', [OutcomesController::class,'page'])->name('dost-outcomes.page');
+        Route::resource('dost-outcomes', OutcomesController::class)->names('dost-outcomes');
+
         Route::get('dost-pillars/page', [DostPillarsController::class,'page'])->name('dost-pillars.page');
         Route::resource('dost-pillars', DostPillarsController::class)->names('dost-pillars');
+
+        Route::get('st-fields/page', [STFieldsController::class,'page'])->name('st-fields.page');
+        Route::resource('st-fields', STFieldsController::class)->names('st-fields');
+
+        Route::get('gad-items/page', [GADController::class,'page'])->name('gad-items.page');
+        Route::resource('gad-items', GADController::class)->names('gad-items');
+
+        Route::get('hnrda-items/page', [HNRDAController::class,'page'])->name('hnrda-items.page');
+        Route::resource('hnrda-items', HNRDAController::class)->names('hnrda-items');
+
+        Route::get('mooe-items/page', [MOOEController::class,'page'])->name('mooe-items.page');
+        Route::resource('mooe-items', MOOEController::class)->names('mooe-items');
+        
+        Route::get('personnel-services/page', [PersonalServiceController::class,'page'])->name('personnel-services.page');
+        Route::resource('personnel-services', PersonalServiceController::class)->names('personnel-services');
+
+        Route::get('pdp-items/page', [PDPController::class,'page'])->name('pdp-items.page');
+        Route::resource('pdp-items', PDPController::class)->names('pdp-items');
+
+        Route::get('president-agenda/page', [PresidentAgendaController::class,'page'])->name('president-agenda.page');
+        Route::resource('president-agenda', PresidentAgendaController::class)->names('president-agenda');
+
+        Route::get('priority-areas/page', [PriorityAreasController::class,'page'])->name('priority-areas.page');
+        Route::resource('priority-areas', PriorityAreasController::class)->names('priority-areas');
         
         Route::resource('email-templates', EmailTemplatesController::class)->names('email-templates');
         Route::resource('file-types', FileTypesController::class)->names('file-types');
         Route::resource('functions', FunctionsController::class)->names('functions');
-        Route::resource('gad', GADController::class)->names('gad');
-        Route::resource('hnrda', HNRDAController::class)->names('hnrda');
-        Route::resource('mooe', MOOEController::class)->names('mooe');
         Route::resource('nuhra', NUHRAController::class)->names('nuhra');
         Route::resource('nuhra-classifications', NUHRAClassificationsController::class)->names('nuhra-classifications');
         Route::resource('nuhra-priorities', NUHRAPrioritiesController::class)->names('nuhra-priorities');
-        Route::resource('outcomes', OutcomesController::class)->names('outcomes');
-        Route::resource('pdp', PDPController::class)->names('pdp');
-        Route::resource('personal-service', PersonalServiceController::class)->names('personal-service');
         Route::resource('pm-priority-areas', PMpriorityAreasController::class)->names('pm-priority-areas');
         Route::resource('portfolio', PortfolioController::class)->names('portfolio');
-        Route::resource('president-agenda', PresidentAgendaController::class)->names('president-agenda');
         Route::resource('prexc', PREXCController::class)->names('prexc');
-        Route::resource('priority-areas', PriorityAreasController::class)->names('priority-areas');
         Route::resource('research-grant-types', ResearchGrantTypesController::class)->names('research-grant-types');
-        Route::resource('sad-fields', SADFieldsController::class)->names('sad-fields');
         Route::resource('sdg', SDGController::class)->names('sdg');
         Route::resource('six-ps', SixPsController::class)->names('six-ps');
         Route::resource('socioeconomic', SocioeconomicController::class)->names('socioeconomic');

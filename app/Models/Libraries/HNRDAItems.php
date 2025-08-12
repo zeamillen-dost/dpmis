@@ -4,6 +4,8 @@ namespace App\Models\Libraries;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\SubmissionData;
 
 class HNRDAItems extends Model
 {
@@ -22,5 +24,10 @@ class HNRDAItems extends Model
     public function hnrda(): BelongsTo
     {
         return $this->belongsTo(HNRDA::class,'hnrda_id','hnrda_id');
+    }
+
+    public function submissionData(): HasMany
+    {
+        return $this->hasMany(SubmissionData::class, 'hnrda_item_id', 'hnrda_item_id');
     }
 }

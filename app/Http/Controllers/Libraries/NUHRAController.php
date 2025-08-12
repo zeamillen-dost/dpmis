@@ -4,9 +4,24 @@ namespace App\Http\Controllers\Libraries;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use App\Models\Libraries\{NUHRA, NUHRAPriorities, NUHRAClassifications};
 
 class NUHRAController extends Controller
 {
+
+    public function page()
+    {
+        $nuhraList = NUHRA::all();
+        $nuhraPrioritiesList = NUHRAClassifications::all();
+        $nuhraClassifications = NUHRAPriorities::all();
+        return Inertia::render('Libraries/NUHRAItems',[
+            'nuhraList' => $nuhraList,
+            'nuhraPrioritiesList' => $nuhraPrioritiesList,
+            'nuhraClassifications' => $nuhraClassifications,
+        ]);
+    }
+
     /**
      * Display a listing of the resource.
      */

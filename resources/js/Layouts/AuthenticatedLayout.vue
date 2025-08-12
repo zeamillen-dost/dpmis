@@ -148,7 +148,7 @@ const canAccessAdminMenus = computed(() => {
                     </div>
                 </div>
                 <!-- For Admin account: Proposals -->
-                <div v-if="canAccessAdminMenus">
+                <!-- <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('proposals')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="file-alt" class="text-lg"/>
                         <span class="text-lg">Proposals</span>
@@ -164,9 +164,9 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Forwarded Proposals</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">In-progress Evaluation</NavLink>
                     </div>
-                </div>
+                </div> -->
                 <!-- For Admin account: Projects -->
-                <div v-if="canAccessAdminMenus">
+                <!-- <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('projects')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="project-diagram" class="text-lg"/>
                         <span class="text-lg">Projects</span>
@@ -177,7 +177,8 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Projects Without MOA</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Completed</NavLink>
                     </div>
-                </div>
+                </div> -->
+
                 <!-- For Admin account: Lbraries -->
                 <div v-if="canAccessAdminMenus">
                     <button @click="toggleSection('libraries')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
@@ -188,7 +189,7 @@ const canAccessAdminMenus = computed(() => {
                     <div v-show="openSections.libraries" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink href="/libraries/agencies" class="block text-white font-semibold px-2 py-1">Agencies</NavLink>
                         <NavLink href="/libraries/status" class="block text-white font-semibold px-2 py-1">Statuses</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">DOST Desired Outcomes</NavLink>
+                        <NavLink href="/libraries/dost-outcomes/page" class="block text-white font-semibold px-2 py-1">DOST Desired Outcomes</NavLink>
                         <NavLink href="/libraries/agenda-items/page" class="block text-white font-semibold px-2 py-1">DOST Eleven-Point Agenda</NavLink>
                         <NavLink href="/libraries/dost-pillars/page" class="block text-white font-semibold px-2 py-1">DOST Pillars</NavLink>
 
@@ -199,15 +200,14 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="/libraries/municipality" class="block text-white font-semibold px-2 py-1">Municipality</NavLink>
                         <NavLink href="/libraries/barangay" class="block text-white font-semibold px-2 py-1">Barangay</NavLink>
                         
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Fields of Science and Technology</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">GAD Items</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Harmonized National R&D Agenda (HNRDA)</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Maintenance and Order Operating Expense(MOOE)</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">NUHRAs</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Position / Personal Services</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Philippine Development Plan (PDP) Chapters</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">President Duterte’s National Socio-Economic Agenda</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Priority Areas</NavLink>
+                        <NavLink href="/libraries/st-fields/page" class="block text-white font-semibold px-2 py-1">Fields of Science and Technology</NavLink>
+                        <NavLink href="/libraries/gad-items/page" class="block text-white font-semibold px-2 py-1">GAD Items</NavLink>
+                        <NavLink href="/libraries/hnrda-items/page" class="block text-white font-semibold px-2 py-1">Harmonized National R&D Agenda (HNRDA)</NavLink>
+                        <NavLink href="/libraries/mooe-items/page" class="block text-white font-semibold px-2 py-1">Maintenance and Order Operating Expense(MOOE)</NavLink>
+                        <NavLink href="/libraries/personnel-services/page" class="block text-white font-semibold px-2 py-1">Position / Personnel Services</NavLink>
+                        <NavLink href="/libraries/pdp-items/page" class="block text-white font-semibold px-2 py-1">Philippine Development Plan (PDP) Chapters</NavLink>
+                        <NavLink href="/libraries/president-agenda/page" class="block text-white font-semibold px-2 py-1">President Duterte’s National Socio-Economic Agenda</NavLink>
+                        <NavLink href="/libraries/priority-areas/page" class="block text-white font-semibold px-2 py-1">Priority Areas</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Program Expenditure Classification (PREXC)</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Filetypes</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Project Monitoring Statuses</NavLink>
@@ -216,6 +216,7 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Supplementaries</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Sustainable Development Goals (SDGs)</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Type of Non-R&D</NavLink>
+                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">NUHRAs</NavLink>
                     </div>
                 </div>
 

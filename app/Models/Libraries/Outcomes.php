@@ -4,6 +4,8 @@ namespace App\Models\Libraries;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\SubmissionData;
 
 class Outcomes extends Model
 {
@@ -17,5 +19,11 @@ class Outcomes extends Model
         'description', 
         'enabled', 
     ];
+
+    
+    public function submissionData(): HasMany
+    {
+        return $this->hasMany(SubmissionData::class, 'dost_outcome_id', 'dost_outcome_id');
+    }
 
 }

@@ -10,6 +10,11 @@ use App\Models\Libraries\{
     Agencies,
     DostPillars,
     PriorityAreas,
+    Outcomes,
+    STFields,
+    HNRDAItems,
+    PDPItems,
+    PresidentAgendaItems
 };
 
 
@@ -111,6 +116,31 @@ class SubmissionData extends Model
     public function dostPillar(): BelongsTo
     {
         return $this->belongsTo(DostPillars::class, 'pillars_id', 'pillars_id');
+    }
+
+    public function dostOutcome(): BelongsTo
+    {
+        return $this->belongsTo(Outcomes::class, 'dost_outcome_id', 'dost_outcome_id');
+    }
+
+    public function stFields(): BelongsTo
+    {
+        return $this->belongsTo(STFields::class, 's_and_t_field_id', 's_and_t_field_id');
+    }
+
+    public function hnrdaItem(): BelongsTo
+    {
+        return $this->belongsTo(HNRDAItems::class, 'hnrda_item_id', 'hnrda_item_id');
+    }
+    
+    public function pdpItem(): BelongsTo
+    {
+        return $this->belongsTo(PDPItems::class, 'pdp_item_id', 'pdp_item_id');
+    }
+
+    public function presidentAgenda(): BelongsTo
+    {
+        return $this->belongsTo(PresidentAgendaItems::class, 'president_agenda_item_id', 'president_agenda_item_id');
     }
     
     public function priorityArea(): BelongsTo

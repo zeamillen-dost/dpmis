@@ -25,7 +25,7 @@ class MOOEItems extends Model
         return $this->belongsTo(MOOE::class,'mooe_id','mooe_id');
     }
 
-    public function subcatgory(): BelongsTo
+    public function subcategory(): BelongsTo
     {
         return $this->belongsTo(MOOESubcategories::class,'mooe_subcat_id','mooe_subcat_id');
     }
