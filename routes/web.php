@@ -57,6 +57,7 @@ use App\Http\Controllers\Libraries\{
     MonitoringStatusesController,
     NonRDTypeController
 };
+use App\Http\Controllers\ExecomAgendaController;
 use App\Http\Controllers\Libraries\LocationController;
 
 
@@ -73,9 +74,10 @@ Route::get('/track', function () {
     return Inertia::render('Track');
 })->name('track');
 
-Route::get('/execom', function () {
-    return Inertia::render('Execom');
-})->name('execom');
+// Route::get('/execom', function () {
+//     return Inertia::render('Execom');
+// })->name('execom');
+Route::get('/execom', [ExecomAgendaController::class, 'showPublic'])->name('execom-gendas.show.public');
 
 Route::get('/faqs', function () {
     return Inertia::render('Faqs');
@@ -120,6 +122,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
 
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
+
+    Route::prefix('admin')->group(function () {
+        Route::resource('execom-gendas', ExecomAgendaController::class)->names('execom-gendas');
+    });
 
     //Libraries Resources
     Route::prefix('libraries')->group(function () {

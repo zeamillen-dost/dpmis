@@ -229,7 +229,7 @@ const canAccessAdminMenus = computed(() => {
                     </button>
                     <div v-show="openSections.admin" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Activity Logs</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Execom Articles</NavLink>
+                        <NavLink href="/admin/execom-gendas" class="block text-white font-semibold px-2 py-1">Execom Articles</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Announcements</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Attributes</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Field Types</NavLink>
@@ -256,7 +256,7 @@ const canAccessAdminMenus = computed(() => {
                 <div class="flex items-center space-x-4">
                     <NavLink :href="route('home')" :active="route().current('home')">HOME</NavLink>
                     <NavLink :href="route('track')" :active="route().current('track')">TRACK</NavLink>
-                    <NavLink :href="route('execom')" :active="route().current('execom')">EXECOM</NavLink>
+                    <NavLink :href="route('execom-gendas.show.public')" :active="route().current('execom-gendas.show.public')">EXECOM</NavLink>
                     <NavLink :href="route('faqs')" :active="route().current('faqs')">FAQs</NavLink>
                     <Dropdown align="left" width="48">
                         <template #trigger>

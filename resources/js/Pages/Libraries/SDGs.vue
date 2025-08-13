@@ -33,7 +33,6 @@
         }
       })
 
-      console.log("url",url);
       const isEvent = url && url instanceof KeyboardEvent || url instanceof Event
       if (isEvent) url = null
 
