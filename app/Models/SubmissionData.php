@@ -14,7 +14,9 @@ use App\Models\Libraries\{
     STFields,
     HNRDAItems,
     PDPItems,
-    PresidentAgendaItems
+    PresidentAgendaItems,
+    PREXC,
+    NonRDType
 };
 
 
@@ -146,6 +148,16 @@ class SubmissionData extends Model
     public function priorityArea(): BelongsTo
     {
         return $this->belongsTo(PriorityAreas::class, 'pareas_id', 'pa_id');
+    }
+    
+    public function prexc(): BelongsTo
+    {
+        return $this->belongsTo(PREXC::class, 'prexc_id', 'prexc_id');
+    }
+
+    public function nonRD(): BelongsTo
+    {
+        return $this->belongsTo(NonRDType::class, 'nonrd_id', 'nonrd_id');
     }
 
     public function sixPs(): HasOne

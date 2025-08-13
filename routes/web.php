@@ -54,6 +54,8 @@ use App\Http\Controllers\Libraries\{
     STActivityClassificationsController,
     SupplementariesController,
     TechnicomClassificationController,
+    MonitoringStatusesController,
+    NonRDTypeController
 };
 use App\Http\Controllers\Libraries\LocationController;
 
@@ -182,21 +184,39 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('priority-areas/page', [PriorityAreasController::class,'page'])->name('priority-areas.page');
         Route::resource('priority-areas', PriorityAreasController::class)->names('priority-areas');
         
-        Route::resource('email-templates', EmailTemplatesController::class)->names('email-templates');
+        Route::get('prexcs/page', [PREXCController::class,'page'])->name('prexcs.page');
+        Route::resource('prexcs', PREXCController::class)->names('prexcs');
+        
+        Route::get('file-types/page', [FileTypesController::class,'page'])->name('file-types.page');
         Route::resource('file-types', FileTypesController::class)->names('file-types');
+        
+        Route::get('monitoring-statuses/page', [MonitoringStatusesController::class,'page'])->name('monitoring-statuses.page');
+        Route::resource('monitoring-statuses', MonitoringStatusesController::class)->names('monitoring-statuses');
+        
+        Route::get('research-grant-types/page', [ResearchGrantTypesController::class,'page'])->name('research-grant-types.page');
+        Route::resource('research-grant-types', ResearchGrantTypesController::class)->names('research-grant-types');
+        
+        Route::get('st-activity-classifications/page', [STActivityClassificationsController::class,'page'])->name('st-activity-classifications.page');
+        Route::resource('st-activity-classifications', STActivityClassificationsController::class)->names('st-activity-classifications');
+
+        Route::get('supplementaries/page', [SupplementariesController::class,'page'])->name('supplementaries.page');
+        Route::resource('supplementaries', SupplementariesController::class)->names('supplementaries');
+
+        Route::get('sdgs/page', [SDGController::class,'page'])->name('sdgs.page');
+        Route::resource('sdgs', SDGController::class)->names('sdgs');
+        
+        Route::get('non-rd-types/page', [NonRDTypeController::class,'page'])->name('non-rd-types.page');
+        Route::resource('non-rd-types', NonRDTypeController::class)->names('non-rd-types');
+
+        Route::resource('email-templates', EmailTemplatesController::class)->names('email-templates');
         Route::resource('functions', FunctionsController::class)->names('functions');
         Route::resource('nuhra', NUHRAController::class)->names('nuhra');
         Route::resource('nuhra-classifications', NUHRAClassificationsController::class)->names('nuhra-classifications');
         Route::resource('nuhra-priorities', NUHRAPrioritiesController::class)->names('nuhra-priorities');
         Route::resource('pm-priority-areas', PMpriorityAreasController::class)->names('pm-priority-areas');
         Route::resource('portfolio', PortfolioController::class)->names('portfolio');
-        Route::resource('prexc', PREXCController::class)->names('prexc');
-        Route::resource('research-grant-types', ResearchGrantTypesController::class)->names('research-grant-types');
-        Route::resource('sdg', SDGController::class)->names('sdg');
         Route::resource('six-ps', SixPsController::class)->names('six-ps');
         Route::resource('socioeconomic', SocioeconomicController::class)->names('socioeconomic');
-        Route::resource('st-activity-classifications', STActivityClassificationsController::class)->names('st-activity-classifications');
-        Route::resource('supplementaries', SupplementariesController::class)->names('supplementaries');
         Route::resource('technicom-classification', TechnicomClassificationController::class)->names('classification');
     });
 

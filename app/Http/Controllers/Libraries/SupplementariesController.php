@@ -5,33 +5,45 @@ namespace App\Http\Controllers\Libraries;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use App\Models\Libraries\Supplementaries;
 
 class SupplementariesController extends Controller
 {
+    public function page()
+    {
+        return Inertia::render('Libraries/Supplementaries');
+    }
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
-        $query = DB::table('utxvj_pm_supplementaries')
-            ->select([
-                DB::raw('supplementary_id as supplementary_id'),        
-                DB::raw('title as title'),     
-            ]);
+        $query = Supplementaries::query();
 
-        // Optional filters/order if you have these columns
-        if (DB::getSchemaBuilder()->hasColumn('utxvj_pm_supplementaries', 'enabled')) {
-            $query->where('enabled', 1);
+        // Filter (search by title or description)
+        if ($request->filled('search')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('title', 'like', '%' . $request->search . '%')
+                ->orWhere('description', 'like', '%' . $request->search . '%');
+            });
         }
-        if (DB::getSchemaBuilder()->hasColumn('utxvj_pm_supplementaries', 'ordering')) {
-            $query->orderBy('ordering');
-        }
-        $query->orderBy('title');
 
-        $items = $query->get();
+        // Sorting
+        if (
+            $request->filled('sort') &&
+            in_array($request->sort, ['supplementary_id', 'title','description','ordering','enabled'])
+        ) {
+            $query->orderBy($request->sort, $request->direction === 'desc' ? 'desc' : 'asc');
+        }
+
+        // Pagination
+        $perPage = $request->input('perPage', 10);
+        $supplementaries = $query->paginate($perPage)->appends($request->all());
 
         return response()->json([
-            'data' => $items,
+            'supplementaries' => $supplementaries
         ]);
     }
 
@@ -47,16 +59,24 @@ class SupplementariesController extends Controller
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
-    {
-        //
+    {        
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:255',
+            'ordering' => 'required|integer',
+            'enabled' => 'required|integer',
+        ]);
+
+        $supplementary = Supplementaries::create($validated);
+        return response()->json($supplementary);
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Supplementaries $supplementary)
     {
-        //
+        return response()->json($supplementary);
     }
 
     /**
@@ -70,16 +90,25 @@ class SupplementariesController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
-    {
-        //
+    public function update(Request $request, Supplementaries $supplementary )
+    {        
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:255',
+            'ordering' => 'required|integer',
+            'enabled' => 'required|integer',
+        ]);
+
+        $supplementary->update($validated);
+        return response()->json($supplementary);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
-    {
-        //
+    public function destroy(Supplementaries $supplementary)
+    {        
+        $supplementary->delete();
+        return response()->json(['message' => 'Deleted']);
     }
 }

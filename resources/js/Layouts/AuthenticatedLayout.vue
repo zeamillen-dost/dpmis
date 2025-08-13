@@ -192,8 +192,8 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="/libraries/dost-outcomes/page" class="block text-white font-semibold px-2 py-1">DOST Desired Outcomes</NavLink>
                         <NavLink href="/libraries/agenda-items/page" class="block text-white font-semibold px-2 py-1">DOST Eleven-Point Agenda</NavLink>
                         <NavLink href="/libraries/dost-pillars/page" class="block text-white font-semibold px-2 py-1">DOST Pillars</NavLink>
-
                         <NavLink href="/libraries/amendments/page" class="block text-white font-semibold px-2 py-1">Amendments</NavLink>
+
                         <NavLink href="/libraries/country" class="block text-white font-semibold px-2 py-1">Countries</NavLink>
                         <NavLink href="/libraries/region" class="block text-white font-semibold px-2 py-1">Region</NavLink>
                         <NavLink href="/libraries/province" class="block text-white font-semibold px-2 py-1">Province</NavLink>
@@ -208,14 +208,14 @@ const canAccessAdminMenus = computed(() => {
                         <NavLink href="/libraries/pdp-items/page" class="block text-white font-semibold px-2 py-1">Philippine Development Plan (PDP) Chapters</NavLink>
                         <NavLink href="/libraries/president-agenda/page" class="block text-white font-semibold px-2 py-1">President Duterte’s National Socio-Economic Agenda</NavLink>
                         <NavLink href="/libraries/priority-areas/page" class="block text-white font-semibold px-2 py-1">Priority Areas</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Program Expenditure Classification (PREXC)</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Filetypes</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Project Monitoring Statuses</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">PResearch Grant Types</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">S&T Activity Classification</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Supplementaries</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Sustainable Development Goals (SDGs)</NavLink>
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Type of Non-R&D</NavLink>
+                        <NavLink href="/libraries/prexcs/page" class="block text-white font-semibold px-2 py-1">Program Expenditure Classification (PREXC)</NavLink>
+                        <NavLink href="/libraries/file-types/page" class="block text-white font-semibold px-2 py-1">Filetypes</NavLink>
+                        <NavLink href="/libraries/monitoring-statuses/page" class="block text-white font-semibold px-2 py-1">Project Monitoring Statuses</NavLink>
+                        <NavLink href="/libraries/research-grant-types/page" class="block text-white font-semibold px-2 py-1">Research Grant Types</NavLink>
+                        <NavLink href="/libraries/st-activity-classifications/page" class="block text-white font-semibold px-2 py-1">S&T Activity Classification</NavLink>
+                        <NavLink href="/libraries/supplementaries/page" class="block text-white font-semibold px-2 py-1">Supplementaries</NavLink>
+                        <NavLink href="/libraries/sdgs/page" class="block text-white font-semibold px-2 py-1">Sustainable Development Goals (SDGs)</NavLink>
+                        <NavLink href="/libraries/non-rd-types/page" class="block text-white font-semibold px-2 py-1">Type of Non-R&D</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">NUHRAs</NavLink>
                     </div>
                 </div>
