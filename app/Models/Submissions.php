@@ -118,5 +118,10 @@ class Submissions extends Model
     {
         return $this->belongsTo(CallProposals::class, 'call_proposal_id', 'call_proposal_id');
     }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(Logs::class, 'submission_id', 'submission_id');
+    }
     
 }

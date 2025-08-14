@@ -228,7 +228,8 @@ const canAccessAdminMenus = computed(() => {
                         <font-awesome-icon  :icon="openSections.admin ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.admin" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">Activity Logs</NavLink>
+                        <NavLink href="/admin/activity-logs/page" class="block text-white font-semibold px-2 py-1">Activity Logs</NavLink>
+                        <NavLink href="/admin/api-logs/page" class="block text-white font-semibold px-2 py-1">API Logs</NavLink>
                         <NavLink href="/admin/execom-gendas" class="block text-white font-semibold px-2 py-1">Execom Articles</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Announcements</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Attributes</NavLink>

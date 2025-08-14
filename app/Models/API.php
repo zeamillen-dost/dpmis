@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class API extends Model
 {
@@ -18,4 +19,9 @@ class API extends Model
         'client_id','client_secret','email','email_cc','enabled',
     ];
     public $timestamps = false;
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(APILogs::class, 'api_id', 'api_id');
+    }
 }

@@ -57,8 +57,10 @@ use App\Http\Controllers\Libraries\{
     MonitoringStatusesController,
     NonRDTypeController
 };
-use App\Http\Controllers\ExecomAgendaController;
 use App\Http\Controllers\Libraries\LocationController;
+use App\Http\Controllers\ExecomAgendaController;
+use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\APILogController;
 
 
 Route::get('/', function () {
@@ -125,6 +127,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('admin')->group(function () {
         Route::resource('execom-gendas', ExecomAgendaController::class)->names('execom-gendas');
+
+        Route::get('activity-logs/page', [ActivityLogController::class,'page'])->name('activity-logs.page');
+        Route::resource('activity-logs', ActivityLogController::class)->names('activity-logs');
+
+        Route::get('api-logs/page', [APILogController::class,'page'])->name('api-logs.page');
+        Route::resource('api-logs', APILogController::class)->names('api-logs');
     });
 
     //Libraries Resources
@@ -137,7 +145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         Route::resource('status', StatusController::class)->names('status');
         Route::get('/statuses/list', [StatusController::class, 'list'])->name('statuses.list');
-
+  
         Route::resource('country', CountryController::class)->names('country');
         Route::get('/countries/list', [CountryController::class, 'list'])->name('countries.list');
 
