@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Libraries\Agencies;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ConceptProposal extends Model
 {
@@ -49,7 +50,12 @@ class ConceptProposal extends Model
         return $this->belongsTo(User::class, 'user_id');    
     }
 
-        public function program()
+    public function submission(): HasOne
+    {
+        return $this->hasOne(Submissions::class, 'concept_id', 'concept_id');
+    }
+
+    public function program()
     {
         return $this->belongsTo(ConceptProposal::class, 'reference_id');
     }

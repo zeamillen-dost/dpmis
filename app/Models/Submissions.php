@@ -49,11 +49,17 @@ class Submissions extends Model
         'fund_released_status',
         'request_for_resubmission',
         'lep_id',
+        'concept_id',
     ];
 
     public function submissionData(): HasOne
     {
         return $this->hasOne(SubmissionData::class, 'submission_id', 'submission_id');
+    }
+
+    public function concept(): BelongsTo
+    {
+        return $this->belongsTo(ConceptProposal::class, 'concept_id', 'concept_id');
     }
 
     // Parent: this submission belongs to a program (another submission)
