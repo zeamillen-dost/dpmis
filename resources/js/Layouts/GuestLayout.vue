@@ -59,8 +59,8 @@ const user = usePage().props.auth?.user;
                                 class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
                             >
                                 <NavLink
-                                    :href="route('execom')"
-                                    :class="route().current('execom') ? 'text-gray-800 bg-white' : 'text-white text-lg hover:text-blue-800'"
+                                    :href="route('execom-gendas.show.public')"
+                                    :class="route().current('execom-gendas.show.public') ? 'text-gray-800 bg-white' : 'text-white text-lg hover:text-blue-800'"
                                 >
                                     EXECOM
                                 </NavLink>
