@@ -1,53 +1,111 @@
-
 <script setup>
-    import { ref, computed, onMounted, watch } from 'vue'
-    import { storeToRefs } from 'pinia'
-    import AlertBox from '@/Components/AlertBox.vue'
-    import { useProposalFormStore } from '@/stores/proposalFormStore'
+import { ref, computed, onMounted, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import axios from 'axios'
+import AlertBox from '@/Components/AlertBox.vue'
+import { useProposalFormStore } from '@/stores/proposalFormStore'
 
-    const proposalFormStore = useProposalFormStore()
-    const { libraries } = storeToRefs(proposalFormStore)
-    const emit = defineEmits(['next'])
-    const cfpList = computed(() => libraries.value.cfp || [])
-    const formRef = ref(null)
-    const localData = computed({
-        get: () => proposalFormStore.formData.step1,
-        set: (val) => proposalFormStore.updateStep('step1', val)
-    })
-    const saving = ref(false)
+const proposalFormStore = useProposalFormStore()
+const { libraries, endorsedConceptOptions } = storeToRefs(proposalFormStore)
 
-    async function handleNext() {
-        if (!formRef.value.checkValidity()) {
-            return formRef.value.reportValidity()
-        }
+const emit = defineEmits(['next'])
+const cfpList = computed(() => libraries.value.cfp || [])
+const formRef = ref(null)
+const localData = computed({
+  get: () => proposalFormStore.formData.step1,
+  set: (val) => proposalFormStore.updateStep('step1', val)
+})
+const saving = ref(false)
 
-        saving.value = true
-        try {
-            if (!proposalFormStore.submissionId) {
-                await proposalFormStore.createSubmission()
-            } else {
-                await proposalFormStore.saveStep(1, "step1")
-            }
-            emit('next')
-        } finally {
-            saving.value = false
-        }
+// helper: clear fields that depend on a selected concept
+function clearConceptDrivenFields() {
+  localData.value.proposal_type = ''
+  localData.value.call_for_proposal = ''
+}
+
+// helper: sync fields from the selected concept payload
+function syncSelectedConceptToStep1() {
+  const sc = proposalFormStore.selectedConcept
+  const c = sc?.concept
+  if (!c) return
+
+  // keep Concept Proposal (concept_id) as user-selected via v-model
+  // set dependent fields from payload:
+  localData.value.proposal_type = c.proposal_type != null ? String(c.proposal_type) : ''
+  localData.value.call_for_proposal = c.call_proposal_id ?? ''
+}
+
+onMounted(async () => {
+  try {
+    await proposalFormStore.fetchEndorsedConcepts()
+
+    // DO NOT auto-select anything.
+    // If we're reopening a saved draft and a concept is already chosen, hydrate the fields.
+    if (localData.value.concept_proposal) {
+      proposalFormStore.chooseConceptById(localData.value.concept_proposal)
+      syncSelectedConceptToStep1()
+    } else {
+      // ensure blanks when nothing is chosen
+      clearConceptDrivenFields()
     }
+  } catch (e) {
+    console.error('Failed to fetch endorsed concepts', e)
+  }
+})
 
-    watch(() => proposalFormStore.submissionId,
-        async (newVal) => {
-            if (newVal) {
-                try {
-                    const { data } = await axios.get(`/submissions/${newVal}/step1`)
-                    proposalFormStore.updateStep('step1', data)
-                } catch (err) {
-                    console.error('Failed to load Step 1 data:', err)
-                }
-            }
-        },
-        { immediate: true }
-    )
+// When Concept Proposal changes:
+// - If user selects a concept → sync proposal_type & call_for_proposal from payload
+// - If user clears it → blank out dependent fields
+watch(
+  () => localData.value.concept_proposal,
+  (id) => {
+    if (id) {
+      proposalFormStore.chooseConceptById(id)
+      syncSelectedConceptToStep1()
+    } else {
+      proposalFormStore.selectedConcept = null
+      clearConceptDrivenFields()
+    }
+  }
+)
+
+async function handleNext() {
+  if (!formRef.value.checkValidity()) {
+    return formRef.value.reportValidity()
+  }
+
+  saving.value = true
+  try {
+    if (!proposalFormStore.submissionId) {
+      await proposalFormStore.createSubmission()
+    } else {
+      await proposalFormStore.saveStep(1, 'step1')
+    }
+    emit('next')
+  } finally {
+    saving.value = false
+  }
+}
+
+// Load saved step1 when submissionId appears
+watch(
+  () => proposalFormStore.submissionId,
+  async (newVal) => {
+    if (newVal) {
+      try {
+        const { data } = await axios.get(`/submissions/${newVal}/step1`)
+        proposalFormStore.updateStep('step1', data)
+      } catch (err) {
+        console.error('Failed to load Step 1 data:', err)
+      }
+    }
+  },
+  { immediate: true }
+)
 </script>
+
+
+
 
 <template>
     <div>
@@ -79,12 +137,21 @@
                 <!-- Capsule Proposal -->
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
-                    <select 
+                     <select
                         v-model="localData.concept_proposal"
-                        id="concept" 
-                        name="concept" 
-                        class="col-span-9 w-full border px-3 py-2" >
+                        id="concept"
+                        name="concept"
+                        class="col-span-9 w-full border px-3 py-2"
+                        required
+                        >
                         <option value="">Select</option>
+                        <option
+                            v-for="opt in endorsedConceptOptions"
+                            :key="opt.value"
+                            :value="opt.value"
+                        >
+                            {{ opt.label }}
+                        </option>
                     </select>
                 </div>
                 <!-- Call for Proposal -->

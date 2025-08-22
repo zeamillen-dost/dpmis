@@ -1,368 +1,388 @@
-
 <script setup>
-    import { ref,computed,onMounted, watch } from 'vue';
-    import { storeToRefs } from 'pinia'
-    import axios from 'axios';
-    import TinyEditor from '@/Components/TinyEditor.vue'
-    import AlertBox from '@/Components/AlertBox.vue'
-    import Multiselect from 'vue-multiselect'
-    import 'vue-multiselect/dist/vue-multiselect.css'
-    import AddnewButton from '@/Components/AddnewButton.vue';
+import { ref, computed, onMounted, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import axios from 'axios'
+import TinyEditor from '@/Components/TinyEditor.vue'
+import AlertBox from '@/Components/AlertBox.vue'
+import Multiselect from 'vue-multiselect'
+import 'vue-multiselect/dist/vue-multiselect.css'
+import AddnewButton from '@/Components/AddnewButton.vue'
+import { useProposalFormStore } from '@/stores/proposalFormStore'
+
+const proposalFormStore = useProposalFormStore()
+const { libraries, selectedConcept } = storeToRefs(proposalFormStore)
+
+const agencies = computed(() => libraries.value.agencies || [])
+const dostPillars = computed(() => libraries.value.dostPillars || [])
+const priorityAreas = computed(() => libraries.value.priorityAreas || [])
+const hnrda = computed(() => libraries.value.hnrda || [])
+const hnrdaItems = computed(() => libraries.value.hnrdaItems || [])
+const sdg = computed(() => libraries.value.sdg || [])
+const socioeconomic = computed(() => libraries.value.socioeconomic || [])
+const portfolio = computed(() => libraries.value.portfolio || [])
+
+const emit = defineEmits(['next','prev'])
+const formRef = ref(null)
+
+const localData = computed({
+  get: () => proposalFormStore.formData.step2b,
+  set: (val) => proposalFormStore.updateStep('step2b', val)
+})
+
+const researchTypeList = ref([
+  {id:0, label:'Select'},
+  {id:1, label:'Basic'},
+  {id:2, label:'Applied'}
+])
+
+/* ===== Multiselect bindings ===== */
+const selectedImplementingAgency = computed({
+  get: () => agencies.value.find(a => a.agency_id === localData.value.implementing_agency_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { implementing_agency_id: s?.agency_id ?? null })
+})
+const selectedCoImplementingAgency = computed({
+  get() {
+    const ids = (localData.value.co_implementing_agency_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return agencies.value.filter(a => ids.includes(a.agency_id))
+  },
+  set(arr) {
+    const csv = arr.map(a => `"${a.agency_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { co_implementing_agency_ids: csv })
+  }
+})
+const selectedCooperatingAgency = computed({
+  get() {
+    const ids = (localData.value.cooperating_agencies || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return agencies.value.filter(a => ids.includes(a.agency_id))
+  },
+  set(arr) {
+    const csv = arr.map(a => `"${a.agency_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { cooperating_agencies: csv })
+  }
+})
+const selectedResearchType = computed({
+  get: () => researchTypeList.value.find(i => i.id === localData.value.research_type) || 0,
+  set: (s) => proposalFormStore.updateStep('step2b', { research_type: s?.id ?? null })
+})
+const selectedHnrda = computed({
+  get: () => hnrda.value.find(i => i.hnrda_id === localData.value.hnrda_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { hnrda_id: s?.hnrda_id ?? null })
+})
+const filteredHnrdaItems = computed(() =>
+  localData.value.hnrda_id ? hnrdaItems.value.filter(i => i.hnrda_id === localData.value.hnrda_id) : []
+)
+const selectedHnrdaItem = computed({
+  get: () => hnrdaItems.value.find(i => i.hnrda_item_id === localData.value.hnrda_item_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { hnrda_item_id: s?.hnrda_item_id ?? null })
+})
+const selectedSdg = computed({
+  get() {
+    const ids = (localData.value.sdg_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return sdg.value.filter(i => ids.includes(i.sdg_id))
+  },
+  set(arr) {
+    const csv = arr.map(i => `"${i.sdg_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { sdg_ids: csv })
+  }
+})
+const selectedsocioE = computed({
+  get() {
+    const ids = (localData.value.socioE_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return socioeconomic.value.filter(i => ids.includes(i.socioE_id))
+  },
+  set(arr) {
+    const csv = arr.map(i => `"${i.socioE_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { socioE_ids: csv })
+  }
+})
+const selectedPortfolio = computed({
+  get() {
+    const id = Number(localData.value.portfolio_ids?.replace(/"/g,'').trim())
+    return (libraries.value.portfolio || []).find(i => i.portfolio_id === id) || null
+  },
+  set(s) {
+    proposalFormStore.updateStep('step2b', { portfolio_ids: s?.portfolio_id ? `"${s.portfolio_id}"` : null })
+  }
+})
+const selectedDostPillars = computed({
+  get: () => dostPillars.value.find(i => Number(i.pillars_id) === Number(localData.value.pillars_id)) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { pillars_id: s?.pillars_id ?? null })
+})
+const selectedPriorityAreas = computed({
+  get: () => priorityAreas.value.find(i => Number(i.pareas_id) === Number(localData.value.pareas_id)) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { pareas_id: s?.pareas_id ?? null })
+})
+
+/* ===== Sites of Implementation ===== */
+const countries = ref([])
+const sitesOfImplementation = ref([{
+  country: 177, region: '', province: '', municipality: '', barangay: '',
+  regions: [], provinces: [], municipalities: [], barangays: [],
+  foreign_region: '', foreign_province: '', foreign_municipality: '', foreign_barangay: '', foreign_district: ''
+}])
+
+const fmtDate = d => {
+  if (!d) return ''
+  // handle case where it's a Date object
+  if (d instanceof Date) return d.toISOString().slice(0, 10)
+  // handle string input: "2025-08-18T00:00:00.000000Z" or "2025-08-18 00:00:00"
+  return String(d).slice(0, 10)
+}
+
+const hasReal = (v) => v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== 'Untitled'
+
+async function onCountryChange(site) {
+  site.region = site.province = site.municipality = site.barangay = ''
+  site.regions = site.provinces = site.municipalities = site.barangays = []
+  if (site.country === 177) {
+    const { data } = await axios.get(`/api/locations/regions/${site.country}`)
+    site.regions = data
+  }
+}
+async function onRegionChange(site) {
+  site.province = site.municipality = site.barangay = ''
+  site.provinces = site.municipalities = site.barangays = []
+  if (site.region) {
+    const { data } = await axios.get(`/api/locations/provinces/${site.region}`)
+    site.provinces = data
+  }
+}
+async function onProvinceChange(site) {
+  site.municipality = site.barangay = ''
+  site.municipalities = site.barangays = []
+  if (site.province) {
+    const { data } = await axios.get(`/api/locations/municipalities/${site.province}`)
+    site.municipalities = data
+  }
+}
+async function onMunicipalityChange(site) {
+  site.barangay = ''
+  site.barangays = []
+  if (site.municipality) {
+    const { data } = await axios.get(`/api/locations/barangays/${site.municipality}`)
+    site.barangays = data
+  }
+}
+function addSite() {
+  sitesOfImplementation.value.push({
+    country: 177, region: '', province: '', municipality: '', barangay: '',
+    regions: [], provinces: [], municipalities: [], barangays: [],
+    foreign_region: '', foreign_province: '', foreign_municipality: '', foreign_barangay: '', foreign_district: ''
+  })
+}
 
 
-    import { useProposalFormStore } from '@/stores/proposalFormStore'
-    const proposalFormStore = useProposalFormStore()
-    const { libraries } = storeToRefs(proposalFormStore)
+async function hydrateSitesFromPayload(c) {
+  const rows = c?.site_of_implementations || []
+  if (!rows.length) return
 
-    const cfp = computed(() => libraries.value.cfp || [])
-    const agencies = computed(() => libraries.value.agencies || [])
-    const country = computed(() => libraries.value.country || [])
-    const dostPillars = computed(() => libraries.value.dostPillars || [])
-    const hnrda = computed(() => libraries.value.hnrda || [])
-    const hnrdaItems = computed(() => libraries.value.hnrdaItems || [])
-    const municipality = computed(() => libraries.value.municipality || [])
-    const portfolio = computed(() => libraries.value.portfolio || [])
-    const priorityAreas = computed(() => libraries.value.priorityAreas || [])
-    const province = computed(() => libraries.value.province || [])
-    const region = computed(() => libraries.value.region || [])
-    const sdg = computed(() => libraries.value.sdg || [])
-    const socioeconomic = computed(() => libraries.value.socioeconomic || [])
+  const hydratedSites = []
 
-
-    const emit = defineEmits(['next','prev']);
-
-    const researchTypeList = ref([
-        {id:0, label:"Select"},
-        {id:1, label:"Basic"},
-        {id:2, label:"Applied"},
-    ]);
-
-    const formRef = ref(null);
-
-    const localData = computed({
-        get: () => proposalFormStore.formData.step2b,
-        set: (val) => proposalFormStore.updateStep('step2b', val)
-    })
-
-    const filteredHnrdaItems = computed(() => {
-        return localData.value.hnrda_id
-            ? hnrdaItems.value.filter(item => item.hnrda_id === localData.value.hnrda_id)
-            : [];
-    });
-
-    // Computed value for multiselect binding
-    const selectedImplementingAgency = computed({
-        get() {
-            return agencies.value.find(item => item.agency_id === localData.value.implementing_agency_id) || null;
-        },
-        set(selected) {
-            localData.value.implementing_agency_id = selected?.agency_id ?? null;
-        }
-    });
-    const selectedCoImplementingAgency = computed({
-        get() {
-            const idList = localData.value.co_implementing_agency_ids ? localData.value.co_implementing_agency_ids
-                .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return agencies.value.filter(item => idList.includes(item.agency_id));
-        },
-        set(selectedArray) {
-            const ids = selectedArray.map(item => `"${item.agency_id}"`);
-            localData.value.co_implementing_agency_ids = ids.join(',');
-        }
-    });
-    const selectedCooperatingAgency = computed({
-        get() {
-            const idList = localData.value.cooperating_agencies ? localData.value.cooperating_agencies
-                .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-            return agencies.value.filter(item => idList.includes(item.agency_id));
-        },
-        set(selectedArray) {
-            const ids = selectedArray.map(item => `"${item.agency_id}"`);
-            localData.value.cooperating_agencies = ids.join(',');
-        }
-    });
-    const selectedResearchType = computed({
-        get() {
-            return researchTypeList.value.find(
-            item => item.id === localData.value.research_type
-            ) || 0;
-        },
-        set(selected) {
-            localData.value.research_type = selected?.id ?? null;
-        }
-    });
-    const selectedHnrda = computed({
-        get() {
-            return hnrda.value?.find(item => item.hnrda_id === localData.value.hnrda_id) || null;
-        },
-        set(selected) {
-            localData.value.hnrda_id = selected?.hnrda_id ?? null;
-        }
-    });
-    const selectedHnrdaItem = computed({
-        get() {
-            return hnrdaItems.value?.find(item => item.hnrda_item_id === localData.value.hnrda_item_id) || null;
-        },
-        set(selected) {
-            localData.value.hnrda_item_id = selected?.hnrda_item_id ?? null;
-        }
-    });
-    const selectedSdg = computed({
-        get() {
-            // Convert: '"9","4","12"' ➜ [4, 9, 12]
-            const idList = localData.value.sdg_ids ? localData.value.sdg_ids
-                .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-
-            // Return full objects for multiselect
-            return sdg.value.filter(item => idList.includes(item.sdg_id));
-        },
-
-        set(selectedArray) {
-            const ids = selectedArray.map(item => `"${item.sdg_id}"`);
-            localData.value.sdg_ids = ids.join(',');
-        }
-    });
-    const selectedsocioE = computed({
-        get() {
-            const idList = localData.value.socioE_ids ? localData.value.socioE_ids
-                .split(',').map(id => Number(id.replace(/"/g, '').trim())) : [];
-
-            return socioeconomic.value.filter(item => idList.includes(item.socioE_id));
-        },
-
-        set(selectedArray) {
-            const ids = selectedArray.map(item => `"${item.socioE_id}"`);
-            localData.value.socioE_ids = ids.join(',');
-        }
-    });
-    const selectedPortfolio = computed({
-        get() {
-            const id = Number(localData.value.portfolio_ids?.replace(/"/g, '').trim());
-            return portfolio.value.find(item => item.portfolio_id === id) || null;
-        },
-        set(selected) {
-            if (selected && selected.portfolio_id) {
-                localData.value.portfolio_ids = `"${selected.portfolio_id}"`;
-            } else {
-                localData.value.portfolio_ids = null;
-            }
-        }
-    });
-
-    const selectedDostPillars = computed({
-        get() {
-            return dostPillars.value?.find(item => Number(item.pillars_id) === Number(localData.value.pillars_id)) || null;
-        },
-        set(selected) {
-            localData.value.pillars_id = selected?.pillars_id ?? null;
-        }
-    });
-    const selectedPriorityAreas = computed({
-        get() {
-            return priorityAreas.value?.find(item => Number(item.pareas_id) === Number(localData.value.pareas_id)) || null;
-        },
-        set(selected) {
-            localData.value.pareas_id = selected?.pareas_id ?? null;
-        }
-    });
-
-    async function handleNext() {
-        if (formRef.value.checkValidity()) {
-            if (proposalFormStore.submissionId) {
-                await proposalFormStore.saveStep(2,"step2b")
-                emit('next')
-            }
-        } else {
-            formRef.value.reportValidity()
-        }
-    }
-    
-    function handlePrev() {
-         emit('prev')
-    }
-
-    watch(() => proposalFormStore.submissionId,
-        async (newVal) => {
-            if (newVal) {
-                try {
-                    const { data } = await axios.get(`/submissions/${newVal}/step2b`)
-                    proposalFormStore.updateStep('step2b', data)
-                } catch (err) {
-                    console.error('Failed to load Step 2b data:', err)
-                }
-            }
-        },
-        { immediate: true }
-    )
-
-    const countries = ref([]);
-    const regions = ref([]);
-    const provinces = ref([]);
-    const municipalities = ref([]);
-    const barangays = ref([]);
-
-    const selectedCountry = ref(177);
-    const selectedRegion = ref('');
-    const selectedProvince = ref('');
-    const selectedMunicipality = ref('');
-    const selectedBarangay = ref('');
-
-    onMounted(() => {
-    // Fetch country list
-    axios.get('/api/locations/countries').then(res => {
-        countries.value = res.data;
-    });
-
-    // For each site, watch its `country` change
-    sitesOfImplementation.value.forEach((site) => {
-        watch(() => site.country, async (countryId) => {
-        if (countryId === 177) {
-            const res = await axios.get(`/api/locations/regions/${countryId}`);
-            regions.value = res.data;
-        } else {
-            regions.value = [];
-        }
-        // Reset downstream fields
-        site.region = '';
-        site.province = '';
-        site.municipality = '';
-        site.barangay = '';
-        }, { immediate: true });
-    });
-    });
-
-    // Sites of implementation (default one row)
-    const sitesOfImplementation = ref([
-    {
-        country: 177,
-        region: '',
-        province: '',
-        municipality: '',
-        selectedProgrambarangay: '',
-        regions: [],
-        provinces: [],
-        municipalities: [],
-        barangays: [],
-        foreign_region: '',
-        foreign_province: '',
-        foreign_municipality: '',
-        foreign_barangay: '',
-        foreign_district: '',
-    }
-    ]);
-
-    function addSite() {
-        sitesOfImplementation.value.push({
-            country: 177,
-            region: '',
-            province: '',
-            municipality: '',
-            barangay: '',
-            provinces: [],
-            municipalities: [],
-            barangays: [],
-            foreign_region: '',
-            foreign_province: '',
-            foreign_municipality: '',
-            foreign_barangay: '',
-            foreign_district: '',
-        });
+  for (const r of rows) {
+    const site = {
+      country: r.country_id ?? 177,
+      region: '', province: '', municipality: '', barangay: '',
+      regions: [], provinces: [], municipalities: [], barangays: [],
+      foreign_region: r.foreign_region || '',
+      foreign_province: r.foreign_province || '',
+      foreign_municipality: r.foreign_municipality || '',
+      foreign_barangay: r.foreign_barangay || '',
+      foreign_district: r.foreign_district || ''
     }
 
-        // Country dependent lists
-    watch(selectedCountry, (id) => {
-    selectedRegion.value = null;
-    selectedProvince.value = null;
-    selectedMunicipality.value = null;
-    selectedBarangay.value = null;
+    if (site.country === 177) {
+      await onCountryChange(site)
+      // Wait for options to load before assigning each value
+      if (r.region_id) {
+        site.region = r.region_id
+        await onRegionChange(site)
+      }
 
-    if (!id) return;
-    axios.get(`/api/locations/regions/${id}`).then(res => {
-        regions.value = res.data;
-        provinces.value = [];
-        municipalities.value = [];
-        barangays.value = [];
-    });
-    });
+      if (r.province_id) {
+        site.province = r.province_id
+        await onProvinceChange(site)
+      }
 
-    function onCountryChange(site) {
-        site.region = '';
-        site.province = '';
-        site.municipality = '';
-        site.barangay = '';
-        site.provinces = [];
-        site.municipalities = [];
-        site.barangays = [];
+      if (r.municipality_id) {
+        site.municipality = r.municipality_id
+        await onMunicipalityChange(site)
+      }
 
-        if (site.country === 177) {
-            axios.get(`/api/locations/regions/${site.country}`).then(res => {
-            site.regions = res.data;
-            });
-        } else {
-            site.regions = [];
-        }
+      if (r.barangay_id) {
+        site.barangay = r.barangay_id
+        // No need to await further — barangays already loaded by onMunicipalityChange
+      }
     }
 
+    hydratedSites.push(site)
+  }
 
-    async function onRegionChange(site) {
-    site.province = '';
-    site.municipality = '';
-    site.barangay = '';
-    site.provinces = [];
-    site.municipalities = [];
-    site.barangays = [];
-    if (site.region) {
-        const res = await axios.get(`/api/locations/provinces/${site.region}`);
-        site.provinces = res.data;
-    }
-    }
-    async function onProvinceChange(site) {
-    site.municipality = '';
-    site.barangay = '';
-    site.municipalities = [];
-    site.barangays = [];
-    if (site.province) {
-        const res = await axios.get(`/api/locations/municipalities/${site.province}`);
-        site.municipalities = res.data;
-    }
-    }
-    async function onMunicipalityChange(site) {
-    site.barangay = '';
-    site.barangays = [];
-    if (site.municipality) {
-        const res = await axios.get(`/api/locations/barangays/${site.municipality}`);
-        site.barangays = res.data;
-    }
-    }
-    
-    // Hardcoded mapping pillar_id -> pareas_id[]
-    const pillarToAreasMap = {
-    1: [1, 2],      // Human Wellbeing → Learning, Health
-    2: [3, 4, 5],   // Wealth Creation → Food, Industrial, Transport
-    3: [6, 7],      // Wealth Protection → Climate/DRR, Energy
-    4: [8, 9],      // Sustainability → Environment, STI Governance
-    }
+  // Assign after all sites are hydrated to ensure reactivity
+  sitesOfImplementation.value = hydratedSites
+  // console.log('[S2B] hydrated sites:', JSON.stringify(sitesOfImplementation.value, null, 2))
+}
 
-    // Filter list based on selected pillar
-    const filteredPriorityAreas = computed(() => {
-    const pid = Number(localData.value.pillars_id)
-    if (!pid) return []
-    const allowed = pillarToAreasMap[pid] || []
-    return priorityAreas.value.filter(pa => allowed.includes(Number(pa.pareas_id)))
-    })
 
-    // Clear invalid priority area when pillar changes
-    watch(() => localData.value.pillars_id, () => {
-    const isStillValid = filteredPriorityAreas.value.some(
-        pa => Number(pa.pareas_id) === Number(localData.value.pareas_id)
-    )
-    if (!isStillValid) {
-        localData.value.pareas_id = null
+
+
+/* ===== Prefill & guarded load ===== */
+const hasAnyStep2bData = d =>
+  !!(d && typeof d === 'object' && (d.public_title || d.target_start_date || d.target_completion_date || d.pillars_id || d.pareas_id))
+
+
+async function prefillFromConcept() {
+  const c = selectedConcept.value?.concept
+  if (!c) return
+
+  const current = localData.value
+console.log('[S2B] current.pillars_id:', current.pillars_id)
+console.log('[S2B] c.pillars_id:', c.pillars_id)
+  proposalFormStore.updateStep('step2b', {
+    public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
+    target_start_date: fmtDate(c.target_start_date),
+    target_completion_date: fmtDate(c.target_completion_date),
+
+
+    implementing_agency_id: hasReal(current.implementing_agency_id) ? current.implementing_agency_id : null,
+    cooperating_agencies:   hasReal(current.cooperating_agencies)
+                              ? current.cooperating_agencies
+                              : (c.cooperating_agency_id ? `"\${c.cooperating_agency_id}"` : ''),
+    pillars_id: hasReal(current.pillars_id) ? Number(current.pillars_id) : hasReal(c.pillars_id) ? Number(c.pillars_id) : null,
+    pareas_id:  hasReal(current.pareas_id)  ? Number(current.pareas_id)  : Number(c.pareas_id  ?? 0),
+  })
+  await hydrateSitesFromPayload(c)
+}
+
+
+async function loadSavedStep2bIfAny() {
+  if (!proposalFormStore.submissionId) return false
+  try {
+    const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
+    if (hasAnyStep2bData(data)) {
+      proposalFormStore.updateStep('step2b', data)
+
+      if (Array.isArray(data.submission?.site_of_implementations)) {
+        await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
+      }
+
+      return true
     }
-    })
+  } catch (e) {
+    console.warn('No saved step2b yet:', e)
+  }
+  return false
+}
 
+
+
+onMounted(async () => {
+  try {
+    const { data } = await axios.get('/api/locations/countries')
+    countries.value = data
+  } catch {}
+
+  await loadSavedStep2bIfAny()
+  await prefillFromConcept()
+
+   const s = localData.value.six_ps || {}
+
+  if (s.pub_highimpact?.trim()) s.pub_highimpact_enabled = true
+  if (s.pub_industry?.trim()) s.pub_industry_enabled = true
+  if (Number(s.pub_isoscopus) > 0) s.pub_isoscopus_enabled = true
+  if (Number(s.pat_volume) > 0) s.pat_volume_enabled = true
+  if (Number(s.pat_success) > 0) s.pat_success_enabled = true
+  if (Number(s.pat_globalPat) > 0) s.pat_globalPat_enabled = true
+  if (Number(s.pat_um) > 0) s.pat_um_enabled = true
+  if (Number(s.pat_citations) > 0) s.pat_citations_enabled = true
+  if (Number(s.pat_percentCited) > 0) s.pat_percentCited_enabled = true
+  if (Number(s.pat_umFiled) > 0) s.pat_umFiled_enabled = true
+  if (Number(s.pat_umGranted) > 0) s.pat_umGranted_enabled = true
+  if (Number(s.pat_ipFiled) > 0) s.pat_ipFiled_enabled = true
+  if (Number(s.pat_granted) > 0) s.pat_granted_enabled = true
+  if (s.prod_rdIdeation?.trim()) s.prod_rdIdeation_enabled = true
+  if (s.prod_techReadiness?.trim()) s.prod_techReadiness_enabled = true
+  if (Number(s.ppl_gradStudies) > 0) s.ppl_gradStudies_enabled = true
+  if (Number(s.ppl_profDev) > 0) s.ppl_profDev_enabled = true
+  if (Number(s.ppl_policies) > 0) s.ppl_policies_enabled = true
+  if (Number(s.ppl_stMsmes) > 0) s.ppl_stMsmes_enabled = true
+  if (Number(s.ppl_stiJobs) > 0) s.ppl_stiJobs_enabled = true
+  if (Number(s.ppl_extension) > 0) s.ppl_extension_enabled = true
+  if (Number(s.pp_projects) > 0) s.pp_projects_enabled = true
+  if (Number(s.pp_incubatees) > 0) s.pp_incubatees_enabled = true
+  if (Number(s.pp_investment) > 0) s.pp_investment_enabled = true
+  if (Number(s.pp_pesoValue) > 0) s.pp_pesoValue_enabled = true
+  if (Number(s.pp_privateS) > 0) s.pp_privateS_enabled = true
+  if (Number(s.pp_industryCollab) > 0) s.pp_industryCollab_enabled = true
+  if (Number(s.pp_commCollab) > 0) s.pp_commCollab_enabled = true
+  if (Number(s.pp_grants) > 0) s.pp_grants_enabled = true
+  if (Number(s.pp_umCommercialized) > 0) s.pp_umCommercialized_enabled = true
+  if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true
+
+})
+
+// If the user changes concept after coming back from step1
+watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
+
+/* ====== Actions ====== */
+async function handleNext() {
+  if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
+  window.sitesOfImplementation = sitesOfImplementation.value
+  if (proposalFormStore.submissionId) {
+    await proposalFormStore.saveStep(2, 'step2b')
+    emit('next')
+  }
+}
+function handlePrev() { emit('prev') }
+
+/* Pillar → Areas filter */
+const pillarToAreasMap = { 1:[1,2], 2:[3,4,5], 3:[6,7], 4:[8,9] }
+const filteredPriorityAreas = computed(() => {
+  const pid = Number(localData.value.pillars_id)
+  const selected = priorityAreas.value.find(pa => Number(pa.pareas_id) === Number(localData.value.pareas_id))
+  const allowed = pillarToAreasMap[pid] || []
+  const filtered = priorityAreas.value.filter(pa => allowed.includes(Number(pa.pareas_id)))
+
+  // If selected item is not in filtered list, include it so it can display
+  if (selected && !filtered.some(pa => pa.pareas_id === selected.pareas_id)) {
+    filtered.push(selected)
+  }
+
+  return filtered
+})
+
+watch(() => localData.value.pillars_id, () => {
+  const ok = filteredPriorityAreas.value.some(pa => Number(pa.pareas_id) === Number(localData.value.pareas_id))
+  if (!ok) proposalFormStore.updateStep('step2b', { pareas_id: null })
+})
+
+// TRL Descriptions
+const trlLabels = {
+  1: 'Basic principles and research',
+  2: 'Application formulated',
+  3: 'Proof of Concept',
+  4: 'Components validated in laboratory environment',
+  5: 'Integrated components demonstrated in a laboratory environment',
+  6: 'Prototype system demonstrated in a relevant environment',
+  7: 'Prototype demonstrated in operational environment',
+  8: 'Technology proven in operational environment',
+  9: 'Technology refined and adopted, and commercialized'
+}
+const selectedTrl = ref(null)
+// Allow only one TRL selection at a time
+function handleTrlSelection(selected) {
+  for (let i = 1; i <= 9; i++) {
+    localData.value.six_ps[`prod_trl${i}_enabled`] = (i === selected)
+  }
+}
 
 </script>
+
+
+
 
 <template>
   <div class="container mx-auto p-6">
@@ -481,9 +501,19 @@
                 <!-- Country -->
                 <div>
                   <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
-                  <select v-model="site.country" @change="onCountryChange(site)" class="w-full border rounded p-2">
+                  <select
+                    v-model.number="site.country"
+                    @change="onCountryChange(site)"
+                    class="w-full border rounded p-2"
+                  >
                     <option value="">Select Country</option>
-                    <option v-for="country in countries" :key="country.country_id" :value="country.country_id">{{ country.title }}</option>
+                    <option
+                      v-for="country in countries"
+                      :key="country.country_id"
+                      :value="Number(country.country_id)" 
+                    >
+                      {{ country.title }}
+                    </option>
                   </select>
                 </div>
 
@@ -494,7 +524,9 @@
                     <label>Region <span class="text-red-500">*</span></label>
                     <select v-model="site.region" @change="onRegionChange(site)" class="w-full border rounded p-2">
                       <option value="">Select Region</option>
-                      <option v-for="region in regions" :key="region.region_id" :value="region.region_id">{{ region.title }}</option>
+                      <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
+                        {{ region.title }}
+                      </option>
                     </select>
                   </div>
 
@@ -872,22 +904,105 @@
 
           <!-- Products/Processes -->
           <div class="border rounded p-4">
-            <div class="font-bold mb-2"> Products/Processes </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+            <div class="font-bold mb-2">Products/Processes</div>
+
+            <!-- 1. R&D Ideation -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
               <div class="col-span-12 md:col-span-6">
                 <input type="checkbox" v-model="localData.six_ps.prod_rdIdeation_enabled" />
-                <span class="ml-2"> R&D Ideation informed by industry, consumer, community, or market needs aligned with needs of industry</span>
+                <span class="ml-2">R&D Ideation informed by industry, consumer, community, or market needs aligned with industry</span>
               </div>
-              <textarea v-model="localData.six_ps.prod_rdIdeation" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
+              <textarea v-model="localData.six_ps.prod_rdIdeation" class="col-span-12 md:col-span-6 block rounded border p-2" />
             </div>
+
+            <!-- 2. Technology Readiness -->
+            <div class="mb-4">
+              <div class="mb-2 font-medium text-black-700">Technology Readiness (select the category that best fits the proposed R&D)</div>
+
+              <div class="space-y-4">
+                <div v-for="n in 9" :key="n" class="grid grid-cols-12 gap-2 items-start">
+                  <!-- Radio -->
+                  <div class="col-span-12 md:col-span-6 flex items-start space-x-2">
+                    <input
+                      type="radio"
+                      :name="'trl_group'"
+                      :value="n"
+                      v-model="selectedTrl"
+                      class="mt-1"
+                    />
+                    <label class="cursor-pointer">
+                      <span class="font-semibold">TRL {{ n }}</span>
+                      <span class="ml-1 italic text-gray-600" v-if="trlLabels[n]">— {{ trlLabels[n] }}</span>
+                    </label>
+                  </div>
+
+                  <!-- Textarea for the selected TRL only -->
+                 <textarea
+                    :id="'prod_trl' + n"
+                    v-model="localData.six_ps[`prod_trl${n}`]"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :placeholder="`Describe TRL ${n} progress…`"
+                  />
+                </div>
+              </div>
+            </div>
+
+
+            <!-- 3. Investment and Market Readiness -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_investment_enabled" />
+                <span class="ml-2">Investment and Market Readiness Level</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_investment" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 4. R&D Tech Transfer -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdTechtransfer_enabled" />
+                <span class="ml-2">R&D leading to any of the following Tech Transfer to Commercialization Modalities:</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdTechtransfer" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 5. R&D Extension -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdExtension_enabled" />
+                <span class="ml-2">R&D leading to Extension <i>(i.e., knowledge diffusion and skills transfer)</i></span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdExtension" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 6. Integrated & used market info -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_integrated_enabled" />
+                <span class="ml-2">Integrated and used market, customer/user, trade, system requirement info in the R&D</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_integrated" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 7. Business Canvas -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_canvasDev_enabled" />
+                <span class="ml-2">Business canvas developed</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_canvasDev" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 8. Product Commercialized -->
             <div class="grid grid-cols-12 gap-2 mb-2 items-start">
               <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_techReadiness_enabled" />
-                <span class="ml-2"> Technology Readiness (Determine the category that best fits the proposed R&D)</span>
+                <input type="checkbox" v-model="localData.six_ps.prod_rdCommercialized_enabled" />
+                <span class="ml-2">R&D product is commercialized</span>
               </div>
-              <textarea v-model="localData.six_ps.prod_techReadiness" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
+              <textarea v-model="localData.six_ps.prod_rdCommercialized" class="col-span-12 md:col-span-6 block rounded border p-2" />
             </div>
           </div>
+
 
           <!-- People Services -->
           <div class="border rounded p-4">

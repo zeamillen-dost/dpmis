@@ -111,4 +111,14 @@ class SupplementariesController extends Controller
         $supplementary->delete();
         return response()->json(['message' => 'Deleted']);
     }
+
+    public function dropdown()
+    {
+        $items = Supplementaries::where('enabled', 1)
+            ->orderBy('ordering')
+            ->get(['supplementary_id as id', 'title']);
+
+        return response()->json($items);
+    }
+
 }

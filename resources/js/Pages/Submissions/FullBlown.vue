@@ -5,7 +5,7 @@
     import Step1 from './FullBlownSteps/Step1.vue'
     import Step2b from './FullBlownSteps/Step2b.vue'
     import Step3 from './FullBlownSteps/Step3.vue'
-    import Step4 from './FullBlownSteps/Step4.vue'
+    // import Step4 from './FullBlownSteps/Step4.vue'
     import Step5 from './FullBlownSteps/Step5.vue'
     import Step6 from './FullBlownSteps/Step6.vue'
     import Step7 from './FullBlownSteps/Step7.vue'
@@ -30,6 +30,11 @@
         region: Object,
         sdg: Object,
         socioeconomic: Object,
+        psTypes: Object,
+        psPositions: Object,
+        mooe: Object,
+        mooeSubcategories: Object,
+        mooeItems: Object,
     })
 
 
@@ -55,10 +60,10 @@
             } 
         },
         { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
-        { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
-        { key: 'step5', label: ['Step 5', 'Team Members'], component: Step5 },
-        { key: 'step6', label: ['Step 6', 'Supplementary Files'], component: Step6 },
-        { key: 'step7', label: ['Step 7', 'Review & Submit'], component: Step7 }
+        // { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
+        { key: 'step5', label: ['Step 4', 'Team Members'], component: Step5 },
+        { key: 'step6', label: ['Step 5', 'Supplementary Files'], component: Step6 },
+        { key: 'step7', label: ['Step 6', 'Review & Submit'], component: Step7 }
     ]
 
     function goToStep(index) {
@@ -67,9 +72,7 @@
         }
     }
 
-    onMounted(() => {
-        proposalFormStore.submissionId = props.submission_id;
-
+    function seedLibrariesFromProps () {
         proposalFormStore.setLibraries({
             cfp: props.cfp,
             agencies: props.agencies,
@@ -84,9 +87,27 @@
             region: props.region,
             sdg: props.sdg,
             socioeconomic: props.socioeconomic,
-        });
+            psTypes: props.psTypes,
+            psPositions: props.psPositions,
+            mooe: props.mooe,
+            mooeSubcategories: props.mooeSubcategories,
+            mooeItems: props.mooeItems,
+        })
+    }
+    onMounted(() => {
+    proposalFormStore.submissionId = props.submission_id
+    seedLibrariesFromProps()
+    })
 
-    });
+    watch(
+        () => [
+            props.psTypes, props.psPositions,
+            props.mooe, props.mooeSubcategories, props.mooeItems,
+            props.agencies, props.country, props.region, props.province, props.municipality
+        ],
+        seedLibrariesFromProps,
+        { immediate: false, deep: false }
+    )
 
     watch(() => props.submission_id,
         async (newVal) => {

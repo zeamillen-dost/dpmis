@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Proponents;
 use App\Http\Controllers\Controller;
+use Illuminate\Validation\Rule; 
 use Illuminate\Http\Request;
 
 use App\Models\SubmissionCounterpartFunds;
 use App\Models\SubmissionLib;
+use App\Models\SubmissionLibItems; 
 
 class SubmissionLibController extends Controller
 {
@@ -112,11 +114,164 @@ class SubmissionLibController extends Controller
 
     public function createItem(Request $request, $libId)
     {
+        // Validate
+        $validated = $request->validate([
+            'lib_id'   => ['required','integer', Rule::in([$libId])],
+            'category' => ['required', Rule::in(['ps','mooe','co'])],
+            'cost_type' => ['nullable','integer','in:0,1'],
+            'agency_id' => ['nullable','integer'],
+            'counterpart_agency_id' => ['nullable','integer'],
+            'counterpart_dost' => ['nullable','integer'],
+            'amount' => ['nullable','numeric'],
+            'percent_devoted' => ['nullable','numeric'],
+            'responsibilities' => ['nullable','string','max:65535'],
 
+            // PS
+            'ps_type' => ['nullable','integer','in:0,1'],
+            'ps_item_id' => ['nullable','integer'],
+            'ps_quantity' => ['nullable','integer','min:0'],
+            'ps_num_duration' => ['nullable','integer','min:0'],
+
+            // MOOE
+            'mooe_id' => ['nullable','integer'],
+            'mooe_subcat_id' => ['nullable','integer'],
+            'mooe_item_id' => ['nullable','integer'],
+            'mooe_specification' => ['nullable','string','max:65535'],
+
+            // CO
+            'co_description' => ['nullable','string','max:65535'],
+            'co_quantity' => ['nullable','integer','min:0'],
+            'co_amount' => ['nullable','numeric'],
+        ]);
+
+        // Ensure LIB exists
+        $lib = SubmissionLib::where('lib_id', $libId)->firstOrFail();
+
+        $itemCode = match($validated['category']) {
+            'ps' => 1,
+            'mooe' => 2,
+            'co' => 3,
+        };
+
+        $row = [
+            'item' => $itemCode,
+            'lib_id' => $lib->lib_id,
+            'cost_type' => $validated['cost_type'] ?? 0,
+            'agency_id' => $validated['agency_id'] ?? null,
+            'counterpart_agency_id' => $validated['counterpart_agency_id'] ?? null,
+            'counterpart_dost' => $validated['counterpart_dost'] ?? null,
+            'amount' => $validated['amount'] ?? 0,
+            'percent_devoted' => $validated['percent_devoted'] ?? 0,
+            'responsibilities' => $validated['responsibilities'] ?? null,
+
+            // PS
+            'ps_type' => $validated['ps_type'] ?? null,
+            'ps_item_id' => $validated['ps_item_id'] ?? null,
+            'ps_quantity' => $validated['ps_quantity'] ?? null,
+            'ps_num_duration' => $validated['ps_num_duration'] ?? null,
+
+            // MOOE
+            'mooe_id' => $validated['mooe_id'] ?? null,
+            'mooe_subcat_id' => $validated['mooe_subcat_id'] ?? null,
+            'mooe_item_id' => $validated['mooe_item_id'] ?? null,
+            'mooe_specification' => $validated['mooe_specification'] ?? null,
+
+            // CO
+            'co_description' => $validated['co_description'] ?? null,
+            'co_quantity' => $validated['co_quantity'] ?? null,
+            'co_amount' => $validated['co_amount'] ?? null,
+        ];
+
+        $created = SubmissionLibItems::create($row);
+
+        // Return updated LIB with relations (same style as your counterpart methods)
+        $submissionLib = SubmissionLib::with(
+            'submission',
+            'counterPartFunds.agency',
+            'items.counterpartAgency'
+        )->where('submission_id', $lib->submission_id)->get();
+
+        return response()->json([
+            'ok' => true,
+            'item' => $created,
+            'lib' => $submissionLib,
+        ], 201);
     }
 
     public function updateItem(Request $request, $libId, $itemId)
     {
-         
+        $validated = $request->validate([
+            'lib_id'   => ['required','integer', Rule::in([$libId])],
+            'category' => ['required', Rule::in(['ps','mooe','co'])],
+            'cost_type' => ['nullable','integer','in:0,1'],
+            'agency_id' => ['nullable','integer'],
+            'counterpart_agency_id' => ['nullable','integer'],
+            'counterpart_dost' => ['nullable','integer'],
+            'amount' => ['nullable','numeric'],
+            'percent_devoted' => ['nullable','numeric'],
+            'responsibilities' => ['nullable','string','max:65535'],
+
+            // PS
+            'ps_type' => ['nullable','integer','in:0,1'],
+            'ps_item_id' => ['nullable','integer'],
+            'ps_quantity' => ['nullable','integer','min:0'],
+            'ps_num_duration' => ['nullable','integer','min:0'],
+
+            // MOOE
+            'mooe_id' => ['nullable','integer'],
+            'mooe_subcat_id' => ['nullable','integer'],
+            'mooe_item_id' => ['nullable','integer'],
+            'mooe_specification' => ['nullable','string','max:65535'],
+
+            // CO
+            'co_description' => ['nullable','string','max:65535'],
+            'co_quantity' => ['nullable','integer','min:0'],
+            'co_amount' => ['nullable','numeric'],
+        ]);
+
+        $item = SubmissionLibItems::where('lib_item_id', $itemId)
+            ->where('lib_id', $libId)
+            ->firstOrFail();
+
+        $itemCode = match($validated['category']) {
+            'ps' => 1,
+            'mooe' => 2,
+            'co' => 3,
+        };
+
+        $item->update([
+            'item' => $itemCode,
+            'cost_type' => $validated['cost_type'] ?? 0,
+            'agency_id' => $validated['agency_id'] ?? null,
+            'counterpart_agency_id' => $validated['counterpart_agency_id'] ?? null,
+            'counterpart_dost' => $validated['counterpart_dost'] ?? null,
+            'amount' => $validated['amount'] ?? 0,
+            'percent_devoted' => $validated['percent_devoted'] ?? 0,
+            'responsibilities' => $validated['responsibilities'] ?? null,
+            'ps_type' => $validated['ps_type'] ?? null,
+            'ps_item_id' => $validated['ps_item_id'] ?? null,
+            'ps_quantity' => $validated['ps_quantity'] ?? null,
+            'ps_num_duration' => $validated['ps_num_duration'] ?? null,
+            'mooe_id' => $validated['mooe_id'] ?? null,
+            'mooe_subcat_id' => $validated['mooe_subcat_id'] ?? null,
+            'mooe_item_id' => $validated['mooe_item_id'] ?? null,
+            'mooe_specification' => $validated['mooe_specification'] ?? null,
+            'co_description' => $validated['co_description'] ?? null,
+            'co_quantity' => $validated['co_quantity'] ?? null,
+            'co_amount' => $validated['co_amount'] ?? null,
+        ]);
+
+        $lib = SubmissionLib::where('lib_id', $libId)->firstOrFail();
+        $submissionLib = SubmissionLib::with(
+            'submission',
+            'counterPartFunds.agency',
+            'items.counterpartAgency'
+        )->where('submission_id', $lib->submission_id)->get();
+
+        return response()->json([
+            'ok' => true,
+            'item' => $item,
+            'lib' => $submissionLib,
+        ]);
     }
 }

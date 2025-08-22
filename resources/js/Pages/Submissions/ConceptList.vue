@@ -28,6 +28,8 @@ const statusColors = {
   'Referred to council for review': 'bg-sky-500',
   'Referred to other council': 'bg-orange-400',
   'Returned for revision': 'bg-yellow-500',
+  'Endorsed': 'bg-green-700',        
+  'Not Endorsed': 'bg-red-700',      
 };
 
 function getStatusColor(title) {
@@ -35,7 +37,7 @@ function getStatusColor(title) {
 }
 
 
-const allowedStatuses = [1, 2, 3, 11, 19, 16, 15, -1]; // for non-admin users only
+const allowedStatuses = [1, 2, 3, 11, 19, 16, 15, 53, 54 -1]; // for non-admin users only
 
 const visibleStatuses = ref(
   statusCounts.value.filter((s) =>

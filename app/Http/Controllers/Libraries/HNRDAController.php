@@ -43,9 +43,7 @@ class HNRDAController extends Controller
         $perPage = $request->input('perPage', 10);
         $hnrdaItems = $query->paginate($perPage)->appends($request->all());
 
-        return response()->json([
-            'hnrdaItems' => $hnrdaItems
-        ]);
+        return response()->json($hnrdaItems->items());
     }
 
     /**
@@ -112,4 +110,28 @@ class HNRDAController extends Controller
         $hnrdaItem->delete();
         return response()->json(['message' => 'Deleted']);
     }
+
+    public function list()
+    {
+        return response()->json(
+            HNRDA::select('hnrda_id as value', 'title')
+                ->where('enabled', 1)
+                ->get()
+        );
+    }
+
+    public function itemlist()
+    {
+        // Fully unpaginated response
+        $items = HNRDAItems::select('hnrda_item_id', 'hnrda_item_id as value', 'title')
+            ->where('enabled', 1)
+            ->orderBy('hnrda_item_id', 'asc') // Optional
+            ->get();
+
+        return response()->json($items);
+    }
+
+
+
+
 }

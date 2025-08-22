@@ -111,9 +111,7 @@ Route::get('/concept/{concept}/component-projects/{project}',
 // Delete ONE component project
 Route::delete('/concept/{concept}/component-projects/{project}',
     [ConceptSubmissionsController::class, 'deleteComponentProject']);
-// routes/api.php
 Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::class, 'getComponentLIB']);
-Route::get('/concept/{conceptId}', [ConceptSubmissionsController::class, 'getConceptDetails']);
 
 
 

@@ -48,15 +48,14 @@ class CSFController extends Controller
             $feedbackData["csfq_comments{$qNum}"] = (string) ($item['comment'] ?? '');
         }
 
-        $feedbackData['csf_age'] = (string) ($request->input('user.age') ?? '');
-        $feedbackData['csf_q10'] = (string) ($request->input('discovery') ?? '');
-        $feedbackData['csf_q11'] = (string) ($request->input('suggestion') ?? '');
+        $feedbackData['csf_age']     = (string) ($request->input('user.age') ?? '');
+        $feedbackData['csf_q10']     = (string) ($request->input('discovery') ?? '');
+        $feedbackData['csf_q11']     = (string) ($request->input('suggestion') ?? '');
         $feedbackData['csfagreement'] = $request->input('csfagreement') === 'on' ? 'on' : '';
 
-        // Save to DB
         DB::table('utxvj_pm_submission_csf')->insert([
             'concept_id'     => $request->input('concept_id'),
-            'submission_id'  => 0,
+            'submission_id'  => $request->input('submission_id') ?? 0,
             'csfqset_id'     => 1,
             'feedback'       => json_encode($feedbackData),
             'user_id'        => $userId,
@@ -67,6 +66,7 @@ class CSFController extends Controller
 
         return response()->json(['message' => 'CSF submitted successfully.']);
     }
+
 
 
 

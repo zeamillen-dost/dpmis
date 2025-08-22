@@ -61,6 +61,9 @@ use App\Http\Controllers\Libraries\LocationController;
 use App\Http\Controllers\ExecomAgendaController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\APILogController;
+use App\Models\Titles;
+use App\Http\Controllers\fetchProponentRoles;
+
 
 
 Route::get('/', function () {
@@ -230,8 +233,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('pm-priority-areas', PMpriorityAreasController::class)->names('pm-priority-areas');
         Route::resource('portfolio', PortfolioController::class)->names('portfolio');
         Route::resource('six-ps', SixPsController::class)->names('six-ps');
+        
         Route::resource('socioeconomic', SocioeconomicController::class)->names('socioeconomic');
         Route::resource('technicom-classification', TechnicomClassificationController::class)->names('classification');
+        Route::get('hnrda', [HNRDAController::class, 'list'])->name('hnrda.list');
+        Route::get('hnrda-item', [HNRDAController::class, 'itemlist'])->name('hnrda.itemlist');
     });
 
 
@@ -242,6 +248,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submissions/{submission}/step1', [FullBlownSubmissionsController::class, 'getStep1']);
     Route::get('/submissions/{submission}/step2b', [FullBlownSubmissionsController::class, 'getStep2b']);
     Route::get('/submissions/{submission}/step3', [FullBlownSubmissionsController::class, 'getStep3']);
+    
+    Route::get('/submissions/{submission}/step6', [FullBlownSubmissionsController::class, 'getStep6']);
+    Route::post('/submissions/step6/upload', [FullBlownSubmissionsController::class, 'saveStep6']);
+    Route::post('/submissions/step6/upload', [FullBlownSubmissionsController::class, 'saveStep6']);
+    Route::get('/submissions/file/{file}/download', [FullBlownSubmissionsController::class, 'downloadSupplementaryFile']);
+    Route::delete('/submissions/file/{file}/delete', [FullBlownSubmissionsController::class, 'deleteSupplementaryFile']);
     // FullBlownSubmissions resource routes
     Route::resource('submissions', FullBlownSubmissionsController::class);
 
@@ -307,6 +319,34 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/councils/{code}/oauth-token', [CouncilAuthController::class, 'token']); // step 1
     Route::post('/forward-proposal', [ForwardProposalController::class, 'store']);        // step 2
+    Route::middleware(['auth'])             
+        ->prefix('api')                       
+        ->group(function () {
+            Route::get('/concepts/endorsed/full', [ConceptSubmissionsController::class, 'endorsedConceptsFull'])
+                ->name('concepts.endorsed.full');
+        });
+
+    Route::get('/api/titles', function () { return Titles::select('title_id as value', 'title')->get();});
+    Route::put('/lib/{lib}/updateItem/{itemId}', [SubmissionLibController::class, 'updateItem']);
+    Route::delete('/lib-items/{id}', [FullBlownSubmissionsController::class, 'destroy']);
+    Route::get('/proponent_roles', [fetchProponentRoles::class, 'getProponentRoles']);
+    Route::post('/proponents/save', [FullBlownSubmissionsController::class, 'saveSubmissionProponent2']);
+    Route::get('/proponents/list/{submission_id}', [FullBlownSubmissionsController::class, 'listBySubmission']);
+    Route::delete('/proponents/delete/{id}', [FullBlownSubmissionsController::class, 'deleteMember']);
+    Route::post('/proponents/update/{id}', [FullBlownSubmissionsController::class, 'updateMember']); 
+    Route::get('/supplementaries', [SupplementariesController::class, 'dropdown']);
+    Route::get('/submissions/{submission}/concepts/{concept}/sites-with-names',[FullBlownSubmissionsController::class, 'getSitesWithNames'])->name('submissions.concepts.sites-with-names');
+    Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
+    Route::get('/submission/{submission_id}/concept/{concept_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
+    Route::get('/submissions/{submission}/team-members',[FullBlownSubmissionsController::class, 'getTeamMember']);
+
+
+
+
+
+
+
+
 
 
 });

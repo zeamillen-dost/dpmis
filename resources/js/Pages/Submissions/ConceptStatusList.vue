@@ -132,9 +132,9 @@ const selectCouncil = async (council) => {
       concept_id: currentConceptId.value, // <— send concept_id
       debug: true,                        // set to false when done debugging
     })
-console.log('RESPONSE:', data)              // entire response
-console.log('SERVER PAYLOAD:', data.payload) // <- this should have title, summary, etc.
-console.log('API INFO:', data.api)
+// console.log('RESPONSE:', data)              // entire response
+// console.log('SERVER PAYLOAD:', data.payload) // <- this should have title, summary, etc.
+// console.log('API INFO:', data.api)
     if (data?.debug) {
       console.log('DEBUG forward:', data)
       alert('Debug: check console for token/endpoints/payload')

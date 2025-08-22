@@ -6,6 +6,8 @@ export const useProposalFormStore = defineStore('proposalForm', {
     submissionId: null,
     currentStep: 0,
     implementingAgencies:[],
+    endorsedConcepts: [],         
+    selectedConcept: null,       
     formData: {
       step1: {
         concept_proposal: '',
@@ -215,6 +217,15 @@ export const useProposalFormStore = defineStore('proposalForm', {
       socioeconomic: [],
     },
   }),
+   getters: {
+    endorsedConceptOptions(state) {
+      return state.endorsedConcepts.map(item => ({
+        value: item.concept.concept_id,
+        label: item.concept.public_title || `Concept #${item.concept.concept_id}`,
+        raw: item,
+      }))
+    },
+  },
   actions: {
     setLibraries(libs) {
       this.libraries = {
@@ -253,6 +264,9 @@ export const useProposalFormStore = defineStore('proposalForm', {
         ...this.formData[key],
       }
 
+      if (step === 1 && this.formData.step1.concept_proposal) {
+        payload.concept_id = this.formData.step1.concept_proposal
+      }
       if(step > 1){
         const proposal_type = this.formData.step1.proposal_type
         console.log("proposal_type", this.formData.step1);
@@ -264,6 +278,22 @@ export const useProposalFormStore = defineStore('proposalForm', {
         console.log("payload", payload);
       }
 
+      if (step === 2 && typeof window !== 'undefined') {
+        const sitesOfImplementation = window.sitesOfImplementation || [] // fallback if not defined
+
+        payload.sites_of_implementation = sitesOfImplementation.map(site => ({
+          country_id: site.country,
+          region_id: site.region,
+          province_id: site.province,
+          municipality_id: site.municipality,
+          barangay_id: site.barangay,
+          foreign_region: site.foreign_region,
+          foreign_province: site.foreign_province,
+          foreign_municipality: site.foreign_municipality,
+          foreign_barangay: site.foreign_barangay,
+          foreign_district: site.foreign_district
+        }))
+      }
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
         
@@ -285,6 +315,17 @@ export const useProposalFormStore = defineStore('proposalForm', {
         console.error('Error creating submission', err.response?.data || err.message)
         throw err
       }
-    }
+    },
+    async fetchEndorsedConcepts() {
+          const { data } = await axios.get('/api/concepts/endorsed/full')
+          this.endorsedConcepts = Array.isArray(data) ? data : []
+        },
+
+        chooseConceptById(conceptId) {
+          const found = this.endorsedConceptOptions.find(
+            o => String(o.value) === String(conceptId)
+          )
+          this.selectedConcept = found ? found.raw : null
+        },
   }
 })

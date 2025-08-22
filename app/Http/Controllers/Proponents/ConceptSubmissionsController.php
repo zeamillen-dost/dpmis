@@ -57,6 +57,8 @@ class ConceptSubmissionsController extends Controller
             'Approved for COUNCIL-GIA Funding',
             'Approved for DOST-GIA Funding',
             'Draft',
+            'endorsed',        
+            'not endorsed',
         ])->map(fn($title) => strtolower($title));
 
         $statusCounts = $statuses->filter(function ($status) use ($keepTitlesLower) {
@@ -572,7 +574,7 @@ class ConceptSubmissionsController extends Controller
                 'files.*'       => 'file|mimes:pdf|max:51200', // PDF only
                 'types'         => 'array',
                 'types.*'       => 'required|string|max:255',
-                'concept_id'    => 'required|integer',         // ✅ concept_id required
+                'concept_id'    => 'required|integer',         
                 // NO submission_id here
             ]);
 
@@ -1331,8 +1333,120 @@ public function status($statusSlug): Response
         ]);
     }
 
-    
+    public function endorsedConceptsFull()
+    {
+        $userId = auth()->id();
+        if (!$userId) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
 
+
+        // Get all endorsed concepts for the current user (status_id = 53)
+        $concepts = ConceptProposal::with([
+            'program.user.userData',
+            'cooperatingAgency',
+            'callProposal',
+            'status',
+            'user.userData.institution',
+            'siteOfImplementations',
+        ])
+        ->where('current_status', 53)
+        ->where('user_id', $userId)
+        ->get();
+
+        if ($concepts->isEmpty()) {
+            return response()->json([]);
+        }
+
+        $conceptIds = $concepts->pluck('concept_id');
+
+        // Prefetch all component projects for these parents
+        $componentProjects = ConceptProposal::with(['user.userData.institution'])
+            ->whereIn('reference_id', $conceptIds)
+            ->get();
+
+        $childConceptIds = $componentProjects->pluck('concept_id');
+
+        // Prefetch budget totals per concept (parents + children)
+        $budgetTotals = EstimatedBudgetary::selectRaw('concept_id, SUM(eb_amount) as total')
+            ->whereIn('concept_id', $conceptIds->merge($childConceptIds))
+            ->groupBy('concept_id')
+            ->pluck('total', 'concept_id');
+
+        // Prefetch detailed estimated budget rows per parent concept (if you need them)
+        $estimatedRows = EstimatedBudgetary::whereIn('concept_id', $conceptIds)
+            ->orderBy('concept_id')
+            ->get()
+            ->groupBy('concept_id');
+
+        // Group component projects by parent
+        $componentsByParent = $componentProjects->groupBy('reference_id')->map(function ($list) use ($budgetTotals) {
+            return $list->map(function ($proj) use ($budgetTotals) {
+                return [
+                    'concept_id'  => $proj->concept_id,
+                    'title'       => $proj->public_title,
+                    'leader'      => $proj->user?->userData ? implode(' ', array_filter([
+                        optional($proj->user->userData->title)->title,
+                        $proj->user->userData->first_name,
+                        $proj->user->userData->middle_name,
+                        $proj->user->userData->last_name,
+                        $proj->user->userData->suffix_name,
+                    ])) : $proj->user->name,
+                    'designation' => optional($proj->user->userData)->designation,
+                    'institution' => optional($proj->user->userData->institution)->title,
+                    'amount'      => (float) ($budgetTotals[$proj->concept_id] ?? 0),
+                ];
+            });
+        });
+
+        // Build payload per concept (matches fields you use in view())
+        $payload = $concepts->map(function ($concept) use ($componentsByParent, $estimatedRows, $budgetTotals) {
+            // user info (same format as your view())
+            $user = $concept->user; // already eager-loaded
+            $userInfo = [
+                'id'          => $user->id,
+                'name'        => $user->userData?->first_name . ' ' . $user->userData?->last_name,
+                'position'    => $user->userData?->designation,
+                'institution' => $user->userData?->institution?->title,
+                'department'  => $user->userData?->department,
+                'email'       => $user->email,
+                'phone'       => $user->userData?->mobile,
+                'userProjects'=> $user->userProjects?->map(function ($p) {
+                    return [
+                        'title'          => $p->title,
+                        'funding_agency' => ['title' => optional($p->fundingAgency)->title],
+                        'proponent_role' => ['title' => optional($p->proponentRole)->title],
+                    ];
+                }) ?? collect(),
+            ];
+
+            // total program/project budget
+            if (in_array($concept->proposal_type, [1, 3, 5])) {
+                // Sum of all components for programs
+                $childTotals = ($componentsByParent[$concept->concept_id] ?? collect())
+                    ->sum(fn ($p) => (float) $p['amount']);
+                $totalProgramBudget = (float) $childTotals;
+            } else {
+                // Project: just its own budget
+                $totalProgramBudget = (float) ($budgetTotals[$concept->concept_id] ?? 0);
+            }
+
+            return [
+                'concept'             => $concept, // full model with eager relations
+                'userInfo'            => $userInfo,
+                'componentProjects'   => $componentsByParent[$concept->concept_id] ?? collect(),
+                'estimatedBudgetary'  => $estimatedRows[$concept->concept_id] ?? collect(),
+                'totalProgramBudget'  => $totalProgramBudget,
+                // 'countries'     => Country::select('country_id','title')->get(),
+                // 'regions'       => Region::select('region_id','title')->get(),
+                // 'provinces'     => Province::select('province_id','title')->get(),
+                // 'municipalities'=> Municipality::select('municipality_id','title')->get(),
+                // 'barangays'     => Barangay::select('barangay_id','title')->get(),
+            ];
+        })->values();
+
+        return response()->json($payload);
+    }
 
 
 

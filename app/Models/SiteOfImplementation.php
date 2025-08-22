@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class SiteOfImplementation extends Model
 {
     protected $table = 'utxvj_pm_submission_implementation_sites';
+    protected $primaryKey = 'site_id';
 
     protected $fillable = [
         'concept_id',

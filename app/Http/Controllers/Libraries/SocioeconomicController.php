@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Http\Controllers\Libraries;
+use App\Models\Libraries\Socioeconomic;
+
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -12,7 +14,7 @@ class SocioeconomicController extends Controller
      */
     public function index()
     {
-        //
+         return response()->json(Socioeconomic::all());
     }
 
     /**
