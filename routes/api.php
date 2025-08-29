@@ -98,6 +98,8 @@ Route::get('/concept/user-info/{concept_id}', [ConceptSubmissionsController::cla
 Route::post('/component-project/save-lib', [ConceptSubmissionsController::class, 'saveComponentLIB']);
 Route::get('/component-projects', [ConceptSubmissionsController::class, 'getComponentProjects']);
 Route::get('/supplementaries', [SupplementariesController::class, 'index']);
+Route::get('/supplementaries/all', [SupplementariesController::class, 'all']);
+
 Route::get('/concept/{concept}/supplementary-files', [ConceptSubmissionsController::class, 'indexSupplementaryFiles']);
 Route::get('/concept/supplementary-files/{conceptFileId}/download',[ConceptSubmissionsController::class, 'downloadSupplementaryFile']);
 // List all component projects for a concept (keeps your existing one too)

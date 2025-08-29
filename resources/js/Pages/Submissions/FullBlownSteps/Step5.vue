@@ -16,6 +16,10 @@
 
   const conceptId = computed(() => proposalFormStore.formData?.step1?.concept_proposal ?? null)
   const agencies = computed(() => libraries.value.agencies || [])
+  const leaderLabel = computed(() => {
+  const type = selectedConcept.value?.concept?.proposal_type
+    return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
+  })
 
   const teamMembers = ref([])
 
@@ -55,7 +59,7 @@
       position: info?.position || userData?.designation,
       institution: info?.institution || userData?.institution?.title,
       expertise: userData?.expertise || '—',
-      role: 'Project Leader',
+      role: leaderLabel.value,
     }
   })
 
@@ -184,13 +188,17 @@
   // Fetch team members
   async function fetchTeamMembers() {
     try {
-      const { data } = await axios.get(`/proponents/list/${proposalFormStore.submissionId}`)
-      console.log('[S5] Raw fetched teamMembers:', JSON.parse(JSON.stringify(data))) 
+      const { data } = await axios.get(
+        `/proponents/list/${proposalFormStore.submissionId}`,
+        { params: { concept_id: proposalFormStore.formData?.step1?.concept_proposal } }
+      )
+      console.log('[S5] Raw fetched teamMembers:', data)
       teamMembers.value = data
     } catch (error) {
       console.error('[S5] Failed to fetch team members:', error)
     }
   }
+
 
   const isEditing = ref(false)
 const editProponentId = ref(null)

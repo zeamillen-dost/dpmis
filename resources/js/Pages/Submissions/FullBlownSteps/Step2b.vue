@@ -12,6 +12,7 @@ import { useProposalFormStore } from '@/stores/proposalFormStore'
 const proposalFormStore = useProposalFormStore()
 const { libraries, selectedConcept } = storeToRefs(proposalFormStore)
 
+console.log('[S2B] selectedConcept:', selectedConcept)
 const agencies = computed(() => libraries.value.agencies || [])
 const dostPillars = computed(() => libraries.value.dostPillars || [])
 const priorityAreas = computed(() => libraries.value.priorityAreas || [])
@@ -239,8 +240,8 @@ async function prefillFromConcept() {
   if (!c) return
 
   const current = localData.value
-console.log('[S2B] current.pillars_id:', current.pillars_id)
-console.log('[S2B] c.pillars_id:', c.pillars_id)
+// console.log('[S2B] current.pillars_id:', current.pillars_id)
+// console.log('[S2B] c.pillars_id:', c.pillars_id)
   proposalFormStore.updateStep('step2b', {
     public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
     target_start_date: fmtDate(c.target_start_date),
@@ -372,12 +373,29 @@ const trlLabels = {
   9: 'Technology refined and adopted, and commercialized'
 }
 const selectedTrl = ref(null)
-// Allow only one TRL selection at a time
-function handleTrlSelection(selected) {
-  for (let i = 1; i <= 9; i++) {
-    localData.value.six_ps[`prod_trl${i}_enabled`] = (i === selected)
-  }
+
+function checkIsProgram(type) {
+  return [1, 3, 5].includes(type);
 }
+
+function checkIsRDProject(type) {
+  return type === 2;
+}
+
+function checkIsNonRDProject(type) {
+  return type === 4;
+}
+
+function checkIsStartupProject(type) {
+  return type === 6;
+}
+
+const proposalType = computed(() => {
+  // prefer the selected concept’s proposal_type
+  const fromConcept = selectedConcept.value?.concept?.proposal_type
+  const fromStep2b  = localData.value?.proposal_type
+  return Number(fromConcept ?? fromStep2b ?? 0)
+})
 
 </script>
 
@@ -398,7 +416,11 @@ function handleTrlSelection(selected) {
         <div class="p-6 space-y-4">
           <!-- Project Title -->
           <div class="space-y-2">
-            <label class="block font-bold text-left">Project Title: <span class="text-red-500">*</span></label>
+            <label class="block text-sm font-medium text-gray-700">
+              <span>
+                {{ checkIsProgram(proposalType) ? 'Program Title' : 'Project Title' }}
+              </span>
+            </label>
             <textarea v-model="localData.public_title" class="w-full border p-3 rounded" required></textarea>
           </div>
 
@@ -469,7 +491,7 @@ function handleTrlSelection(selected) {
       <!-- (2) COOPERATING AGENCY/IES -->
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          (2) COOPERATING AGENCY/IES
+          COOPERATING AGENCY/IES
         </div>
         <div class="p-6">
           <div class="w-full">
@@ -487,9 +509,10 @@ function handleTrlSelection(selected) {
       </div>
 
       <!-- Site of Implementation -->
-      <div class="border rounded shadow-lg bg-white">
+      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
-          <span>(3) Site(s) of Implementation <span class="text-red-500">*</span></span>
+          <span>Site(s) of Implementation <span class="text-red-500">*</span></span>
           <AddnewButton label="New Site(s) of Implementation" @click="addSite">
             Another Site of Implementation
           </AddnewButton>
@@ -581,12 +604,13 @@ function handleTrlSelection(selected) {
             </template>
           </div>
         </div>
+        </div>
       </div>
 
       <!-- (4) R&D PROGRAM / Proposal Classification -->
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          (4) R&D PROGRAM / Proposal Classification
+          R&D PROGRAM / Proposal Classification
         </div>
         <div class="p-6 space-y-4">
           <!-- Type of Research -->
@@ -696,7 +720,7 @@ function handleTrlSelection(selected) {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- (5) DOST PillARS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(5) DOST PILLARS</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS</div>
           <div class="p-6">
             <Multiselect
               v-model="selectedDostPillars"
@@ -712,7 +736,7 @@ function handleTrlSelection(selected) {
 
         <!-- (6) PRIORITY AREAS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(6) PRIORITY AREAS</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS</div>
           <div class="p-6">
             <Multiselect
               v-model="selectedPriorityAreas"
@@ -729,7 +753,7 @@ function handleTrlSelection(selected) {
 
       <!-- (7) EXECUTIVE SUMMARY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(7) EXECUTIVE SUMMARY</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY</div>
         <div class="p-6">
           <TinyEditor v-model="localData.executive_summary" class="border border-gray-300" />
         </div>
@@ -737,69 +761,74 @@ function handleTrlSelection(selected) {
 
       <!-- (8) INTRODUCTION -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(8) INTRODUCTION</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">INTRODUCTION</div>
         <div class="p-6 space-y-4">
-          <div>
-            <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.introduction" />
+          <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+            <div>
+              <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.introduction" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.scientific_framework" />
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-left">(8.1) RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.rationale" />
+            <div>
+              <label class="block font-bold text-left">GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.objectives" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.specific_objectives" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.rationale" />
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-left"> (8.2) SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.scientific_framework" />
-          </div>
-          <div>
-            <label class="block font-bold text-left"> (8.3) GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.objectives" />
-          </div>
-          <div>
-            <label class="block font-bold text-left"> (8.3) SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.specific_objectives" />
-          </div>
-        </div>
       </div>
 
       <!-- (9) REVIEW OF LITERATURE -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(9) REVIEW OF LITERATURE</div>
-        <div class="p-6">
-          <TinyEditor v-model="localData.literature" />
+       <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.literature" />
+          </div>
         </div>
       </div>
 
       <!-- (10) METHODOLOGY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(10) METHODOLOGY</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY</div>
         <div class="p-6">
           <TinyEditor v-model="localData.methodology" />
         </div>
       </div>
 
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(11) POTENTIAL OUTCOMES & IMPACTS</div>
-        <div class="p-6 space-y-4">
-          <div>
-            <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.expected_outcome" />
-          </div>
-          <div>
-            <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.social_impact" />
-          </div>
-          <div>
-            <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
-            <TinyEditor v-model="localData.economic_impact" />
+      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
+          <div class="p-6 space-y-4">
+            <div>
+              <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.expected_outcome" />
+            </div>
+            <div>
+              <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.social_impact" />
+            </div>
+            <div>
+              <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.economic_impact" />
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- (12) EXPECTED OUTPUTS (6Ps) -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(12) EXPECTED OUTPUTS (6Ps)</div>
+        <!-- (12) EXPECTED OUTPUTS (6Ps) -->
+        <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXPECTED OUTPUTS (6Ps)</div>
         <div class="p-6 space-y-6">
           <!-- Publications -->
           <div class="border rounded p-4">
@@ -1138,27 +1167,28 @@ function handleTrlSelection(selected) {
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- (13) TARGET BENEFICIARIES -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(13) TARGET BENEFICIARIES</div>
-        <div class="p-6">
-          <TinyEditor v-model="localData.beneficiaries" />
         </div>
-      </div>
-
-      <!-- (14) SUSTAINABILITY PLAN -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(14) SUSTAINABILITY PLAN</div>
-        <div class="p-6">
-          <TinyEditor v-model="localData.sustainability" />
+  
+        <!-- (13) TARGET BENEFICIARIES -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.beneficiaries" />
+          </div>
+        </div>
+  
+        <!-- (14) SUSTAINABILITY PLAN -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.sustainability" />
+          </div>
         </div>
       </div>
 
       <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(15) GENDER AND DEVELOPMENT (GAD) SCORE</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE</div>
         <div class="p-6 space-y-4">
           <AlertBox type="warning" margin="mb-2">
             <h2 class="text-lg font-semibold">Note: </h2>
@@ -1168,9 +1198,11 @@ function handleTrlSelection(selected) {
         </div>
       </div>
 
+    <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+
       <!-- (16) LIMITATIONS OF THE PROJECT -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(16) LIMITATIONS OF THE PROJECT</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT</div>
         <div class="p-6">
           <TinyEditor v-model="localData.limitations" />
         </div>
@@ -1178,19 +1210,42 @@ function handleTrlSelection(selected) {
 
       <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN</div>
         <div class="p-6">
           <TinyEditor v-model="localData.risks_assumptions" />
         </div>
       </div>
+    </div>
 
+    <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
       <!-- (18) LITERATURE CITED -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">(18) LITERATURE CITED</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED</div>
         <div class="p-6">
           <TinyEditor v-model="localData.literature_cited" />
         </div>
       </div>
+    </div>
+
+          <!-- (19) MARKETING -->
+    <div v-if=" checkIsStartupProject(proposalType)">
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.marketing_commercial_viability" />
+        </div>
+      </div>
+    </div>
+
+              <!-- DISCUSSION  -->
+    <div v-if=" checkIsProgram(proposalType)">
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.discussion" />
+        </div>
+      </div>
+    </div>
 
       <!-- Actions -->
       <div class="flex items-center justify-between pt-2">

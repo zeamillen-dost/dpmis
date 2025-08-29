@@ -13,6 +13,15 @@
   const proposalFormStore = useProposalFormStore()
   const { libraries } = storeToRefs(proposalFormStore)
 
+  const props = defineProps({
+    submissionId: {
+      type: Number,
+      default: null
+    }
+  })
+
+  const effectiveSubmissionId = computed(() => props.submissionId || proposalFormStore.submissionId)
+
   const agencies = computed(() => libraries.value.agencies || [])
   const items = computed({
     get: () => proposalFormStore.formData.step3,
@@ -97,7 +106,7 @@
   // ---------- counterpart modal (unchanged) ----------
   const showCounterpartModal = ref(false)
   const cpModalForm = ref({
-    submission_id: proposalFormStore.submissionId,
+    submission_id: effectiveSubmissionId.value,
     lib_id: 0,
     agency_id: 0,
     counterpart_fund_id: 0,
@@ -114,7 +123,7 @@
   }
   const closeCpModal = () => {
     cpModalForm.value = {
-      submission_id: proposalFormStore.submissionId,
+      submission_id: effectiveSubmissionId.value,
       lib_id: 0,
       agency_id: 0,
       counterpart_fund_id: 0,

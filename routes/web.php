@@ -339,6 +339,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
     Route::get('/submission/{submission_id}/concept/{concept_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
     Route::get('/submissions/{submission}/team-members',[FullBlownSubmissionsController::class, 'getTeamMember']);
+    Route::get('/concepts/{conceptId}/components', [FullBlownSubmissionsController::class, 'components']);
+    Route::get('/submissions/{submission}/components/{component}/edit', [FullBlownSubmissionsController::class, 'fetchMinimalComponent']);
+    Route::get('/components/{conceptId}', [FullBlownSubmissionsController::class, 'editComponentProject']);
+    Route::get(
+    '/submissions/{submission}/components/{project}/lib',
+    [FullBlownSubmissionsController::class, 'showComponentLib']
+    )->name('component.lib');
+    Route::post('/component-project/saveComponentProject/{id}', [FullBlownSubmissionsController::class, 'saveComponentProject']);
+    Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
+
+
+
+
 
 
 

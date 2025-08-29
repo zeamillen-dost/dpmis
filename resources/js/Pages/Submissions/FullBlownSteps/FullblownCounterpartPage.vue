@@ -1,0 +1,1261 @@
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import axios from 'axios'
+import TinyEditor from '@/Components/TinyEditor.vue'
+import AlertBox from '@/Components/AlertBox.vue'
+import Multiselect from 'vue-multiselect'
+import 'vue-multiselect/dist/vue-multiselect.css'
+import AddnewButton from '@/Components/AddnewButton.vue'
+import { useProposalFormStore } from '@/stores/proposalFormStore'
+
+const proposalFormStore = useProposalFormStore()
+const { libraries, selectedConcept } = storeToRefs(proposalFormStore)
+
+console.log('[S2B] selectedConcept:', selectedConcept)
+const agencies = computed(() => libraries.value.agencies || [])
+const dostPillars = computed(() => libraries.value.dostPillars || [])
+const priorityAreas = computed(() => libraries.value.priorityAreas || [])
+const hnrda = computed(() => libraries.value.hnrda || [])
+const hnrdaItems = computed(() => libraries.value.hnrdaItems || [])
+const sdg = computed(() => libraries.value.sdg || [])
+const socioeconomic = computed(() => libraries.value.socioeconomic || [])
+const portfolio = computed(() => libraries.value.portfolio || [])
+
+const emit = defineEmits(['next','prev'])
+const formRef = ref(null)
+
+const localData = computed({
+  get: () => proposalFormStore.formData.step2b,
+  set: (val) => proposalFormStore.updateStep('step2b', val)
+})
+
+const researchTypeList = ref([
+  {id:0, label:'Select'},
+  {id:1, label:'Basic'},
+  {id:2, label:'Applied'}
+])
+
+/* ===== Multiselect bindings ===== */
+const selectedImplementingAgency = computed({
+  get: () => agencies.value.find(a => a.agency_id === localData.value.implementing_agency_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { implementing_agency_id: s?.agency_id ?? null })
+})
+const selectedCoImplementingAgency = computed({
+  get() {
+    const ids = (localData.value.co_implementing_agency_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return agencies.value.filter(a => ids.includes(a.agency_id))
+  },
+  set(arr) {
+    const csv = arr.map(a => `"${a.agency_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { co_implementing_agency_ids: csv })
+  }
+})
+const selectedCooperatingAgency = computed({
+  get() {
+    const ids = (localData.value.cooperating_agencies || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return agencies.value.filter(a => ids.includes(a.agency_id))
+  },
+  set(arr) {
+    const csv = arr.map(a => `"${a.agency_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { cooperating_agencies: csv })
+  }
+})
+const selectedResearchType = computed({
+  get: () => researchTypeList.value.find(i => i.id === localData.value.research_type) || 0,
+  set: (s) => proposalFormStore.updateStep('step2b', { research_type: s?.id ?? null })
+})
+const selectedHnrda = computed({
+  get: () => hnrda.value.find(i => i.hnrda_id === localData.value.hnrda_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { hnrda_id: s?.hnrda_id ?? null })
+})
+const filteredHnrdaItems = computed(() =>
+  localData.value.hnrda_id ? hnrdaItems.value.filter(i => i.hnrda_id === localData.value.hnrda_id) : []
+)
+const selectedHnrdaItem = computed({
+  get: () => hnrdaItems.value.find(i => i.hnrda_item_id === localData.value.hnrda_item_id) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { hnrda_item_id: s?.hnrda_item_id ?? null })
+})
+const selectedSdg = computed({
+  get() {
+    const ids = (localData.value.sdg_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return sdg.value.filter(i => ids.includes(i.sdg_id))
+  },
+  set(arr) {
+    const csv = arr.map(i => `"${i.sdg_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { sdg_ids: csv })
+  }
+})
+const selectedsocioE = computed({
+  get() {
+    const ids = (localData.value.socioE_ids || '')
+      .split(',').map(x => Number(x.replace(/"/g,'').trim())).filter(Boolean)
+    return socioeconomic.value.filter(i => ids.includes(i.socioE_id))
+  },
+  set(arr) {
+    const csv = arr.map(i => `"${i.socioE_id}"`).join(',')
+    proposalFormStore.updateStep('step2b', { socioE_ids: csv })
+  }
+})
+const selectedPortfolio = computed({
+  get() {
+    const id = Number(localData.value.portfolio_ids?.replace(/"/g,'').trim())
+    return (libraries.value.portfolio || []).find(i => i.portfolio_id === id) || null
+  },
+  set(s) {
+    proposalFormStore.updateStep('step2b', { portfolio_ids: s?.portfolio_id ? `"${s.portfolio_id}"` : null })
+  }
+})
+const selectedDostPillars = computed({
+  get: () => dostPillars.value.find(i => Number(i.pillars_id) === Number(localData.value.pillars_id)) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { pillars_id: s?.pillars_id ?? null })
+})
+const selectedPriorityAreas = computed({
+  get: () => priorityAreas.value.find(i => Number(i.pareas_id) === Number(localData.value.pareas_id)) || null,
+  set: (s) => proposalFormStore.updateStep('step2b', { pareas_id: s?.pareas_id ?? null })
+})
+
+/* ===== Sites of Implementation ===== */
+const countries = ref([])
+const sitesOfImplementation = ref([{
+  country: 177, region: '', province: '', municipality: '', barangay: '',
+  regions: [], provinces: [], municipalities: [], barangays: [],
+  foreign_region: '', foreign_province: '', foreign_municipality: '', foreign_barangay: '', foreign_district: ''
+}])
+
+const fmtDate = d => {
+  if (!d) return ''
+  // handle case where it's a Date object
+  if (d instanceof Date) return d.toISOString().slice(0, 10)
+  // handle string input: "2025-08-18T00:00:00.000000Z" or "2025-08-18 00:00:00"
+  return String(d).slice(0, 10)
+}
+
+const hasReal = (v) => v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== 'Untitled'
+
+async function onCountryChange(site) {
+  site.region = site.province = site.municipality = site.barangay = ''
+  site.regions = site.provinces = site.municipalities = site.barangays = []
+  if (site.country === 177) {
+    const { data } = await axios.get(`/api/locations/regions/${site.country}`)
+    site.regions = data
+  }
+}
+async function onRegionChange(site) {
+  site.province = site.municipality = site.barangay = ''
+  site.provinces = site.municipalities = site.barangays = []
+  if (site.region) {
+    const { data } = await axios.get(`/api/locations/provinces/${site.region}`)
+    site.provinces = data
+  }
+}
+async function onProvinceChange(site) {
+  site.municipality = site.barangay = ''
+  site.municipalities = site.barangays = []
+  if (site.province) {
+    const { data } = await axios.get(`/api/locations/municipalities/${site.province}`)
+    site.municipalities = data
+  }
+}
+async function onMunicipalityChange(site) {
+  site.barangay = ''
+  site.barangays = []
+  if (site.municipality) {
+    const { data } = await axios.get(`/api/locations/barangays/${site.municipality}`)
+    site.barangays = data
+  }
+}
+function addSite() {
+  sitesOfImplementation.value.push({
+    country: 177, region: '', province: '', municipality: '', barangay: '',
+    regions: [], provinces: [], municipalities: [], barangays: [],
+    foreign_region: '', foreign_province: '', foreign_municipality: '', foreign_barangay: '', foreign_district: ''
+  })
+}
+
+
+async function hydrateSitesFromPayload(c) {
+  const rows = c?.site_of_implementations || []
+  if (!rows.length) return
+
+  const hydratedSites = []
+
+  for (const r of rows) {
+    const site = {
+      country: r.country_id ?? 177,
+      region: '', province: '', municipality: '', barangay: '',
+      regions: [], provinces: [], municipalities: [], barangays: [],
+      foreign_region: r.foreign_region || '',
+      foreign_province: r.foreign_province || '',
+      foreign_municipality: r.foreign_municipality || '',
+      foreign_barangay: r.foreign_barangay || '',
+      foreign_district: r.foreign_district || ''
+    }
+
+    if (site.country === 177) {
+      await onCountryChange(site)
+      // Wait for options to load before assigning each value
+      if (r.region_id) {
+        site.region = r.region_id
+        await onRegionChange(site)
+      }
+
+      if (r.province_id) {
+        site.province = r.province_id
+        await onProvinceChange(site)
+      }
+
+      if (r.municipality_id) {
+        site.municipality = r.municipality_id
+        await onMunicipalityChange(site)
+      }
+
+      if (r.barangay_id) {
+        site.barangay = r.barangay_id
+        // No need to await further — barangays already loaded by onMunicipalityChange
+      }
+    }
+
+    hydratedSites.push(site)
+  }
+
+  // Assign after all sites are hydrated to ensure reactivity
+  sitesOfImplementation.value = hydratedSites
+  // console.log('[S2B] hydrated sites:', JSON.stringify(sitesOfImplementation.value, null, 2))
+}
+
+
+
+
+/* ===== Prefill & guarded load ===== */
+const hasAnyStep2bData = d =>
+  !!(d && typeof d === 'object' && (d.public_title || d.target_start_date || d.target_completion_date || d.pillars_id || d.pareas_id))
+
+
+async function prefillFromConcept() {
+  const c = selectedConcept.value?.concept
+  if (!c) return
+
+  const current = localData.value
+// console.log('[S2B] current.pillars_id:', current.pillars_id)
+// console.log('[S2B] c.pillars_id:', c.pillars_id)
+  proposalFormStore.updateStep('step2b', {
+    public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
+    target_start_date: fmtDate(c.target_start_date),
+    target_completion_date: fmtDate(c.target_completion_date),
+
+
+    implementing_agency_id: hasReal(current.implementing_agency_id) ? current.implementing_agency_id : null,
+    cooperating_agencies:   hasReal(current.cooperating_agencies)
+                              ? current.cooperating_agencies
+                              : (c.cooperating_agency_id ? `"\${c.cooperating_agency_id}"` : ''),
+    pillars_id: hasReal(current.pillars_id) ? Number(current.pillars_id) : hasReal(c.pillars_id) ? Number(c.pillars_id) : null,
+    pareas_id:  hasReal(current.pareas_id)  ? Number(current.pareas_id)  : Number(c.pareas_id  ?? 0),
+  })
+  await hydrateSitesFromPayload(c)
+}
+
+
+async function loadSavedStep2bIfAny() {
+  if (!proposalFormStore.submissionId) return false
+  try {
+    const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
+    if (hasAnyStep2bData(data)) {
+      proposalFormStore.updateStep('step2b', data)
+
+      if (Array.isArray(data.submission?.site_of_implementations)) {
+        await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
+      }
+
+      return true
+    }
+  } catch (e) {
+    console.warn('No saved step2b yet:', e)
+  }
+  return false
+}
+
+
+
+onMounted(async () => {
+  try {
+    const { data } = await axios.get('/api/locations/countries')
+    countries.value = data
+  } catch {}
+
+  await loadSavedStep2bIfAny()
+  await prefillFromConcept()
+
+   const s = localData.value.six_ps || {}
+
+  if (s.pub_highimpact?.trim()) s.pub_highimpact_enabled = true
+  if (s.pub_industry?.trim()) s.pub_industry_enabled = true
+  if (Number(s.pub_isoscopus) > 0) s.pub_isoscopus_enabled = true
+  if (Number(s.pat_volume) > 0) s.pat_volume_enabled = true
+  if (Number(s.pat_success) > 0) s.pat_success_enabled = true
+  if (Number(s.pat_globalPat) > 0) s.pat_globalPat_enabled = true
+  if (Number(s.pat_um) > 0) s.pat_um_enabled = true
+  if (Number(s.pat_citations) > 0) s.pat_citations_enabled = true
+  if (Number(s.pat_percentCited) > 0) s.pat_percentCited_enabled = true
+  if (Number(s.pat_umFiled) > 0) s.pat_umFiled_enabled = true
+  if (Number(s.pat_umGranted) > 0) s.pat_umGranted_enabled = true
+  if (Number(s.pat_ipFiled) > 0) s.pat_ipFiled_enabled = true
+  if (Number(s.pat_granted) > 0) s.pat_granted_enabled = true
+  if (s.prod_rdIdeation?.trim()) s.prod_rdIdeation_enabled = true
+  if (s.prod_techReadiness?.trim()) s.prod_techReadiness_enabled = true
+  if (Number(s.ppl_gradStudies) > 0) s.ppl_gradStudies_enabled = true
+  if (Number(s.ppl_profDev) > 0) s.ppl_profDev_enabled = true
+  if (Number(s.ppl_policies) > 0) s.ppl_policies_enabled = true
+  if (Number(s.ppl_stMsmes) > 0) s.ppl_stMsmes_enabled = true
+  if (Number(s.ppl_stiJobs) > 0) s.ppl_stiJobs_enabled = true
+  if (Number(s.ppl_extension) > 0) s.ppl_extension_enabled = true
+  if (Number(s.pp_projects) > 0) s.pp_projects_enabled = true
+  if (Number(s.pp_incubatees) > 0) s.pp_incubatees_enabled = true
+  if (Number(s.pp_investment) > 0) s.pp_investment_enabled = true
+  if (Number(s.pp_pesoValue) > 0) s.pp_pesoValue_enabled = true
+  if (Number(s.pp_privateS) > 0) s.pp_privateS_enabled = true
+  if (Number(s.pp_industryCollab) > 0) s.pp_industryCollab_enabled = true
+  if (Number(s.pp_commCollab) > 0) s.pp_commCollab_enabled = true
+  if (Number(s.pp_grants) > 0) s.pp_grants_enabled = true
+  if (Number(s.pp_umCommercialized) > 0) s.pp_umCommercialized_enabled = true
+  if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true
+
+})
+
+// If the user changes concept after coming back from step1
+watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
+
+/* ====== Actions ====== */
+async function handleNext() {
+  if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
+  window.sitesOfImplementation = sitesOfImplementation.value
+  if (proposalFormStore.submissionId) {
+    await proposalFormStore.saveStep(2, 'step2b')
+    emit('next')
+  }
+}
+function handlePrev() { emit('prev') }
+
+/* Pillar → Areas filter */
+const pillarToAreasMap = { 1:[1,2], 2:[3,4,5], 3:[6,7], 4:[8,9] }
+const filteredPriorityAreas = computed(() => {
+  const pid = Number(localData.value.pillars_id)
+  const selected = priorityAreas.value.find(pa => Number(pa.pareas_id) === Number(localData.value.pareas_id))
+  const allowed = pillarToAreasMap[pid] || []
+  const filtered = priorityAreas.value.filter(pa => allowed.includes(Number(pa.pareas_id)))
+
+  // If selected item is not in filtered list, include it so it can display
+  if (selected && !filtered.some(pa => pa.pareas_id === selected.pareas_id)) {
+    filtered.push(selected)
+  }
+
+  return filtered
+})
+
+watch(() => localData.value.pillars_id, () => {
+  const ok = filteredPriorityAreas.value.some(pa => Number(pa.pareas_id) === Number(localData.value.pareas_id))
+  if (!ok) proposalFormStore.updateStep('step2b', { pareas_id: null })
+})
+
+// TRL Descriptions
+const trlLabels = {
+  1: 'Basic principles and research',
+  2: 'Application formulated',
+  3: 'Proof of Concept',
+  4: 'Components validated in laboratory environment',
+  5: 'Integrated components demonstrated in a laboratory environment',
+  6: 'Prototype system demonstrated in a relevant environment',
+  7: 'Prototype demonstrated in operational environment',
+  8: 'Technology proven in operational environment',
+  9: 'Technology refined and adopted, and commercialized'
+}
+const selectedTrl = ref(null)
+
+function checkIsProgram(type) {
+  return [1, 3, 5].includes(type);
+}
+
+function checkIsRDProject(type) {
+  return type === 2;
+}
+
+function checkIsNonRDProject(type) {
+  return type === 4;
+}
+
+function checkIsStartupProject(type) {
+  return type === 6;
+}
+
+const proposalType = computed(() => {
+  // prefer the selected concept’s proposal_type
+  const fromConcept = selectedConcept.value?.concept?.proposal_type
+  const fromStep2b  = localData.value?.proposal_type
+  return Number(fromConcept ?? fromStep2b ?? 0)
+})
+
+</script>
+
+
+
+
+<template>
+  <div class="container mx-auto p-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-2">Step 2: Basic Information</h2>
+    <hr class="border-gray-300 mb-6" />
+
+    <form ref="formRef" @submit.prevent="handleNext" class="space-y-6">
+      <!-- (1) PROJECT PROFILE -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          (1) PROJECT PROFILE
+        </div>
+        <div class="p-6 space-y-4">
+          <!-- Project Title -->
+          <div class="space-y-2">
+            <label class="block text-sm font-medium text-gray-700">
+              <span>
+                {{ checkIsProgram(proposalType) ? 'Program Title' : 'Project Title' }}
+              </span>
+            </label>
+            <textarea v-model="localData.public_title" class="w-full border p-3 rounded" required></textarea>
+          </div>
+
+          <!-- Project Duration -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Start Target Date -->
+            <div>
+              <label class="font-bold text-left">Start Date: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <input type="date" v-model="localData.target_start_date" class="w-full border p-2 rounded" required />
+              </div>
+            </div>
+
+            <!-- End Target Date -->
+            <div>
+              <label class="font-bold text-left">End Date: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <input type="date" v-model="localData.target_completion_date" class="w-full border p-2 rounded" required />
+              </div>
+            </div>
+          </div>
+
+          <!-- Note -->
+          <div>
+            <AlertBox type="warning" margin="mb-2">
+              <h2 class="text-lg font-semibold">Note: </h2>
+              <p>If you are unable to find the agency, please email the name and address of the agency at pmis@dost.gov.ph</p>
+            </AlertBox>
+          </div>
+
+          <!-- Implementing Agencies -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Implementing Agencies -->
+            <div>
+              <label class="font-bold text-left">Implementing Agency: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedImplementingAgency"
+                  :options="agencies"
+                  :multiple="false"
+                  placeholder="Select implementing Agency"
+                  class="border border-gray-500 rounded"
+                  label="title"
+                  track-by="agency_id"
+                />
+              </div>
+            </div>
+
+            <!-- Co-Implementing Agencies -->
+            <div>
+              <label class="font-bold text-left">Co-implementing Agencies: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedCoImplementingAgency"
+                  :options="agencies"
+                  :multiple="true"
+                  placeholder="Select implementing Agencies"
+                  class="border border-gray-500 rounded"
+                  label="title"
+                  track-by="agency_id"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- (2) COOPERATING AGENCY/IES -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          COOPERATING AGENCY/IES
+        </div>
+        <div class="p-6">
+          <div class="w-full">
+            <Multiselect
+              v-model="selectedCooperatingAgency"
+              :options="agencies"
+              :multiple="true"
+              placeholder="Select Cooperating Agencies"
+              class="border border-gray-500 rounded"
+              label="title"
+              track-by="agency_id"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Site of Implementation -->
+      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
+          <span>Site(s) of Implementation <span class="text-red-500">*</span></span>
+          <AddnewButton label="New Site(s) of Implementation" @click="addSite">
+            Another Site of Implementation
+          </AddnewButton>
+        </div>
+        <div class="p-6 space-y-4">
+          <div v-for="(site, index) in sitesOfImplementation" :key="index" class="border rounded p-4">
+            <template v-if="site">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                <!-- Country -->
+                <div>
+                  <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
+                  <select
+                    v-model.number="site.country"
+                    @change="onCountryChange(site)"
+                    class="w-full border rounded p-2"
+                  >
+                    <option value="">Select Country</option>
+                    <option
+                      v-for="country in countries"
+                      :key="country.country_id"
+                      :value="Number(country.country_id)" 
+                    >
+                      {{ country.title }}
+                    </option>
+                  </select>
+                </div>
+
+                <!-- IF Philippines -->
+                <template v-if="site.country == 177">
+                  <!-- Region -->
+                  <div>
+                    <label>Region <span class="text-red-500">*</span></label>
+                    <select v-model="site.region" @change="onRegionChange(site)" class="w-full border rounded p-2">
+                      <option value="">Select Region</option>
+                      <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
+                        {{ region.title }}
+                      </option>
+                    </select>
+                  </div>
+
+                  <!-- Province -->
+                  <div>
+                    <label>Province <span class="text-red-500">*</span></label>
+                    <select v-model="site.province" @change="onProvinceChange(site)" class="w-full border rounded p-2">
+                      <option value="">Select Province</option>
+                      <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">{{ province.title }}</option>
+                    </select>
+                  </div>
+
+                  <!-- Municipality -->
+                  <div>
+                    <label>Municipality <span class="text-red-500">*</span></label>
+                    <select v-model="site.municipality" @change="onMunicipalityChange(site)" class="w-full border rounded p-2">
+                      <option value="">Select Municipality</option>
+                      <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">{{ muni.title }}</option>
+                    </select>
+                  </div>
+
+                  <!-- Barangay -->
+                  <div>
+                    <label>Barangay <span class="text-red-500">*</span></label>
+                    <select v-model="site.barangay" class="w-full border rounded p-2">
+                      <option value="">Select Barangay</option>
+                      <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">{{ b.title }}</option>
+                    </select>
+                  </div>
+                </template>
+
+                <!-- ELSE: non-Philippines -->
+                <template v-else>
+                  <div>
+                    <label>Region <span class="text-red-500">*</span></label>
+                    <input v-model="site.foreign_region" type="text" class="w-full border rounded p-2" placeholder="Enter Region" />
+                  </div>
+                  <div>
+                    <label>Province <span class="text-red-500">*</span></label>
+                    <input v-model="site.foreign_province" type="text" class="w-full border rounded p-2" placeholder="Enter Province" />
+                  </div>
+                  <div>
+                    <label>Municipality <span class="text-red-500">*</span></label>
+                    <input v-model="site.foreign_municipality" type="text" class="w-full border rounded p-2" placeholder="Enter Municipality" />
+                  </div>
+                  <div>
+                    <label>Barangay <span class="text-red-500">*</span></label>
+                    <input v-model="site.foreign_barangay" type="text" class="w-full border rounded p-2" placeholder="Enter District" />
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- (4) R&D PROGRAM / Proposal Classification -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          R&D PROGRAM / Proposal Classification
+        </div>
+        <div class="p-6 space-y-4">
+          <!-- Type of Research -->
+          <div>
+            <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
+            <div class="w-full mt-2">
+              <Multiselect
+                v-model="selectedResearchType"
+                :options="researchTypeList"
+                :multiple="false"
+                placeholder="Select Research Type"
+                track-by="id"
+                label="label"
+                class="border border-gray-500 rounded"
+              />
+            </div>
+          </div>
+
+          <!-- R&D Priority Area and Program (HNRDA) -->
+          <label class="block font-bold text-left">R&D Priority Area and Program</label>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- HNRDA Select -->
+            <div>
+              <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedHnrda"
+                  :options="hnrda"
+                  :multiple="false"
+                  placeholder="Select HNRDA"
+                  track-by="hnrda_id"
+                  label="title"
+                  class="border border-gray-500 rounded"
+                />
+              </div>
+            </div>
+
+            <!-- HNRDA Item Select -->
+            <div>
+              <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedHnrdaItem"
+                  :options="filteredHnrdaItems"
+                  :multiple="false"
+                  :disabled="!selectedHnrda"
+                  placeholder="Select HNRDA Item"
+                  track-by="hnrda_item_id"
+                  label="title"
+                  class="border border-gray-500 rounded"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sustainable Development Goal (SDG) Addressed -->
+          <div>
+            <label class="font-bold text-left">Sustainable Development Goal (SDG) Addressed: <span class="text-red-500">*</span></label>
+            <div class="w-full mt-2">
+              <Multiselect
+                v-model="selectedSdg"
+                :options="sdg"
+                :multiple="true"
+                placeholder="Select SDG"
+                track-by="sdg_id"
+                label="title"
+                class="border border-gray-500 rounded"
+              />
+            </div>
+          </div>
+
+          <!-- 8-Point Socio-Economic Agenda  -->
+          <div>
+            <label class="font-bold text-left">8-Point Socio-Economic Agenda: <span class="text-red-500">*</span></label>
+            <div class="w-full mt-2">
+              <Multiselect
+                v-model="selectedsocioE"
+                :options="socioeconomic"
+                :multiple="true"
+                placeholder="Select 8-Point Socio-Economic Agenda"
+                track-by="socioE_id"
+                label="title"
+                class="border border-gray-500 rounded"
+              />
+            </div>
+          </div>
+
+          <!-- DOST Portfolio -->
+          <div>
+            <label class="font-bold text-left">DOST Portfolio: <span class="text-red-500">*</span></label>
+            <div class="w-full mt-2">
+              <Multiselect
+                v-model="selectedPortfolio"
+                :options="portfolio"
+                :multiple="false"
+                placeholder="Select 8-Point Socio-Economic Agenda"
+                track-by="portfolio_id"
+                label="title"
+                class="border border-gray-500 rounded"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- (5) DOST Pillars Pursued | (6) DOST Thematic Areas Covered -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- (5) DOST PillARS -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS</div>
+          <div class="p-6">
+            <Multiselect
+              v-model="selectedDostPillars"
+              :options="dostPillars"
+              :multiple="false"
+              placeholder="Select DOST PILLARS"
+              track-by="pillars_id"
+              label="title"
+              class="border border-gray-500 rounded"
+            />
+          </div>
+        </div>
+
+        <!-- (6) PRIORITY AREAS -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS</div>
+          <div class="p-6">
+            <Multiselect
+              v-model="selectedPriorityAreas"
+              :options="filteredPriorityAreas"
+              :multiple="false"
+              placeholder="Select PRIORITY AREAS"
+              track-by="pareas_id"
+              label="title"
+              class="border border-gray-500 rounded"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- (7) EXECUTIVE SUMMARY -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.executive_summary" class="border border-gray-300" />
+        </div>
+      </div>
+
+      <!-- (8) INTRODUCTION -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">INTRODUCTION</div>
+        <div class="p-6 space-y-4">
+          <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+            <div>
+              <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.introduction" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.scientific_framework" />
+            </div>
+          </div>
+            <div>
+              <label class="block font-bold text-left">GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.objectives" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.specific_objectives" />
+            </div>
+            <div>
+              <label class="block font-bold text-left">RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.rationale" />
+            </div>
+          </div>
+      </div>
+
+      <!-- (9) REVIEW OF LITERATURE -->
+       <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.literature" />
+          </div>
+        </div>
+      </div>
+
+      <!-- (10) METHODOLOGY -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.methodology" />
+        </div>
+      </div>
+
+      <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
+      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
+          <div class="p-6 space-y-4">
+            <div>
+              <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.expected_outcome" />
+            </div>
+            <div>
+              <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.social_impact" />
+            </div>
+            <div>
+              <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
+              <TinyEditor v-model="localData.economic_impact" />
+            </div>
+          </div>
+        </div>
+
+        <!-- (12) EXPECTED OUTPUTS (6Ps) -->
+        <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXPECTED OUTPUTS (6Ps)</div>
+        <div class="p-6 space-y-6">
+          <!-- Publications -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2"> Publications </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.pub_isoscopus_enabled" />
+                <span class="ml-2">Number of ISI- and/or SCOPUS- indexed publications</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pub_isoscopus" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.pub_highimpact_enabled" />
+                <span class="ml-2">High impact factor journal publication</span>
+              </div>
+              <textarea v-model="localData.six_ps.pub_highimpact" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.pub_industry_enabled" />
+                <span class="ml-2">Industry Article Citation Impact (i.e., the influence and impact)</span>
+              </div>
+              <textarea v-model="localData.six_ps.pub_industry" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
+            </div>
+          </div>
+
+          <!-- Patents -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2"> Patents </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_volume_enabled" />
+                <span class="ml-2">Total Patent Volume (registered under WIPO/ IPOPHL)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_volume" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_success_enabled" />
+                <span class="ml-2"> Total Patent Success (i.e., the ratio of patent application to grants over the assessed timeframe)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_success" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_globalPat_enabled" />
+                <span class="ml-2"> Number of Global Patents (i.e., the percentage of patents for which coverage was sought with the US, European and Japanese patent offices)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_globalPat" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_um_enabled" />
+                <span class="ml-2">Number of utility models (filed and granted by WIPO/IPOPHL)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_um" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_citations_enabled" />
+                <span class="ml-2">Patent Citations (i.e., total number of times a patent has been cited by other patents)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_citations" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_percentCited_enabled" />
+                <span class="ml-2">Percent of Patents Cited (i.e., the proportion of patents cited by other patents one or more times)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_percentCited" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_umFiled_enabled" />
+                <span class="ml-2">Number Utility Models filed</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_umFiled" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_umGranted_enabled" />
+                <span class="ml-2">Number of Utility Models granted</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_umGranted" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_ipFiled_enabled" />
+                <span class="ml-2">Number IP Patents filed</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_ipFiled" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pat_granted_enabled" />
+                <span class="ml-2">Number of Patents granted</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pat_granted" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+          </div>
+
+          <!-- Products/Processes -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2">Products/Processes</div>
+
+            <!-- 1. R&D Ideation -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdIdeation_enabled" />
+                <span class="ml-2">R&D Ideation informed by industry, consumer, community, or market needs aligned with industry</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdIdeation" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 2. Technology Readiness -->
+            <div class="mb-4">
+              <div class="mb-2 font-medium text-black-700">Technology Readiness (select the category that best fits the proposed R&D)</div>
+
+              <div class="space-y-4">
+                <div v-for="n in 9" :key="n" class="grid grid-cols-12 gap-2 items-start">
+                  <!-- Radio -->
+                  <div class="col-span-12 md:col-span-6 flex items-start space-x-2">
+                    <input
+                      type="radio"
+                      :name="'trl_group'"
+                      :value="n"
+                      v-model="selectedTrl"
+                      class="mt-1"
+                    />
+                    <label class="cursor-pointer">
+                      <span class="font-semibold">TRL {{ n }}</span>
+                      <span class="ml-1 italic text-gray-600" v-if="trlLabels[n]">— {{ trlLabels[n] }}</span>
+                    </label>
+                  </div>
+
+                  <!-- Textarea for the selected TRL only -->
+                 <textarea
+                    :id="'prod_trl' + n"
+                    v-model="localData.six_ps[`prod_trl${n}`]"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :placeholder="`Describe TRL ${n} progress…`"
+                  />
+                </div>
+              </div>
+            </div>
+
+
+            <!-- 3. Investment and Market Readiness -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_investment_enabled" />
+                <span class="ml-2">Investment and Market Readiness Level</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_investment" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 4. R&D Tech Transfer -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdTechtransfer_enabled" />
+                <span class="ml-2">R&D leading to any of the following Tech Transfer to Commercialization Modalities:</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdTechtransfer" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 5. R&D Extension -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdExtension_enabled" />
+                <span class="ml-2">R&D leading to Extension <i>(i.e., knowledge diffusion and skills transfer)</i></span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdExtension" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 6. Integrated & used market info -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_integrated_enabled" />
+                <span class="ml-2">Integrated and used market, customer/user, trade, system requirement info in the R&D</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_integrated" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 7. Business Canvas -->
+            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_canvasDev_enabled" />
+                <span class="ml-2">Business canvas developed</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_canvasDev" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+
+            <!-- 8. Product Commercialized -->
+            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+              <div class="col-span-12 md:col-span-6">
+                <input type="checkbox" v-model="localData.six_ps.prod_rdCommercialized_enabled" />
+                <span class="ml-2">R&D product is commercialized</span>
+              </div>
+              <textarea v-model="localData.six_ps.prod_rdCommercialized" class="col-span-12 md:col-span-6 block rounded border p-2" />
+            </div>
+          </div>
+
+
+          <!-- People Services -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2"> People Services </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_gradStudies_enabled" />
+                <span class="ml-2">  Number of faculty provided support for graduate studies (MS/PhD)</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_gradStudies" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_profDev_enabled" />
+                <span class="ml-2">  Number of faculty/ research staff provided support for continuing professional development</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_profDev" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_policies_enabled" />
+                <span class="ml-2">  Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_policies" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_stMsmes_enabled" />
+                <span class="ml-2">  Number of S&T MSMEs assisted through skills transfer + Peso Value of S&T SMEs</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_stMsmes" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_stiJobs_enabled" />
+                <span class="ml-2">  Number of STI jobs created</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_stiJobs" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_stStartups_enabled" />
+                <span class="ml-2">  Number of S&T startups or enterprises created</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_stStartups" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.ppl_extension_enabled" />
+                <span class="ml-2">  Number of extension beneficiaries trained, and extension materials produced</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.ppl_extension" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+          </div>
+
+          <!-- Places/Partnerships -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2"> Places/Partnerships </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_projects_enabled" />
+                <span class="ml-2"> Number of projects conducted jointly with industry</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_projects" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_incubatees_enabled" />
+                <span class="ml-2"> Number of incubatees assisted by Technology Business Incubators</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_incubatees" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_investment_enabled" />
+                <span class="ml-2"> Total investments or grants received by the startups under the Technology Business incubators</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_investment" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_pesoValue_enabled" />
+                <span class="ml-2"> Total Peso Value of industry-sponsored research expenditures</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_pesoValue" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_privateS_enabled" />
+                <span class="ml-2"> Number of individual private sector entities funding research grants and contracts</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_privateS" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_industryCollab_enabled" />
+                <span class="ml-2"> Number of industry collaborators</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_industryCollab" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_commCollab_enabled" />
+                <span class="ml-2"> Number of community-based collaborators</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_commCollab" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_grants_enabled" />
+                <span class="ml-2"> Number of grants, contracts and sub-agreements from private sector entities</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_grants" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pp_umCommercialized_enabled" />
+                <span class="ml-2"> Number of utility models commercialized/adopted by communities, LGUs, independent enterprises</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pp_umCommercialized" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+          </div>
+
+          <!-- Policies -->
+          <div class="border rounded p-4">
+            <div class="font-bold mb-2"> Policies </div>
+            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+              <div class="col-span-12 md:col-span-8">
+                <input type="checkbox" v-model="localData.six_ps.pol_policies_enabled" />
+                <span class="ml-2"> Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
+              </div>
+              <input type="number" v-model="localData.six_ps.pol_policies" class="col-span-12 md:col-span-4 block rounded border p-2" />
+            </div>
+          </div>
+        </div>
+        </div>
+  
+        <!-- (13) TARGET BENEFICIARIES -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.beneficiaries" />
+          </div>
+        </div>
+  
+        <!-- (14) SUSTAINABILITY PLAN -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN</div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.sustainability" />
+          </div>
+        </div>
+      </div>
+
+      <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE</div>
+        <div class="p-6 space-y-4">
+          <AlertBox type="warning" margin="mb-2">
+            <h2 class="text-lg font-semibold">Note: </h2>
+            <p>To get GAD Score, please <a href='https://dpmis.dost.gov.ph/images/gad_score.xlsx' target='_blank' class='underline text-blue-800 hover:text-blue-600'>CLICK HERE</a> to download the file and then upload in Step 6.</p>
+          </AlertBox>
+          <input type="number" v-model="localData.gad_score" step="any" class="w-full border p-2 rounded" required />
+        </div>
+      </div>
+
+    <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+
+      <!-- (16) LIMITATIONS OF THE PROJECT -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.limitations" />
+        </div>
+      </div>
+
+      <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.risks_assumptions" />
+        </div>
+      </div>
+    </div>
+
+    <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+      <!-- (18) LITERATURE CITED -->
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.literature_cited" />
+        </div>
+      </div>
+    </div>
+
+          <!-- (19) MARKETING -->
+    <div v-if=" checkIsStartupProject(proposalType)">
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.marketing_commercial_viability" />
+        </div>
+      </div>
+    </div>
+
+              <!-- DISCUSSION  -->
+    <div v-if=" checkIsProgram(proposalType)">
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.marketing_commercial_viability" />
+        </div>
+      </div>
+    </div>
+
+      <!-- Actions -->
+      <div class="flex items-center justify-between pt-2">
+        <button @click="handlePrev" type="button" class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700">← Back</button>
+        <a href="/dashboard" class="px-4 py-2 border rounded bg-white hover:bg-gray-50">Cancel</a>
+        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Next →</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+
+  

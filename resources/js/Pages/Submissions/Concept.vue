@@ -500,16 +500,21 @@ async function goToMainStep(step) {
     await hydrateStep2(fresh || props.concept);  // ← populate fields (dates/department/pareas/sites)
   }
 }
-
+const isComponentProjectsLoading = ref(false);
 async function fetchComponentProjects() {
   if (!conceptId.value) return;
+  isComponentProjectsLoading.value = true;
   try {
     const res = await axios.get(`/api/component-projects/${conceptId.value}`);
     componentProjects.value = res.data;
   } catch (e) {
     console.error("Failed to load component projects", e);
+    componentProjects.value = [];
+  } finally {
+    isComponentProjectsLoading.value = false;
   }
 }
+
 
 async function fetchEstimatedBudgets() {
   if (!conceptId.value) return;
@@ -545,10 +550,12 @@ function handleSubmit() {
 onMounted(async () => {
   try {
     const [{ data: supp }, { data: agenciesData }, { data: countriesData }] = await Promise.all([
-      axios.get("/api/supplementaries"),
+      axios.get("/api/supplementaries/all"),
       axios.get('/api/agencies'),
       axios.get('/api/locations/countries')
     ]);
+    console.log('[DEBUG] Supplementary response:', supp);
+
     fileTypes.value = Array.isArray(supp?.data) ? supp.data : [];
     agencies.value = agenciesData;
     countries.value = countriesData;
@@ -2155,6 +2162,7 @@ async function uploadSupplementaryFiles() {
 
               <!-- PROGRAM: Component projects table -->
             <template v-if="isProgramType">
+              <div v-if="isComponentProjectsLoading" class="text-gray-500 italic">Loading...</div>
               <div v-if="componentProjects?.length" class="overflow-x-auto">
                 <table class="w-full text-sm border mt-2">
                   <thead class="bg-blue-100 text-left">

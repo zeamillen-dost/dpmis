@@ -121,4 +121,16 @@ class SupplementariesController extends Controller
         return response()->json($items);
     }
 
+    public function all()
+    {
+        $items = Supplementaries::where('enabled', 1)
+            ->orderBy('ordering')
+            ->get();
+
+        return response()->json([
+            'data' => $items
+        ]);
+    }
+
+
 }

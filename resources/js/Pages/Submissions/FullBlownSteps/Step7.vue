@@ -344,6 +344,18 @@ onMounted(async () => {
   console.timeEnd('init')
 })
 
+// --- Proposal-type gates (mirrors Step2b rules) ---
+const proposalType = computed(() => Number(step1.value?.proposal_type ?? selectedConcept.value?.concept?.proposal_type ?? 0))
+const isProgram      = computed(() => [1, 3, 5].includes(proposalType.value))  // R&D Program, Non-R&D Program, Startup Program
+const isRDProject    = computed(() => proposalType.value === 2)
+const isNonRDProject = computed(() => proposalType.value === 4)
+const isStartupProj  = computed(() => proposalType.value === 6)
+// (TECHNICOM project is 7; include if you need: const isTechnicom = computed(() => proposalType.value === 7))
+
+// Dynamic labels/headings like Step2b
+const detailsHeader = computed(() => isProgram.value ? 'Step 2: Program Details' : 'Step 2: Project Details')
+const titleLabel    = computed(() => isProgram.value ? 'Program Title' : 'Project Title')
+
 </script>
 
 <template>
@@ -361,9 +373,9 @@ onMounted(async () => {
 
     <!-- STEP 2 -->
     <section v-if="step2" class="text-sm space-y-1">
-      <h3 class="font-semibold text-blue-800">Step : Project Details</h3>
+      <h3 class="font-semibold text-blue-800">{{ detailsHeader }}</h3>
 
-      <div><strong>Title:</strong> {{ step2.public_title }}</div>
+      <div><strong>{{ titleLabel }}:</strong> {{ step2.public_title }}</div>
       <div><strong>Start Date:</strong>  {{ step2.target_start_date?.split(' ')[0] }}</div>
       <div><strong>End Date:</strong> {{ step2.target_completion_date?.split(' ')[0] }}</div>
       <div><strong>Implementing Agency:</strong> {{ getAgencyTitle(step2.implementing_agency_id) }}</div>
@@ -384,74 +396,82 @@ onMounted(async () => {
           ).join(', ') || 'N/A'
         }}
       </div>
+      <template v-if="!isProgram">
+        <div class="mt-2">
+          <strong>Site(s) of Implementation:</strong>
+          <table class="table-auto border w-full text-xs mt-1">
+            <thead class="bg-blue-100">
+              <tr>
+                <th class="border px-2 py-1">Site #</th>
+                <th class="border px-2 py-1">Barangay</th>
+                <th class="border px-2 py-1">Municipality</th>
+                <th class="border px-2 py-1">Province</th>
+                <th class="border px-2 py-1">Region</th>
+                <th class="border px-2 py-1">Country</th>
+              </tr>
+            </thead>
 
-      <div class="mt-2">
-        <strong>Site(s) of Implementation:</strong>
-        <table class="table-auto border w-full text-xs mt-1">
-          <thead class="bg-blue-100">
-            <tr>
-              <th class="border px-2 py-1">Site #</th>
-              <th class="border px-2 py-1">Barangay</th>
-              <th class="border px-2 py-1">Municipality</th>
-              <th class="border px-2 py-1">Province</th>
-              <th class="border px-2 py-1">Region</th>
-              <th class="border px-2 py-1">Country</th>
-            </tr>
-          </thead>
+            <tbody v-if="displaySites.length">
+              <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx">
+                <td class="border px-2 py-1">Site {{ idx + 1 }}</td>
+                <td class="border px-2 py-1">{{ site.barangay }}</td>
+                <td class="border px-2 py-1">{{ site.municipality }}</td>
+                <td class="border px-2 py-1">{{ site.province }}</td>
+                <td class="border px-2 py-1">{{ site.region }}</td>
+                <td class="border px-2 py-1">{{ site.country }}</td>
+              </tr>
+            </tbody>
 
-          <tbody v-if="displaySites.length">
-        <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx">
-          <td class="border px-2 py-1">Site {{ idx + 1 }}</td>
-          <td class="border px-2 py-1">{{ site.barangay }}</td>
-          <td class="border px-2 py-1">{{ site.municipality }}</td>
-          <td class="border px-2 py-1">{{ site.province }}</td>
-          <td class="border px-2 py-1">{{ site.region }}</td>
-          <td class="border px-2 py-1">{{ site.country }}</td>
-        </tr>
-      </tbody>
-
-          <tbody v-else>
-            <tr>
-              <td class="border px-2 py-2 text-center" colspan="7">
-                No sites provided.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+            <tbody v-else>
+              <tr>
+                <td class="border px-2 py-2 text-center" colspan="7">
+                  No sites provided.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
 
 
-      <div><strong>Type of Research:</strong> {{ getGrantType(step2.research_type) }}</div>
-      <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
-      <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
-      <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
-      <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
-      <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
-      <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>      
-      <div><strong>SDG Addressed:</strong> {{ getSDGTitles(step2.sdg_ids).join(', ') || 'N/A' }}</div>
+        <div><strong>Type of Research:</strong> {{ getGrantType(step2.research_type) }}</div>
+        <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
+        <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
+        <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
+        <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
+        <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
+        <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>      
+        <div><strong>SDG Addressed:</strong> {{ getSDGTitles(step2.sdg_ids).join(', ') || 'N/A' }}</div>
 
       <!-- Rich Text -->
       <div><strong>Executive Summary:</strong><div v-html="step2.executive_summary"></div></div><br />
-      <div><strong>Introduction:</strong><div v-html="step2.introduction"></div></div><br />
-      <div><strong>Rationale / Significance:</strong><div v-html="step2.rationale"></div></div><br />
-      <div><strong>Scientific Basis / Framework:</strong><div v-html="step2.scientific_framework"></div></div><br />
-      <div><strong>General Objectives:</strong><div v-html="step2.objectives"></div></div><br />
-      <div><strong>Specific Objectives:</strong><div v-html="step2.specific_objectives"></div></div><br />
-      <div><strong>Review of Literature:</strong><div v-html="step2.literature"></div></div><br />
+      <template v-if="!isProgram">
+        <div><strong>Introduction:</strong><div v-html="step2.introduction"></div></div><br />
+        <div><strong>Rationale / Significance:</strong><div v-html="step2.rationale"></div></div><br />
+        <div><strong>Scientific Basis / Framework:</strong><div v-html="step2.scientific_framework"></div></div><br />
+        <div><strong>General Objectives:</strong><div v-html="step2.objectives"></div></div><br />
+        <div><strong>Specific Objectives:</strong><div v-html="step2.specific_objectives"></div></div><br />
+        <div><strong>Review of Literature:</strong><div v-html="step2.literature"></div></div><br />
+      </template>
       <div><strong>Methodology:</strong><div v-html="step2.methodology"></div></div><br />
-      <div><strong>Expected Outcomes:</strong><div v-html="step2.expected_outcome"></div></div><br />
-      <div><strong>Social Impact:</strong><div v-html="step2.social_impact"></div></div><br />
-      <div><strong>Economic Impact:</strong><div v-html="step2.economic_impact"></div></div><br />
+      <template v-if="!isProgram">
+        <div><strong>Expected Outcomes:</strong><div v-html="step2.expected_outcome"></div></div><br />
+        <div><strong>Social Impact:</strong><div v-html="step2.social_impact"></div></div><br />
+        <div><strong>Economic Impact:</strong><div v-html="step2.economic_impact"></div></div><br />
+      </template>
       <div><strong>Target Beneficiaries:</strong><div v-html="step2.beneficiaries"></div></div><br />
       <div><strong>Sustainability Plan:</strong><div v-html="step2.sustainability"></div></div><br />
       <div><strong>GAD Score:</strong> {{ step2.gad_score }}</div><br />
-      <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
-      <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
-      <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
+      <template v-if="!isProgram">
+        <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
+        <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
+        <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
+      </template>
+         <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
     </section>
 
     <!-- STEP 3: Line Item Budget -->
-    <section v-if="step3" class="text-sm space-y-1">
+    <section v-if="step3 " class="text-sm space-y-1">
       <h3 class="font-semibold text-blue-800">Step 3: Line Item Budget</h3>
 
       <div class="mt-2">
@@ -487,8 +507,8 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section v-if="team.length">
-      <h3 class="font-semibold text-blue-800">Step 5: Team Members</h3>
+    <section v-if="team.length" class="text-sm space-y-2">
+      <h3 class="font-semibold text-blue-800">Step 4: Team Members</h3>
       <table class="w-full text-left border text-sm">
         <thead class="bg-blue-100 font-semibold">
           <tr>
@@ -510,7 +530,7 @@ onMounted(async () => {
 
     <!-- STEP 6: Supplementary Files -->
     <section v-if="files.length" class="text-sm space-y-2">
-      <h3 class="font-semibold text-blue-800">Step 6: Supplementary Files</h3>
+      <h3 class="font-semibold text-blue-800">Step 5: Supplementary Files</h3>
 
       <table class="w-full text-left border shadow text-sm">
         <thead class="bg-blue-100 font-semibold">

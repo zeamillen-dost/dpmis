@@ -21,33 +21,98 @@ const existingFiles = ref([])
 const isUploading = ref(false)
 const uploadProgress = ref(0)
 
-async function fetchExistingSupplementaryFiles() {
-  try {
-    const cid = conceptId.value || props?.userInfo?.concept_id
-    const sid = submissionId.value || props?.userInfo?.submission_id
-
-    // First: Try concept files
-    if (cid) {
-      const { data } = await axios.get(`/api/concept/${cid}/supplementary-files`)
-      if (Array.isArray(data?.files) && data.files.length > 0) {
-        existingFiles.value = data.files
-        return
-      }
-    }
-
-    // Fallback: Try submission files
-    if (sid) {
-      const { data } = await axios.get(`/submissions/${sid}/step6`)
-      existingFiles.value = Array.isArray(data) ? data : []
-      return
-    }
-
-    existingFiles.value = []
-  } catch (e) {
-    console.warn('[S6] Failed to fetch supplementary files:', e)
-    existingFiles.value = []
+const suppTypeTitleById = computed(() => {
+  const map = new Map()
+  for (const t of fileTypes.value || []) {
+    // your /supplementaries returns: { id, title, ... }
+    map.set(String(t.id), t.title)
   }
+  return map
+})
+
+async function fetchExistingSupplementaryFiles() {
+  const cid = conceptId.value || props?.userInfo?.concept_id
+  const sid = submissionId.value || props?.userInfo?.submission_id
+
+  // ensure we have the mapping (in case this function runs before onMounted finishes)
+  if (!fileTypes.value || fileTypes.value.length === 0) {
+    try {
+      const { data: supp } = await axios.get('/supplementaries')
+      fileTypes.value = Array.isArray(supp) ? supp : []
+    } catch (e) {
+      console.warn('[S6] failed to preload /supplementaries:', e)
+    }
+  }
+
+  const normalize = (payload, originTag) => {
+    const raw = Array.isArray(payload)
+      ? payload
+      : (Array.isArray(payload?.files) ? payload.files : [])
+
+    return raw.map(f => {
+      // compute readable type
+      let readableType = f.type ?? '' // concept already has proper titles in f.type
+      if (originTag === 'submission') {
+        const key = String(f.upload_type ?? '').trim()
+        if (key && suppTypeTitleById.value.has(key)) {
+          readableType = suppTypeTitleById.value.get(key)
+        } else if (!readableType) {
+          readableType = 'Supplementary' // fallback label
+        }
+      }
+
+      return {
+        ...f,
+        file_id: f.file_id ?? f.id ?? f.fileId ?? f.concept_file_id ?? null,
+        // the column you render:
+        type: readableType,
+        title: f.title ?? f.title_orig ?? f.filename ?? f.name ?? '',
+        title_orig: f.title_orig ?? f.title ?? f.filename ?? f.name ?? '',
+        date_uploaded: f.date_uploaded ?? f.created_at ?? f.uploaded_at ?? '',
+        __origin: originTag,
+      }
+    })
+  }
+
+  const safeGet = async (url, origin) => {
+    try {
+      const { data } = await axios.get(url)
+      return normalize(data, origin)
+    } catch (e) {
+      console.warn(`[S6] fetch fail ${origin}:`, e?.response?.status, e?.message)
+      return []
+    }
+  }
+
+  const [conceptFiles, submissionFiles] = await Promise.all([
+    cid ? safeGet(`/api/concept/${cid}/supplementary-files`, 'concept') : Promise.resolve([]),
+    sid ? safeGet(`/submissions/${sid}/step6`, 'submission') : Promise.resolve([]),
+  ])
+
+  // merge + dedupe (prefer concept entries if same file_id / same filename+date)
+  const seen = new Set()
+  const keyOf = f =>
+    f.file_id != null
+      ? `id:${f.file_id}`
+      : `fn:${(f.title_orig || f.title || '').toLowerCase()}|dt:${String(f.date_uploaded).slice(0,10)}`
+  const merged = []
+
+  for (const f of [...conceptFiles, ...submissionFiles]) {
+    const k = keyOf(f)
+    if (!seen.has(k)) {
+      seen.add(k)
+      merged.push(f)
+    }
+  }
+
+  // newest first
+  merged.sort((a, b) => String(b.date_uploaded).localeCompare(String(a.date_uploaded)))
+
+  existingFiles.value = merged
 }
+
+
+
 
 // Upload handler
 async function uploadSupplementaryFiles() {
@@ -164,6 +229,35 @@ async function deleteSupplementaryFile(fileId) {
   }
 }
 
+const MANDATORY_TITLES = [
+  'Workplan',
+  'Endorsement of the Agency Head',
+  'Gender and Development (GAD) Score',
+  'Scientific Basis/Theoretical Framework',
+  'Curriculum Vitae',
+]
+
+// Case-insensitive title normalizer
+const norm = (s) => (s ?? '').toString().trim().toLowerCase()
+
+// Files you've already uploaded (existingFiles) may expose the type in different fields.
+// We check a few common spots to be safe.
+const existingTypeTitles = computed(() => {
+  return new Set(
+    existingFiles.value.map(f => {
+      // Prefer the visible "type" column you're rendering
+      return norm(f.type || f.title_type || f.category || f.name)
+    })
+  )
+})
+
+const missingMandatory = computed(() => {
+  const have = existingTypeTitles.value
+  return MANDATORY_TITLES.filter(t => !have.has(norm(t)))
+})
+
+const canProceed = computed(() => missingMandatory.value.length === 0)
+
 </script>
 
 
@@ -222,9 +316,6 @@ async function deleteSupplementaryFile(fileId) {
                 <AddnewButton @click="addSupplementaryFile">Add Supplementary File</AddnewButton>
 
       </div>
-
-
-
       <div v-if="supplementaryFiles.length > 0" class="mt-4 space-y-4">
         <div v-for="(entry, index) in supplementaryFiles" :key="index" class="space-y-2 border p-4 rounded-md bg-gray-50">
           <div>
@@ -266,7 +357,7 @@ async function deleteSupplementaryFile(fileId) {
           <div class="grid grid-cols-12 items-center bg-blue-100 text-gray-700 uppercase text-xs font-semibold px-4 py-2">
             <div class="col-span-4">Type</div>
             <div class="col-span-5">File Name</div>
-            <div class="col-span-2">Date</div>
+            <div class="col-span-2">Date Submitted</div>
             <div class="col-span-1 text-center">Action</div>
           </div>
 
@@ -294,13 +385,41 @@ async function deleteSupplementaryFile(fileId) {
           </ul>
         </div>
       </div>
+      <div v-if="missingMandatory.length" class="mt-3 text-sm text-red-700">
+        <strong>Missing mandatory file(s):</strong>
+        <ul class="list-disc ml-5">
+          <li v-for="m in missingMandatory" :key="m">{{ m }}</li>
+        </ul>
+      </div>
+
     </div>
 
     <!-- Navigation buttons -->
     <div class="mt-6 flex justify-between">
-      <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">← Back</button>
+      <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
+        ← Back
+      </button>
       <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-      <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">Next →</button>
+
+      <!-- Show enabled Next only when all mandatory are present -->
+      <button
+        v-if="canProceed"
+        type="submit"
+        @click="handleNext"
+        class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+        Next →
+      </button>
+
+      <!-- Otherwise show disabled Next -->
+      <button
+        v-else
+        type="button"
+        disabled
+        class="px-4 py-2 border rounded bg-gray-300 text-gray-600 cursor-not-allowed"
+        title="Please upload all mandatory files to proceed">
+        Next →
+      </button>
     </div>
+
   </div>
 </template>
