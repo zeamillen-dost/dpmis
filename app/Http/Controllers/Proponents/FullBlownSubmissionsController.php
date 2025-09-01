@@ -1644,7 +1644,7 @@ class FullBlownSubmissionsController extends Controller
         ]);
     }
 
-    public function getLineItemBudget($submissionId)
+    public function getLineItemBudget($submissionId)//for project libs
     {
         $libs = DB::table('utxvj_pm_submission_lib as lib')
         ->where('lib.submission_id', $submissionId)
@@ -1677,6 +1677,83 @@ class FullBlownSubmissionsController extends Controller
 
         return response()->json(['ok' => true, 'budget' => $budgetData]);
     }
+
+    public function getProgramLineItemBudget($submissionId)
+    {
+        // ✅ Step 1: Get all related submission_ids from utxvj_pm_submissions
+        $submissionIds = DB::table('utxvj_pm_submissions')
+            ->where('submission_id', $submissionId)
+            ->orWhere('reference_id', $submissionId)
+            ->pluck('submission_id');
+
+        // ✅ Step 2: Get all lib records for those submissions
+        $libs = DB::table('utxvj_pm_submission_lib')
+            ->whereIn('submission_id', $submissionIds)
+            ->get();
+
+        // ✅ Step 3: Map lib_id to submission_id
+        $libIdToSubmission = [];
+        foreach ($libs as $lib) {
+            $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
+        }
+
+        // ✅ Step 4: Get all lib items
+        $libItems = DB::table('utxvj_pm_submission_lib_items')
+            ->whereIn('lib_id', array_keys($libIdToSubmission))
+            ->get();
+
+        // ✅ Step 5: Group by submission_id (DOST, Counterpart, Total)
+        $grouped = [];
+        foreach ($libItems as $item) {
+            $sid = $libIdToSubmission[$item->lib_id] ?? null;
+            if (!$sid) continue;
+
+            if (!isset($grouped[$sid])) {
+                $grouped[$sid] = [
+                    'dost' => 0,
+                    'counterpart' => 0,
+                    'total' => 0,
+                ];
+            }
+
+            $amount = floatval($item->amount);
+            if ($item->counterpart_agency_id != 0) {
+                $grouped[$sid]['counterpart'] += $amount;
+            } else {
+                $grouped[$sid]['dost'] += $amount;
+            }
+            $grouped[$sid]['total'] += $amount;
+        }
+
+        // ✅ Step 6: Get titles (and estimated budget if needed) from submission_data
+        $rows = DB::table('utxvj_pm_submission_data as sd')
+            ->select('sd.submission_id', 'sd.public_title')
+            ->whereIn('sd.submission_id', $submissionIds)
+            ->get();
+
+        // ✅ Step 7: Combine totals with titles
+        $results = [];
+        foreach ($rows as $row) {
+            $sid = $row->submission_id;
+            $lib = $grouped[$sid] ?? ['dost' => 0, 'counterpart' => 0, 'total' => 0];
+
+            $results[] = [
+                'submission_id' => $sid,
+                'title' => $row->public_title,
+                'dost_total' => $lib['dost'],
+                'counterpart_total' => $lib['counterpart'],
+                'lib_total' => $lib['total'],
+            ];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'budget' => $results,
+        ]);
+    }
+
+
+
 
     public function getSupplementaryFiles(int $submission_id, int $concept_id)
     {

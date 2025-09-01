@@ -7,7 +7,8 @@ import CSFModal from '@/Components/CSFModal.vue';
 import Swal from 'sweetalert2';
 
 
-
+const preloadGif = new Image()
+preloadGif.src = '/loading.gif'
 const emit = defineEmits(['next', 'prev'])
 const proposalFormStore = useProposalFormStore()
 const submissionId = proposalFormStore.submissionId
@@ -104,16 +105,20 @@ function parseIdsFlexible(val) {
 /* ---------------- steps ---------------- */
 async function loadSteps() {
   try {
-    const [s1, s2, s3, s6] = await Promise.all([
+    const [s1, s2, s3, s6,teamRes, filesRes] = await Promise.all([
       axios.get(`/submissions/${submissionId}/step1`),
       axios.get(`/submissions/${submissionId}/step2b`),
       axios.get(`/submissions/${submissionId}/step3`),
       axios.get(`/submissions/${submissionId}/step6`),
+      axios.get(`/submissions/${submissionId}/team-members`),
+      axios.get(`/submission/${submissionId}/concept/${conceptId.value}/supplementary-files`)
     ])
     step1.value = s1.data
     step2.value = s2.data
     step3.value = s3.data
     step6.value = s6.data
+    team.value = teamRes.data?.members || []
+    files.value = filesRes.data?.files || []
 
     // console.log('[Step 2 raw]', step2.value)
   } catch (e) {
@@ -228,39 +233,30 @@ const isLoadingBudget = ref(false)
 async function fetchLineItemBudget() {
   if (!submissionId) return
   isLoadingBudget.value = true
+
   try {
-    const { data } = await axios.get(`/submissions/${submissionId}/lib-budget`)
-    if (data.ok) {
-      lineItemBudget.value = data.budget
+    let res
+    if (isProgram.value) {
+      res = await axios.get(`/submissions/${submissionId}/program-lib-budget`)
     } else {
-      console.warn('Failed to fetch line item budget:', data.message)
+      res = await axios.get(`/submissions/${submissionId}/lib-budget`)
+    }
+
+    if (res.data.ok) {
+      lineItemBudget.value = res.data.budget
+      console.log('[S7] Fetched LIB:', lineItemBudget.value)
+    } else {
+      console.warn('[S7] Failed to fetch line item budget:', res.data.message)
     }
   } catch (e) {
-    console.error('Error fetching budget:', e)
+    console.error('[S7] Error fetching budget:', e)
   } finally {
     isLoadingBudget.value = false
   }
 }
 
 const files = ref([])
-
-onMounted(async () => {
-   const sid = submissionId
-    const cid = conceptId.value
-  const res = await axios.get(`/submission/${sid}/concept/${cid}/supplementary-files`)
-  if (res.data.ok) {
-    files.value = res.data.files
-  }
-})
-
 const team = ref([]);
-
-onMounted(async () => {
-  const sid = submissionId
-  const { data } = await axios.get(`/submissions/${sid}/team-members`);
-  if (data.ok) team.value = data.members || [];
-});
-
 /* ---------------- helpers ---------------- */
 function getTitleById(id, list, key = 'id', label = 'title') {
   const arr = normalizeList(list)
@@ -333,14 +329,17 @@ onMounted(async () => {
   }
 })
 
+const isLoadingStep7 = ref(true) 
 onMounted(async () => {
   console.time('init')
+   isLoadingStep7.value = true // show loading
   await Promise.all([
     loadSteps(),
     loadLibraries(),
     fetchSitesOfImplementation(),
     fetchLineItemBudget()
   ])
+  isLoadingStep7.value = false 
   console.timeEnd('init')
 })
 
@@ -356,201 +355,265 @@ const isStartupProj  = computed(() => proposalType.value === 6)
 const detailsHeader = computed(() => isProgram.value ? 'Step 2: Program Details' : 'Step 2: Project Details')
 const titleLabel    = computed(() => isProgram.value ? 'Program Title' : 'Project Title')
 
+function total(key) {
+  return lineItemBudget.value
+    .filter(r => r.lib_total > 0)
+    .reduce((sum, r) => sum + (r[key] || 0), 0)
+    .toLocaleString(undefined, { minimumFractionDigits: 2 });
+}
+
 </script>
 
 <template>
   <div class="space-y-8">
     <h2 class="text-lg font-bold">Step 6: Review & Submit</h2>
     <hr/>
-
-    <!-- STEP 1 -->
-    <section v-if="step1" class="text-sm space-y-1">
-      <h3 class="font-semibold text-blue-800">Step 1: Introduction</h3>
-      <div><strong>Call for Proposal:</strong> {{ step1.call_proposal_title }}</div>
-      <div><strong>Type of Proposal:</strong> {{ proposalTypes[step1.proposal_type] }}</div>
-      <div><strong>Proposal Classification:</strong> {{ proposalClassifications[step1.proposal_classification] }}</div>
-    </section>
-
-    <!-- STEP 2 -->
-    <section v-if="step2" class="text-sm space-y-1">
-      <h3 class="font-semibold text-blue-800">{{ detailsHeader }}</h3>
-
-      <div><strong>{{ titleLabel }}:</strong> {{ step2.public_title }}</div>
-      <div><strong>Start Date:</strong>  {{ step2.target_start_date?.split(' ')[0] }}</div>
-      <div><strong>End Date:</strong> {{ step2.target_completion_date?.split(' ')[0] }}</div>
-      <div><strong>Implementing Agency:</strong> {{ getAgencyTitle(step2.implementing_agency_id) }}</div>
-
-      <div>
-        <strong>Co-implementing Agencies:</strong>
-        {{ getTitlesByIds(step2.co_implementing_agency_ids, agencies, 'agency_id', 'title').join(', ') || 'N/A' }}
+      <div v-show="isLoadingStep7" class="flex flex-col justify-center items-center py-12">
+        <img src="/loading.gif" alt="Loading..." class="h-28 w-28 mb-2" />
+        <span class="text-gray-600 text-sm">Loading proposal data...</span>
       </div>
 
-      <div>
-        <strong>Cooperating Agency:</strong>
-        {{
-          getTitlesByIds(
-            step2.cooperating_agencies ?? step2.cooperating_agency_ids,
-            agencies,
-            'agency_id',
-            'title'
-          ).join(', ') || 'N/A'
-        }}
-      </div>
-      <template v-if="!isProgram">
-        <div class="mt-2">
-          <strong>Site(s) of Implementation:</strong>
-          <table class="table-auto border w-full text-xs mt-1">
-            <thead class="bg-blue-100">
+
+      <div v-show="!isLoadingStep7">
+         <!-- STEP 1 -->
+        <section v-if="step1" class="text-sm space-y-1">
+          <h3 class="font-semibold text-blue-800">Step 1: Introduction</h3>
+          <div><strong>Call for Proposal:</strong> {{ step1.call_proposal_title }}</div>
+          <div><strong>Type of Proposal:</strong> {{ proposalTypes[step1.proposal_type] }}</div>
+          <div><strong>Proposal Classification:</strong> {{ proposalClassifications[step1.proposal_classification] }}</div>
+        </section>
+
+        <!-- STEP 2 -->
+        <section v-if="step2" class="text-sm space-y-1">
+          <h3 class="font-semibold text-blue-800">{{ detailsHeader }}</h3>
+
+          <div><strong>{{ titleLabel }}:</strong> {{ step2.public_title }}</div>
+          <div><strong>Start Date:</strong>  {{ step2.target_start_date?.split(' ')[0] }}</div>
+          <div><strong>End Date:</strong> {{ step2.target_completion_date?.split(' ')[0] }}</div>
+          <div><strong>Implementing Agency:</strong> {{ getAgencyTitle(step2.implementing_agency_id) }}</div>
+
+          <div>
+            <strong>Co-implementing Agencies:</strong>
+            {{ getTitlesByIds(step2.co_implementing_agency_ids, agencies, 'agency_id', 'title').join(', ') || 'N/A' }}
+          </div>
+
+          <div>
+            <strong>Cooperating Agency:</strong>
+            {{
+              getTitlesByIds(
+                step2.cooperating_agencies ?? step2.cooperating_agency_ids,
+                agencies,
+                'agency_id',
+                'title'
+              ).join(', ') || 'N/A'
+            }}
+          </div>
+          <template v-if="!isProgram">
+            <div class="mt-2">
+              <strong>Site(s) of Implementation:</strong>
+              <table class="table-auto border w-full text-xs mt-1">
+                <thead class="bg-blue-100">
+                  <tr>
+                    <th class="border px-2 py-1">Site #</th>
+                    <th class="border px-2 py-1">Barangay</th>
+                    <th class="border px-2 py-1">Municipality</th>
+                    <th class="border px-2 py-1">Province</th>
+                    <th class="border px-2 py-1">Region</th>
+                    <th class="border px-2 py-1">Country</th>
+                  </tr>
+                </thead>
+
+                <tbody v-if="displaySites.length">
+                  <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx">
+                    <td class="border px-2 py-1">Site {{ idx + 1 }}</td>
+                    <td class="border px-2 py-1">{{ site.barangay }}</td>
+                    <td class="border px-2 py-1">{{ site.municipality }}</td>
+                    <td class="border px-2 py-1">{{ site.province }}</td>
+                    <td class="border px-2 py-1">{{ site.region }}</td>
+                    <td class="border px-2 py-1">{{ site.country }}</td>
+                  </tr>
+                </tbody>
+
+                <tbody v-else>
+                  <tr>
+                    <td class="border px-2 py-2 text-center" colspan="7">
+                      No sites provided.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+
+            <div><strong>Type of Research:</strong> {{ getGrantType(step2.research_type) }}</div>
+            <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
+            <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
+            <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
+            <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
+            <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
+            <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>      
+            <div><strong>SDG Addressed:</strong> {{ getSDGTitles(step2.sdg_ids).join(', ') || 'N/A' }}</div>
+
+          <!-- Rich Text -->
+          <div><strong>Executive Summary:</strong><div v-html="step2.executive_summary"></div></div><br />
+          <template v-if="!isProgram">
+            <div><strong>Introduction:</strong><div v-html="step2.introduction"></div></div><br />
+            <div><strong>Rationale / Significance:</strong><div v-html="step2.rationale"></div></div><br />
+            <div><strong>Scientific Basis / Framework:</strong><div v-html="step2.scientific_framework"></div></div><br />
+            <div><strong>General Objectives:</strong><div v-html="step2.objectives"></div></div><br />
+            <div><strong>Specific Objectives:</strong><div v-html="step2.specific_objectives"></div></div><br />
+            <div><strong>Review of Literature:</strong><div v-html="step2.literature"></div></div><br />
+          </template>
+          <div><strong>Methodology:</strong><div v-html="step2.methodology"></div></div><br />
+          <template v-if="!isProgram">
+            <div><strong>Expected Outcomes:</strong><div v-html="step2.expected_outcome"></div></div><br />
+            <div><strong>Social Impact:</strong><div v-html="step2.social_impact"></div></div><br />
+            <div><strong>Economic Impact:</strong><div v-html="step2.economic_impact"></div></div><br />
+          </template>
+          <div><strong>Target Beneficiaries:</strong><div v-html="step2.beneficiaries"></div></div><br />
+          <div><strong>Sustainability Plan:</strong><div v-html="step2.sustainability"></div></div><br />
+          <div><strong>GAD Score:</strong> {{ step2.gad_score }}</div><br />
+          <template v-if="!isProgram">
+            <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
+            <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
+            <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
+          </template>
+            <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
+        </section>
+
+        <!-- STEP 3: Line Item Budget -->
+        <section v-if="step3" class="text-sm space-y-1">
+          <h3 class="font-semibold text-blue-800" v-if="isProgram">
+            Step 3: Component Project & Line Item Budget Susmmsary
+          </h3>
+          <h3 class="font-semibold text-blue-800" v-else>
+            Step 3: Line Item Budget
+          </h3>
+
+
+          <!-- PROGRAM VIEW -->
+          <template v-if="isProgram">
+            <div class="mt-4">
+              <table class="min-w-full border-collapse text-xs border">
+                <thead class="bg-blue-100">
+                  <tr>
+                    <th class="border px-2 py-1 text-left">PROJECT TITLE</th>
+                    <th class="border px-2 py-1 text-right">COUNTERPART FUND</th>
+                    <th class="border px-2 py-1 text-right">DOST FUND</th>
+                    <th class="border px-2 py-1 text-right">TOTAL (LIB)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in lineItemBudget.filter(r => r.lib_total > 0)"
+                    :key="row.submission_id"
+                    class="border-t"
+                  >
+                    <td class="border px-2 py-1">{{ row.title || 'Untitled Project' }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.counterpart_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                  </tr>
+                  <tr v-if="lineItemBudget.filter(r => r.lib_total > 0).length === 0">
+                    <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
+                  </tr>
+                </tbody>
+
+              </table>
+
+              <!-- Program Totals -->
+              <div v-if="lineItemBudget.length" class="text-sm font-semibold mt-2 flex flex-col items-end space-y-1">
+                <div>Total Proposed Budget: ₱{{ total('lib_total') }}</div>
+                <div>Total Proposed Counterpart Fund: ₱{{ total('counterpart_total') }}</div>
+                <div>Total Proposed DOST Fund: ₱{{ total('dost_total') }}</div>
+              </div>
+            </div>
+          </template>
+
+          <!-- PROJECT VIEW -->
+          <template v-else>
+            <div class="mt-2">
+              <strong>LIB Budget Summary (per Year):</strong>
+              <table class="table-auto border w-full text-xs mt-1">
+                <thead class="bg-blue-100">
+                  <tr>
+                    <th class="border px-2 py-1">YEAR</th>
+                    <th class="border px-2 py-1 text-right">COUNTERPART FUND</th>
+                    <th class="border px-2 py-1 text-right">DOST FUND</th>
+                    <th class="border px-2 py-1 text-right">TOTAL</th>
+                  </tr>
+                </thead>
+                <tbody v-if="lineItemBudget.length">
+                  <tr v-for="row in lineItemBudget" :key="row.year">
+                    <td class="border px-2 py-1">Year {{ row.year }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.counterpart.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.dost.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr>
+                    <td colspan="4" class="border px-2 py-2 text-center">No budget data found.</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div v-if="lineItemBudget.length" class="text-sm font-semibold mt-2 flex flex-col items-end space-y-1">
+                <div>Total Proposed Budget: ₱{{ lineItemBudget.reduce((t, r) => t + r.total, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
+                <div>Total Proposed Counterpart Fund: ₱{{ lineItemBudget.reduce((t, r) => t + r.counterpart, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
+                <div>Total Proposed DOST Fund: ₱{{ lineItemBudget.reduce((t, r) => t + r.dost, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
+              </div>
+            </div>
+          </template>
+        </section>
+
+
+        <section v-if="team.length" class="text-sm space-y-2">
+          <h3 class="font-semibold text-blue-800">Step 4: Team Members</h3>
+          <table class="w-full text-left border text-sm">
+            <thead class="bg-blue-100 font-semibold">
               <tr>
-                <th class="border px-2 py-1">Site #</th>
-                <th class="border px-2 py-1">Barangay</th>
-                <th class="border px-2 py-1">Municipality</th>
-                <th class="border px-2 py-1">Province</th>
-                <th class="border px-2 py-1">Region</th>
-                <th class="border px-2 py-1">Country</th>
+                <th class="p-2 border">Name</th>
+                <th class="p-2 border">Contact Details</th>
+                <th class="p-2 border">Role</th>
               </tr>
             </thead>
-
-            <tbody v-if="displaySites.length">
-              <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx">
-                <td class="border px-2 py-1">Site {{ idx + 1 }}</td>
-                <td class="border px-2 py-1">{{ site.barangay }}</td>
-                <td class="border px-2 py-1">{{ site.municipality }}</td>
-                <td class="border px-2 py-1">{{ site.province }}</td>
-                <td class="border px-2 py-1">{{ site.region }}</td>
-                <td class="border px-2 py-1">{{ site.country }}</td>
-              </tr>
-            </tbody>
-
-            <tbody v-else>
-              <tr>
-                <td class="border px-2 py-2 text-center" colspan="7">
-                  No sites provided.
-                </td>
+            <tbody>
+              <tr v-for="(m, i) in team" :key="i">
+                <td class="p-2 border">{{ m.name }}</td>
+                <td class="p-2 border">{{ m.contact }}</td>
+                <td class="p-2 border">{{ m.role }}</td>
               </tr>
             </tbody>
           </table>
-        </div>
-      </template>
+        </section>
 
 
-        <div><strong>Type of Research:</strong> {{ getGrantType(step2.research_type) }}</div>
-        <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
-        <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
-        <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
-        <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
-        <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
-        <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>      
-        <div><strong>SDG Addressed:</strong> {{ getSDGTitles(step2.sdg_ids).join(', ') || 'N/A' }}</div>
+        <!-- STEP 6: Supplementary Files -->
+        <section v-if="files.length" class="text-sm space-y-2">
+          <h3 class="font-semibold text-blue-800">Step 5: Supplementary Files</h3>
 
-      <!-- Rich Text -->
-      <div><strong>Executive Summary:</strong><div v-html="step2.executive_summary"></div></div><br />
-      <template v-if="!isProgram">
-        <div><strong>Introduction:</strong><div v-html="step2.introduction"></div></div><br />
-        <div><strong>Rationale / Significance:</strong><div v-html="step2.rationale"></div></div><br />
-        <div><strong>Scientific Basis / Framework:</strong><div v-html="step2.scientific_framework"></div></div><br />
-        <div><strong>General Objectives:</strong><div v-html="step2.objectives"></div></div><br />
-        <div><strong>Specific Objectives:</strong><div v-html="step2.specific_objectives"></div></div><br />
-        <div><strong>Review of Literature:</strong><div v-html="step2.literature"></div></div><br />
-      </template>
-      <div><strong>Methodology:</strong><div v-html="step2.methodology"></div></div><br />
-      <template v-if="!isProgram">
-        <div><strong>Expected Outcomes:</strong><div v-html="step2.expected_outcome"></div></div><br />
-        <div><strong>Social Impact:</strong><div v-html="step2.social_impact"></div></div><br />
-        <div><strong>Economic Impact:</strong><div v-html="step2.economic_impact"></div></div><br />
-      </template>
-      <div><strong>Target Beneficiaries:</strong><div v-html="step2.beneficiaries"></div></div><br />
-      <div><strong>Sustainability Plan:</strong><div v-html="step2.sustainability"></div></div><br />
-      <div><strong>GAD Score:</strong> {{ step2.gad_score }}</div><br />
-      <template v-if="!isProgram">
-        <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
-        <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
-        <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
-      </template>
-         <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
-    </section>
-
-    <!-- STEP 3: Line Item Budget -->
-    <section v-if="step3 " class="text-sm space-y-1">
-      <h3 class="font-semibold text-blue-800">Step 3: Line Item Budget</h3>
-
-      <div class="mt-2">
-        <strong>LIB Budget Summary (per Year):</strong>
-       <table class="table-auto border w-full text-xs mt-1">
-          <thead class="bg-blue-100">
-            <tr>
-              <th class="border px-2 py-1">YEAR</th>
-              <th class="border px-2 py-1 text-right">COUNTERPART FUND</th>
-              <th class="border px-2 py-1 text-right">DOST FUND</th>
-              <th class="border px-2 py-1 text-right">TOTAL</th>
-            </tr>
-          </thead>
-          <tbody v-if="lineItemBudget.length">
-            <tr v-for="row in lineItemBudget" :key="row.year">
-              <td class="border px-2 py-1">Year {{ row.year }}</td>
-              <td class="border px-2 py-1 text-right">₱{{ row.counterpart.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-              <td class="border px-2 py-1 text-right">₱{{ row.dost.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-              <td class="border px-2 py-1 text-right">₱{{ row.total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-            </tr>
-          </tbody>
-          <tbody v-else>
-            <tr>
-              <td colspan="4" class="border px-2 py-2 text-center">No budget data found.</td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-if="lineItemBudget.length" class="text-sm font-semibold mt-2 flex flex-col items-end space-y-1">
-          <div>Total Proposed Budget: ₱{{ lineItemBudget.reduce((t, r) => t + r.total, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
-          <div>Total Proposed Counterpart Fund: ₱{{ lineItemBudget.reduce((t, r) => t + r.counterpart, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
-          <div>Total Proposed DOST Fund: ₱{{ lineItemBudget.reduce((t, r) => t + r.dost, 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
-        </div>
+          <table class="w-full text-left border shadow text-sm">
+            <thead class="bg-blue-100 font-semibold">
+              <tr>
+                <th class="p-2 border">TYPE</th>
+                <th class="p-2 border">FILE NAME</th>
+                <th class="p-2 border">DATE UPLOADED</th>
+                <th class="p-2 border">REVISION</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="file in files" :key="file.file_name">
+                <td class="p-2 border">{{ file.type || '—' }}</td>
+                <td class="p-2 border">{{ file.file_name || '—' }}</td>
+                <td class="p-2 border">{{ file.date_uploaded || '—' }}</td>
+                <td class="p-2 border text-center">{{ file.revision ?? 0 }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
       </div>
-    </section>
-
-    <section v-if="team.length" class="text-sm space-y-2">
-      <h3 class="font-semibold text-blue-800">Step 4: Team Members</h3>
-      <table class="w-full text-left border text-sm">
-        <thead class="bg-blue-100 font-semibold">
-          <tr>
-            <th class="p-2 border">Name</th>
-            <th class="p-2 border">Contact Details</th>
-            <th class="p-2 border">Role</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(m, i) in team" :key="i">
-            <td class="p-2 border">{{ m.name }}</td>
-            <td class="p-2 border">{{ m.contact }}</td>
-            <td class="p-2 border">{{ m.role }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-
-    <!-- STEP 6: Supplementary Files -->
-    <section v-if="files.length" class="text-sm space-y-2">
-      <h3 class="font-semibold text-blue-800">Step 5: Supplementary Files</h3>
-
-      <table class="w-full text-left border shadow text-sm">
-        <thead class="bg-blue-100 font-semibold">
-          <tr>
-            <th class="p-2 border">TYPE</th>
-            <th class="p-2 border">FILE NAME</th>
-            <th class="p-2 border">DATE UPLOADED</th>
-            <th class="p-2 border">REVISION</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="file in files" :key="file.file_name">
-            <td class="p-2 border">{{ file.type || '—' }}</td>
-            <td class="p-2 border">{{ file.file_name || '—' }}</td>
-            <td class="p-2 border">{{ file.date_uploaded || '—' }}</td>
-            <td class="p-2 border text-center">{{ file.revision ?? 0 }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
     <!-- Footer Buttons -->
     <div class="mt-6 flex justify-between">
       <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-red-700">← Back</button>

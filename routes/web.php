@@ -348,6 +348,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     )->name('component.lib');
     Route::post('/component-project/saveComponentProject/{id}', [FullBlownSubmissionsController::class, 'saveComponentProject']);
     Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
+    Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
+
 
 
 

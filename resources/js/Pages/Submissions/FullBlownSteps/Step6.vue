@@ -14,6 +14,7 @@ const { selectedConcept } = storeToRefs(proposalFormStore)
 
 const conceptId = computed(() => selectedConcept.value?.concept?.concept_id ?? null)
 const submissionId = computed(() => proposalFormStore.submissionId ?? null)
+const isLoadingStep6 = ref(true)
 
 const supplementaryFiles = ref([])
 const fileTypes = ref([])
@@ -195,16 +196,24 @@ function handlePrev() {
 // Load file types and existing files
 onMounted(async () => {
   try {
+    isLoadingStep6.value = true
     const { data: supp } = await axios.get('/supplementaries')
     fileTypes.value = Array.isArray(supp) ? supp : []
     await fetchExistingSupplementaryFiles()
   } catch (err) {
     console.error('[S6] Failed to load supplementary types or files:', err)
+  } finally {
+    isLoadingStep6.value = false
   }
 })
 
+
 // Re-fetch when concept or submission changes
-watch([conceptId, submissionId], () => fetchExistingSupplementaryFiles())
+watch([conceptId, submissionId], async () => {
+  isLoadingStep6.value = true
+  await fetchExistingSupplementaryFiles()
+  isLoadingStep6.value = false
+})
 
 async function deleteSupplementaryFile(fileId) {
   const confirmed = await Swal.fire({
@@ -266,133 +275,138 @@ const canProceed = computed(() => missingMandatory.value.length === 0)
     <h2 class="text-lg font-bold mb-2">Step 6: Supplementary Files</h2>
     <hr class="mb-4"/>
 
-    <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
-      <div class="bg-red-50 border border-red-200 rounded-md p-4 text-sm text-gray-700">
-        <h2 class="text-lg font-semibold text-blue-700 mb-2">📢 Read Me First!</h2>
-        <p class="mb-2">
-          You are required to submit and upload the following requirements in 
-          <span class="font-bold text-red-600 uppercase">PDF format only</span> 
-          before you can proceed. Other file types will not be accepted.
-        </p>
-        <span class="font-bold text-green-700"> * Mandatory files to be uploaded.<br /></span>
-         <ol class="list-decimal list-inside space-y-1 text-black text-sm ml-4">
-            <li><span class="text-green-700 font-semibold">Workplan *</span></li>
-            <li><span class="text-green-700 font-semibold">Endorsement of the Agency Head *</span></li>
-            <li><span class="text-green-700 font-semibold">Gender and Development (GAD) Score *</span></li>
-            <li><span class="text-green-700 font-semibold">Scientific Basis / Theoretical Framework *</span></li>
-            <li><span class="text-green-700 font-semibold">Curriculum Vitae *</span></li>
-            <li>Technology Roadmap (if applicable)</li>
-            <li>Letter of Intent / Letter of Cooperation (if applicable)</li>
-            <li>Ethics Clearance (if applicable) **</li>
-            <li>Biosafety Clearance (if applicable) **</li>
-            <li>Informed Consent Form (if applicable) **</li>
-            <li>Case Report Forms (if applicable) **</li>
-            <li>Clearance from DOST or Funding Agency on completed projects by the Project Leader</li>
+      <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
+        <div class="bg-red-50 border border-red-200 rounded-md p-4 text-sm text-gray-700">
+          <h2 class="text-lg font-semibold text-blue-700 mb-2">📢 Read Me First!</h2>
+          <p class="mb-2">
+            You are required to submit and upload the following requirements in 
+            <span class="font-bold text-red-600 uppercase">PDF format only</span> 
+            before you can proceed. Other file types will not be accepted.
+          </p>
+          <span class="font-bold text-green-700"> * Mandatory files to be uploaded.<br /></span>
+          <ol class="list-decimal list-inside space-y-1 text-black text-sm ml-4">
+              <li><span class="text-green-700 font-semibold">Workplan *</span></li>
+              <li><span class="text-green-700 font-semibold">Endorsement of the Agency Head *</span></li>
+              <li><span class="text-green-700 font-semibold">Gender and Development (GAD) Score *</span></li>
+              <li><span class="text-green-700 font-semibold">Scientific Basis / Theoretical Framework *</span></li>
+              <li><span class="text-green-700 font-semibold">Curriculum Vitae *</span></li>
+              <li>Technology Roadmap (if applicable)</li>
+              <li>Letter of Intent / Letter of Cooperation (if applicable)</li>
+              <li>Ethics Clearance (if applicable) **</li>
+              <li>Biosafety Clearance (if applicable) **</li>
+              <li>Informed Consent Form (if applicable) **</li>
+              <li>Case Report Forms (if applicable) **</li>
+              <li>Clearance from DOST or Funding Agency on completed projects by the Project Leader</li>
 
-            <li>
-              <span class="font-semibold text-red-700">For the private sector / non-government institutions, except HEIs accredited by CHED:</span>
-              <ul class="list-disc ml-6 space-y-1 mt-1">
-                <li>Up-to-date SEC / DTI / CDA registration or other authenticated legal docs</li>
-                <li>Co-signers Statement (if applicable)</li>
-                <li>Latest Income Tax Return</li>
-                <li>Mayor’s permit where the business is located</li>
-                <li>Audited Financial Statements (past 3 years)</li>
-                <li>Proof of 20% equity from NGO/PO (e.g., land, labor, facilities)</li>
-                <li>Disclosure of other related business, if any</li>
-                <li>Photos or list of previously completed similar projects (with funding source)</li>
-                <li>Sworn affidavit: none of the NGO/PO organizers is related to approving official (up to 4th degree)</li>
-              </ul>
-            </li>
+              <li>
+                <span class="font-semibold text-red-700">For the private sector / non-government institutions, except HEIs accredited by CHED:</span>
+                <ul class="list-disc ml-6 space-y-1 mt-1">
+                  <li>Up-to-date SEC / DTI / CDA registration or other authenticated legal docs</li>
+                  <li>Co-signers Statement (if applicable)</li>
+                  <li>Latest Income Tax Return</li>
+                  <li>Mayor’s permit where the business is located</li>
+                  <li>Audited Financial Statements (past 3 years)</li>
+                  <li>Proof of 20% equity from NGO/PO (e.g., land, labor, facilities)</li>
+                  <li>Disclosure of other related business, if any</li>
+                  <li>Photos or list of previously completed similar projects (with funding source)</li>
+                  <li>Sworn affidavit: none of the NGO/PO organizers is related to approving official (up to 4th degree)</li>
+                </ul>
+              </li>
 
-            <span class="font-semibold text-red-700">For TECHNICOM proposals</span>
-            <li>Cash Program (monthly breakdown of the budget)</li>
-            <li>Endorsement Letter from DOST Sectoral Council (for startups)</li>
-            <li>Initial Assessment and Endorsement of DOST Regional Offices</li>
-          </ol>
+              <span class="font-semibold text-red-700">For TECHNICOM proposals</span>
+              <li>Cash Program (monthly breakdown of the budget)</li>
+              <li>Endorsement Letter from DOST Sectoral Council (for startups)</li>
+              <li>Initial Assessment and Endorsement of DOST Regional Offices</li>
+            </ol>
 
-        <p class="mt-4 text-gray-700 text-xs italic">
-          * For PCHRD proposals, these files may be submitted at a later stage.
-        </p><br />
-                <AddnewButton @click="addSupplementaryFile">Add Supplementary File</AddnewButton>
+          <p class="mt-4 text-gray-700 text-xs italic">
+            * For PCHRD proposals, these files may be submitted at a later stage.
+          </p><br />
+                  <AddnewButton @click="addSupplementaryFile">Add Supplementary File</AddnewButton>
 
-      </div>
-      <div v-if="supplementaryFiles.length > 0" class="mt-4 space-y-4">
-        <div v-for="(entry, index) in supplementaryFiles" :key="index" class="space-y-2 border p-4 rounded-md bg-gray-50">
-          <div>
-            <label class="block text-md font-medium text-black-700 mb-1">Supplementary File Type</label>
-            <select v-model="entry.type" class="block w-full border border-gray-300 rounded-md text-md px-3 py-2">
-              <option disabled value="">Select Supplementary File Type</option>
-              <option v-for="t in fileTypes" :key="t.id" :value="t.id">{{ t.title }}</option>
-            </select>
+        </div>
+        <div v-if="supplementaryFiles.length > 0" class="mt-4 space-y-4">
+          <div v-for="(entry, index) in supplementaryFiles" :key="index" class="space-y-2 border p-4 rounded-md bg-gray-50">
+            <div>
+              <label class="block text-md font-medium text-black-700 mb-1">Supplementary File Type</label>
+              <select v-model="entry.type" class="block w-full border border-gray-300 rounded-md text-md px-3 py-2">
+                <option disabled value="">Select Supplementary File Type</option>
+                <option v-for="t in fileTypes" :key="t.id" :value="t.id">{{ t.title }}</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-md font-medium text-black-700 mb-1">Supplementary File</label>
+              <input type="file" accept="application/pdf" @change="(e) => updateFile(index, e)" class="block w-full text-sm border border-gray-300 rounded-md" />
+              <p v-if="entry.file" class="text-xs text-gray-600 mt-1">
+                Selected: {{ entry.file.name }} ({{ formatBytes(entry.file.size) }})
+              </p>
+            </div>
+
+            <button @click="removeFile(index)" class="text-red-600 text-xs underline">Remove</button>
           </div>
 
-          <div>
-            <label class="block text-md font-medium text-black-700 mb-1">Supplementary File</label>
-            <input type="file" accept="application/pdf" @change="(e) => updateFile(index, e)" class="block w-full text-sm border border-gray-300 rounded-md" />
-            <p v-if="entry.file" class="text-xs text-gray-600 mt-1">
-              Selected: {{ entry.file.name }} ({{ formatBytes(entry.file.size) }})
-            </p>
+          <div class="flex justify-end gap-4 pt-6">
+            <button @click="uploadSupplementaryFiles" :disabled="isUploading || supplementaryFiles.length === 0" class="px-4 py-2 bg-blue-600 text-white rounded-md disabled:opacity-50">
+              <span v-if="!isUploading">Upload File</span>
+              <span v-else>Uploading… {{ uploadProgress }}%</span>
+            </button>
+            <button v-if="!isUploading" @click="clearQueuedFiles" class="px-3 py-2 bg-gray-200 rounded-md text-sm">
+              Clear queued files
+            </button>
           </div>
-
-          <button @click="removeFile(index)" class="text-red-600 text-xs underline">Remove</button>
         </div>
 
-        <div class="flex justify-end gap-4 pt-6">
-          <button @click="uploadSupplementaryFiles" :disabled="isUploading || supplementaryFiles.length === 0" class="px-4 py-2 bg-blue-600 text-white rounded-md disabled:opacity-50">
-            <span v-if="!isUploading">Upload File</span>
-            <span v-else>Uploading… {{ uploadProgress }}%</span>
-          </button>
-          <button v-if="!isUploading" @click="clearQueuedFiles" class="px-3 py-2 bg-gray-200 rounded-md text-sm">
-            Clear queued files
-          </button>
-        </div>
-      </div>
+        <div class="mt-8">
+          <h3 class="font-semibold text-gray-800 mb-2">Uploaded Supplementary Files</h3>
+            <div v-if="isLoadingStep6" class="flex flex-col items-center justify-center py-6">
+              <img src="/loading.gif" alt="Loading..." class="h-20 w-20 mb-2" />
+              <span class="text-gray-600 text-sm">Loading supplementary files...</span>
+            </div>
 
-      <div class="mt-8">
-        <h3 class="font-semibold text-gray-800 mb-2">Uploaded Supplementary Files</h3>
+          <div v-if="existingFiles.length === 0" class="text-sm text-gray-500">No files uploaded yet.</div>
 
-        <div v-if="existingFiles.length === 0" class="text-sm text-gray-500">No files uploaded yet.</div>
+          <div v-else class="border rounded-md overflow-hidden">
+            <div class="grid grid-cols-12 items-center bg-blue-100 text-gray-700 uppercase text-xs font-semibold px-4 py-2">
+              <div class="col-span-4">Type</div>
+              <div class="col-span-5">File Name</div>
+              <div class="col-span-2">Date Submitted</div>
+              <div class="col-span-1 text-center">Action</div>
+            </div>
 
-        <div v-else class="border rounded-md overflow-hidden">
-          <div class="grid grid-cols-12 items-center bg-blue-100 text-gray-700 uppercase text-xs font-semibold px-4 py-2">
-            <div class="col-span-4">Type</div>
-            <div class="col-span-5">File Name</div>
-            <div class="col-span-2">Date Submitted</div>
-            <div class="col-span-1 text-center">Action</div>
-          </div>
-
-          <ul class="divide-y">
-            <li v-for="file in existingFiles" :key="file.submission_id" class="grid grid-cols-12 items-center px-4 py-3 bg-white">
-              <div class="col-span-4 text-sm">{{ file.type }}</div>
-              <div class="col-span-5 text-sm break-all">{{ file.title_orig || file.title }}</div>
-              <div class="col-span-2 text-sm">{{ String(file.date_uploaded).slice(0, 10) }}</div>
-              <div class="col-span-1">
-                <div class="flex items-center justify-center gap-2">
-                  <a :href="`/submissions/file/${file.file_id}/download`" class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white" aria-label="Download" title="Download">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 3a1 1 0 0 1 1 1v8.586l2.293-2.293a1 1 0 1 1 1.414 1.414l-4.007 4.007a1.25 1.25 0 0 1-1.768 0L6.925 11.707a1 1 0 0 1 1.414-1.414L10.5 12.454V4a1 1 0 0 1 1-1z"/>
-                      <path d="M5 20a2 2 0 0 1-2-2v-2a1 1 0 1 1 2 0v2h14v-2a1 1 0 1 1 2 0v2a2 2 0 0 1-2 2H5z"/>
-                    </svg>
-                  </a>
-                  <button @click="deleteSupplementaryFile(file.file_id)" class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white" aria-label="Delete" title="Delete">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M6.225 4.811a1 1 0 0 1 1.414 0L12 9.172l4.361-4.361a1 1 0 1 1 1.414 1.414L13.414 10.586l4.361 4.361a1 1 0 1 1-1.414 1.414L12 12l-4.361 4.361a1 1 0 0 1-1.414-1.414l4.361-4.361-4.361-4.361a1 1 0 0 1 0-1.414z"/>
-                    </svg>
-                  </button>
+            <ul class="divide-y">
+              <li v-for="file in existingFiles" :key="file.submission_id" class="grid grid-cols-12 items-center px-4 py-3 bg-white">
+                <div class="col-span-4 text-sm">{{ file.type }}</div>
+                <div class="col-span-5 text-sm break-all">{{ file.title_orig || file.title }}</div>
+                <div class="col-span-2 text-sm">{{ String(file.date_uploaded).slice(0, 10) }}</div>
+                <div class="col-span-1">
+                  <div class="flex items-center justify-center gap-2">
+                    <a :href="`/submissions/file/${file.file_id}/download`" class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white" aria-label="Download" title="Download">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 3a1 1 0 0 1 1 1v8.586l2.293-2.293a1 1 0 1 1 1.414 1.414l-4.007 4.007a1.25 1.25 0 0 1-1.768 0L6.925 11.707a1 1 0 0 1 1.414-1.414L10.5 12.454V4a1 1 0 0 1 1-1z"/>
+                        <path d="M5 20a2 2 0 0 1-2-2v-2a1 1 0 1 1 2 0v2h14v-2a1 1 0 1 1 2 0v2a2 2 0 0 1-2 2H5z"/>
+                      </svg>
+                    </a>
+                    <button @click="deleteSupplementaryFile(file.file_id)" class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white" aria-label="Delete" title="Delete">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M6.225 4.811a1 1 0 0 1 1.414 0L12 9.172l4.361-4.361a1 1 0 1 1 1.414 1.414L13.414 10.586l4.361 4.361a1 1 0 1 1-1.414 1.414L12 12l-4.361 4.361a1 1 0 0 1-1.414-1.414l4.361-4.361-4.361-4.361a1 1 0 0 1 0-1.414z"/>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </li>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div v-if="missingMandatory.length" class="mt-3 text-sm text-red-700">
+          <strong>Missing mandatory file(s):</strong>
+          <ul class="list-disc ml-5">
+            <li v-for="m in missingMandatory" :key="m">{{ m }}</li>
           </ul>
         </div>
-      </div>
-      <div v-if="missingMandatory.length" class="mt-3 text-sm text-red-700">
-        <strong>Missing mandatory file(s):</strong>
-        <ul class="list-disc ml-5">
-          <li v-for="m in missingMandatory" :key="m">{{ m }}</li>
-        </ul>
-      </div>
 
-    </div>
+      </div>
+  
 
     <!-- Navigation buttons -->
     <div class="mt-6 flex justify-between">

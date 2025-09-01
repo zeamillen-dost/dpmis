@@ -12,6 +12,7 @@ const proposalFormStore = useProposalFormStore()
 
 const emit = defineEmits(['update:modelValue', 'next','prev'])
 
+const isLoadingStep3 = ref(true) 
 const counterparts = ref([])
 const modalVisible = ref(false)
 const selectedCounterpart = ref(null)
@@ -78,28 +79,41 @@ async function fetchProgramRowsViaReference() {
 }
 
 onMounted(async () => {
-  if (isProgram.value) await fetchProgramRowsViaReference()
+  isLoadingStep3.value = true
+  if (isProgram.value) {
+    await fetchProgramRowsViaReference()
+  }
+  isLoadingStep3.value = false
 })
+
 
 watch(isProgram, async (now) => {
-  if (now) await fetchProgramRowsViaReference()
+  if (now) {
+    isLoadingStep3.value = true
+    await fetchProgramRowsViaReference()
+    isLoadingStep3.value = false
+  }
 })
 
-// Load step3 data for non-program
+
 watch(() => proposalFormStore.submissionId,
   async (newVal) => {
     if (newVal && !isProgram.value) {
+      isLoadingStep3.value = true
       try {
         const { data } = await axios.get(`/submissions/${newVal}/step3`)
         proposalFormStore.updateStep('step3', data.lib)
         proposalFormStore.implementingAgencies = data.implementing_agencies
       } catch (err) {
         console.error('Failed to load Step 3 data:', err)
+      } finally {
+        isLoadingStep3.value = false
       }
     }
   },
   { immediate: true }
 )
+
 const componentConcept = ref(null)
 const showEditModal = ref(false)
 
@@ -115,110 +129,120 @@ async function editProject(row) {
     <h2 class="text-lg font-bold mb-2">Step 3: Line-Item Budget</h2>
     <hr/>
 
-    <!--  PROGRAM VIEW -->
-    <div v-if="isProgram" class="mt-4">
-      <div class="flex justify-between items-center mb-3">
-        <h3 class="text-xl font-bold">Component Projects</h3>
-      </div>
-
-      <div class="rounded shadow">
-        <table class="min-w-full border-collapse">
-          <thead>
-            <tr class="bg-blue-100">
-              <th class="text-left p-3 font-semibold">PROJECT TITLE</th>
-               <th class="text-right p-3 font-semibold">CONCEPT ESTIMATED BUDGETARY</th>
-              <th class="text-right p-3 font-semibold">COUNTERPART FUND</th>
-              <th class="text-right p-3 font-semibold">DOST FUND</th>
-              <th class="text-right p-3 font-semibold">TOTAL (LINE-ITEM BUDGET/LIB)</th>
-              <th class="text-center p-3 font-semibold">ACTION</th>
-            </tr>
-          </thead>
-            <tbody>
-              <tr v-for="(row, index) in programRows" :key="row.concept_id" class="border-b">
-                <td class="p-3">
-                  <div class="font-medium">{{ row.title || 'Untitled' }}</div>
-                </td>
-                <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
-                <td class="p-3 text-right">{{ peso(row.counterpart_total) }}</td>
-                <td class="p-3 text-right">{{ peso(row.dost_total) }}</td>
-                <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
-                <td class="p-3 text-center">
-                  <button
-                    type="button"
-                    class="px-2 py-1 rounded text-blue-600 hover:underline hover:text-blue-800"
-                    @click="editProject(row)"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    type="button"
-                    class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800"
-                    @click="confirmDeleteComponentProject(row)"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-
-        </table>
-      </div>
-
-      <!-- Totals -->
-      <div class="mt-4 space-y-1">
-        <div class="text-right">
-          <span class="font-bold text-xl mr-3">Total Proposed Budget:</span>
-          <span class="font-bold text-xl">{{ peso(grandTotals.totalBudget) }}</span>
-        </div>
-        <div class="text-right">
-          <span class="font-bold text-xl mr-3">Total Proposed Counterpart Fund:</span>
-          <span class="font-bold text-xl">{{ peso(grandTotals.totalCounterpart) }}</span>
-        </div>
-        <div class="text-right">
-          <span class="font-bold text-xl mr-3">Total Proposed DOST Fund:</span>
-          <span class="font-bold text-xl">{{ peso(grandTotals.totalDost) }}</span>
-        </div>
-      </div>
-
-      <!-- Nav buttons -->
-      <div class="mt-6 flex justify-between">
-        <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
-          ← Back
-        </button>
-        <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-        <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
-          Next →
-        </button>
-      </div>
+        <!-- Loading spinner -->
+    <div v-show="isLoadingStep3" class="flex flex-col items-center justify-center py-20">
+      <img src="/loading.gif" alt="Loading..." class="w-20 h-20 mb-4" />
+      <p class="text-gray-600 text-lg">Loading your data...</p>
     </div>
 
-    <!-- PROJECT VIEW (your original) -->
-    <div v-else>
-      <div class="flex justify-between mb-4">
-        <h3 class="text-xl font-bold mb-4">Counterpart</h3>
+
+    <div v-show="!isLoadingStep3">
+
+      <!--  PROGRAM VIEW -->
+      <div v-if="isProgram" class="mt-4">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-xl font-bold">Component Projects</h3>
+        </div>
+
+        <div class="rounded shadow">
+          <table class="min-w-full border-collapse">
+            <thead>
+              <tr class="bg-blue-100">
+                <th class="text-left p-3 font-semibold">PROJECT TITLE</th>
+                <th class="text-right p-3 font-semibold">CONCEPT ESTIMATED BUDGETARY</th>
+                <th class="text-right p-3 font-semibold">COUNTERPART FUND</th>
+                <th class="text-right p-3 font-semibold">DOST FUND</th>
+                <th class="text-right p-3 font-semibold">TOTAL (LINE-ITEM BUDGET/LIB)</th>
+                <th class="text-center p-3 font-semibold">ACTION</th>
+              </tr>
+            </thead>
+              <tbody>
+                <tr v-for="(row, index) in programRows" :key="row.concept_id" class="border-b">
+                  <td class="p-3">
+                    <div class="font-medium">{{ row.title || 'Untitled' }}</div>
+                  </td>
+                  <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
+                  <td class="p-3 text-right">{{ peso(row.counterpart_total) }}</td>
+                  <td class="p-3 text-right">{{ peso(row.dost_total) }}</td>
+                  <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
+                  <td class="p-3 text-center">
+                    <button
+                      type="button"
+                      class="px-2 py-1 rounded text-blue-600 hover:underline hover:text-blue-800"
+                      @click="editProject(row)"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800"
+                      @click="confirmDeleteComponentProject(row)"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+
+          </table>
+        </div>
+
+        <!-- Totals -->
+        <div class="mt-4 space-y-1">
+          <div class="text-right">
+            <span class="font-bold text-xl mr-3">Total Proposed Budget:</span>
+            <span class="font-bold text-xl">{{ peso(grandTotals.totalBudget) }}</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold text-xl mr-3">Total Proposed Counterpart Fund:</span>
+            <span class="font-bold text-xl">{{ peso(grandTotals.totalCounterpart) }}</span>
+          </div>
+          <div class="text-right">
+            <span class="font-bold text-xl mr-3">Total Proposed DOST Fund:</span>
+            <span class="font-bold text-xl">{{ peso(grandTotals.totalDost) }}</span>
+          </div>
+        </div>
+
+        <!-- Nav buttons -->
+        <div class="mt-6 flex justify-between">
+          <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
+            ← Back
+          </button>
+          <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
+          <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+            Next →
+          </button>
+        </div>
       </div>
 
-      <CounterpartTable
-        :items="counterparts"
-        @edit="editCounterpart"
-        @delete="deleteCounterpart"
-      />
+      <!-- PROJECT VIEW (your original) -->
+      <div v-else>
+        <div class="flex justify-between mb-4">
+          <h3 class="text-xl font-bold mb-4">Counterpart</h3>
+        </div>
 
-      <CounterpartModal
-        v-model="modalVisible"
-        :formData="selectedCounterpart"
-        @save="saveCounterpart"
-      />
+        <CounterpartTable
+          :items="counterparts"
+          @edit="editCounterpart"
+          @delete="deleteCounterpart"
+        />
 
-      <div class="mt-6 flex justify-between">
-        <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
-          ← Back
-        </button>
-        <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-        <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
-          Next →
-        </button>
+        <CounterpartModal
+          v-model="modalVisible"
+          :formData="selectedCounterpart"
+          @save="saveCounterpart"
+        />
+
+        <div class="mt-6 flex justify-between">
+          <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
+            ← Back
+          </button>
+          <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
+          <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+            Next →
+          </button>
+        </div>
       </div>
     </div>
   </div>
