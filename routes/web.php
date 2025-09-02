@@ -349,6 +349,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/component-project/saveComponentProject/{id}', [FullBlownSubmissionsController::class, 'saveComponentProject']);
     Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
     Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
+    Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
+    Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
+    Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
+
+    
+
 
 
 

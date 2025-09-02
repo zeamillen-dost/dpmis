@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch, onMounted,computed } from 'vue';
 
 const props = defineProps({
   user: Object,
@@ -19,9 +19,16 @@ const isLoading = ref(false);
 // Fetch table data
 const fetchSubmissions = async () => {
   isLoading.value = true;
+
   try {
-    const response = await axios.get(route('submissions.list'), {
+    // Determine if we're on the under-evaluation route
+    const isUnderEvaluation = window.location.pathname.includes('under-evaluations');
+    const routeName = 'submissions.filter';
+    const routeType = window.location.search.split('type=')[1] ?? 'all';    
+    
+    const response = await axios.get(route(routeName), {
       params: {
+        type: routeType, 
         search: search.value,
         sortBy: sortBy.value,
         sortDir: sortDir.value,
@@ -29,17 +36,18 @@ const fetchSubmissions = async () => {
         page: page.value,
       }
     });
-    
+
+       console.log('[DEBUG] Fetched submissions:', response.data); // 👈 Add this line
     submissionLists.value = response.data.data;
-    // pagination.value = response.data.meta;
     pagination.value = {
       ...response.data,
       data: undefined,
-    }
+    };
   } finally {
     isLoading.value = false;
   }
 };
+
 
 const toggleSort = (column) => {
   if (sortBy.value === column) {
@@ -55,13 +63,40 @@ watch([search, sortBy, sortDir, page, limit], fetchSubmissions);
 
 // Initial load
 onMounted(() => fetchSubmissions());
+
+const statusLabel = computed(() => {
+  const params = new URLSearchParams(window.location.search);
+  const type = params.get('type');
+
+  switch (type) {
+    case 'under-evaluation':
+      return 'Under Evaluation';
+    case 'drafts':
+      return 'Drafts';
+    case 'received':
+      return 'Received';
+    case 'for-revisions':
+      return 'For Revisions';
+    case 'approved':
+      return 'Approved';
+    case 'deferred':
+      return 'Deferred';
+    case 'disapproved':
+      return 'Disapproved';
+    default:
+      return 'All Submissions';
+  }
+});
+
+
 </script>
 
 <template>
   <Head title="Submissions: Full Blown Proposals" />
 
   <div class="container mx-auto p-6">
-    <h2 class="text-2xl font-bold mb-4">Submissions: Full Blown Proposals</h2>
+    <h2 class="text-2xl font-bold mb-4">Submissions: {{ statusLabel }}</h2>
+
 
     <div class="mb-4 flex justify-between items-center gap-4">
       <input
@@ -137,9 +172,6 @@ onMounted(() => fetchSubmissions());
               ({{ submission.submission_data?.implementing_agency?.region?.title }})
             </span>
           </td>
-          <!-- <td class="px-4 py-2">
-            {{ submission.submission_data?.site_region?.title || 'N/A' }}
-          </td> -->
           <td class="px-4 py-2">
             {{ submission.project_lead?.first_name }}
             {{ submission.project_lead?.middle_name }}
@@ -156,12 +188,14 @@ onMounted(() => fetchSubmissions());
           </td>
         </tr>
       </tbody>
+
+
     </table>
 
     <!-- Pagination -->
     <div class="mt-4 flex justify-between items-center text-sm text-gray-600">
-      <span>Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}</span>
-      <div class="flex gap-2">
+      <span v-if="pagination.total">Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}</span>
+      <span v-else>No submissions found.</span>      <div class="flex gap-2">
         <button
           :disabled="page <= 1"
           @click="page--"

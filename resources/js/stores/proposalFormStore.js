@@ -391,7 +391,8 @@ export const useProposalFormStore = defineStore('proposalForm', {
       },
       step3: [],
       step4: {},
-      step5: {}
+      step5: {},
+      step7: {},
     },
     libraries: {
       cfp: [],
@@ -486,6 +487,16 @@ export const useProposalFormStore = defineStore('proposalForm', {
           foreign_district: site.foreign_district
         }))
       }
+
+      if (step === 7) {
+        payload = {
+          step: 7,
+          submission_id: this.submissionId,
+          current_status: 3
+        }
+      }
+
+
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
         

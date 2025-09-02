@@ -528,6 +528,10 @@ class FullBlownSubmissionsController extends Controller
                 case 4:
                     $this->saveStep4($request, $id);
                     break;
+                case 7:
+                    $this->saveStep7($request, $id);
+                    break;
+
                 default:
                     return response()->json(['error' => 'Invalid step'], 422);
             }
@@ -1080,6 +1084,51 @@ class FullBlownSubmissionsController extends Controller
         ]);
     }
 
+    private function saveStep7(Request $request, $id)
+    {
+        // Update main submission
+        $submission = Submissions::findOrFail($id);
+        $submission->current_status = 3; // mark as submitted
+        $submission->save();
+
+        // Generate proposal code
+        $createdAt = Carbon::parse($submission->created_at);
+        $year = $createdAt->format('Y');
+        $month = $createdAt->format('m');
+
+        // Map proposal_type to prefix
+        $typeMap = [
+            1 => 'A1', // RD Program
+            2 => 'A2', // RD Project
+            3 => 'B1', // Non-RD Program
+            4 => 'B2', // Non-RD Project
+            5 => 'C1', // Startup Program
+            6 => 'C2', // Startup Project
+            7 => 'D1', // TechniCom
+        ];
+
+        $typeCode = $typeMap[$submission->proposal_type] ?? 'XX';
+
+        // Fetch CFP code
+        $cfpCode = '';
+        if ($submission->call_proposal_id) {
+            $cfp = CallProposals::find($submission->call_proposal_id);
+            $cfpCode = $cfp?->code ?? 'NA';
+        }
+
+        // Example format: 2024-04-B2-DummyTesting-18371
+        $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
+
+        // Save to submission_data
+        SubmissionData::updateOrCreate(
+            ['submission_id' => $submission->submission_id],
+            ['proposal_code' => $proposalCode]
+        );
+
+        // Also update component projects (if any)
+        Submissions::where('reference_id', $id)->update(['current_status' => 3]);
+    }
+
 
 
     private function saveStep3(Request $request, $id){
@@ -1293,7 +1342,7 @@ class FullBlownSubmissionsController extends Controller
 
         // 3) Branch logic
         if ($concept->reference_id) {
-            // ✅ Case A: COMPONENT → fetch only program leader
+            //  Case A: COMPONENT → fetch only program leader
             $rows = DB::table('users as u')
                 ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
                 ->leftJoin('utxvj_pm_submissions_conceptproposal as cp', 'cp.user_id', '=', 'u.id')
@@ -1340,7 +1389,7 @@ class FullBlownSubmissionsController extends Controller
             }
 
         } else {
-            // ✅ Case B: PROGRAM → fetch only component leaders (skip itself!)
+            //  Case B: PROGRAM → fetch only component leaders (skip itself!)
             $rows = DB::table('users as u')
                 ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
                 ->leftJoin('utxvj_pm_submissions_conceptproposal as cp', 'cp.user_id', '=', 'u.id')
@@ -1498,7 +1547,7 @@ class FullBlownSubmissionsController extends Controller
                     'date_uploaded'  => now()->toDateTimeString(),
                 ];
             } catch (\Throwable $e) {
-                DB::rollBack(); // ✅
+                DB::rollBack(); // 
                 throw $e;
             }
         }
@@ -1680,29 +1729,29 @@ class FullBlownSubmissionsController extends Controller
 
     public function getProgramLineItemBudget($submissionId)
     {
-        // ✅ Step 1: Get all related submission_ids from utxvj_pm_submissions
+        //  Step 1: Get all related submission_ids from utxvj_pm_submissions
         $submissionIds = DB::table('utxvj_pm_submissions')
             ->where('submission_id', $submissionId)
             ->orWhere('reference_id', $submissionId)
             ->pluck('submission_id');
 
-        // ✅ Step 2: Get all lib records for those submissions
+        //  Step 2: Get all lib records for those submissions
         $libs = DB::table('utxvj_pm_submission_lib')
             ->whereIn('submission_id', $submissionIds)
             ->get();
 
-        // ✅ Step 3: Map lib_id to submission_id
+        //  Step 3: Map lib_id to submission_id
         $libIdToSubmission = [];
         foreach ($libs as $lib) {
             $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
         }
 
-        // ✅ Step 4: Get all lib items
+        //  Step 4: Get all lib items
         $libItems = DB::table('utxvj_pm_submission_lib_items')
             ->whereIn('lib_id', array_keys($libIdToSubmission))
             ->get();
 
-        // ✅ Step 5: Group by submission_id (DOST, Counterpart, Total)
+        //  Step 5: Group by submission_id (DOST, Counterpart, Total)
         $grouped = [];
         foreach ($libItems as $item) {
             $sid = $libIdToSubmission[$item->lib_id] ?? null;
@@ -1725,13 +1774,13 @@ class FullBlownSubmissionsController extends Controller
             $grouped[$sid]['total'] += $amount;
         }
 
-        // ✅ Step 6: Get titles (and estimated budget if needed) from submission_data
+        //  Step 6: Get titles (and estimated budget if needed) from submission_data
         $rows = DB::table('utxvj_pm_submission_data as sd')
             ->select('sd.submission_id', 'sd.public_title')
             ->whereIn('sd.submission_id', $submissionIds)
             ->get();
 
-        // ✅ Step 7: Combine totals with titles
+        //  Step 7: Combine totals with titles
         $results = [];
         foreach ($rows as $row) {
             $sid = $row->submission_id;
@@ -1978,6 +2027,96 @@ class FullBlownSubmissionsController extends Controller
             // pass more props if needed
         ]);
     }
+
+    public function statusPage(Request $request)
+    {
+        if ($request->wantsJson()) {
+            return $this->filterByStatus($request); // still reuse this
+        }
+
+        return Inertia::render('Submissions/FullBlownList', [
+            'user' => auth()->user(),
+        ]);
+    }
+
+
+    private function getUnderEvaluations(Request $request)
+    {
+        $statusIds = [4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51];
+
+        $query = Submissions::query()
+            ->whereIn('current_status', $statusIds)
+            ->where('user_id', auth()->id())
+            ->with([
+                'submission_data',
+                'program.submission_data',
+                'submission_data.implementing_agency.region',
+                'project_lead',
+                'cfp',
+                'current_status'
+            ]);
+
+        if ($search = $request->get('search')) {
+            $query->whereHas('submission_data', function ($q) use ($search) {
+                $q->where('public_title', 'like', "%{$search}%");
+            });
+        }
+
+        $query->orderBy(
+            $request->get('sortBy', 'submission_id'),
+            $request->get('sortDir', 'desc')
+        );
+
+        $result = $query->paginate($request->get('limit', 10));
+
+        // 🐛 Debug output (will show in Laravel log, not browser)
+        \Log::debug('[getUnderEvaluations] Returned data:', $result->toArray());
+
+        return response()->json($result);
+    }
+
+    private function getStatusGroup(string $type): array
+    {
+        return match ($type) {
+            'drafts' => [1], // example: Draft
+            'received' => [2, 3], // example: Received
+            'under-evaluation' => [4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51],
+            'for-revisions' => [11,52],
+            'approved' => [16,22,],
+            'deferred' => [19],
+            'disapproved' => [8,15,44,],
+            default => [], // fallback or all
+        };
+    }
+
+    public function filterByStatus(Request $request)
+    {
+        $type = $request->get('type', 'all');
+        $statusIds = $this->getStatusGroup($type);
+
+        $query = Submissions::query()
+            ->when(!empty($statusIds), fn ($q) => $q->whereIn('current_status', $statusIds))
+            ->where('user_id', auth()->id())
+            ->with([
+                'submissionData',                               //  corrected
+                'program.submissionData',                       //  corrected
+                'submissionData.implementingAgency.region',     //  use correct method names (camelCase)
+                'projectLead',                                  //  corrected from 'project_lead'
+                'cfp',
+                'currentStatus'
+            ])
+            ->orderBy(
+                $request->get('sortBy', 'submission_id'),
+                $request->get('sortDir', 'desc')
+            );
+
+        return response()->json($query->paginate($request->get('limit', 10)));
+    }
+
+
+    
+
+
 
 
 

@@ -306,18 +306,27 @@ const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
 
 /* ---------------- nav ---------------- */
 const handleNext = async () => {
-  Swal.fire({
-    icon: 'success',
-    title: 'Proposal submitted successfully!',
-    text: 'Please make sure to accomplish the Client Satisfaction Form (CSF) as part of the process. Your feedback is important!',
-    confirmButtonColor: '#3085d6',
-    confirmButtonText: 'OK',
-  }).then(() => {
-    showCSFModal.value = true
-    // Optionally still emit next if needed for navigation (comment out if not needed)
-    // emit('next')
-  })
+  try {
+    await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
+      step: 7
+    })
+
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Proposal submitted successfully!',
+      text: 'Please make sure to accomplish the Client Satisfaction Form (CSF) as part of the process. Your feedback is important!',
+      confirmButtonColor: '#3085d6',
+      confirmButtonText: 'OK',
+    }).then(() => {
+      showCSFModal.value = true
+    })
+  } catch (error) {
+    console.error('[Step 7] Submission failed:', error)
+    Swal.fire('Error', 'Failed to submit proposal. Please try again.', 'error')
+  }
 }
+
 const handlePrev = () => emit('prev')
 
 onMounted(async () => {
