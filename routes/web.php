@@ -63,6 +63,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\APILogController;
 use App\Models\Titles;
 use App\Http\Controllers\fetchProponentRoles;
+use App\Http\Controllers\CallProposalsController;
 
 
 
@@ -353,7 +354,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
     Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
 
-    
+
+    Route::prefix('admin')->middleware(['auth'])->group(function () {
+        Route::get('getCallForProposals', [CallProposalsController::class, 'adminIndex']);
+        
+        // already present:
+        Route::get('/update-call-for-proposal', [CallProposalsController::class, 'updateIndex']);
+        Route::get('call-for-proposals', [CallProposalsController::class, 'index']);
+        Route::get('call-for-proposals/create', [CallProposalsController::class, 'create']);
+        Route::post('call-for-proposals', [CallProposalsController::class, 'store']);
+        Route::get('call-for-proposals/{id}/edit', [CallProposalsController::class, 'edit']);
+        Route::put('call-for-proposals/{id}', [CallProposalsController::class, 'update']);
+        Route::delete('call-for-proposals/{id}', [CallProposalsController::class, 'destroy']);
+        Route::get('call-for-proposals/{id}', [CallProposalsController::class, 'showJson']); // JSON for edit modal
+
+    });
+
 
 
 

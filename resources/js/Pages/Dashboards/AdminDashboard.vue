@@ -28,9 +28,16 @@ const menus = ref([
     },
     {
         classification: 'Accounts',
-        icon: 'lightbulb',
+        icon: 'book-open',
         menus: [
-            { name: 'Proponent Account For Activation', link: '/', icon: 'folder-open', color: 'bg-yellow-200' }
+            { name: 'Proponent Account For Activation', link: '/admin/proponent-activation-accounts', icon: 'folder-open', color: 'bg-yellow-200' }
+        ]
+    },
+    {
+        classification: 'Actions',
+        icon: 'pencil-square',
+        menus: [
+            { name: 'Call for Proposal', link: '/admin/update-call-for-proposal', icon: 'folder-open', color: 'bg-green-200' }
         ]
     },
 ]);

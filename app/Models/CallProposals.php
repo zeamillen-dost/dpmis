@@ -13,6 +13,30 @@ class CallProposals extends Model
     protected $table = 'utxvj_pm_call_proposals';
     protected $primaryKey = 'call_proposal_id';
     protected $appends = ['activecall'];
+    public $timestamps = false;
+
+    protected $fillable = [
+        'title',
+        'code',
+        'description',
+        'cfp_classification',
+        'start_date',
+        'end_date',
+        'evaluation_start_date',
+        'year_funded',
+        'accepted_proposal_type',
+        'agency_id',
+        'processing_time',
+        'remarks',
+        'enabled',
+    ];
+
+    // Default values
+    protected $attributes = [
+        'accepted_proposal_type' => 0,   // 👈 always 0
+        'processing_time' => 0,          // safe default if needed
+    ];
+
     
 
     // A Status can be associated with multiple SubmissionStatuses
