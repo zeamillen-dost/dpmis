@@ -44,7 +44,11 @@ function toggleSection(section) {
 const page = usePage();
 const userRoles = (page.props.auth.user.roles || []).map(r => r.role_id);
 const canAccessAdminMenus = computed(() => {
-  const allowedRoles = [1, 3, 4, 5, 8];
+  const allowedRoles = [1];
+  return userRoles.some(role => allowedRoles.includes(role));
+});
+const canStaffAdminMenus = computed(() => {
+  const allowedRoles = [3, 4, 5, 8];
   return userRoles.some(role => allowedRoles.includes(role));
 });
 </script>
@@ -117,7 +121,7 @@ const canAccessAdminMenus = computed(() => {
                 </NavLink>
                 <hr/>
                 <!-- For Admin account: Accounts -->
-                <div v-if="canAccessAdminMenus">
+                <div v-if="canAccessAdminMenus && canStaffAdminMenus">
                     <button @click="toggleSection('accounts')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="user-cog" class="text-lg"/>
                         <span class="text-lg">Accounts</span>
@@ -135,7 +139,7 @@ const canAccessAdminMenus = computed(() => {
                 </div>
 
                 <!-- For Admin account: Reports -->
-                <div v-if="canAccessAdminMenus">
+                <div v-if="canAccessAdminMenus && canStaffAdminMenus">
                     <button @click="toggleSection('reports')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="chart-line" class="text-lg"/>
                         <span class="text-lg">Reports</span>
