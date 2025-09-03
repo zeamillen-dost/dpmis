@@ -123,7 +123,7 @@ Route::post('v1/auth/login', [TokenAuthController::class, 'login'])->name('api.v
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
 
-    // Your protected endpoint
+  
     Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'getProjectDetails'])
         ->name('api.v1.dpmis.projects.index');
 });

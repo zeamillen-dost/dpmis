@@ -15,8 +15,8 @@ class ApiServiceUserSeeder extends Seeder
     public function run(): void
     {
         //
-         $email    = config('services.council_api.email', 'api@local.test');
-        $password = config('services.council_api.password', 'ChangeMe123!');
+         $email    = config('services.council_api.email', 'darius@2022 ');
+        $password = config('services.council_api.password', 'D0s7@2I');
 
         $user = User::updateOrCreate(
             ['email' => $email],
