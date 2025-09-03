@@ -17,6 +17,10 @@ return [
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
+    'council_api' => [
+        'email'    => env('API_SERVICE_EMAIL'),
+        'password' => env('API_SERVICE_PASSWORD'),
+    ],
 
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),

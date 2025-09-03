@@ -12,12 +12,12 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\CallProposalsController;
+use App\Http\Controllers\CouncilAPIController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\CSFController;
 use App\Http\Controllers\Libraries\SupplementariesController;
 use App\Http\Controllers\ForwardProposalController;
-
-
+use App\Http\Controllers\TokenAuthController;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -116,6 +116,17 @@ Route::delete('/concept/{concept}/component-projects/{project}',
 Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::class, 'getComponentLIB']);
 
 
+
+// Council API
+Route::post('v1/auth/login', [TokenAuthController::class, 'login'])->name('api.v1.auth.login');
+
+Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+    Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
+
+    // Your protected endpoint
+    Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'getProjectDetails'])
+        ->name('api.v1.dpmis.projects.index');
+});
 
 
 
