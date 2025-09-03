@@ -37,7 +37,8 @@ const menus = ref([
         classification: 'Actions',
         icon: 'pencil-square',
         menus: [
-            { name: 'Call for Proposal', link: '/admin/update-call-for-proposal', icon: 'folder-open', color: 'bg-green-200' }
+            { name: 'Call for Proposal', link: '/admin/update-call-for-proposal', icon: 'folder-open', color: 'bg-green-200' },
+            { name: 'Agencies', link: '/admin/update-agencies', icon: 'folder-open', color: 'bg-green-200' },
         ]
     },
 ]);

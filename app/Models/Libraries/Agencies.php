@@ -59,4 +59,10 @@ class Agencies extends Model
     {
         return $this->belongsTo(AgencyClassification::class, 'dost_class_id', 'dost_class_id');
     }
+
+    public function barangay(): BelongsTo
+    {
+        return $this->belongsTo(Barangay::class, 'barangay_id', 'barangay_id');
+    }
+
 }

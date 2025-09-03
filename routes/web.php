@@ -144,7 +144,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('agencies', AgencyController::class)->names('agencies');
         Route::get('/api/agencies', [AgencyController::class, 'list'])->name('agencies.list');
 
-        Route::get('locations/barangays', [LocationController::class, 'barangays'])->name('locations.barangays');
+        Route::get('locations/barangays/', [LocationController::class, 'barangays'])->name('locations.barangays');
         Route::resource('location', LocationController::class);
         
         Route::resource('status', StatusController::class)->names('status');
@@ -367,6 +367,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('call-for-proposals/{id}', [CallProposalsController::class, 'update']);
         Route::delete('call-for-proposals/{id}', [CallProposalsController::class, 'destroy']);
         Route::get('call-for-proposals/{id}', [CallProposalsController::class, 'showJson']); // JSON for edit modal
+
+    });
+
+    Route::prefix('admin')->group(function () {
+        Route::get('/update-agencies', [AgencyController::class, 'admiIndex'])->name('agencies.admiIndex');
+        Route::get('/getAgencies', [AgencyController::class, 'list'])->name('agencies.list');
+        Route::post('/agencies', [AgencyController::class, 'store'])->name('agencies.store');
+        Route::get('/agencies/{agency}', [AgencyController::class, 'edit'])->name('agencies.edit');
+        Route::put('/agencies/{agency}', [AgencyController::class, 'update'])->name('agencies.update');
+        Route::delete('/agencies/{agency}', [AgencyController::class, 'destroy'])->name('agencies.destroy');
+        Route::get('/agency/list-with-classification', [AgencyController::class, 'listWithClassification'])->name('agencies.listWithClassification');
 
     });
 

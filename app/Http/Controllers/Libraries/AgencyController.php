@@ -36,7 +36,7 @@ class AgencyController extends Controller
 
     public function list(Request $request)
     {
-        $query = Agencies::with(['region', 'province', 'municipality', 'country'])
+        $query = Agencies::with(['region', 'province', 'municipality', 'barangay','country'])
             ->where('is_deleted', 0);
 
         if ($request->search) {
@@ -148,5 +148,57 @@ class AgencyController extends Controller
         $agency->update(['is_deleted' => 1]);
 
         return redirect()->route('agencies.index')->with('success', 'Agency deleted successfully.');
+    }
+
+    // In App\Http\Controllers\Libraries\AgencyController.php
+
+    public function admiIndex(Request $request)
+    {
+        
+        return Inertia::render('User/AdmiAgencies');
+
+    }
+
+
+
+    public function listWithClassification(Request $request)
+    {
+        $query = Agencies::with([
+        'region',
+        'province',
+        'municipality',
+        'barangay',
+        'country',
+        'dostClassification' // 👉 include classification relation
+        ])->where('is_deleted', 0);
+
+
+        if ($request->search) {
+        $query->where(function ($q) use ($request) {
+        $q->where('title', 'like', '%' . $request->search . '%')
+        ->orWhere('code', 'like', '%' . $request->search . '%');
+        });
+        }
+
+
+        if ($request->sort && in_array($request->sort, ['agency_id', 'code', 'title'])) {
+        $query->orderBy($request->sort, $request->direction === 'desc' ? 'desc' : 'asc');
+        }
+
+
+        $perPage = $request->perPage ?? 10;
+        $agencies = $query->paginate($perPage)->appends($request->all());
+
+
+        // Map classification title
+        $agencies->getCollection()->transform(function ($agency) {
+        $agency->dost_classification = $agency->dostClassification->title ?? null;
+        return $agency;
+        });
+
+
+        return response()->json([
+        'agencies' => $agencies
+        ]);
     }
 }

@@ -185,94 +185,93 @@ const submitForm = async () => {
 
 <template>
   <Head title="Call For Proposals" />
-  <div class="container mx-auto p-6">
+  <div class="w-full px-6">
     <div class="mb-6">
       <h3 class="text-2xl font-bold text-gray-700">List of Call For Proposals</h3>
       <hr class="border-t border-gray-300 my-4" />
     </div>
 
-      <!-- FILTER / ACTION BAR -->
-    <div class="mb-4 flex flex-col gap-3">
+    <div class="mb-4 space-y-2">
+      <!-- Row 1: Filters (left) + Add Item (right) -->
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <!-- Filters (max-w-sm to limit width) -->
+        <div class="flex flex-wrap gap-3 grow">
+          <label class="block w-[180px]">
+            <span class="text-xs font-medium text-gray-600">Search</span>
+            <input
+              v-model="search"
+              type="text"
+              placeholder="Search by title"
+              class="mt-1 h-9 border px-2 text-sm rounded w-full"
+            />
+          </label>
 
-        <!-- Top row: filters (left) + actions (right) -->
-        <div class="flex flex-col lg:flex-row gap-3 lg:items-end lg:justify-between">
+          <label class="block w-[160px]">
+            <span class="text-xs font-medium text-gray-600">Funding Agency</span>
+            <select v-model="fundingAgency" class="mt-1 h-9 border px-2 text-sm rounded w-full">
+              <option value="">Select</option>
+              <option value="0">DOST-GIA</option>
+              <option value="4390">NRCP</option>
+              <option value="4389">PCAARRD</option>
+              <option value="4388">PCIEERRD</option>
+              <option value="4387">PCHRD</option>
+              <option value="4471">TAPI</option>
+            </select>
+          </label>
 
-          <!-- Filters -->
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-            <label class="block">
-              <span class="text-xs font-medium text-gray-600">Search</span>
-              <input
-                v-model="search"
-                type="text"
-                placeholder="Search by title"
-                class="mt-1 border px-3 py-2 rounded w-full"
-              />
-            </label>
+          <label class="block w-[160px]">
+            <span class="text-xs font-medium text-gray-600">CFP Classification</span>
+            <select v-model="cfpClassification" class="mt-1 h-9 border px-2 text-sm rounded w-full">
+              <option value="">Select</option>
+              <option value="1">Regular Call</option>
+              <option value="2">Solicited Call</option>
+              <option value="3">Direct Call</option>
+            </select>
+          </label>
 
-            <label class="block">
-              <span class="text-xs font-medium text-gray-600">Funding Agency</span>
-              <select v-model="fundingAgency" class="mt-1 border px-3 py-2 rounded w-full">
-                <option value="">Select Funding Agency</option>
-                <option value="0">DOST-GIA</option>
-                <option value="4390">NRCP</option>
-                <option value="4389">PCAARRD</option>
-                <option value="4388">PCIEERRD</option>
-                <option value="4387">PCHRD</option>
-                <option value="4471">TAPI</option>
-              </select>
-            </label>
-
-            <label class="block">
-              <span class="text-xs font-medium text-gray-600">CFP Classification</span>
-              <select v-model="cfpClassification" class="mt-1 border px-3 py-2 rounded w-full">
-                <option value="">Select CFP Classification</option>
-                <option value="1">Regular Call</option>
-                <option value="2">Solicited Call</option>
-                <option value="3">Direct Call</option>
-              </select>
-            </label>
-
-            <label class="block">
-              <span class="text-xs font-medium text-gray-600">Status</span>
-              <select v-model="status" class="mt-1 border px-3 py-2 rounded w-full">
-                <option value="">Select Status</option>
-                <option value="open">Open</option>
-                <option value="closed">Closed</option>
-                <option value="soon">Opening Soon</option>
-              </select>
-            </label>
-          </div>
-
-          <!-- Actions (right): Rows + Clear + Add -->
-          <div class="flex items-end gap-2">
-            <label class="block">
-              <span class="text-xs font-medium text-gray-600">Rows</span>
-              <select v-model="limit" class="mt-1 border px-2 py-2 rounded w-16 text-center">
-                <option :value="10">10</option>
-                <option :value="15">15</option>
-                <option :value="20">20</option>
-                <option :value="25">25</option>
-                <option :value="30">30</option>
-                <option :value="50">50</option>
-                <option :value="100">100</option>
-                <option :value="200">200</option>
-                <option :value="500">500</option>
-              </select>
-            </label>
-
-            <button
-              type="button"
-              @click="clearFilters"
-              class="h-10 mt-6 px-3 rounded border text-gray-700 hover:bg-gray-50"
-            >
-              Clear
-            </button>
-          </div>
+          <label class="block w-[140px]">
+            <span class="text-xs font-medium text-gray-600">Status</span>
+            <select v-model="status" class="mt-1 h-9 border px-2 text-sm rounded w-full">
+              <option value="">Select</option>
+              <option value="open">Open</option>
+              <option value="closed">Closed</option>
+              <option value="soon">Opening Soon</option>
+            </select>
+          </label>
         </div>
+      </div>
+
+      <!-- Row 2: Rows + Clear -->
+      <div class="flex gap-2 items-end">
+        <label class="block">
+          <span class="text-xs font-medium text-gray-600">Rows</span>
+          <select v-model="limit" class="mt-1 h-9 border px-2 rounded w-20 text-sm text-center">
+            <option :value="10">10</option>
+            <option :value="15">15</option>
+            <option :value="20">20</option>
+            <option :value="25">25</option>
+            <option :value="30">30</option>
+            <option :value="50">50</option>
+            <option :value="100">100</option>
+            <option :value="200">200</option>
+            <option :value="500">500</option>
+          </select>
+        </label>
+
+        <button
+          type="button"
+          @click="clearFilters"
+          class="h-9 mt-6 px-3 rounded border text-gray-700 hover:bg-gray-50 text-sm"
+        >
+          Clear
+        </button>
+
+        
+        <!-- Add Item Button (right) -->
+        <AddnewButton @click="openCreate">Add Item</AddnewButton>
+
+      </div>
     </div>
-    <AddnewButton  @click="openCreate">
-      Add Item
-    </AddnewButton><br />
 
       <!-- Modal -->
       <div  v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
@@ -367,7 +366,7 @@ const submitForm = async () => {
 
     <table class="min-w-full bg-white border-collapse">
       <thead class="bg-blue-200">
-        <tr>
+        <tr class="bg-blue-600 text-white">
           <th @click="sort('title')" class="cursor-pointer px-4 py-2 border">
             CALL FOR PROPOSAL    
             <font-awesome-icon v-if="sortBy === 'title'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
