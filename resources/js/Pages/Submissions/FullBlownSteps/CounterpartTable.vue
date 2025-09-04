@@ -136,29 +136,51 @@
       alert('Please select a funding agency.')
       return
     }
+
     try {
       cpModalForm.value.agency_id = cpModalForm.value.agency?.agency_id
+
+      // show a loading indicator
+      Swal.fire({
+        title: 'Saving...',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      let res
       if (cpModalForm.value.counterpart_fund_id) {
-        const res = await axios.put(`/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`, cpModalForm.value)
-        proposalFormStore.updateStep('step3', res.data.lib)
+        res = await axios.put(
+          `/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`,
+          cpModalForm.value
+        )
       } else {
-        const res = await axios.post(`/lib/${cpModalForm.value.lib_id}/counterpartAgency`, cpModalForm.value)
-        proposalFormStore.updateStep('step3', res.data.lib)
+        res = await axios.post(
+          `/lib/${cpModalForm.value.lib_id}/counterpartAgency`,
+          cpModalForm.value
+        )
       }
+
+      // ✅ update Pinia
+      proposalFormStore.updateStep('step3', res.data.lib)
+
+      // replace loading with success immediately
+      Swal.fire({
+        icon: 'success',
+        title: 'Adding counterpart saved successfully!',
+        confirmButtonColor: '#3085d6',
+        confirmButtonText: 'OK',
+      }).then(() => {
+        closeCpModal()
+      })
     } catch (err) {
       console.error('Error creating submission', err.response?.data || err.message)
+      Swal.fire('Error', 'Something went wrong while saving.', 'error')
       throw err
     }
-    Swal.fire({
-      icon: 'success',
-      title: 'Adding counterpart saved successfully!',
-      confirmButtonColor: '#3085d6',
-      confirmButtonText: 'OK',
-    }).then(() => {
-      closeCpModal()
-    });
-
   }
+
 
   // ---------- sums / util ----------
   const counterpartAndDostTotals = computed(() => {
@@ -175,6 +197,13 @@
     })
     return { counterpart: counterpartTotal, dost: dostTotal, total: counterpartTotal + dostTotal }
   })
+
+  const isBelowRequiredCounterpart = computed(() => {
+    const { counterpart, dost } = counterpartAndDostTotals.value
+    if (dost === 0) return false // don’t block if no DOST fund yet
+    return counterpart < (0.15 * dost)
+  })
+
   const formatMoney = value => {
     const number = parseFloat(value || 0)
     return number.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' })
@@ -501,6 +530,11 @@
     }
   }
 
+  const emit = defineEmits(['edit', 'delete', 'update:isBelowThreshold'])
+  watch(isBelowRequiredCounterpart, (val) => {
+    emit('update:isBelowThreshold', val)
+  }, { immediate: true })
+
 </script>
 
 <template>
@@ -534,7 +568,7 @@
                   {{ isOpen(item.lib_id) ? '▲' : '▼' }}
                 </span>
               </td>
-              <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td>
+              <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
 
               <!-- COUNTERPART TOTAL -->
               <td class="p-3 border border-blue-800">
@@ -568,14 +602,14 @@
               <!-- ACTION -->
               <td class="p-3 border border-blue-800">
                 <div class="flex gap-2 justify-center">
-                  <button @click="$emit('edit', item)"
+                  <!-- <button @click="$emit('edit', item)"
                           class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
                     <font-awesome-icon icon="pencil" />
-                  </button>
-                  <button @click="$emit('delete', item.id)"
+                  </button> -->
+                  <!-- <button @click="$emit('delete', item.id)"
                           class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
                     <font-awesome-icon icon="trash" />
-                  </button>
+                  </button> -->
                 </div>
               </td>
             </tr>
@@ -890,6 +924,10 @@
       <div>
         Total Proposed DOST Fund:
         {{ counterpartAndDostTotals.dost.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}
+      </div>
+      <div v-if="isBelowRequiredCounterpart" class="bg-red-100 border-l-4 border-red-500 text-black-800 p-4 mt-4 text-sm">
+        ⚠️ The total Counterpart Fund must be at least <strong>15%</strong> of the total DOST Fund.
+        Please adjust the amounts before proceeding.
       </div>
     </div>
 

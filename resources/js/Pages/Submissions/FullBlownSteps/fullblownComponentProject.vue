@@ -469,10 +469,10 @@ async function handleNext() {
       return
     }
 
-    // 🧠 Save the component and receive updated submission ID, dates, etc.
+    //  Save the component and receive updated submission ID, dates, etc.
     const savedComponent = await proposalFormStore.saveComponentProject(conceptId)
 
-    // 🧠 Use submission ID from saved component, else fallback to store/localData
+    //  Use submission ID from saved component, else fallback to store/localData
     const submissionId = savedComponent?.submission_id || localData.value?.submission_id || proposalFormStore.submissionId
     const startDate = savedComponent?.target_start_date || localData.value?.target_start_date
     const endDate = savedComponent?.target_completion_date || localData.value?.target_completion_date
@@ -625,6 +625,9 @@ function goBackToStep3() {
     console.warn('[BackToStep3] submissionId not available')
   }
 }
+
+const isBelowThreshold = ref(false)
+
 
 </script>
 
@@ -1480,15 +1483,15 @@ function goBackToStep3() {
       </div>
     </div>
 
-              <!-- DISCUSSION  -->
-    <div v-if=" checkIsProgram(proposalType)">
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
-        <div class="p-6">
-          <TinyEditor v-model="localData.marketing_commercial_viability" />
+                <!-- DISCUSSION  -->
+      <div v-if=" checkIsProgram(proposalType)">
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.marketing_commercial_viability" />
+          </div>
         </div>
       </div>
-    </div>
 
       <!-- Actions -->
       <div class="flex items-center justify-between pt-2">
@@ -1497,19 +1500,17 @@ function goBackToStep3() {
         <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Next →</button>
       </div>
     </form>
-        <div class="text-xs text-gray-500">
-  LIB Key: {{ libKey }} | submissionId: {{ finalSubmissionId }}
-</div>
-<pre class="text-xs">{{ JSON.stringify(activeLibRows, null, 2) }}</pre>
-    <CounterpartTable  :items="activeLibRows"  :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId" />
-    <div class="flex justify-end mb-4">
-  <button
-    class="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700"
-    @click="goBackToStep3"
-  >
-    ← Back to Step 2 Main Page
-  </button>
-</div>
+        <!-- <div class="text-xs text-gray-500">
+          LIB Key: {{ libKey }} | submissionId: {{ finalSubmissionId }}
+        </div> -->
+<!-- <pre class="text-xs">{{ JSON.stringify(activeLibRows, null, 2) }}</pre> -->
+    <CounterpartTable  :items="activeLibRows"  :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId" @update:isBelowThreshold="isBelowThreshold = $event"/>
+
+    <div v-if="activeTab === 'lib'" class="flex justify-end mb-4">
+      <button class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"  @click="goBackToStep3">
+        ← Back to Step 2 Main Page
+      </button>
+    </div>
 
   </div>
 </template>

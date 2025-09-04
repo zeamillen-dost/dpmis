@@ -42,8 +42,8 @@ class DashboardController extends Controller
 
         return response()->json([
             'concept' => [
-                'drafts'        => ConceptProposal::where('user_id', Auth::id())->where('current_status', 0)->count(),
-                'received'      => ConceptProposal::where('user_id', Auth::id())->where('current_status', 1)->count(),
+                'drafts'        => ConceptProposal::where('user_id', Auth::id())->where('current_status', 1)->count(),
+                'received'      => ConceptProposal::where('user_id', Auth::id())->where('current_status', 3)->count(),
                 'endorsed'      => ConceptProposal::where('user_id', Auth::id())->where('current_status', 53)->count(),
                 'not-endorsed'  => ConceptProposal::where('user_id', Auth::id())->where('current_status', 54)->count(),
                 'concept'       => ConceptProposal::where('user_id', Auth::id())->count() // for 'All Status'

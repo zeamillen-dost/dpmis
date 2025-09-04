@@ -154,10 +154,15 @@ class AgencyController extends Controller
 
     public function admiIndex(Request $request)
     {
-        
-        return Inertia::render('User/AdmiAgencies');
-
+        return Inertia::render('User/AdmiAgencies', [
+            'countries'      => Country::select('country_id', 'title', 'code')->orderBy('title')->get(),
+            'regions'        => Region::select('region_id', 'title')->orderBy('title')->get(),
+            'provinces'      => Province::select('province_id', 'region_id', 'title')->orderBy('title')->get(),
+            'municipalities' => Municipality::select('municipality_id', 'province_id', 'title')->orderBy('title')->get(),
+            'classifications'=> AgencyClassification::select('dost_class_id', 'title')->orderBy('title')->get(),
+        ]);
     }
+
 
 
 

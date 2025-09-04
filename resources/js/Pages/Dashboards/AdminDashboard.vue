@@ -11,19 +11,20 @@ const logoutAs = () => {
 }
 
 const menus = ref([
-    {
+     {
         classification: 'Proposals',
         icon: 'lightbulb',
         menus: [
-            { name: 'NRCP-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200' },
-            { name: 'PCAARD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
-            { name: 'PCHRD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
-            { name: 'PCIEERD-2026', link: '/', icon: 'folder-open', color: 'bg-yellow-200'  },
-            { name: "New Received Proposals From Council's CFP", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
-            { name: "New Received Technicom Proposals", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
-            { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
-            { name: "Forwarded Proposals", link: '/', icon: 'folder-open', color: 'bg-green-100'  },
-            { name: "All Submissions", link: '/', icon: 'folder-open', color: 'bg-green-100'  }
+        { name: 'NRCP-2026', link: '/admin/proposals/view?type=nrcp-2026', icon: 'folder-open', color: 'bg-yellow-200' },
+        { name: 'PCAARD-2026', link: '/admin/proposals/view?type=pcaard-2026', icon: 'folder-open', color: 'bg-yellow-200' },
+        { name: 'PCHRD-2026', link: '/admin/proposals/view?type=pchrd-2026', icon: 'folder-open', color: 'bg-yellow-200' },
+        { name: 'PCIEERD-2026', link: '/admin/proposals/view?type=pcieerd-2026', icon: 'folder-open', color: 'bg-yellow-200' },
+        { name: 'New Received Proposals', link: '/admin/proposals/view?type=new-received', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/admin/proposals/view?type=endorsed', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' }
         ]
     },
     {

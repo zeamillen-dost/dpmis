@@ -57,16 +57,18 @@
   const getBarangayName = (id) =>
     barangays.value.find(b => b.barangay_id === id)?.title || `ID ${id}`;
 
-  const user = computed(() => concept.value.user);
-  const userRoleIds = computed(() => user.value?.roles?.map(r => r.role_id) || []);
-  const isRealProponent = computed(() =>
-  userRoleIds.value.length === 1 && userRoleIds.value.includes(2)
-);
+const loggedInUser = computed(() => page.props.auth?.user);
+const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
+console.log("userRoleIds", userRoleIds.value)  // ← should output [1, 3, ...] if admin/staff
 
 const canForwardToCouncil = computed(() =>
-  isRealProponent.value || userRoleIds.value.some(id => [1, 3, 5, 8].includes(id))
+  userRoleIds.value.some(id => [1, 3].includes(id))
 );
 
+
+
+console.log('userRoleIds', userRoleIds.value)
+console.log('canForwardToCouncil', canForwardToCouncil.value)
 
   const totalComponentBudget = computed(() => {
     return componentProjects.value.reduce((sum, proj) => {
@@ -244,7 +246,7 @@ const selectCouncil = async (council) => {
   <!-- Export Button Aligned to Left -->
   <br/><div v-if="activeTile === 'actions'" class="max-w-6xl mx-auto flex justify-end mt-2 mb-6 px-4 gap-4">
     <Exportbutton @click="exportToPDF"> EXPORT TO PDF </Exportbutton>
-    <ForwardProposalButton v-if="canForwardToCouncil" @click="showCouncilModal = true"> FORDWARD TO COUNCIL </ForwardProposalButton>
+    <ForwardProposalButton v-if="canForwardToCouncil" @click="showCouncilModal = true"> FORWARD TO COUNCIL </ForwardProposalButton>
   </div>
 
     <!-- Project (2, 4, 6, 7) -->

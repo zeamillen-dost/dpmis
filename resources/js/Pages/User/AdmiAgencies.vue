@@ -1,34 +1,151 @@
 <script setup>
-  import { ref, onMounted, computed, watch} from 'vue'
-  import axios from 'axios'
-  import { Head } from '@inertiajs/vue3'
-  import Swal from 'sweetalert2'
-  import BaseModal from '@/Components/BaseModal.vue'
-  import AddnewButton from '@/Components/AddnewButton.vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import axios from 'axios'
+import { Head } from '@inertiajs/vue3'
+import Swal from 'sweetalert2'
+import BaseModal from '@/Components/BaseModal.vue'
+import AddnewButton from '@/Components/AddnewButton.vue'
 
+const props = defineProps({
+  countries: Array,
+  regions: Array,
+  provinces: Array,
+  municipalities: Array,
+  classifications: Array,
+})
 
-  const props = defineProps({
-      countries: Object,
-      regions: Object,
-      provinces: Object,
-      municipalities: Object,
-      classifications: Object,
-  });
+console.log('props.countries', props.countries)
+console.log('props.regions', props.regions)
+console.log('props.provinces', props.provinces)
+console.log('props.municipalities', props.municipalities)
+console.log('props.classifications', props.classifications)
 
-  const agencies = ref([])
-  const search = ref('')
-  const perPage = ref(10)
-  const sortField = ref('agency_id')
-  const sortDirection = ref('desc')
+// expose safe arrays to the template (never undefined)
+const countries = computed(() => props.countries ?? [])
+const regions = computed(() => props.regions ?? [])
+const provinces = computed(() => props.provinces ?? [])
+const municipalities = computed(() => props.municipalities ?? [])
+const classifications = computed(() => props.classifications ?? [])
 
-  // Modal State
-  const showModal = ref(false)
-  const isEditing = ref(false)
-  const form = ref({
+const agencies = ref([])
+const search = ref('')
+const perPage = ref(10)
+const sortField = ref('agency_id')
+const sortDirection = ref('desc')
+
+// Modal State
+const showModal = ref(false)
+const isEditing = ref(false)
+const form = ref({
+  agency_id: null,
+  code: '',
+  title: '',
+  classification: '',
+  country_id: 177,
+  region_id: 0,
+  province_id: 0,
+  municipality_id: 0,
+  barangay_id: 0,
+  foreign_address: '',
+  remarks: '',
+  dost_class_id: ''
+})
+
+// dependent lists
+const filteredProvinces = computed(() =>
+  provinces.value.filter(p => +p.region_id === +form.value.region_id)
+)
+const filteredMunicipalities = computed(() =>
+  municipalities.value.filter(m => +m.province_id === +form.value.province_id)
+)
+
+const barangayList = ref([])
+
+// reset children when parent changes
+watch(() => form.value.country_id, () => {
+  if (+form.value.country_id !== 177) {
+    form.value.region_id = 0
+    form.value.province_id = 0
+    form.value.municipality_id = 0
+    form.value.barangay_id = 0
+    barangayList.value = []
+  }
+})
+
+watch(() => form.value.region_id, () => {
+  form.value.province_id = 0
+  form.value.municipality_id = 0
+  form.value.barangay_id = 0
+  barangayList.value = []
+})
+
+watch(() => form.value.province_id, () => {
+  form.value.municipality_id = 0
+  form.value.barangay_id = 0
+  barangayList.value = []
+})
+
+watch(() => form.value.municipality_id, async (newVal) => {
+  form.value.barangay_id = 0
+  barangayList.value = []
+  if (newVal) {
+    const res = await axios.get(`/libraries/locations/barangays?municipality_id=${newVal}`)
+    barangayList.value = Array.isArray(res.data) ? res.data : []
+  }
+})
+
+watch(() => form.value.dost_class_id, (newVal) => {
+  const selected = classifications.value.find(c => +c.dost_class_id === +newVal)
+  form.value.classification = selected ? selected.title : ''
+})
+
+// Fetch Data (unchanged)
+const fetchData = async (url = null) => {
+  try {
+    Swal.fire({ title: 'Loading...', allowOutsideClick: false, didOpen: () => Swal.showLoading() })
+    const isKeyboardEvent = url instanceof KeyboardEvent || url instanceof Event
+    if (isKeyboardEvent) url = null
+
+    const response = url
+      ? await axios.get(url)
+      : await axios.get(route('agencies.list'), {
+          params: {
+            search: search.value,
+            perPage: perPage.value,
+            sort: sortField.value,
+            direction: sortDirection.value,
+          }
+        })
+
+    agencies.value = response.data.agencies
+    Swal.close()
+  } catch (error) {
+    console.error('Error fetching agencies:', error)
+    Swal.fire('Error', 'Failed to fetch data.', 'error')
+  }
+}
+
+const sortIcon = (field) => {
+  if (sortField.value !== field) return 'sort'
+  return sortDirection.value === 'asc' ? 'sort-up' : 'sort-down'
+}
+
+const sortBy = (field) => {
+  if (sortField.value === field) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortField.value = field
+    sortDirection.value = 'asc'
+  }
+  fetchData()
+}
+
+const resetForm = () => {
+  form.value = {
     agency_id: null,
     code: '',
     title: '',
-    classification: 0,
+    classification: '',
     country_id: 177,
     region_id: 0,
     province_id: 0,
@@ -37,138 +154,68 @@
     foreign_address: '',
     remarks: '',
     dost_class_id: ''
-  })
+  }
+  barangayList.value = []
+}
 
-    const filteredProvinces = computed(() =>
-    props.provinces?.filter(p => p.region_id == form.value.region_id) ?? []
-    )
+const openCreateModal = () => {
+  resetForm()
+  isEditing.value = false
+  showModal.value = true
+}
 
-    const filteredMunicipalities = computed(() =>
-    props.municipalities?.filter(m => m.province_id == form.value.province_id) ?? []
-    )
+// ✅ Map nested objects to IDs so selects work in Edit
+const openEditModal = (agency) => {
+  form.value = {
+    agency_id: agency.agency_id ?? null,
+    code: agency.code ?? '',
+    title: agency.title ?? '',
+    remarks: agency.remarks ?? '',
+    // classification (string label) + dost_class_id (id)
+    classification: agency.classification ?? '',
+    dost_class_id: agency.dost_class_id ?? agency.dost_class?.dost_class_id ?? '',
+    // address:
+    country_id: agency.country_id ?? agency.country?.country_id ?? 177,
+    region_id: agency.region_id ?? agency.region?.region_id ?? 0,
+    province_id: agency.province_id ?? agency.province?.province_id ?? 0,
+    municipality_id: agency.municipality_id ?? agency.municipality?.municipality_id ?? 0,
+    barangay_id: agency.barangay_id ?? agency.barangay?.barangay_id ?? 0,
+    foreign_address: agency.foreign_address ?? ''
+  }
 
-  const barangayList = ref([])
+  isEditing.value = true
+  showModal.value = true
 
-  watch(() => form.value.municipality_id, async (newVal) => {
-    form.value.barangay_id = 0
+  // pre-load barangays if municipality already selected
+  if (form.value.municipality_id) {
+    axios
+      .get(`/libraries/locations/barangays?municipality_id=${form.value.municipality_id}`)
+      .then(res => { barangayList.value = Array.isArray(res.data) ? res.data : [] })
+      .catch(() => { barangayList.value = [] })
+  } else {
     barangayList.value = []
-
-    if (newVal) {
-      const res = await axios.get(`/libraries/locations/barangays?municipality_id=${form.value.municipality_id}`)
-   
-      //const res = await axios.get(route('location.barangays', { municipality_id: form.value.municipality_id }))
-      barangayList.value = res.data
-    }
-  })
-
-watch(() => form.value.dost_class_id, (newVal) => {
-  if (!props.classifications) return
-  const selectedClass = props.classifications.find(c => c.dost_class_id === newVal)
-  form.value.classification = selectedClass ? selectedClass.title : ''
-})
-
-  // Fetch Data
-  const fetchData = async (url = null) => {
-
-    try {
-      Swal.fire({
-        title: 'Loading...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading()
-        }
-      })
-
-    const isKeyboardEvent = url instanceof KeyboardEvent || url instanceof Event
-    if (isKeyboardEvent) url = null
-
-      const response = url
-        ? await axios.get(url)
-        : await axios.get(route('agencies.list'), {
-            params: {
-              search: search.value,
-              perPage: perPage.value,
-              sort: sortField.value,
-              direction: sortDirection.value,
-            }
-          })
-
-      agencies.value = response.data.agencies
-
-      Swal.close()
-    } catch (error) {
-      console.error('Error fetching agencies:', error)
-      Swal.fire('Error', 'Failed to fetch data.', 'error')
-    }
   }
+}
 
-  // Sorting
-  const sortIcon = (field) => {
-    if (sortField.value !== field) return 'sort'
-    return sortDirection.value === 'asc' ? 'sort-up' : 'sort-down'
-  }
+const save = () => {
+  const url = isEditing.value
+    ? route('agencies.update', form.value.agency_id)
+    : route('agencies.store')
+  const method = isEditing.value ? 'put' : 'post'
 
-  const sortBy = (field) => {
-    if (sortField.value === field) {
-      sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
-    } else {
-      sortField.value = field
-      sortDirection.value = 'asc'
-    }
-    fetchData()
-  }
+  axios[method](url, form.value)
+    .then(() => {
+      showModal.value = false
+      fetchData()
+    })
+    .catch(error => {
+      console.error('Save failed:', error)
+    })
+}
 
-  // Modal Form
-  const resetForm = () => {
-    form.value = {
-      agency_id: null,
-      code: '',
-      title: '',
-      classification: 0,
-      country_id: 177,
-      region_id: 0,
-      province_id: 0,
-      municipality_id: 0,
-      barangay_id: 0,
-      foreign_address: '',
-      remarks: '',
-      dost_class_id: ''
-    }
-  }
-
-  const openCreateModal = () => {
-    resetForm()
-    isEditing.value = false
-    showModal.value = true
-  }
-
-  const openEditModal = (agency) => {
-    form.value = { ...agency }
-    isEditing.value = true
-    showModal.value = true
-  }
-
-  const save = () => {
-
-    const url = isEditing.value
-      ? route('agencies.update', form.value.agency_id)
-      : route('agencies.store')
-
-    const method = isEditing.value ? 'put' : 'post'
-
-    form.classification = 
-    axios[method](url, form.value)
-      .then(() => {
-        showModal.value = false
-        fetchData()
-      })
-      .catch(error => {
-        console.error('Save failed:', error)
-      })
-  }
-
-  onMounted(fetchData)
+onMounted(fetchData)
 </script>
+
 
 <template>
   <Head title="Agencies" />
@@ -345,6 +392,7 @@ watch(() => form.value.dost_class_id, (newVal) => {
           </div>
         </div>
       </template>
+
 
       <template #footer>
         <button @click="showModal = false" class="bg-red-800 text-white px-4 py-2 rounded hover:bg-red-500">Cancel</button>

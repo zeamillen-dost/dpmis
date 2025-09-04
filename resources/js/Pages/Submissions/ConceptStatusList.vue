@@ -92,7 +92,7 @@ const groupedProposals = computed(() => {
 });
 const currentUserRoles = page.props.roleId; // This is an array
 const isProponentOnly = computed(() => currentUserRoles.length === 1 && currentUserRoles[0] === 2);
-const isStaff = computed(() => currentUserRoles.length > 1);
+const isStaff = computed(() => currentUserRoles.length == 3);
 
 // console.log('Loaded Proposals:', proposals.value);
 // console.log('currentUserRoles', currentUserRoles);

@@ -66,18 +66,51 @@
             ]
         });
     
-    const handleFileUpload = (event) => {
-        const file = event.target.files[0];
-        if (file) {
+        const handleFileUpload = (event) => {
+            const file = event.target.files[0];
+
+            if (!file) return;
+
+            const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+            const maxSize = 20 * 1024 * 1024; // 20MB in bytes
+
+            // Check file type
+            if (!validTypes.includes(file.type)) {
+                alert.message = `
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Invalid file type. Only JPG, JPEG, and PNG are allowed.</li>
+                    </ul>
+                `;
+                alert.show = true;
+                event.target.value = ''; // reset file input
+                form.image = ''; // clear image in form
+                imagePreview.value = null;
+                return;
+            }
+
+            // Check file size
+            if (file.size > maxSize) {
+                alert.message = `
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>File is too large. Maximum allowed size is 20MB.</li>
+                    </ul>
+                `;
+                alert.show = true;
+                event.target.value = '';
+                form.image = '';
+                imagePreview.value = null;
+                return;
+            }
+
+            // If valid
             form.image = file;
 
             const reader = new FileReader();
             reader.onload = (e) => {
-                imagePreview.value = e.target.result; // base64 preview
+                imagePreview.value = e.target.result;
             };
             reader.readAsDataURL(file);
-        }
-    };
+        };
 
     const selectedAgency = ref(null)
     const onAgencySelected = (agency) => {
@@ -85,11 +118,13 @@
     selectedAgency.value = agency
     }
 
-    const selectedFAgency = ref(null)
-    const onFAgencySelected = (agency) => {
-    form.funding_agency_id = agency?.agency_id || null
-    selectedFAgency.value = agency
-    }
+    const getSelectedAgency = (agency_id) => {
+        return agencies.value.find(a => a.agency_id === agency_id) || null;
+    };
+
+    const updateFundingAgency = (index, agency) => {
+        proposalList.value[index].funding_agency_id = agency?.agency_id || null;
+    };
 
     const alert = reactive({
         show: false,
@@ -101,7 +136,7 @@
 
     const submit = () => {
         if (isSubmitting.value) return;
-           isSubmitting.value = true;
+           
         alert.show = false;
         alert.message = '';
         alert.type = 'error';
@@ -131,7 +166,11 @@
         if (!form.address) errors.push('Invalid field: Address.');
         if (!form.designation) errors.push('Invalid field: Designation/Position.');
         if (!form.area_assignment_ids) errors.push('Invalid field: Area of Assignment.');
-        if (!form.expertise) errors.push('Invalid field: Expertise.');
+        if (!form.expertise) {
+            errors.push('Invalid field: Expertise.');
+        } else if (form.expertise.length > 255) {
+            errors.push('Expertise/Specialization must not exceed 255 characters.');
+        }
         if (!form.username || form.username.length < 4) errors.push('Username must be at least 4 characters.');
         if (!form.password || form.password.length < 6) errors.push('Password must be at least 6 characters.');
         if (form.password !== form.password_confirmation) errors.push('Password confirmation does not match.');
@@ -148,6 +187,7 @@
             return;
         }
 
+        isSubmitting.value = true;
         // Prepare form data
         const payload = new FormData();
         payload.append('username', form.username);
@@ -462,7 +502,7 @@
                 <!-- Middle Name -->
                 <div class="w-1/4">
                     <TooltipLabel for-id="middle_name" tooltip="Refers to the individual's secondary given name or the mother's maiden name. It appears between the first and last names." :required="true">Middle Name </TooltipLabel>
-                    <TextInput id="middle_name" type="text" class="mt-1 block w-full" v-model="form.middle_name" required autocomplete="additional-name" />
+                    <TextInput id="middle_name" type="text" class="mt-1 block w-full" v-model="form.middle_name" autocomplete="additional-name" />
                     <InputError class="mt-2" :message="form.errors.middle_name" />
                 </div>
 
@@ -686,7 +726,21 @@
                 <input type="text" v-model="proposal.title" required class="border p-2" placeholder="Program/Project Title" />
                 <input type="date" v-model="proposal.start_date" required class="border p-2" />
                 <input type="date" v-model="proposal.end_date" required class="border p-2"/>
-                <Multiselect id="funding_agency_id" name="funding_agency_id" class="border col-span-2" :options="agencies" :searchable="true" :close-on-select="true" :clear-on-select="false" :preserve-search="true" placeholder="Select Funding Agency" label="title" track-by="agency_id" :model-value="selectedFAgency" @update:modelValue="onFAgencySelected"/>
+                <Multiselect
+                id="funding_agency_id"
+                name="funding_agency_id"
+                class="border col-span-2"
+                :options="agencies"
+                :searchable="true"
+                :close-on-select="true"
+                :clear-on-select="false"
+                :preserve-search="true"
+                placeholder="Select Funding Agency"
+                label="title"
+                track-by="agency_id"
+                :model-value="getSelectedAgency(proposal.funding_agency_id)"
+                @update:modelValue="(value) => updateFundingAgency(index, value)"
+                />
                 <select v-model="proposal.project_status" required class="border p-2">
                     <option disabled value="">Select Status</option>
                     <option value="22">Completed</option>
@@ -790,7 +844,7 @@
         </div>
     </div>
 
-    <!-- ✅ Fullscreen loading spinner (inside template!) -->
+    <!-- Fullscreen loading spinner (inside template!) -->
     <div v-if="isSubmitting" class="fixed inset-0 bg-white bg-opacity-70 flex items-center justify-center z-50">
         <img src="/images/loading.gif" alt="Loading..." style="width: 200px; height: 200px;" />
     </div>

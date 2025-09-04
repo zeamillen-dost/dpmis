@@ -372,55 +372,22 @@ function showValidationError(groupedErrors) {
   }, 5000);
 }
 
+async function goToMainStep(step) {
 
-
-function goToStep(stepNumber) {
-  const stepErrors = [];
-  if (stepNumber >= 2) {
-    const missing = [];
-    if (!selectedCallProposal.value) missing.push("Call for Proposal");
-    if (!selectedProposalType.value) missing.push("Proposal Type");
-    if (missing.length) stepErrors.push("Step 1", ...missing);
-  }
-  if (stepNumber >= 3) {
-    const missing = [];
-    if (isProgramType.value) {
-      if (!programTitle.value.trim()) missing.push("Full Program Title");
-      if (!programStartDate.value) missing.push("Start Date");
-      if (!programEndDate.value) missing.push("End Date");
-      if (!programResearchQuestion.value.trim()) missing.push("Principal Research Questiinstitution_idon");
-      if (!proposalSummary.value.trim()) missing.push("Program Summary");
-    } else {
-      if (!projectTitle.value.trim()) missing.push("Project Title");
-      if (!projectStartDate.value) missing.push("Project Start Date");
-      if (!projectEndDate.value) missing.push("Project End Date");
-      if (!descriptiveSummary.value.trim()) missing.push("Principal Research Question");
-      if (!form.value.institution_id) missing.push("Institution");
-      if (!form.value.agency_role_description.trim()) missing.push("Role/Responsibility");
-      if (!selectedCountry.value) missing.push("Country");
-      sitesOfImplementation.value.forEach((site, idx) => {
-        if (site.country == 177) {
-          if (!site.region) missing.push(`Region (Site ${idx + 1})`);
-          if (!site.province) missing.push(`Province (Site ${idx + 1})`);
-          if (!site.municipality) missing.push(`Municipality (Site ${idx + 1})`);
-        }
-      });
-      if (!selectedPillar.value) missing.push("DOST Pillar");
-      if (!selectedThemes.value) missing.push("Thematic Area");
-      if (!proposalSummary.value.trim()) missing.push("Project Summary");
-    }
-    if (missing.length) stepErrors.push("Step 2", ...missing);
-  }
-
-  if (stepErrors.length) {
-    showValidationError(stepErrors);
+  if (step < mainStep.value) {
+    mainStep.value = step;
+    currentStepInner.value = step === 2 ? 2 : 1;
     return;
   }
-  currentStep.value = stepNumber;
-  showStep2Warning.value = false;
-}
 
-async function goToMainStep(step) {
+  if (step > mainStep.value + 1) {
+    // Optionally show error if they try to skip
+    showValidationError([
+      `You must complete Step ${mainStep.value} first before proceeding to Step ${step}.`
+    ]);
+    return;
+  }
+
   if (step >= 2) {
     const missing = [];
     if (!selectedCallProposal.value) missing.push("Call for Proposal");
@@ -488,9 +455,9 @@ async function goToMainStep(step) {
 
   // Switch step first
   mainStep.value = step;
-
+  currentStepInner.value = step === 2 ? 2 : 1;
   // Always reset inner to 1 by default
-  currentStepInner.value = 1;
+  // currentStepInner.value = 1;
 
   // If we’re entering Step 2 via navbar, open the inner section and hydrate with FRESH data
   if (step === 2) {

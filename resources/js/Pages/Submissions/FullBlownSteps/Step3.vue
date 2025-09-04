@@ -122,6 +122,8 @@ async function editProject(row) {
   const target = `/submissions/${programConceptId}/components/${row.concept_id}/edit`
   router.visit(target)  // this will load fullblownComponentProject.vue
 }
+const isBelowThreshold = ref(false)
+
 </script>
 
 <template>
@@ -222,24 +224,16 @@ async function editProject(row) {
           <h3 class="text-xl font-bold mb-4">Counterpart</h3>
         </div>
 
-        <CounterpartTable
-          :items="counterparts"
-          @edit="editCounterpart"
-          @delete="deleteCounterpart"
-        />
+        <CounterpartTable :items="counterparts" @edit="editCounterpart" @delete="deleteCounterpart" @update:isBelowThreshold="isBelowThreshold = $event"/>
 
-        <CounterpartModal
-          v-model="modalVisible"
-          :formData="selectedCounterpart"
-          @save="saveCounterpart"
-        />
+        <CounterpartModal v-model="modalVisible" :formData="selectedCounterpart"  @save="saveCounterpart"/>
 
         <div class="mt-6 flex justify-between">
           <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
             ← Back
           </button>
           <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-          <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+          <button type="submit" @click="handleNext"   :disabled="isBelowThreshold" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"  :class="isBelowThreshold ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'">
             Next →
           </button>
         </div>

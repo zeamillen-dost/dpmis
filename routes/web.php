@@ -354,6 +354,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
     Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
 
+    Route::get('/admin/proposals/view', [AdminUserController::class, 'view'])->name('admin.proposals.view');
+
 
     Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::get('getCallForProposals', [CallProposalsController::class, 'adminIndex']);

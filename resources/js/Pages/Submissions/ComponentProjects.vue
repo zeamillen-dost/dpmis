@@ -91,6 +91,7 @@
     const proponentRoles = ref([]);
     const selectedAgency = ref(null);
 
+    
     const onAgencySelected = (agency) => {
       form.value.institution_id = agency?.agency_id || null;
       selectedAgency.value = agency;
@@ -1080,7 +1081,7 @@
                               Another Site of Implementation
                           </AddnewButton>
                       </div>
-                        <div v-for="(site, idx) in sitesOfImplementation" :key="idx" class="grid grid-cols-5 gap-3">
+                        <div v-for="(site, idx) in sitesOfImplementation" :key="idx" class="grid grid-cols-5 gap-1 mb-4">
                           <!-- Country -->
                           <select v-model="site.country"
                                   @change="onCountryChange(site)"
@@ -1126,22 +1127,16 @@
 
 
                           <!-- Barangay -->
-                          <div>
-                            
-                            <template v-if="site.country == 177">
-                              <select v-model="site.barangay" :disabled="!site.municipality" class="border rounded px-3 py-2">
-                                <option value="">Select Barangay</option>
-                                <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">{{ b.title }}</option>
-                              </select>
-                            </template>
-                            <template v-else>
-                              <input
-                                v-model="site.foreign_barangay"
-                                placeholder="Enter District"
-                                class="border rounded px-3 py-2"
-                              />
-                            </template>
-                          </div>
+                          <template v-if="site.country == 177">
+                            <select v-model="site.barangay" :disabled="!site.municipality" class="border rounded px-3 py-2">
+                              <option value="">Select Barangay</option>
+                              <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">{{ b.title }}</option>
+                            </select>
+                          </template>
+                          <template v-else>
+                            <input v-model="site.foreign_barangay" placeholder="Enter District" class="border rounded px-3 py-2" />
+                          </template>
+
 
 
                         </div>

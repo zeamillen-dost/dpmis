@@ -373,6 +373,17 @@ class AdminUserController extends Controller
         return response()->json(['message' => 'Users deleted successfully.']);
     }
 
+    public function view(Request $request)
+    {
+        $type = $request->query('type'); // e.g., nrcp-2026, endorsed, etc.
+
+        // You can filter proposals here by $type later
+        // For now, just pass it to the view
+        return Inertia::render('User/AdminView', [
+            'type' => $type
+        ]);
+    }
+
 
 
 

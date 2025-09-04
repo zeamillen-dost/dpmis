@@ -18,6 +18,7 @@ const counts = ref({
 onMounted(async () => {
   try {
     const response = await axios.get('/dashboard-counts')
+console.log('[DEBUG] counts', response.data)
 
     counts.value = {
       concept: response.data.concept || {},
@@ -40,7 +41,7 @@ const menus = ref([
       { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
       { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
       { name: 'Not Endorsed', link: '/concept/not-endorsed', icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept' },
-      { name: 'All Status', link: '/concept', icon: 'folder-open', color: 'bg-red-200', key: 'concept', section: 'concept' }
+      // { name: 'All Status', link: '/concept', icon: 'folder-open', color: 'bg-red-200', key: 'concept', section: 'concept' }
     ]
   },
   {
