@@ -373,16 +373,94 @@ class AdminUserController extends Controller
         return response()->json(['message' => 'Users deleted successfully.']);
     }
 
-    public function view(Request $request)
+   public function view(Request $request)
     {
-        $type = $request->query('type'); // e.g., nrcp-2026, endorsed, etc.
+        $type = $request->query('type');
 
-        // You can filter proposals here by $type later
-        // For now, just pass it to the view
+        $query = DB::table('utxvj_pm_submissions as sub')
+            ->select(
+                'sub.submission_id',
+                'stat.title as current_status_title',
+                'cp.title as call_proposal_title',
+                'sd.proposal_code',
+                'sd.public_title as project_title',
+                'refsd.public_title as program_title',
+                'agen.title as implementing_agency_title',
+                'u.name as submitter_name'
+            )
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
+            ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'sub.reference_id')
+            ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
+            ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status');
+
+        switch ($type) {
+            case 'nrcp-2027':
+                $query->where('sub.current_status', '>', 1)
+                    ->whereIn('sub.proposal_type', [2, 4, 6])
+                    ->where('sub.call_proposal_id', 362);
+                break;
+            case 'pcaard-2027':
+                $query->where('sub.current_status', '>', 1)
+                    ->whereIn('sub.proposal_type', [2, 4, 6])
+                    ->where('sub.call_proposal_id', 363);
+                break;
+            case 'pchrd-2027':
+                $query->where('sub.current_status', '>', 1)
+                    ->whereIn('sub.proposal_type', [2, 4, 6])
+                    ->where('sub.call_proposal_id', 364);
+                break;
+            case 'pcieerd-2027':
+                $query->where('sub.current_status', '>', 1)
+                    ->whereIn('sub.proposal_type', [2, 4, 6])
+                    ->where('sub.call_proposal_id', 365);
+                break;
+            case 'new-received':
+                $query->where('sub.current_status', 3)
+                    ->whereNull('sub.program_id')
+                    ->where('sub.agency_id', 0);
+                break;
+            case 'council-cfp':
+                $query->where('sub.current_status', 3)
+                    ->whereNull('sub.program_id')
+                    ->where('sub.agency_id', '<>', 0);
+                break;
+            case 'technicom':
+                $query->where('sub.current_status', 3)
+                    ->whereNull('sub.program_id')
+                    ->where('sub.agency_id', 4471);
+                break;
+            case 'endorsed':
+                $query->where('sub.current_status', 38)
+                    ->where('sub.agency_id', '<>', 0)
+                    ->whereIn('sub.proposal_type', [1, 2, 3, 4, 5, 6, 7]);
+                break;
+            case 'forwarded':
+                $query->whereIn('sub.current_status', [4, 30])
+                    ->whereNull('sub.program_id');
+                break;
+            case 'all':
+            default:
+                $query->where('sub.current_status', '>', 1)
+                    ->whereNull('sub.program_id');
+                break;
+        }
+
+        $submissions = $query->paginate($request->input('perPage', 10));
+
+        // Check if request wants JSON (from Axios)
+        if ($request->wantsJson()) {
+            return response()->json($submissions);
+        }
+
+        // Else, render the Inertia page
         return Inertia::render('User/AdminView', [
-            'type' => $type
+            'type' => $type,
+            'submissions' => $submissions
         ]);
     }
+
 
 
 
