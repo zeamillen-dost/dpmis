@@ -135,11 +135,11 @@ const toggleSort = (column) => {
             <td class="px-4 py-2 text-lg">{{ submission.implementing_agency_title }}</td>
             <td class="px-4 py-2 text-lg">{{ submission.submitter_name }}</td>
             <td class="px-4 py-2 text-lg">{{ submission.call_proposal_title }}</td>
-            <td class="px-4 py-2 text-lg">—</td> <!-- Date submitted: you didn’t select this field in backend -->
+            <td class="px-4 py-2 text-lg">{{ submission.date_submitted }}</td> 
             <td class="px-4 py-2 text-lg">{{ submission.current_status_title }}</td>
             <td class="px-4 py-2 text-lg">
                 <!-- You may add actions here -->
-                <Link :href="`/submissions/${submission.submission_id}/view`" class="text-blue-600 hover:underline">View</Link>
+                <Link :href="`/admin/submissions/${submission.submission_id}/view`" class="text-blue-600 hover:underline">View</Link>
             </td>
         </tr>
 

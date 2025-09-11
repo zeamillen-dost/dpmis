@@ -21,6 +21,7 @@ use App\Models\Libraries\Region;
 use App\Models\Libraries\Province;
 use App\Models\Libraries\Municipality;
 use App\Models\Libraries\Barangay;
+use Mail;
 
 class ConceptSubmissionsController extends Controller
 {
@@ -654,16 +655,68 @@ class ConceptSubmissionsController extends Controller
         if ($step == 5) {
             $concept_id = $request->input('concept_id');
 
-            // (Optional) You can add validations here:
-            // - If Program: ensure component projects exist, etc.
-            // - If Project: ensure LIB exists, etc.
+            $concept = ConceptProposal::findOrFail($concept_id);
+            $concept->current_status = 3;
+            $concept->save();
 
-            ConceptProposal::where('concept_id', $concept_id)->update([
-                'current_status' => 3
-            ]);
+            // Fetch Email Template
+            $emailTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Concept_Submitted')->first();
+            if (!$emailTemplate) {
+                return response()->json(['success' => true, 'note' => 'No email template found']);
+            }
+
+            // Prepare Params
+            $proponentEmail = $concept->user->email ?? null;
+            $salutation = $concept->user->salutation ?? 'Mr./Ms.';
+            $surname = $concept->user->surname ?? 'Proponent';
+            $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+
+            $params = [
+                '{$salutation}' => $salutation,
+                '{$name}' => $surname,
+                '{$proposal_code}' => $proposal_code,
+                '{$title}' => $concept->public_title,
+            ];
+
+            $subject = str_replace(array_keys($params), array_values($params), $emailTemplate->subject);
+            $body = str_replace(array_keys($params), array_values($params), $emailTemplate->body);
+
+            //  Send Email
+            if ($proponentEmail) {
+                Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+                    $message->to($proponentEmail)
+                        ->subject($subject)
+                        ->setBody($body, 'text/html');
+                });
+
+                //  Save to utxvj_pm_messages
+                $messageId = DB::table('utxvj_pm_messages')->insertGetId([
+                    'sender_id'     => auth()->id(),
+                    'from'          => auth()->user()->email,
+                    'to'            => $proponentEmail,
+                    'subject'       => $subject,
+                    'body'          => $body,
+                    'date_created'  => now(),
+                    'date_modefied' => now(),
+                    'status'        => 0
+                ]);
+
+                //  Save to utxvj_pm_submission_messages (with concept_id)
+                DB::table('utxvj_pm_submission_messages')->insert([
+                    'email_id'         => $emailTemplate->email_id,
+                    'concept_id'       => $concept->concept_id,
+                    'submission_id'    => null, // concept-only
+                    'sender_role_id'   => 0,
+                    'receiver_role_id' => $emailTemplate->to_role ?? 2,
+                    'status'           => 0,
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]);
+            }
 
             return response()->json(['success' => true]);
         }
+
 
         return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }

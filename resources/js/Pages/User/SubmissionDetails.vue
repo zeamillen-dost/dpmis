@@ -1,0 +1,879 @@
+<script setup>
+import { ref, computed, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
+import Exportbutton from '@/Components/ExportButton.vue';
+import html2pdf from 'html2pdf.js';
+import TinyEditor from '@/Components/TinyEditor.vue'
+import SendEmailModal from './SendEmailModal.vue';
+
+
+
+const props = defineProps({
+  availableActions: Array,
+  projectProposalStaff: Array
+})
+
+
+const page = usePage();
+const submission = computed(() => page.props.submission);
+const budget_summary = computed(() => page.props.budget_summary || [])
+const files = computed(() => page.props.files || []);
+const messages = computed(() => page.props.messages || []);
+
+const selectedAction = ref('')
+const actionDate = ref(new Date().toISOString().substr(0, 10)) // Default to today
+const remarks = ref('')
+const sendNotification = ref(true)
+const transition_id = ref('')
+const date_actual = ref(new Date().toISOString().substr(0, 10))
+const notify = ref(true)
+const projectProposalStaffList = ref([])
+const showStaffDropdown = ref(false)
+// Declare the refs first
+const pillars = ref([]);
+const priorityAreas = ref([]);
+const socioeconomic = ref([]);
+const portfolios = ref([]);
+const hnrda = ref([]);
+const hnrdaItems = ref([]);
+const sdgs = ref([]);
+const grantTypes = ref([]);
+const agencies = ref([]);
+
+// Now assign values from props
+pillars.value        = page.props.pillars || []
+priorityAreas.value  = page.props.priorityAreas || []
+socioeconomic.value  = page.props.socioeconomic || []
+portfolios.value     = page.props.portfolios || []
+hnrda.value          = page.props.hnrda || []
+hnrdaItems.value     = page.props.hnrdaItems || []
+sdgs.value           = page.props.sdgs || []
+grantTypes.value     = page.props.grantTypes || []
+agencies.value       = page.props.agencies || []
+
+
+// Active tab tracking
+const activeTab = ref('DETAILS');
+// All tab labels
+const allTabs = [
+  'ACTIONS', 'DETAILS', 'LINE-ITEM BUDGET', 'FILES', 'MESSAGES', 'PROJECT TEAM',
+  'STATUS', 'TASKS', 'ORS/DV', 'FINANCIAL REPORT', 'EQUIPMENT',
+];
+
+// Only show ACTIONS tab for role_id 1 or 3
+const tabs = computed(() => {
+  return allTabs.filter(tab => {
+    if (tab === 'ACTIONS') {
+      return userRoleIds.value.includes(1) || userRoleIds.value.includes(3);
+    }
+    return true;
+  });
+});
+
+
+
+const loggedInUser = computed(() => page.props.auth?.user);
+
+// Check role IDs
+const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
+const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3].includes(id)));
+// Modal trigger (optional)
+const showCouncilModal = ref(false);
+
+// PDF export function
+function exportToPDF() {
+  const element = document.body; // Adjust to the correct element selector
+  html2pdf().from(element).save('proposal.pdf');
+}
+
+watch(selectedAction, (newVal) => {
+  const action = props.availableActions.find(
+    a => a.transition_id === newVal && a.title.includes('Project Proposal Staff')
+  );
+
+  if (action) {
+    showStaffDropdown.value = true
+    projectProposalStaffList.value = props.projectProposalStaff
+  } else {
+    showStaffDropdown.value = false
+    projectProposalStaffList.value = []
+  }
+})
+
+
+
+
+// const saveAction = async () => {
+//   try {
+//     await axios.post('/api/action/save', {
+//       transition_id: transition_id.value,
+//       date_actual: date_actual.value,
+//       remarks: remarks.value,
+//       notify: notify.value,
+//     });
+//     // Show toast or redirect
+//   } catch (error) {
+//     console.error(error)
+//   }
+// }
+function normalizeList(x) {
+  // return an array no matter how the API wraps it
+  if (Array.isArray(x)) return x
+  if (!x || typeof x !== 'object') return []
+  // common wrappers
+  if (Array.isArray(x.data)) return x.data
+  if (x.data && Array.isArray(x.data.data)) return x.data.data
+  for (const k of [
+    'result','results','items','list','records','rows',
+    // sometimes named by resource
+    'agencies','pillars','priorityareas','sdgs','portfolio','socioeconomic','hnrdaItems'
+  ]) {
+    if (Array.isArray(x[k])) return x[k]
+  }
+  // last resort: first array-valued property
+  for (const v of Object.values(x)) {
+    if (Array.isArray(v)) return v
+    if (v && typeof v === 'object' && Array.isArray(v.data)) return v.data
+  }
+  return []
+}
+function parseIdsFlexible(val) {
+  if (val == null || val === '') return []
+  if (Array.isArray(val)) return val.map(String)
+  if (typeof val === 'number') return [String(val)]
+
+  if (typeof val === 'string') {
+    let s = val.trim()
+    try {
+      let maybe = JSON.parse(s)
+      if (typeof maybe === 'string') {
+        s = maybe
+        maybe = JSON.parse(s)
+      }
+
+      if (Array.isArray(maybe)) return maybe.map(String)
+      if (maybe != null) return [String(maybe)]
+    } catch (_) {}
+
+    return s
+      .replace(/^\[|\]$/g, '')
+      .split(',')
+      .map(v => v.replace(/"/g, '').trim())
+      .filter(Boolean)
+  }
+
+  return [String(val)]
+}
+const sitesOfImplementation = ref(page.props.sites || []);
+
+const displaySites = computed(() =>
+  (sitesOfImplementation.value || []).map(s => ({
+    barangay:
+      s.disp_barangay ??
+      s.barangay_name ??
+      s.foreign_barangay ??
+      '—',
+    municipality:
+      s.disp_municipality ??
+      s.municipality_name ??
+      s.foreign_municipality ??
+      '—',
+    district:
+      s.disp_district ??
+      s.foreign_district ??
+      '—',
+    province:
+      s.disp_province ??
+      s.province_name ??
+      s.foreign_province ??
+      '—',
+    region:
+      s.disp_region ??
+      s.region_name ??
+      s.foreign_region ??
+      '—',
+    country:
+      s.disp_country ??
+      s.country_name ??
+      '—',
+    site_id: s.site_id ?? Math.random(), // stable-ish key
+  }))
+)
+const selectedStaff = ref('')
+const proposalTypes = {
+  1: 'R&D Program (Minimum of 2 component projects required)',
+  2: 'R&D Project',
+  3: 'Non-R&D Program (Minimum of 2 component projects required)',
+  4: 'Non-R&D Project',
+  5: 'Startup R&D Program (Minimum of 2 component projects required)',
+  6: 'Startup R&D Project',
+  7: 'TECHNICOM R&D Project'
+}
+const proposalClassifications = {
+  1: 'New proposal',
+  2: 'Resubmitted proposal',
+  3: 'Directed proposal'
+}
+function getTitleById(id, list, key = 'id', label = 'title') {
+  const arr = normalizeList(list)
+  if (!arr.length || id == null || id === '') return 'N/A'
+  const hit = arr.find(item => String(item[key]) === String(id))
+  return hit?.[label] ?? 'N/A'
+}
+function getTitlesByIds(ids, list, key = 'id', label = 'title') {
+  const arr = normalizeList(list)
+  const wanted = parseIdsFlexible(ids)
+  if (!arr.length || !wanted.length) return []
+  return arr.filter(item => wanted.includes(String(item[key]))).map(item => item[label])
+}
+
+// keyed lookups based on your samples
+const getAgencyTitle   = id  => getTitleById(id, agencies.value,      'agency_id', 'title')
+const getGrantType     = id  => getTitleById(id, grantTypes.value,    'research_grant_type_id', 'title')
+const getPillar = id => getTitleById(parseIdsFlexible(id)[0], pillars.value, 'pillars_id', 'title')
+const getSDGTitles     = ids => getTitlesByIds(ids, sdgs.value,       'sdg_id', 'title')
+function getSocioEconomicTitles(ids) {
+  const arr = normalizeList(socioeconomic.value)
+  const key =
+    (arr[0] && (arr[0].socioE_id != null ? 'socioE_id'
+              : arr[0].se_id != null ? 'se_id'
+              : arr[0].socioeconomic_id != null ? 'socioeconomic_id'
+              : 'id')) || 'id'
+  return getTitlesByIds(ids, arr, key, 'title')
+}
+function getPortfolioTitles(ids) {
+  const arr = normalizeList(portfolios.value)
+  const key =
+    (arr[0] && (arr[0].portfolio_id != null ? 'portfolio_id'
+              : arr[0].id != null ? 'id'
+              : 'portfolio_id')) || 'portfolio_id'
+  return getTitlesByIds(ids, arr, key, 'title')
+}
+function getHNRDAItem(id) {
+  const arr = hnrdaItems.value // skip normalizeList
+  const matchId = String(id)
+
+  const result = arr.find(item => String(item.hnrda_item_id) === matchId)
+  return result || null
+}
+
+function getPriority(id) {
+  const numericId = Number(id)
+  return priorityAreas.value.find(area => Number(area.pareas_id) === numericId)?.title || 'N/A'
+}
+
+function getHNRDATitle(id) {
+  const numericId = Number(id)
+  return hnrda.value.find(h => Number(h.hnrda_id) === numericId)?.title || 'N/A'
+}
+
+console.log('Submission Data:', submission)
+
+
+const details = computed(() => submission.value?.details || {});
+const formatCurrency = (value) => {
+  if (!value) return '0.00'
+  return new Intl.NumberFormat('en-PH', {
+    style: 'decimal',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value)
+}
+const expandedYears = ref([])
+
+function toggleYear(index) {
+  if (expandedYears.value.includes(index)) {
+    expandedYears.value = expandedYears.value.filter(i => i !== index)
+  } else {
+    expandedYears.value.push(index)
+  }
+}
+
+const overallTotals = computed(() => {
+  const budgets = budget_summary.value
+  if (!Array.isArray(budgets)) {
+    return { dost: 0, counterpart: 0, total: 0 };
+  }
+
+  return budgets.reduce(
+    (acc, b) => {
+      acc.dost += b?.totals?.dost || 0;
+      acc.counterpart += b?.totals?.counterpart || 0;
+      acc.total += b?.totals?.total || 0;
+      return acc;
+    },
+    { dost: 0, counterpart: 0, total: 0 }
+  );
+});
+
+function formatDate(date) {
+  if (!date) return '—';
+  const options = {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  };
+  return new Date(date).toLocaleString('en-US', options);
+}
+
+const expandedIndex = ref(null)
+
+const toggleMessage = (i) => {
+  expandedIndex.value = expandedIndex.value === i ? null : i
+}
+
+const showDropdown = ref(false)
+const canSendToProponent = computed(() =>
+  userRoleIds.value.some(id => [1, 3].includes(id))
+)
+
+const sendEmail = (type) => {
+  showDropdown.value = false
+  console.log('Send email to:', type)
+  // 🔁 Replace with actual send logic
+}
+
+const showEmailModal = ref(false)
+const selectedUserEmail = ref('')
+
+const openEmailModal = async (type, userId = null) => {
+  if (userId) {
+    try {
+      const response = await axios.get(`/user/${userId}`)
+      selectedUserEmail.value = response.data.email || ''
+    } catch (err) {
+      console.error('❌ Failed to load user:', err)
+      selectedUserEmail.value = ''
+    }
+  } else {
+    selectedUserEmail.value = ''
+  }
+
+  showEmailModal.value = true
+}
+
+const closeEmailModal = () => {
+  showEmailModal.value = false
+}
+
+</script>
+
+<template>
+  <div class="max-w-9xl mx-auto mt-6 px-4 space-y-6">
+
+    <!-- Submission Header -->
+    <div class="bg-white shadow rounded-lg overflow-hidden">
+      <div class="bg-blue-600 text-white px-6 py-3 text-lg font-semibold uppercase">
+        Submission Details
+      </div>
+
+      <div class="px-6 py-4 text-sm">
+        <table class="w-full text-sm">
+          <tbody>
+            <tr class="border-t">
+              <td class="font-medium py-2 w-56">Project Title</td>
+              <td>{{ submission.public_title || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Program Title</td>
+              <td>{{ submission.program_title || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Proposal Code</td>
+              <td>{{ submission.proposal_code || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Implementing Agency</td>
+              <td>{{ submission.implementing_agency_title || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Call for Proposal</td>
+              <td>{{ submission.call_proposal_title || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Project Leader</td>
+              <td>{{ submission.project_leader || '—' }}</td>
+            </tr>
+            <tr class="border-t">
+              <td class="font-medium py-2">Date Submitted</td>
+              <td>{{ submission.date_submitted || '—' }}</td>
+            </tr>
+            <tr class="border-t bg-blue-50">
+              <td class="font-medium py-2">Current Status</td>
+              <td>
+                {{ submission.status_title }}
+                <span v-if="submission.date_status_modified">
+                  , since {{ submission.date_status_modified }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!--  Tab Navigation -->
+    <div class="bg-white shadow rounded-lg overflow-x-auto">
+      <div class="flex flex-wrap px-4 py-2 gap-2 text-xs font-semibold text-blue-700 whitespace-nowrap">
+        <template v-for="tab in tabs" :key="tab">
+          <button
+            class="px-4 py-2 border rounded transition-all duration-200"
+            :class="activeTab === tab
+              ? 'bg-blue-700 text-white shadow'
+              : 'bg-white hover:bg-blue-100 border-blue-300'"
+            @click="activeTab = tab"
+          >
+            {{ tab }}
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!--  Tab Content -->
+    <div class="bg-white shadow rounded-lg p-6">
+      <h3 class="text-blue-700 font-semibold mb-2 uppercase tracking-wide text-sm">
+        {{ activeTab }}
+      </h3>
+        <!-- ACTION TAB -->
+        <div v-if="activeTab === 'ACTIONS' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
+            <div class="bg-white border p-6 rounded-lg space-y-6">
+
+                <!-- Action Select -->
+                <div class="space-y-4">
+                <div>
+                    <label for="action-select" class="block text-sm font-semibold text-red-600 mb-1">
+                    Available Action(s)
+                    </label>
+                    <select
+                    id="action-select"
+                    v-model="selectedAction"
+                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-sm px-3 py-2"
+                    >
+                    <option value="">Select an Action</option>
+                    <option
+                        v-for="action in availableActions"
+                        :key="action.transition_id"
+                        :value="action.transition_id"
+                    >
+                        {{ action.title }}
+                    </option>
+                    </select>
+                </div>
+
+                <!--  Project Proposal Staff Dropdown -->
+                <div v-if="showStaffDropdown">
+                    <label for="staff-select" class="block text-sm font-medium text-gray-700 mb-1">
+                    Project Proposal Staff
+                    </label>
+                    <select
+                    id="staff-select"
+                    v-model="selectedStaff"
+                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-sm px-3 py-2"
+                    >
+                    <option value="">Select Project Proposal Staff</option>
+                    <option
+                        v-for="staff in projectProposalStaffList"
+                        :key="staff.senior_id"
+                        :value="staff.senior_id"
+                    >
+                        {{ staff.title }} — {{ staff.officer_title }} (Assigned: {{ staff.assigned_count }})
+                    </option>
+                    </select>
+                </div>
+                </div>
+
+
+                <!-- Date Picker -->
+                <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Actual Date (YYYY-MM-DD) <span class="text-red-600">*</span>
+                </label>
+                <input  type="date" v-model="date_actual" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring focus:ring-blue-200"/>
+                </div>
+
+                <!-- Remarks -->
+                <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Remarks <span class="text-red-600">*</span>
+                </label>
+                <TinyEditor v-model="remarks" />
+                </div>
+
+                <!-- Send Notification -->
+                <div class="flex items-center space-x-2">
+                <input  type="checkbox" v-model="notify" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"  id="notify"/>
+                <label for="notify" class="text-sm text-gray-700">
+                    Yes, send system generated notification.
+                </label>
+                </div>
+
+                <!-- Buttons -->
+                <div class="flex justify-end gap-4 mt-4">
+                <ForwardProposalButton  v-if="canForwardToCouncil" @click="showCouncilModal = true">
+                    FORWARD TO COUNCIL
+                </ForwardProposalButton>
+                </div>
+
+            </div>
+        </div>
+        <!-- DETAILS TAB -->
+        <div v-else-if="activeTab === 'DETAILS'" class="max-w-7xl mx-auto mt-4 px-4">
+            <div class="bg-white border border-gray-300 shadow rounded-xl p-6 space-y-6">
+
+            <section v-if="submission && submission.details" class="space-y-6">
+                <!-- SECTION: PROPOSAL INFO -->
+                <!-- EXPORT BUTTON -->
+                <div class="flex justify-end pt-4">
+                    <Exportbutton @click="exportToPDF">EXPORT TO PDF</Exportbutton>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Information</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                    <div><strong>Call for Proposal:</strong> {{ submission.call_proposal_title || '—' }}</div>
+                    <div><strong>Type of Proposal:</strong> {{ proposalTypes[submission.proposal_type] || '—' }}</div>
+                    <div><strong>Proposal Classification:</strong> {{ proposalClassifications[submission.proposal_classification] || '—' }}</div>
+                    <div><strong>Project Title:</strong> {{ submission.public_title || '—' }}</div>
+                    <div><strong>Program Title:</strong> {{ submission.program_title || '—' }}</div>
+                    <div><strong>Start Date:</strong> {{ submission.details?.target_start_date?.split(' ')[0] || '—' }}</div>
+                    <div><strong>End Date:</strong> {{ submission.details?.target_completion_date?.split(' ')[0] || '—' }}</div>
+                    <div><strong>Project Leader:</strong> {{ submission.project_leader || '—' }}</div>
+                    <div><strong>Proposal Code:</strong> {{ submission.proposal_code || '—' }}</div>
+                    <div><strong>Date Submitted:</strong> {{ submission.date_submitted || '—' }}</div>
+                    </div>
+                </div>
+
+                <!-- SECTION: AGENCIES -->
+                <div>
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Agencies Involved</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                    <div><strong>Implementing Agency:</strong> {{ submission.implementing_agency_title || '—' }}</div>
+                    <div><strong>Co-implementing Agency(ies):</strong> {{ (submission.details?.co_implementing_agency_titles || []).join(', ') || '—' }}</div>
+                    <div><strong>Cooperating Agencies:</strong> {{ (submission.details?.cooperating_agency_titles || []).join(', ') || '—' }}</div>
+                    </div>
+                </div>
+
+                <!-- SECTION: SITES OF IMPLEMENTATION -->
+                <div v-if="displaySites.length">
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Site(s) of Implementation</h2>
+                    <div class="overflow-auto">
+                    <table class="min-w-full text-sm border border-gray-300">
+                        <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left">
+                        <tr>
+                            <th class="border px-2 py-2">Site #</th>
+                            <th class="border px-2 py-2">Barangay</th>
+                            <th class="border px-2 py-2">Municipality / City</th>
+                            <th class="border px-2 py-2">District</th>
+                            <th class="border px-2 py-2">Province</th>
+                            <th class="border px-2 py-2">Region</th>
+                            <th class="border px-2 py-2">Country</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx" class="odd:bg-gray-50">
+                            <td class="border px-2 py-2 font-medium">Site {{ idx + 1 }}</td>
+                            <td class="border px-2 py-2">{{ site.barangay || '—' }}</td>
+                            <td class="border px-2 py-2">{{ site.municipality || '—' }}</td>
+                            <td class="border px-2 py-2">{{ site.district || '—' }}</td>
+                            <td class="border px-2 py-2">{{ site.province || '—' }}</td>
+                            <td class="border px-2 py-2">{{ site.region || '—' }}</td>
+                            <td class="border px-2 py-2">{{ site.country || '—' }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+
+                <!-- SECTION: CLASSIFICATIONS -->
+                <div>
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Classifications</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                        <div><strong>Type of Research:</strong> {{ getGrantType(submission.details?.research_type) }}</div>
+                        <div><strong>DOST Pillars:</strong> {{ getPillar(submission.details?.pillars_id) }}</div>
+                        <div><strong>Priority Areas:</strong> {{ getPriority(submission.details?.pareas_id) }}</div>
+                        <div><strong>8-Point Socioeconomic Agenda:</strong> {{ getSocioEconomicTitles(submission.details?.socioE_ids).join(', ') || '—' }}</div>
+                        <div><strong>DOST Portfolio:</strong> {{ getPortfolioTitles(submission.details?.portfolio_ids).join(', ') || '—' }}</div>
+                        <div><strong>HNRDA:</strong> {{ getHNRDATitle(submission.details?.hnrda_id) || '—' }}</div>
+                        <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(submission.details?.hnrda_item_id)?.title || '—' }}</div>
+                        <div><strong>SDGs Addressed:</strong> {{ getSDGTitles(submission.details?.sdg_ids).join(', ') || '—' }}</div>
+                    </div>
+                </div>
+
+                <!-- SECTION: RICH TEXT FIELDS -->
+                <div class="space-y-6 text-sm leading-relaxed">
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Informations</h2>
+                    <div class="grid grid-cols-1  gap-x-8 gap-y-3 text-sm">
+                        <div><strong>Executive Summary:</strong><div v-html="submission.details?.executive_summary" class="mt-1"></div></div>
+                        <div><strong>Introduction:</strong><div v-html="submission.details?.introduction" class="mt-1"></div></div>
+                        <div><strong>Rationale / Significance:</strong><div v-html="submission.details?.rationale" class="mt-1"></div></div>
+                        <div><strong>Scientific Basis / Technical Framework:</strong><div v-html="submission.details?.scientific_framework" class="mt-1"></div></div>
+                        <div><strong>General Objectives:</strong><div v-html="submission.details?.objectives" class="mt-1"></div></div>
+                        <div><strong>Specific Objectives:</strong><div v-html="submission.details?.specific_objectives" class="mt-1"></div></div>
+                        <div><strong>Review of Literature:</strong><div v-html="submission.details?.literature" class="mt-1"></div></div>
+                        <div><strong>Methodology:</strong><div v-html="submission.details?.methodology" class="mt-1"></div></div>
+                        <div><strong>Expected Outcomes:</strong><div v-html="submission.details?.expected_outcome" class="mt-1"></div></div>
+                        <div><strong>Social Impact:</strong><div v-html="submission.details?.social_impact" class="mt-1"></div></div>
+                        <div><strong>Economic Impact:</strong><div v-html="submission.details?.economic_impact" class="mt-1"></div></div>
+                        <div><strong>Target Beneficiaries:</strong><div v-html="submission.details?.beneficiaries" class="mt-1"></div></div>
+                        <div><strong>Sustainability Plan:</strong><div v-html="submission.details?.sustainability" class="mt-1"></div></div>
+                        <div><strong>GAD Score:</strong> {{ submission.details?.gad_score || '—' }}</div>
+                        <div><strong>Limitations:</strong><div v-html="submission.details?.limitations" class="mt-1"></div></div>
+                        <div><strong>Risks and Assumptions:</strong><div v-html="submission.details?.risks_assumptions" class="mt-1"></div></div>
+                        <div><strong>Literature Cited:</strong><div v-html="submission.details?.literature_cited" class="mt-1"></div></div>
+                        <div><strong>Discussion of Related Projects by Leader:</strong><div v-html="submission.details?.discussions" class="mt-1"></div></div>
+                    </div>
+                </div>
+            </section>
+            </div>
+        </div>
+        <!-- LIB TAB -->
+        <div v-else-if="activeTab === 'LINE-ITEM BUDGET'" class="max-w-7xl mx-auto mt-4 px-4">
+            <div v-for="(budget, index) in budget_summary" :key="budget.year" class="mb-4 border border-gray-300 rounded overflow-hidden">
+                
+                <!-- Accordion Header -->
+                <button
+                @click="toggleYear(index)"
+                class="w-full flex justify-between items-center px-4 py-3 bg-blue-600 hover:bg-blue-900 font-semibold text-blue-100"
+                >
+                <span>Year {{ index + 1 }}</span>
+                <svg :class="{ 'rotate-180': expandedYears.includes(index) }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 9l-7 7-7-7" />
+                </svg>
+                </button>
+
+                <!-- Accordion Content -->
+                <transition name="fade">
+                <div v-show="expandedYears.includes(index)" class="p-4">
+                    <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
+                    <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
+
+                    <table class="w-full border-collapse">
+                        <thead class="bg-blue-200">
+                        <tr>
+                            <th class="border px-3 py-2 text-left">Item Description</th>
+                            <th class="border px-3 py-2 text-right">DOST</th>
+                            <th class="border px-3 py-2 text-right">Counterpart</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr v-for="item in cat.items" :key="item.lib_item_id">
+                             <!-- <pre class="text-xs text-gray-500">{{ JSON.stringify(item, null, 2) }}</pre> -->
+
+                            <td class="border px-3 py-1 text-sm text-gray-800">
+                                <template v-if="item.resolved_title">
+                                    <td class=" px-3 py-1 text-sm text-gray-800" v-html="item.resolved_title"></td>
+                                </template>
+
+                                <template v-else-if="cat.title.includes('Personnel') && item.ps_item_id">
+                                    {{ item.ps_quantity }}x Item #{{ item.ps_item_id }} × {{ item.ps_num_duration }} mo(s)
+                                </template>
+
+                                <template v-else-if="cat.title.includes('Maintenance') && item.mooe_specification">
+                                   {{ item.mooe_id }}->{{ item.mooe_subcat_id }}->{{ item.mooe_item_id }}-> {{ item.mooe_specification }} 
+                                </template>
+
+                                <template v-else-if="cat.title.includes('Capital') && item.co_description">
+                                    {{ item.co_quantity }}x {{ item.co_description }} (₱{{ formatCurrency(item.co_amount) }} per item)
+                                </template>
+
+                                <template v-else>–</template>
+                            </td>
+                            <!-- DOST Column -->
+                            <td class="border px-3 py-1 text-right">
+                            <span v-if="item.counterpart_agency_id == 0">{{ formatCurrency(item.amount) }}</span>
+                            <span v-else>–</span>
+                            </td>
+
+                            <!-- Counterpart Column -->
+                            <td class="border px-3 py-1 text-right">
+                            <span v-if="item.counterpart_agency_id != 0">{{ formatCurrency(item.amount) }}</span>
+                            <span v-else>–</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                        <tfoot class="bg-gray-50 font-medium">
+                        <tr>
+                            <td class="border px-3 py-2 text-right">Sub-total for {{ cat.title }}</td>
+                            <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.dost) }}</td>
+                            <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.counterpart) }}</td>
+                        </tr>
+                        </tfoot>
+                    </table>
+                    </div>
+
+                    <!-- Year totals -->
+                    <div class="text-right font-bold mt-4">
+                    <div>Total Proposed DOST Fund: {{ formatCurrency(budget.totals.dost) }}</div>
+                    <div>Total Proposed Counterpart Fund: {{ formatCurrency(budget.totals.counterpart) }}</div>
+                    <div>Total Proposed Budget: {{ formatCurrency(budget.totals.total) }}</div>
+                    </div>
+                </div>
+                </transition>
+            </div>
+            <!-- Overall Totals -->
+            <div class="text-right font-bold mt-8 border-t pt-4">
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed DOST Fund: {{ formatCurrency(overallTotals.dost) }}
+                </div>
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed Counterpart Fund: {{ formatCurrency(overallTotals.counterpart) }}
+                </div>
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}
+                </div>
+
+            </div>
+
+
+
+        </div>
+        <div v-else-if="activeTab === 'FILES'" class="max-w-7xl mx-auto mt-4 px-4">
+            <div class="overflow-auto">
+                <table class="min-w-full border border-gray-300 text-sm">
+                <thead class="bg-blue-100 uppercase text-xs text-left tracking-wide">
+                    <tr>
+                    <th class="border px-3 py-2">Category</th>
+                    <th class="border px-3 py-2">Type</th>
+                    <th class="border px-3 py-2">File Name</th>
+                    <th class="border px-3 py-2">Date Uploaded</th>
+                    <th class="border px-3 py-2">Revision</th>
+                    <th class="border px-3 py-2">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="file in files" :key="file.file_id" class="odd:bg-gray-50">
+                      <td class="border px-3 py-2">{{ file.category || 'Supplementary File' }}</td>
+                      <td class="border px-3 py-2">{{ file.type_title || '—' }}</td>
+                      <td class="border px-3 py-2">{{ file.file_name }}</td>
+                      <td class="border px-3 py-2">
+                          {{ formatDate(file.cf_date_uploaded ?? file.sf_date_uploaded) }}
+                      </td>
+                      <td class="border px-3 py-2">{{ file.revision ?? 0 }}</td>
+                      <td class="border px-3 py-2 space-x-2 text-center">
+                        <!-- View Button -->
+                        <a
+                          :href="file.concept_title
+                            ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
+                            : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
+                          target="_blank"
+                          class="text-blue-600 hover:text-blue-800"
+                        >
+                          <font-awesome-icon icon="fa-solid fa-eye" />
+                        </a>
+
+                        <!-- Download Button -->
+                        <a
+                          :href="file.concept_title
+                            ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
+                            : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
+                          :download="file.submission_file_name"
+                          class="text-green-600 hover:text-green-800"
+                        >
+                          <font-awesome-icon icon="fa-solid fa-download" />
+                        </a>
+                      </td>
+                    </tr>
+                </tbody>
+                </table>
+            </div>
+        </div>
+        <div v-else-if="activeTab === 'MESSAGES'" class="max-w-7xl mx-auto mt-4 px-4">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold">Messages</h3>
+
+            <div class="relative inline-block text-left">
+              <button @click="showDropdown = !showDropdown" type="button" class="btn-blue inline-flex justify-center items-center">
+                <font-awesome-icon icon="fa-solid fa-envelope" class="mr-2" />
+                Send Email
+                <svg class="ml-2 -mr-1 h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.25 8.27a.75.75 0 01-.02-1.06z" clip-rule="evenodd" />
+                </svg>
+              </button>
+
+              <div v-if="showDropdown" class="origin-top-right absolute right-0 mt-2 w-72 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50">
+                <div class="py-1">
+                  <!-- Monitoring Staff: no pre-filled email -->
+                  <button class="block w-full px-4 py-2 text-sm text-left text-gray-700 hover:bg-gray-100"
+                    @click="openEmailModal('monitoring')">
+                    <font-awesome-icon icon="fa-solid fa-envelope" class="mr-2" />
+                    Send Email to Project Monitoring Staff
+                  </button>
+
+                  <!-- Proponent -->
+                  <button v-if="canSendToProponent"
+                    class="block w-full px-4 py-2 text-sm text-left text-gray-700 hover:bg-gray-100"
+                    @click="openEmailModal('proponent', submission.user_id)">
+                    <font-awesome-icon icon="fa-solid fa-envelope" class="mr-2" />
+                    Send Email to Proponent (Uploader)
+                  </button>
+
+                  <!-- Project Leader -->
+                  <button v-if="canSendToProponent"
+                    class="block w-full px-4 py-2 text-sm text-left text-gray-700 hover:bg-gray-100"
+                    @click="openEmailModal('leader', submission.user_id)">
+                    <font-awesome-icon icon="fa-solid fa-envelope" class="mr-2" />
+                    Send Email to Project Leader
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <table class="table-auto w-full border text-sm">
+            <thead class="bg-blue-100 text-left">
+              <tr>
+                <th class="px-2 py-1 w-1/6">Date</th>
+                <th class="px-2 py-1">Subject</th>
+                <th class="px-2 py-1 w-1/5">Sender Name</th>
+                <th class="px-2 py-1 w-1/5">Receiver</th>
+                <th class="px-2 py-1 w-10">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="(msg, i) in messages" :key="i">
+                <!-- Row for subject -->
+                <tr class="border-t">
+                  <td class="px-2 py-1">{{ formatDate(msg.date_created) }}</td>
+                  <td class="px-2 py-1">{{ msg.subject }}</td>
+                  <td class="px-2 py-1">{{ msg.sender_name }}</td>
+                  <td class="px-2 py-1">{{ msg.receiver_role }}</td>
+                  <td class="px-2 py-1 text-center">
+                    <button
+                      class="text-green-700 hover:text-blue-600"
+                      @click="toggleMessage(i)"
+                    >
+                      <font-awesome-icon icon="fa-folder-open" />
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Expanded row for body -->
+                <tr v-if="expandedIndex === i" class="bg-gray-100 border-t">
+                  <td colspan="5" class="px-4 py-3 text-sm">
+                    <p><strong>Subject:</strong> {{ msg.subject }}</p>
+                    <p><strong>Sender:</strong> {{ msg.sender_name }}</p>
+                    <p><strong>Date:</strong> {{ formatDate(msg.date_created) }}</p>
+                    <p><strong>Receiver:</strong> {{ msg.receiver_role }}</p>
+                    <p class="mt-2 whitespace-pre-wrap" v-html="msg.body"></p>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <SendEmailModal v-if="showEmailModal" :userEmail="selectedUserEmail" @close="closeEmailModal" />
+
+        <div v-else-if="activeTab === 'PROJECT TEAM'" class="max-w-7xl mx-auto mt-4 px-4">
+
+        </div>
+
+
+    </div>
+
+  </div>
+</template>

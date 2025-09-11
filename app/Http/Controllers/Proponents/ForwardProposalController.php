@@ -9,7 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use App\Models\API;
 use App\Providers\APITokenService;
-use Illuminate\Support\Facades\DB;      
+use Illuminate\Support\Facades\DB;
+use App\Models\Submissions;
+use App\Models\Transitions;
+
+use Inertia\Inertia;
+
+
 
 
 class ForwardProposalController extends Controller
@@ -191,6 +197,29 @@ class ForwardProposalController extends Controller
                 'message' => 'Unexpected error forwarding to council.',
             ], 500);
         }
+    }
+
+
+    public function show($id)
+    {
+        $submission = Submissions::with([
+            'concept', 'currentStatus', // etc.
+        ])->findOrFail($id);
+
+        // 👇 Fetch available actions based on current status
+        $availableActions = Transitions::where('connected_status_id', $submission->current_status)
+            ->where('enabled', 1) // Optional if you only want enabled
+            ->orderBy('title')
+            ->get();
+dd([
+    'submission' => $submission->only(['submission_id', 'current_status']),
+    'actions' => $availableActions->pluck('title', 'transition_id'),
+]);
+
+        return Inertia::render('User/SubmissionDetails', [
+            'submission' => $submission,
+            'availableActions' => $availableActions,
+        ]);
     }
 }
 

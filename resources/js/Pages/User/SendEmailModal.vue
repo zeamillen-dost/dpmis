@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import axios from 'axios'
+import Swal from 'sweetalert2'
+
 
 const emit = defineEmits(['close'])
 const props = defineProps({
@@ -31,10 +33,18 @@ const sendEmail = async () => {
 
   try {
     await axios.post('/admin/send-email', payload)
-    alert('Email sent!')
+    Swal.fire({
+      icon: 'success',
+      title: 'Email Sent!',
+      text: 'The email has been successfully sent.',
+    })
   } catch (e) {
     console.error(e)
-    alert('Error sending email.')
+    Swal.fire({
+      icon: 'error',
+      title: 'Failed to Send Email',
+      text: 'There was an error while sending the email.',
+    })
   }
 }
 
@@ -65,7 +75,13 @@ const close = () => {
       <h2 class="text-xl font-bold mb-4">Send New Email</h2>
 
       <form @submit.prevent="sendEmail" enctype="multipart/form-data" class="space-y-4">
-        <input v-model="form.to" disabled class="input" />
+        <input
+          v-model="form.to"
+          :disabled="props.userEmail !== ''"
+          class="input"
+          :placeholder="props.userEmail ? '' : 'Enter recipient email'"
+        />
+
 
         <input v-model="form.cc" placeholder="CC" class="input" />
         <input v-model="form.bcc" placeholder="BCC" class="input" />

@@ -353,8 +353,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
     Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
+    Route::get('/submissions/{id}/view', [FullBlownSubmissionsController::class, 'viewDetails'])->name('proponent.submissions.viewDetails');
+
 
     Route::get('/admin/proposals/view', [AdminUserController::class, 'view'])->name('admin.proposals.view');
+    Route::get('/admin/submissions/{id}/view', [AdminUserController::class, 'viewDetails'])->name('admin.submissions.viewDetails');
+    Route::get('/user/{id}', [AdminUserController::class, 'getUserDetails']);
+
 
 
     Route::prefix('admin')->middleware(['auth'])->group(function () {
@@ -380,8 +385,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/agencies/{agency}', [AgencyController::class, 'update'])->name('agencies.update');
         Route::delete('/agencies/{agency}', [AgencyController::class, 'destroy'])->name('agencies.destroy');
         Route::get('/agency/list-with-classification', [AgencyController::class, 'listWithClassification'])->name('agencies.listWithClassification');
-
     });
+
 
 
 

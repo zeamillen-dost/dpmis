@@ -47,6 +47,13 @@ use Illuminate\Support\Facades\Storage;
 use App\Models\UserRoles;
 use App\Models\Libraries\ProponentRoles; 
 use App\Models\ConceptProposal;
+use App\Models\Transitions;
+use App\Models\Libraries\Seniors;
+use App\Models\Libraries\ResearchGrantTypes;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\StatusNotificationMail;
+use App\Models\EmailTemplate;
+
 
 
 
@@ -1084,52 +1091,135 @@ class FullBlownSubmissionsController extends Controller
         ]);
     }
 
+    //before putting email
+    // private function saveStep7(Request $request, $id)
+    // {
+    //     // Update main submission
+    //     $submission = Submissions::findOrFail($id);
+    //     $submission->current_status = 3; // mark as submitted
+    //     $submission->save();
+
+    //     // Generate proposal code
+    //     $createdAt = Carbon::parse($submission->created_at);
+    //     $year = $createdAt->format('Y');
+    //     $month = $createdAt->format('m');
+
+    //     // Map proposal_type to prefix
+    //     $typeMap = [
+    //         1 => 'A1', // RD Program
+    //         2 => 'A2', // RD Project
+    //         3 => 'B1', // Non-RD Program
+    //         4 => 'B2', // Non-RD Project
+    //         5 => 'C1', // Startup Program
+    //         6 => 'C2', // Startup Project
+    //         7 => 'D1', // TechniCom
+    //     ];
+
+    //     $typeCode = $typeMap[$submission->proposal_type] ?? 'XX';
+
+    //     // Fetch CFP code
+    //     $cfpCode = '';
+    //     if ($submission->call_proposal_id) {
+    //         $cfp = CallProposals::find($submission->call_proposal_id);
+    //         $cfpCode = $cfp?->code ?? 'NA';
+    //     }
+
+    //     // Example format: 2024-04-B2-DummyTesting-18371
+    //     $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
+
+    //     // Save to submission_data
+    //     SubmissionData::updateOrCreate(
+    //         ['submission_id' => $submission->submission_id],
+    //         ['proposal_code' => $proposalCode]
+    //     );
+
+    //     // Also update component projects (if any)
+    //     Submissions::where('reference_id', $id)->update(['current_status' => 3]);
+    // }
+
+
+    private function sendSubmissionReceivedEmail($submission)
+    {
+        $emailTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
+        if (!$emailTemplate) return;
+
+        $proponentEmail = $submission->email;
+        $proponentName = $submission->salutation . ' ' . $submission->surname;
+
+        $params = [
+            '{$salutation}' => $submission->salutation,
+            '{$name}' => $submission->surname,
+            '{$title}' => $submission->public_title,
+            '{$proposal_code}' => $submission->proposal_code,
+            // Add more placeholders if needed
+        ];
+
+        $subject = str_replace(array_keys($params), array_values($params), $emailTemplate->subject);
+        $body = str_replace(array_keys($params), array_values($params), $emailTemplate->body);
+
+        // 1. Send Email
+        Mail::raw(strip_tags($body), function ($message) use ($proponentEmail, $subject) {
+            $message->to($proponentEmail)
+                    ->subject($subject);
+        });
+
+        // 2. Save to utxvj_pm_messages
+        $messageId = DB::table('utxvj_pm_messages')->insertGetId([
+            'sender_id' => auth()->id(),
+            'from' => auth()->user()->email,
+            'to' => $proponentEmail,
+            'subject' => $subject,
+            'body' => $body,
+            'date_created' => now(),
+            'date_modefied' => now(),
+            'status' => 0,
+        ]);
+
+        // 3. Save to utxvj_pm_submission_messages
+        DB::table('utxvj_pm_submission_messages')->insert([
+            'email_id' => $emailTemplate->email_id,
+            'submission_id' => $submission->submission_id,
+            'sender_role_id' => 0, // or auth user's role_id
+            'receiver_role_id' => $emailTemplate->to_role,
+            'status' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+}
+
     private function saveStep7(Request $request, $id)
     {
-        // Update main submission
+        // 1. Update main submission
         $submission = Submissions::findOrFail($id);
         $submission->current_status = 3; // mark as submitted
         $submission->save();
 
-        // Generate proposal code
+        // 2. Generate proposal code
         $createdAt = Carbon::parse($submission->created_at);
         $year = $createdAt->format('Y');
         $month = $createdAt->format('m');
-
-        // Map proposal_type to prefix
-        $typeMap = [
-            1 => 'A1', // RD Program
-            2 => 'A2', // RD Project
-            3 => 'B1', // Non-RD Program
-            4 => 'B2', // Non-RD Project
-            5 => 'C1', // Startup Program
-            6 => 'C2', // Startup Project
-            7 => 'D1', // TechniCom
-        ];
-
+        $typeMap = [1 => 'A1', 2 => 'A2', 3 => 'B1', 4 => 'B2', 5 => 'C1', 6 => 'C2', 7 => 'D1'];
         $typeCode = $typeMap[$submission->proposal_type] ?? 'XX';
-
-        // Fetch CFP code
         $cfpCode = '';
+
         if ($submission->call_proposal_id) {
             $cfp = CallProposals::find($submission->call_proposal_id);
             $cfpCode = $cfp?->code ?? 'NA';
         }
 
-        // Example format: 2024-04-B2-DummyTesting-18371
         $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
 
-        // Save to submission_data
         SubmissionData::updateOrCreate(
             ['submission_id' => $submission->submission_id],
             ['proposal_code' => $proposalCode]
         );
 
-        // Also update component projects (if any)
+        // 3. Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
+
+        // 4. Send Email Notification (from utxvj_pm_emails table)
+        $this->sendSubmissionReceivedEmail($submission);
     }
-
-
 
     private function saveStep3(Request $request, $id){
 
@@ -1487,7 +1577,7 @@ class FullBlownSubmissionsController extends Controller
             'files.*'       => 'file|mimes:pdf|max:51200', // max 50MB
             'types'         => 'array',
             'types.*'       => 'required|string|max:255',
-            'submission_id'    => 'required|integer',
+            'submission_id' => 'required|integer',
         ]);
 
         $files = $request->file('files', []);
@@ -1501,33 +1591,36 @@ class FullBlownSubmissionsController extends Controller
 
         foreach ($files as $i => $file) {
             if (!$file) continue;
+
             $supplementaryId = (int)($types[$i] ?? 0);
             $typeLabel = $types[$i] ?? 'Supplementary';
             $origName  = $file->getClientOriginalName();
             $ext       = 'pdf';
 
-            DB::beginTransaction(); 
+            DB::beginTransaction();
 
             try {
                 $conceptFileId = SubmissionFiles::insertGetId([
-                    'submission_id'    => $submission_id,
-                    'title'            => '',
-                    'type'             => 'supplementary',
-                    'size'             => 0,
-                    'title_orig'       => $origName,
-                    'upload_type'      => $supplementaryId,
-                    'date_uploaded'    => now(),
-                    'date_modified'    => now(),
-                    'bytes'            => $file->getSize(), 
+                    'submission_id'   => $submission_id,
+                    'title'           => '',
+                    'type'            => 'supplementary',
+                    'size'            => 0,
+                    'title_orig'      => $origName,
+                    'upload_type'     => $supplementaryId,
+                    'date_uploaded'   => now(),
+                    'date_modified'   => now(),
+                    'bytes'           => $file->getSize(),
                 ]);
 
                 $baseName = "{$submission_id}-{$conceptFileId}-supplementary";
                 $fileName = "{$baseName}.{$ext}";
-                $absDir   = storage_path("submissions/{$submission_id}/supplementary");
-                File::ensureDirectoryExists($absDir);
-                $absPath  = $absDir . DIRECTORY_SEPARATOR . $fileName;
 
-                File::put($absPath, File::get($file->getRealPath()));
+                // 📁 Save directly to public/storage/submissions/{id}/supplementary
+                $publicDir = public_path("storage/submissions/{$submission_id}/supplementary");
+                File::ensureDirectoryExists($publicDir);
+                $fullPath = $publicDir . DIRECTORY_SEPARATOR . $fileName;
+
+                File::put($fullPath, File::get($file->getRealPath()));
 
                 SubmissionFiles::where('file_id', $conceptFileId)
                     ->update([
@@ -1535,7 +1628,7 @@ class FullBlownSubmissionsController extends Controller
                         'size'  => $file->getSize(),
                     ]);
 
-                DB::commit(); 
+                DB::commit();
 
                 $saved[] = [
                     'file_id'        => $conceptFileId,
@@ -1547,7 +1640,7 @@ class FullBlownSubmissionsController extends Controller
                     'date_uploaded'  => now()->toDateTimeString(),
                 ];
             } catch (\Throwable $e) {
-                DB::rollBack(); // 
+                DB::rollBack();
                 throw $e;
             }
         }
@@ -1557,6 +1650,7 @@ class FullBlownSubmissionsController extends Controller
             'saved_files' => $saved
         ]);
     }
+
     public function downloadSupplementaryFile($fileId)
     {
         $row = SubmissionFiles::find((int) $fileId);
@@ -1800,10 +1894,6 @@ class FullBlownSubmissionsController extends Controller
             'budget' => $results,
         ]);
     }
-
-
-
-
     public function getSupplementaryFiles(int $submission_id, int $concept_id)
     {
         $supplementaryTypes = Supplementaries::pluck('title', 'supplementary_id');
@@ -2113,7 +2203,299 @@ class FullBlownSubmissionsController extends Controller
         return response()->json($query->paginate($request->get('limit', 10)));
     }
 
+    private function getSubmissionDetails($id)
+    {
+        return DB::table('utxvj_pm_submissions as sub')
+            ->select(
+                'sub.submission_id',
+                'sd.proposal_code',
+                'sd.public_title',
+                'refsd.public_title as program_title',
+                'cp.title as call_proposal_title',
+                'u.name as project_leader',
+                'sd.date_submitted',
+                'sub.updated_at',
+                'stat.title as status_title',
+                'sub.current_status',
+                'sub.date_status_modified',
+                'agen.title as implementing_agency_title',
+                'sub.proposal_type',
+                'sub.proposal_classification'
+            )
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
+            ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'sub.reference_id')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
+            ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status')
+            ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
+            ->where('sub.submission_id', $id)
+            ->first();
+    }
 
+    private function getSubmissionData($submissionId)
+    {
+        return DB::table('utxvj_pm_submission_data')
+            ->where('submission_id', $submissionId)
+            ->first();
+    }
+
+    private function parseIdsFlexible($val): array
+    {
+        if ($val === null || $val === '') return [];
+        if (is_array($val)) return array_map('strval', $val);
+        if (is_numeric($val)) return [(string) $val];
+
+        if (is_string($val)) {
+            $s = trim($val);
+            $maybe = json_decode($s, true);
+
+            if (json_last_error() === JSON_ERROR_NONE) {
+                if (is_string($maybe)) return [(string) $maybe];
+                if (is_array($maybe)) return array_map('strval', $maybe);
+            }
+
+            return array_filter(array_map('trim', explode(',', trim($val, '[]'))));
+        }
+
+        return [(string) $val];
+    }
+
+    private function getAgencyTitles($rawIds): array
+    {
+        $ids = $this->parseIdsFlexible($rawIds);
+        return Agencies::whereIn('agency_id', $ids)
+            ->pluck('title')
+            ->toArray();
+    }
+
+    private function getAvailableActions($statusId)
+    {
+        return Transitions::where('connected_status_id', $statusId)
+            ->where('enabled', 1)
+            ->orderBy('title')
+            ->get();
+    }
+
+    private function getProjectStaff()
+    {
+        return Seniors::with('officer')
+            ->whereNotNull('officer_id')
+            ->where('officer_id', '>', 0)
+            ->get()
+            ->sortBy(fn($staff) => $staff->officer->last_name ?? '')
+            ->values()
+            ->map(function ($staff) {
+                return [
+                    'senior_id'      => $staff->senior_id,
+                    'title'          => $staff->officer->last_name . ', ' . $staff->officer->first_name,
+                    'officer_title'  => $staff->officer_title,
+                    'assigned_count' => $staff->assigned_count ?? 0,
+                ];
+            });
+    }
+
+    private function getImplementationSites($submissionId)
+    {
+        return DB::table('utxvj_pm_submission_implementation_sites as site')
+            ->leftJoin('utxvj_pm_countries as country', 'country.country_id', '=', 'site.country_id')
+            ->leftJoin('utxvj_pm_regions as region', 'region.region_id', '=', 'site.region_id')
+            ->leftJoin('utxvj_pm_provinces as province', 'province.province_id', '=', 'site.province_id')
+            ->leftJoin('utxvj_pm_municipalities as municipality', 'municipality.municipality_id', '=', 'site.municipality_id')
+            ->leftJoin('utxvj_pm_barangays as barangay', 'barangay.barangay_id', '=', 'site.barangay_id')
+            ->select(
+                'site.site_id',
+                'site.submission_id',
+                'site.foreign_barangay',
+                'site.foreign_municipality',
+                'site.foreign_district',
+                'site.foreign_province',
+                'site.foreign_region',
+                'barangay.title as barangay_name',
+                'municipality.title as municipality_name',
+                'province.title as province_name',
+                'region.title as region_name',
+                'country.title as country_name'
+            )
+            ->where('site.submission_id', $submissionId)
+            ->get();
+    }
+
+    private function getLineItemBudgetSummaryData($submissionId)
+    {
+        $libs = SubmissionLib::where('submission_id', $submissionId)->get();
+        $budgetData = [];
+
+        foreach ($libs as $index => $lib) {
+            $libItems = SubmissionLibItems::where('lib_id', $lib->lib_id)->get();
+
+            $categories = [
+                1 => ['title' => 'Personnel Services', 'dost' => 0, 'counterpart' => 0, 'items' => []],
+                2 => ['title' => 'Maintenance and Other Operating Expenses', 'dost' => 0, 'counterpart' => 0, 'items' => []],
+                3 => ['title' => 'Capital Outlay', 'dost' => 0, 'counterpart' => 0, 'items' => []],
+            ];
+
+            foreach ($libItems as $item) {
+                $amount = floatval($item->amount);
+                $category = $categories[$item->item] ?? null;
+
+                
+                if ($item->item == 1 && $item->ps_item_id) {
+                    // Get personnel item title and salary
+                    $psItem = PersonalServiceItems::with('personalService')->find($item->ps_item_id);
+                    if ($psItem && $psItem->personalService) {
+                        $positionTitle = $psItem->personalService->title;
+                        $salary = $psItem->salary ?? 0;
+
+                        $qty = $item->ps_quantity ?? 0;
+                        $months = $item->ps_num_duration ?? 0;
+
+                        $costTypeLabel = $item->cost_type == 0 ? 'Direct Cost' : 'Indirect Cost';
+                        $psTypeLabel = $item->ps_type == 0 ? 'Salary' : 'Honoraria';
+
+                        $resolved = sprintf(
+                            '<strong>%s - %s</strong><br>%d %s at ₱%s/month × %d month(s)',
+                            $costTypeLabel,
+                            $psTypeLabel,
+                            $qty,
+                            $positionTitle,
+                            number_format($salary, 2),
+                            $months
+                        );
+
+
+                        $item->resolved_title = $resolved;
+                    }
+                }
+
+                elseif ($item->item == 2 && $item->mooe_item_id) {
+                    $mooeItem = MOOEItems::with('subcategory', 'mooe')->find($item->mooe_item_id);
+
+                    if ($mooeItem) {
+                        $mooeTitle = $mooeItem->mooe->title ?? '–';
+                        $subcatTitle = $mooeItem->subcategory->title ?? '–';
+                        $itemTitle = $mooeItem->title ?? '–';
+
+                        $resolved = sprintf(
+                            '%s → %s → %s → %s',
+                            $mooeTitle,
+                            $subcatTitle,
+                            $itemTitle,
+                            $item->mooe_specification ?? '–'
+                        );
+
+                        $item->resolved_title = $resolved;
+                    } else {
+                        // fallback if the item lookup fails
+                        $item->resolved_title = $item->mooe_specification ?? '–';
+                    }
+                }else {
+                    $item->resolved_title = $item->co_description ?? '–';
+                }
+
+                if ($category) {
+                    $categories[$item->item]['items'][] = $item;
+
+                    if ($item->counterpart_agency_id != 0) {
+                        $categories[$item->item]['counterpart'] += $amount;
+                    } else {
+                        $categories[$item->item]['dost'] += $amount;
+                    }
+                }
+            }
+
+            $yearTotalDOST = array_sum(array_column($categories, 'dost'));
+            $yearTotalCounterpart = array_sum(array_column($categories, 'counterpart'));
+
+            $budgetData[] = [
+                'year' => $lib->cyear ?? ($index + 1),
+                'categories' => $categories,
+                'totals' => [
+                    'dost' => $yearTotalDOST,
+                    'counterpart' => $yearTotalCounterpart,
+                    'total' => $yearTotalDOST + $yearTotalCounterpart,
+                ],
+            ];
+        }
+
+        return $budgetData;
+    }
+
+    public static function toWords($num): string {
+        // fallback if NumberFormatter doesn't exist
+        if (!class_exists(\NumberFormatter::class)) {
+            return $num; // fallback
+        }
+
+        $f = new \NumberFormatter("en", \NumberFormatter::SPELLOUT);
+        return ucfirst($f->format($num));
+    }
+
+    
+    private function getSupplementaryFiles2($submissionId)
+    {
+        return DB::table('utxvj_pm_submission_files as sf')
+            ->leftJoin('utxvj_pm_submissions_concept_files as cf', 'cf.submission_id', '=', 'sf.submission_id')
+            ->leftJoin('utxvj_pm_supplementaries as sup', 'sup.supplementary_id', '=', 'sf.upload_type')
+            ->where('sf.submission_id', $submissionId)
+            ->select(
+                'sf.file_id',
+                'sup.title as type_title',
+                'sf.title_orig as file_name',
+                'sf.date_uploaded as sf_date_uploaded',
+                'sf.upload_type',
+                'sf.hidden',
+                'sf.revision',
+                'sf.created_at',
+                'cf.type as category',
+                'cf.title_orig as concept_file_title',
+                'cf.date_uploaded as cf_date_uploaded'
+            )
+            ->orderBy('sf.created_at', 'asc')
+            ->get();
+    }
+
+
+    public function viewDetails($id)
+    {
+        $submission = $this->getSubmissionDetails($id);
+
+        if (!$submission) {
+            abort(404, 'Submission not found');
+        }
+
+        $submission->details = $this->getSubmissionData($submission->submission_id);
+
+        $submission->details->co_implementing_agency_titles = $this->getAgencyTitles($submission->details->co_implementing_agency_ids ?? '');
+        $submission->details->cooperating_agency_titles = $this->getAgencyTitles($submission->details->cooperating_agencies ?? '');
+
+        $availableActions = $this->getAvailableActions($submission->current_status);
+
+        $projectProposalStaff = $this->getProjectStaff();
+
+        $sites = $this->getImplementationSites($submission->submission_id);
+
+        $libSummary = $this->getLineItemBudgetSummaryData($submission->submission_id);
+
+        $file =  $this->getSupplementaryFiles2($submission->submission_id);
+
+        return Inertia::render('User/SubmissionDetails', [
+            'submission'           => $submission,
+            'availableActions'     => $availableActions,
+            'projectProposalStaff' => $projectProposalStaff,
+            'pillars'              => DostPillars::all(),
+            'priorityAreas'        => PriorityAreas::all(),
+            'socioeconomic'        => Socioeconomic::all(),
+            'portfolios'           => Portfolio::all(),
+            'hnrda'                => HNRDA::all(),
+            'hnrdaItems'           => HNRDAItems::all(),
+            'sdgs'                 => SDG::all(),
+            'grantTypes'           => ResearchGrantTypes::all(),
+            'agencies'             => Agencies::all(),
+            'sites'                => $sites,
+            'budget_summary'       => $libSummary,
+            'files'                => $file,
+        ]);
+    }
     
 
 

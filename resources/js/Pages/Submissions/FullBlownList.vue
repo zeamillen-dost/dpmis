@@ -185,6 +185,10 @@ const statusLabel = computed(() => {
               <Link :href="`/submissions/${submission.submission_id}/edit`" class="text-blue-500 hover:underline">Resume</Link>
               <Link :href="`/submissions/${submission.submission_id}/delete`" class="text-red-500 hover:underline">Delete</Link>
             </div>
+            <div v-else ="submission.current_status?.status_id > 1" class="flex gap-2">
+              <Link :href="`/submissions/${submission.submission_id}/view`" class="text-blue-500 hover:underline">View</Link>
+              <Link :href="`/submissions/${submission.submission_id}/delete`" class="text-red-500 hover:underline">Delete</Link>
+            </div>
           </td>
         </tr>
       </tbody>

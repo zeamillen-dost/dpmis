@@ -9,4 +9,5 @@ class Transitions extends Model
 {
     protected $table = 'utxvj_z_ajtechs_transitions';
     protected $primaryKey = 'transition_id';
+    public $timestamps = false;
 }
