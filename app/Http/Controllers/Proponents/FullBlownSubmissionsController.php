@@ -11,6 +11,7 @@ use App\Models\Libraries\Supplementaries;
 use App\Models\SiteOfImplementation;
 use App\Models\SubmissionFiles;
 use App\Models\SubmissionLibItems;
+use App\Models\SubmissionStatuses;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -1140,61 +1141,166 @@ class FullBlownSubmissionsController extends Controller
 
     private function sendSubmissionReceivedEmail($submission)
     {
-        $emailTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
-        if (!$emailTemplate) return;
-
-        $proponentEmail = $submission->email;
-        $proponentName = $submission->salutation . ' ' . $submission->surname;
+        //  Get values from related user model
+        $proponentEmail = $submission->user->email ?? 'noreply-dpmis@dost.gov.ph';
+        $salutation     = $submission->user->salutation ?? 'Mr./Ms.';
+        $surname        = $submission->user->surname ?? 'Proponent';
+        $proposal_code  = $submission->proposal_code ?? 'Submission-' . $submission->submission_id;
 
         $params = [
-            '{$salutation}' => $submission->salutation,
-            '{$name}' => $submission->surname,
-            '{$title}' => $submission->public_title,
-            '{$proposal_code}' => $submission->proposal_code,
-            // Add more placeholders if needed
+            '{$salutation}'    => $salutation,
+            '{$name}'          => $surname,
+            '{$proposal_code}' => $proposal_code,
+            '{$title}'         => $submission->public_title,
         ];
 
-        $subject = str_replace(array_keys($params), array_values($params), $emailTemplate->subject);
-        $body = str_replace(array_keys($params), array_values($params), $emailTemplate->body);
+        /**
+         * ------------------------------
+         * 1. Submission_New (to staff)
+         * ------------------------------
+         */
+        $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
+        if ($newTemplate) {
+            $toStaff = 'apleus@dost.gov.ph'; // ⛔ TEMP EMAIL OVERRIDE
+            $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
+            $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
-        // 1. Send Email
-        Mail::raw(strip_tags($body), function ($message) use ($proponentEmail, $subject) {
-            $message->to($proponentEmail)
-                    ->subject($subject);
-        });
+            // Send email to staff
+            Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
+                $message->to($toStaff)
+                        ->subject($subject)
+                        ->html($body);
+            });
 
-        // 2. Save to utxvj_pm_messages
-        $messageId = DB::table('utxvj_pm_messages')->insertGetId([
-            'sender_id' => auth()->id(),
-            'from' => auth()->user()->email,
-            'to' => $proponentEmail,
-            'subject' => $subject,
-            'body' => $body,
-            'date_created' => now(),
-            'date_modefied' => now(),
-            'status' => 0,
-        ]);
+            // Save to messages table
+            DB::table('utxvj_pm_messages')->insert([
+                'sender_id'     => $submission->user_id,
+                'from'          => $proponentEmail,
+                'to'            => $toStaff,
+                'subject'       => $subject,
+                'body'          => $body,
+                'date_created'  => now(),
+                'date_modefied' => now(),
+                'status'        => 0,
+            ]);
 
-        // 3. Save to utxvj_pm_submission_messages
-        DB::table('utxvj_pm_submission_messages')->insert([
-            'email_id' => $emailTemplate->email_id,
-            'submission_id' => $submission->submission_id,
-            'sender_role_id' => 0, // or auth user's role_id
-            'receiver_role_id' => $emailTemplate->to_role,
-            'status' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-}
+            DB::table('utxvj_pm_submission_messages')->insert([
+                'email_id'         => $newTemplate->email_id,
+                'submission_id'    => $submission->submission_id,
+                'sender_role_id'   => 0,
+                'receiver_role_id' => $newTemplate->to_role ?? 3, // Project Staff role_id
+                'status'           => 0,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+        }
 
-    private function saveStep7(Request $request, $id)
+        /**
+         * ------------------------------
+         * 2. Submission_Received (to proponent)
+         * ------------------------------
+         */
+        $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
+        if ($receivedTemplate && $proponentEmail) {
+            $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
+            $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
+
+            // Send email to proponent
+            Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+                $message->to($proponentEmail)
+                        ->subject($subject)
+                        ->html($body);
+            });
+
+            // Save to messages
+            DB::table('utxvj_pm_messages')->insert([
+                'sender_id'     => $submission->user_id,
+                'from'          => $proponentEmail,
+                'to'            => $proponentEmail,
+                'subject'       => $subject,
+                'body'          => $body,
+                'date_created'  => now(),
+                'date_modefied' => now(),
+                'status'        => 0,
+            ]);
+
+            DB::table('utxvj_pm_submission_messages')->insert([
+                'email_id'         => $receivedTemplate->email_id,
+                'submission_id'    => $submission->submission_id,
+                'sender_role_id'   => 0,
+                'receiver_role_id' => $receivedTemplate->to_role ?? 2, // Proponent role_id
+                'status'           => 0,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+        }
+    }
+
+
+
+    public function saveSubmissionStatus(Request $request)
     {
-        // 1. Update main submission
-        $submission = Submissions::findOrFail($id);
-        $submission->current_status = 3; // mark as submitted
+        $validated = $request->validate([
+        'submission_id' => 'required|integer',
+        'status_id' => 'required|integer',
+        'transition_id' => 'nullable|integer',
+        'remarks' => 'nullable|string',
+        'date_actual' => 'nullable|date',
+        'user_id' => 'nullable|integer',
+        'agency_status_id' => 'nullable|integer',
+        'agency_status_name' => 'nullable|string',
+        'agency_status_type' => 'nullable|integer',
+        'evaluation_level' => 'nullable|string',
+        'is_closed' => 'nullable|boolean',
+        'is_council_notified' => 'nullable|boolean',
+        ]);
+
+
+        $status = new SubmissionStatuses();
+        $status->submission_id = $validated['submission_id'];
+        $status->concept_id = null;
+        $status->status_id = $validated['status_id'];
+        $status->transition_id = $validated['transition_id'] ?? null;
+        $status->remarks = strip_tags($validated['remarks'] ?? '');
+        $status->user_id = $validated['user_id'] ?? auth()->id();
+        $status->date_modified = now();
+        $status->date_actual = $validated['date_actual'] ?? now();
+        $status->date_created = now();
+        $status->round = 1;
+        $status->agency_status_id = $validated['agency_status_id'] ?? 1;
+        $status->agency_status_name = $validated['agency_status_name'] ?? 'Inprogress';
+        $status->agency_status_type = $validated['agency_status_type'] ?? 1;
+        $status->agency_created_by = auth()->user()->name ?? '';
+        $status->evaluation_level = $validated['evaluation_level'] ?? 0;
+        $status->is_closed = $validated['is_closed'] ?? 0;
+        $status->is_council_notified = $validated['is_council_notified'] ?? 0;
+        $status->created_at = now();
+        $status->updated_at = now();
+
+
+        $status->save();
+
+
+        Submissions::where('submission_id', $validated['submission_id'])->update([
+        'current_status' => $validated['status_id'],
+        'date_status_modified' => now(),
+        ]);
+
+
+        return response()->json(['success' => true, 'saved_status' => $status]);
+    }
+
+
+    public function saveStep7(Request $request, $id)
+    {
+        //  Load submission WITH related user
+        $submission = Submissions::with('user')->findOrFail($id);
+
+        // Update status
+        $submission->current_status = 3;
         $submission->save();
 
-        // 2. Generate proposal code
+        // Generate proposal code
         $createdAt = Carbon::parse($submission->created_at);
         $year = $createdAt->format('Y');
         $month = $createdAt->format('m');
@@ -1209,16 +1315,34 @@ class FullBlownSubmissionsController extends Controller
 
         $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
 
+        // Save proposal code
         SubmissionData::updateOrCreate(
             ['submission_id' => $submission->submission_id],
             ['proposal_code' => $proposalCode]
         );
 
-        // 3. Update component projects (if any)
+        // Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
 
-        // 4. Send Email Notification (from utxvj_pm_emails table)
+        //  Send email
         $this->sendSubmissionReceivedEmail($submission);
+
+        // Save 2 statuses
+        $this->saveSubmissionStatus(new Request([
+            'submission_id' => $submission->submission_id,
+            'status_id'     => 2,
+            'remarks'       => 'New Fullblown Proposal Submitted',
+            'user_id'       => $submission->user_id,
+        ]));
+
+        $this->saveSubmissionStatus(new Request([
+            'submission_id' => $submission->submission_id,
+            'status_id'     => 3,
+            'remarks'       => 'Fullblown Proposal Received',
+            'user_id'       => $submission->user_id,
+        ]));
+
+        return response()->json(['success' => true]);
     }
 
     private function saveStep3(Request $request, $id){

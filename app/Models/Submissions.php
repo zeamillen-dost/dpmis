@@ -140,4 +140,9 @@ class Submissions extends Model
         return $this->belongsTo(ConceptProposal::class, 'concept_id');
     }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');    
+    }
+
 }

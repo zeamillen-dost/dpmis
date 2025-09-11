@@ -189,9 +189,9 @@
             } catch (\Throwable $e) {
                 DB::rollBack();
                     \Log::error('Registration error: '.$e->getMessage(), [
-        'request' => $request->all(),
-        'trace' => $e->getTraceAsString(),
-    ]);
+                        'request' => $request->all(),
+                        'trace' => $e->getTraceAsString(),
+                    ]);
                 report($e); 
                 return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
             }        

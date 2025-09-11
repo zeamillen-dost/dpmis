@@ -20,6 +20,14 @@ const submission = computed(() => page.props.submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
 const files = computed(() => page.props.files || []);
 const messages = computed(() => page.props.messages || []);
+const projectTeamMembers = computed(() => page.props.projectTeamMembers || []);
+
+
+console.log('Submission Data:', submission)
+console.log('projectTeamMembers Data:', projectTeamMembers)
+console.log('messages Data:', messages)
+console.log('files Data:', files)
+console.log('budget_summary Data:', budget_summary)
 
 const selectedAction = ref('')
 const actionDate = ref(new Date().toISOString().substr(0, 10)) // Default to today
@@ -267,10 +275,6 @@ function getHNRDATitle(id) {
   const numericId = Number(id)
   return hnrda.value.find(h => Number(h.hnrda_id) === numericId)?.title || 'N/A'
 }
-
-console.log('Submission Data:', submission)
-
-
 const details = computed(() => submission.value?.details || {});
 const formatCurrency = (value) => {
   if (!value) return '0.00'
@@ -334,7 +338,6 @@ const canSendToProponent = computed(() =>
 const sendEmail = (type) => {
   showDropdown.value = false
   console.log('Send email to:', type)
-  // 🔁 Replace with actual send logic
 }
 
 const showEmailModal = ref(false)
@@ -867,10 +870,39 @@ const closeEmailModal = () => {
           </table>
         </div>
         <SendEmailModal v-if="showEmailModal" :userEmail="selectedUserEmail" @close="closeEmailModal" />
-
+          <!-- PROJECT TEAM TAB -->
         <div v-else-if="activeTab === 'PROJECT TEAM'" class="max-w-7xl mx-auto mt-4 px-4">
+          <h2 class="text-base md:text-lg lg:text-xl font-semibold text-blue-600 mb-4">Project Team Members</h2>
 
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm text-left border">
+              <thead class="bg-blue-100 text-gray-700 uppercase text-xs">
+                <tr>
+                  <th class="px-4 py-3">Name</th>
+                  <th class="px-4 py-3">Contact Details</th>
+                  <th class="px-4 py-3">Expertise</th>
+                  <th class="px-4 py-3">Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(member, index) in projectTeamMembers" :key="index" class="bg-white border-b hover:bg-gray-50">
+                  <td class="px-4 py-3">{{ member.name }}</td>
+                  <td class="px-4 py-3">{{ member.email }}</td>
+                  <td class="px-4 py-3">{{ member.expertise }}</td>
+                  <td class="px-4 py-3">{{ member.role }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex justify-end mt-4">
+            <button @click="openAddModal"
+              class="bg-blue-500 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-full shadow">
+              <i class="fas fa-plus mr-1"></i> Add New Team Member
+            </button>
+          </div>
         </div>
+
 
 
     </div>

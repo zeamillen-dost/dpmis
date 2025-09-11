@@ -486,7 +486,7 @@ async function fetchComponentProjects() {
 async function fetchEstimatedBudgets() {
   if (!conceptId.value) return;
   try {
-    const res = await axios.get(`/api/concept/${conceptId.value}/budget`);
+    const res = await axios.get(`api/estimated-budgetary/${conceptId.value}`);
     props.estimatedBudgets = res.data;
   } catch (e) {
     console.error("Failed to load estimated budgets", e);

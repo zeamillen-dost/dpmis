@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Proponents;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Agencies;
+use App\Models\SubmissionStatuses;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +22,9 @@ use App\Models\Libraries\Region;
 use App\Models\Libraries\Province;
 use App\Models\Libraries\Municipality;
 use App\Models\Libraries\Barangay;
+use App\Models\Submissions;
+use Symfony\Component\Mime\Part\TextPart;
+use Symfony\Component\Mime\Email;
 use Mail;
 
 class ConceptSubmissionsController extends Controller
@@ -436,6 +440,65 @@ class ConceptSubmissionsController extends Controller
     //     return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
     // }
 
+    public function saveSubmissionStatus(Request $request, $type = 'concept')
+    {
+        $validated = $request->validate([
+            'submission_id'         => 'nullable|integer',
+            'concept_id'            => 'nullable|integer',
+            'status_id'             => 'required|integer',
+            'transition_id'         => 'nullable|integer',
+            'remarks'               => 'nullable|string',
+            'date_actual'           => 'nullable|date',
+            'user_id'               => 'nullable|integer',
+            'agency_status_id'      => 'nullable|integer',
+            'agency_status_name'    => 'nullable|string',
+            'agency_status_type'    => 'nullable|integer',
+            'evaluation_level'      => 'nullable|string',
+            'is_closed'             => 'nullable|boolean',
+            'is_council_notified'   => 'nullable|boolean',
+        ]);
+
+        $status = new SubmissionStatuses();
+        $status->submission_id        = $validated['submission_id'] ?? null;
+        $status->concept_id           = $validated['concept_id'] ?? null;
+        $status->status_id            = $validated['status_id'];
+        $status->transition_id        = $validated['transition_id'] ?? null;
+        $status->remarks              = strip_tags($validated['remarks'] ?? '');
+         $status->user_id = $validated['user_id'] ?? auth()->id();
+        $status->date_modified        = now();
+        $status->date_actual          = $validated['date_actual'] ?? now();
+        $status->date_created         = now();
+        $status->round                = 1;
+
+        $status->agency_status_id     = $validated['agency_status_id'] ?? 1;
+        $status->agency_status_name   = $validated['agency_status_name'] ?? 'Inprogress';
+        $status->agency_status_type   = $validated['agency_status_type'] ?? 1;
+        $status->agency_created_by    = auth()->user()->name ?? '';
+        $status->evaluation_level     = $validated['evaluation_level'] ?? 0;
+        $status->is_closed            = $validated['is_closed'] ?? 0;
+        $status->is_council_notified  = $validated['is_council_notified'] ?? 0;
+        $status->created_at           = now();
+        $status->updated_at           = now();
+
+        $status->save();
+
+        // Sync latest status to current_status of concept or submission
+        if ($type === 'concept' && $validated['concept_id']) {
+            ConceptProposal::where('concept_id', $validated['concept_id'])->update([
+                'current_status' => $validated['status_id'],
+            ]);
+        }
+
+        if ($type === 'submission' && $validated['submission_id']) {
+            Submissions::where('submission_id', $validated['submission_id'])->update([
+                'current_status' => $validated['status_id'],
+                'date_status_modified' => now(),
+            ]);
+        }
+
+        return response()->json(['success' => true, 'saved_status' => $status]);
+    }
+
     public function save(Request $request)
     {
         $step = $request->input('step');
@@ -613,7 +676,7 @@ class ConceptSubmissionsController extends Controller
                     $fileName  = "{$baseName}.{$ext}";
 
                     // 3) Private storage absolute path
-                    $absDir = storage_path("submissions/{$conceptId}/supplementary");
+                    $absDir = storage_path("submissions/concept/{$conceptId}/supplementary");
                     File::ensureDirectoryExists($absDir);
 
                     // 4) Save bytes to private storage (no public copy)
@@ -651,25 +714,16 @@ class ConceptSubmissionsController extends Controller
             return response()->json(['success' => true, 'saved_files' => $saved]);
         }
 
-        // Step 5: Final Submission (mark status only)
         if ($step == 5) {
             $concept_id = $request->input('concept_id');
-
-            $concept = ConceptProposal::findOrFail($concept_id);
+            $concept = ConceptProposal::with('user')->findOrFail($concept_id);
             $concept->current_status = 3;
             $concept->save();
 
-            // Fetch Email Template
-            $emailTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Concept_Submitted')->first();
-            if (!$emailTemplate) {
-                return response()->json(['success' => true, 'note' => 'No email template found']);
-            }
-
-            // Prepare Params
-            $proponentEmail = $concept->user->email ?? null;
+            $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
             $salutation = $concept->user->salutation ?? 'Mr./Ms.';
             $surname = $concept->user->surname ?? 'Proponent';
-            $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+            $proponentEmail = $concept->user->email ?? null;
 
             $params = [
                 '{$salutation}' => $salutation,
@@ -678,21 +732,57 @@ class ConceptSubmissionsController extends Controller
                 '{$title}' => $concept->public_title,
             ];
 
-            $subject = str_replace(array_keys($params), array_values($params), $emailTemplate->subject);
-            $body = str_replace(array_keys($params), array_values($params), $emailTemplate->body);
+            // ---------- 1. Submission_New (to project staff) ----------
+            $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
+            if ($newTemplate) {
+                $toStaff = 'apleus@dost.gov.ph'; //=> 'records@g,masison@dost.gov.ph,noreply-dpmis@dost.gov.ph,proponent@g,hldaltarejos@dost.gov.ph' temp override 
+                $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
+                $body = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
-            //  Send Email
-            if ($proponentEmail) {
-                Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
-                    $message->to($proponentEmail)
-                        ->subject($subject)
-                        ->setBody($body, 'text/html');
+                Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
+                    $message->to($toStaff)
+                            ->subject($subject)
+                            ->html($body);
                 });
 
-                //  Save to utxvj_pm_messages
-                $messageId = DB::table('utxvj_pm_messages')->insertGetId([
-                    'sender_id'     => auth()->id(),
-                    'from'          => auth()->user()->email,
+                DB::table('utxvj_pm_messages')->insert([
+                    'sender_id'     => $concept->user_id,
+                    'from'          => $proponentEmail,
+                    'to'            => $toStaff,
+                    'subject'       => $subject,
+                    'body'          => $body,
+                    'date_created'  => now(),
+                    'date_modefied' => now(),
+                    'status'        => 0
+                ]);
+
+                DB::table('utxvj_pm_submission_messages')->insert([
+                    'email_id'         => $newTemplate->email_id,
+                    'concept_id'       => $concept->concept_id,
+                    'submission_id'    => null,
+                    'sender_role_id'   => 0,
+                    'receiver_role_id' => $newTemplate->to_role ?? 3,
+                    'status'           => 0,
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]);
+            }
+
+            // ---------- 2. Submission_Received (to proponent) ----------
+            $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
+            if ($receivedTemplate && $proponentEmail) {
+                $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
+                $body = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
+
+                Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+                    $message->to($proponentEmail)
+                            ->subject($subject)
+                            ->html($body);
+                });
+
+                DB::table('utxvj_pm_messages')->insert([
+                    'sender_id'     => $concept->user_id,
+                    'from'          => $proponentEmail,
                     'to'            => $proponentEmail,
                     'subject'       => $subject,
                     'body'          => $body,
@@ -701,21 +791,39 @@ class ConceptSubmissionsController extends Controller
                     'status'        => 0
                 ]);
 
-                //  Save to utxvj_pm_submission_messages (with concept_id)
                 DB::table('utxvj_pm_submission_messages')->insert([
-                    'email_id'         => $emailTemplate->email_id,
+                    'email_id'         => $receivedTemplate->email_id,
                     'concept_id'       => $concept->concept_id,
-                    'submission_id'    => null, // concept-only
+                    'submission_id'    => null,
                     'sender_role_id'   => 0,
-                    'receiver_role_id' => $emailTemplate->to_role ?? 2,
+                    'receiver_role_id' => $receivedTemplate->to_role ?? 2,
                     'status'           => 0,
                     'created_at'       => now(),
                     'updated_at'       => now(),
                 ]);
             }
 
+            // Save 2 statuses: 2 = New Proposal, 3 = Received
+            $this->saveSubmissionStatus(new Request([
+                'concept_id' => $concept->concept_id,
+                'status_id' => 2,
+                'remarks' => 'New Proposal Submitted',
+                'user_id' => $concept->user_id,
+            ]), 'concept');
+
+            $this->saveSubmissionStatus(new Request([
+                'concept_id' => $concept->concept_id,
+                'status_id' => 3,
+                'remarks' => 'Received Concept Proposal',
+                'user_id' => $concept->user_id,
+            ]), 'concept');
+
+
             return response()->json(['success' => true]);
         }
+
+
+
 
 
         return response()->json(['error' => 'Invalid step or proposal type'], 400);

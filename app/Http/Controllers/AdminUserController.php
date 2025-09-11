@@ -760,6 +760,25 @@ class AdminUserController extends Controller
             ->get();
     }
 
+    public function getProjectTeamMembers($submissionId)
+    {
+        return DB::table('users as us')
+            ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'us.id')
+            ->leftJoin('utxvj_pm_user_roles as ur', 'ur.user_id', '=', 'us.id')
+            ->leftJoin('utxvj_pm_proponent_roles as pr', 'pr.role_id', '=', 'ur.role_id')
+            ->leftJoin('utxvj_pm_submissions as sub', function ($join) {
+                $join->on('sub.user_id', '=', 'us.id');
+            })
+            ->select(
+                'us.name',
+                'us.email',
+                'ud.expertise',
+                'pr.title as role'
+            )
+            ->where('sub.submission_id', $submissionId)
+            ->get();
+    }
+
 
     public function viewDetails($id)
     {
@@ -786,6 +805,8 @@ class AdminUserController extends Controller
 
         $messages = $this->getMessages($submission->submission_id);
 
+        $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
+
         return Inertia::render('User/SubmissionDetails', [
             'submission'           => $submission,
             'availableActions'     => $availableActions,
@@ -803,6 +824,7 @@ class AdminUserController extends Controller
             'budget_summary'       => $libSummary,
             'files'                => $file,
             'messages'             => $messages,
+            'projectTeamMembers'   => $projectTeamMembers,
 
         ]);
     }
