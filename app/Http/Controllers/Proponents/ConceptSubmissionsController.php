@@ -458,21 +458,36 @@ class ConceptSubmissionsController extends Controller
             'is_council_notified'   => 'nullable|boolean',
         ]);
 
+        // Try to resolve transition_id if not manually provided
+        $transitionId = $validated['transition_id'] ?? null;
+
+        if (!$transitionId) {
+            $transition = DB::table('utxvj_z_ajtechs_transitions')
+                ->where('connected_status_id', $validated['status_id'])
+                ->where('enabled', 1)
+                ->orderBy('transition_id')
+                ->first();
+
+            if ($transition) {
+                $transitionId = $transition->transition_id;
+            }
+        }
+
         $status = new SubmissionStatuses();
         $status->submission_id        = $validated['submission_id'] ?? null;
         $status->concept_id           = $validated['concept_id'] ?? null;
         $status->status_id            = $validated['status_id'];
-        $status->transition_id        = $validated['transition_id'] ?? null;
+        $status->transition_id        = $transitionId;
         $status->remarks              = strip_tags($validated['remarks'] ?? '');
-         $status->user_id = $validated['user_id'] ?? auth()->id();
+        $status->user_id              = $validated['user_id'] ?? auth()->id();
         $status->date_modified        = now();
         $status->date_actual          = $validated['date_actual'] ?? now();
         $status->date_created         = now();
         $status->round                = 1;
 
         $status->agency_status_id     = $validated['agency_status_id'] ?? 1;
-        $status->agency_status_name   = $validated['agency_status_name'] ?? 'Inprogress';
-        $status->agency_status_type   = $validated['agency_status_type'] ?? 1;
+        $status->agency_status_name   = $validated['agency_status_name'] ?? '';
+        $status->agency_status_type   = $validated['agency_status_type'] ?? 0;
         $status->agency_created_by    = auth()->user()->name ?? '';
         $status->evaluation_level     = $validated['evaluation_level'] ?? 0;
         $status->is_closed            = $validated['is_closed'] ?? 0;
@@ -498,6 +513,7 @@ class ConceptSubmissionsController extends Controller
 
         return response()->json(['success' => true, 'saved_status' => $status]);
     }
+
 
     public function save(Request $request)
     {
@@ -808,6 +824,8 @@ class ConceptSubmissionsController extends Controller
                 'concept_id' => $concept->concept_id,
                 'status_id' => 2,
                 'remarks' => 'New Proposal Submitted',
+                'agency_status_name' => 'New submitted proposal',
+                'agency_status_type' => 1,
                 'user_id' => $concept->user_id,
             ]), 'concept');
 
@@ -815,7 +833,9 @@ class ConceptSubmissionsController extends Controller
                 'concept_id' => $concept->concept_id,
                 'status_id' => 3,
                 'remarks' => 'Received Concept Proposal',
-                'user_id' => $concept->user_id,
+                'agency_status_name' => 'Received proposal',
+                'agency_status_type' => 1,
+                'user_id' => 0,
             ]), 'concept');
 
 

@@ -1241,54 +1241,71 @@ class FullBlownSubmissionsController extends Controller
     public function saveSubmissionStatus(Request $request)
     {
         $validated = $request->validate([
-        'submission_id' => 'required|integer',
-        'status_id' => 'required|integer',
-        'transition_id' => 'nullable|integer',
-        'remarks' => 'nullable|string',
-        'date_actual' => 'nullable|date',
-        'user_id' => 'nullable|integer',
-        'agency_status_id' => 'nullable|integer',
-        'agency_status_name' => 'nullable|string',
-        'agency_status_type' => 'nullable|integer',
-        'evaluation_level' => 'nullable|string',
-        'is_closed' => 'nullable|boolean',
-        'is_council_notified' => 'nullable|boolean',
+            'submission_id' => 'required|integer',
+            'status_id' => 'required|integer',
+            'transition_id' => 'nullable|integer',
+            'remarks' => 'nullable|string',
+            'date_actual' => 'nullable|date',
+            'user_id' => 'nullable|integer',
+            'agency_status_id' => 'nullable|integer',
+            'agency_status_name' => 'nullable|string',
+            'agency_status_type' => 'nullable|integer',
+            'evaluation_level' => 'nullable|string',
+            'is_closed' => 'nullable|boolean',
+            'is_council_notified' => 'nullable|boolean',
         ]);
 
+        // ✅ Auto-resolve transition_id if not manually passed
+        $transitionId = $validated['transition_id'] ?? null;
 
+        if (!$transitionId) {
+            $transition = DB::table('utxvj_z_ajtechs_transitions')
+                ->where('connected_status_id', $validated['status_id'])
+                ->where('enabled', 1)
+                ->orderBy('transition_id') // in case of multiple, pick the lowest
+                ->first();
+
+            if ($transition) {
+                $transitionId = $transition->transition_id;
+            }
+        }
+
+        // Save to submission_statuses
         $status = new SubmissionStatuses();
-        $status->submission_id = $validated['submission_id'];
-        $status->concept_id = null;
-        $status->status_id = $validated['status_id'];
-        $status->transition_id = $validated['transition_id'] ?? null;
-        $status->remarks = strip_tags($validated['remarks'] ?? '');
-        $status->user_id = $validated['user_id'] ?? auth()->id();
-        $status->date_modified = now();
-        $status->date_actual = $validated['date_actual'] ?? now();
-        $status->date_created = now();
-        $status->round = 1;
-        $status->agency_status_id = $validated['agency_status_id'] ?? 1;
-        $status->agency_status_name = $validated['agency_status_name'] ?? 'Inprogress';
-        $status->agency_status_type = $validated['agency_status_type'] ?? 1;
-        $status->agency_created_by = auth()->user()->name ?? '';
-        $status->evaluation_level = $validated['evaluation_level'] ?? 0;
-        $status->is_closed = $validated['is_closed'] ?? 0;
-        $status->is_council_notified = $validated['is_council_notified'] ?? 0;
-        $status->created_at = now();
-        $status->updated_at = now();
-
+        $status->submission_id        = $validated['submission_id'];
+        $status->concept_id           = null;
+        $status->status_id            = $validated['status_id'];
+        $status->transition_id        = $transitionId;
+        $status->remarks              = strip_tags($validated['remarks'] ?? '');
+        $status->user_id              = $validated['user_id'] ?? auth()->id();
+        $status->date_modified        = now();
+        $status->date_actual          = $validated['date_actual'] ?? now();
+        $status->date_created         = now();
+        $status->round                = 1;
+        $status->agency_status_id     = $validated['agency_status_id'] ?? 1;
+        $status->agency_status_name   = $validated['agency_status_name'] ?? '';
+        $status->agency_status_type   = $validated['agency_status_type'] ?? 0;
+        $status->agency_created_by    = auth()->user()->name ?? '';
+        $status->evaluation_level     = $validated['evaluation_level'] ?? 0;
+        $status->is_closed            = $validated['is_closed'] ?? 0;
+        $status->is_council_notified  = $validated['is_council_notified'] ?? 0;
+        $status->created_at           = now();
+        $status->updated_at           = now();
 
         $status->save();
 
-
+        // Update main submission current status
         Submissions::where('submission_id', $validated['submission_id'])->update([
-        'current_status' => $validated['status_id'],
-        'date_status_modified' => now(),
+            'current_status' => $validated['status_id'],
+            'date_status_modified' => now(),
         ]);
 
-
-        return response()->json(['success' => true, 'saved_status' => $status]);
+        return response()->json([
+            'success' => true,
+            'saved_status' => $status
+        ]);
     }
+
 
 
     public function saveStep7(Request $request, $id)
@@ -1332,6 +1349,8 @@ class FullBlownSubmissionsController extends Controller
             'submission_id' => $submission->submission_id,
             'status_id'     => 2,
             'remarks'       => 'New Fullblown Proposal Submitted',
+            'agency_status_name' => 'New submitted proposal',
+            'agency_status_type' => 1,
             'user_id'       => $submission->user_id,
         ]));
 
@@ -1339,7 +1358,9 @@ class FullBlownSubmissionsController extends Controller
             'submission_id' => $submission->submission_id,
             'status_id'     => 3,
             'remarks'       => 'Fullblown Proposal Received',
-            'user_id'       => $submission->user_id,
+            'agency_status_name' => 'Received proposal',
+            'agency_status_type' => 1,
+            'user_id'       => 0,
         ]));
 
         return response()->json(['success' => true]);
@@ -2578,6 +2599,88 @@ class FullBlownSubmissionsController extends Controller
             ->get();
     }
 
+    private function getMessages($submissionId)
+{
+    return DB::table('utxvj_pm_submission_messages as sm')
+        ->leftJoin('utxvj_pm_messages as em', 'sm.email_id', '=', 'em.message_id')
+        ->leftJoin('users as u', 'em.sender_id', '=', 'u.id')
+        ->leftJoin('utxvj_pm_roles as sr', 'sr.role_id', '=', 'sm.sender_role_id')
+        ->leftJoin('utxvj_pm_roles as rr', 'rr.role_id', '=', 'sm.receiver_role_id')
+        ->where('sm.submission_id', $submissionId)
+        ->select([
+            'sm.submission_id',
+            'em.subject',
+            'em.body',
+            'em.date_created',
+            'u.name as sender_name',
+            'sr.title as sender_role',
+            'rr.title as receiver_role',
+        ])
+        ->orderBy('em.date_created', 'desc')
+        ->get();
+}
+
+
+    public function getProjectTeamMembers($submissionId)
+    {
+        
+        return DB::table('users as us')
+            ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'us.id')
+            ->leftJoin('utxvj_pm_user_roles as ur', 'ur.user_id', '=', 'us.id')
+            ->leftJoin('utxvj_pm_proponent_roles as pr', 'pr.role_id', '=', 'ur.role_id')
+            ->leftJoin('utxvj_pm_submissions as sub', function ($join) {
+                $join->on('sub.user_id', '=', 'us.id');
+            })
+            ->select(
+                'us.name',
+                'us.email',
+                'ud.expertise',
+                'pr.title as role'
+            )
+            ->where('sub.submission_id', $submissionId)
+            ->get();
+    }
+
+
+    private function getSubmissionStatuses($submissionId)
+    {
+        return SubmissionStatuses::with(['user', 'status', 'transition'])
+            ->where('submission_id', $submissionId)
+            ->orderBy('date_created', 'asc')
+            ->get()
+            ->map(function ($status) {
+                return [
+                    'submission_status_id' => $status->submission_status_id,
+                    'transition_id'        => $status->transition_id,
+                    'transition_title'     => optional($status->transition)->title_past,
+                    'user_id'              => $status->user_id,
+                    'updated_by'           => optional($status->user)->name ?? 'System-Updated',
+                    'date_created'         => $status->date_created,
+                    'date_actual'          => $status->date_actual,
+                    'evaluation_level'     => $status->evaluation_level,
+                    'remarks'              => $status->remarks,
+                    'status'               => optional($status->status)->title,
+                    'legend'               => optional($status->status)->legend,
+                ];
+            });
+    }
+
+    public function updateDateRemarks(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|integer|exists:utxvj_pm_submission_statuses,submission_status_id',
+            'date_actual' => 'required|date',
+            'remarks' => 'nullable|string',
+        ]);
+
+        $status = SubmissionStatuses::find($validated['id']);
+        $status->date_actual = $validated['date_actual'];
+        $status->remarks = strip_tags($validated['remarks']);
+        $status->updated_at = now();
+        $status->save();
+
+        return response()->json(['success' => true]);
+    }
 
     public function viewDetails($id)
     {
@@ -2601,6 +2704,11 @@ class FullBlownSubmissionsController extends Controller
         $libSummary = $this->getLineItemBudgetSummaryData($submission->submission_id);
 
         $file =  $this->getSupplementaryFiles2($submission->submission_id);
+        $messages = $this->getMessages($submission->submission_id);
+
+        $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
+
+        $statuses = $this->getSubmissionStatuses($submission->submission_id);
 
         return Inertia::render('User/SubmissionDetails', [
             'submission'           => $submission,
@@ -2618,9 +2726,12 @@ class FullBlownSubmissionsController extends Controller
             'sites'                => $sites,
             'budget_summary'       => $libSummary,
             'files'                => $file,
+            'messages'             => $messages,
+            'projectTeamMembers'   => $projectTeamMembers,
+            'statuses'             => $statuses,
+
         ]);
     }
-    
 
 
 

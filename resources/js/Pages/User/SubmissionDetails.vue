@@ -1,11 +1,14 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, reactive } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 import Exportbutton from '@/Components/ExportButton.vue';
 import html2pdf from 'html2pdf.js';
 import TinyEditor from '@/Components/TinyEditor.vue'
 import SendEmailModal from './SendEmailModal.vue';
+import Modal from '@/Components/Modal.vue'
+import Swal from 'sweetalert2';
+
 
 
 
@@ -21,6 +24,8 @@ const budget_summary = computed(() => page.props.budget_summary || [])
 const files = computed(() => page.props.files || []);
 const messages = computed(() => page.props.messages || []);
 const projectTeamMembers = computed(() => page.props.projectTeamMembers || []);
+const statuses = computed(() => page.props.statuses || [])
+
 
 
 console.log('Submission Data:', submission)
@@ -28,6 +33,8 @@ console.log('projectTeamMembers Data:', projectTeamMembers)
 console.log('messages Data:', messages)
 console.log('files Data:', files)
 console.log('budget_summary Data:', budget_summary)
+console.log('statuses Data:', statuses)
+
 
 const selectedAction = ref('')
 const actionDate = ref(new Date().toISOString().substr(0, 10)) // Default to today
@@ -66,7 +73,7 @@ const activeTab = ref('DETAILS');
 // All tab labels
 const allTabs = [
   'ACTIONS', 'DETAILS', 'LINE-ITEM BUDGET', 'FILES', 'MESSAGES', 'PROJECT TEAM',
-  'STATUS', 'TASKS', 'ORS/DV', 'FINANCIAL REPORT', 'EQUIPMENT',
+  'STATUS', 'ORS/DV', 'FINANCIAL REPORT', 'EQUIPMENT',
 ];
 
 // Only show ACTIONS tab for role_id 1 or 3
@@ -362,6 +369,87 @@ const openEmailModal = async (type, userId = null) => {
 const closeEmailModal = () => {
   showEmailModal.value = false
 }
+
+const evaluationLabel = (level) => {
+  switch (level) {
+    case 1: return 'Project Manager'
+    case 2: return 'Technical Panel'
+    case 3: return 'PMT/Executive Director'
+    case 4: return 'Governing Council'
+    case 5: return 'DOST EXECOM'
+    default: return ''
+  }
+}
+
+const formatDateTime = (dateStr) => {
+  return new Date(dateStr).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const canEdit = (status) => {
+  // Allow roles 1 (Admin) and 3 (Staff)
+  const allowedRoles = [1, 3]
+  // Only editable if not closed (optional)
+  return userRoleIds.value.some(id => allowedRoles.includes(id))}
+
+
+
+const showEditModal = ref(false)
+const selectedStatusId = ref(null)
+
+const editForm = reactive({
+  date_actual: '',
+  remarks: ''
+})
+
+const openEditModal = (status) => {
+  selectedStatusId.value = status.submission_status_id
+  editForm.date_actual = status.date_actual?.substring(0, 10) ?? ''
+  editForm.remarks = status.remarks ?? ''
+  showEditModal.value = true
+}
+
+const updateStatus = async () => {
+  try {
+    await axios.post('/admin/statuses/update-date-remarks', {
+      id: selectedStatusId.value,
+      date_actual: editForm.date_actual,
+      remarks: editForm.remarks,
+    })
+
+    // ✅ Update local array without re-fetch
+    const target = statuses.value.find(
+      s => s.submission_status_id === selectedStatusId.value
+    )
+    if (target) {
+      target.date_actual = editForm.date_actual
+      target.remarks = editForm.remarks
+    }
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Saved!',
+      text: 'Status was successfully updated.'
+    })
+
+    showEditModal.value = false
+  } catch (e) {
+    console.error(e)
+    Swal.fire({
+      icon: 'error',
+      title: 'Failed!',
+      text: 'Could not update status.'
+    })
+  }
+}
+
+
 
 </script>
 
@@ -896,12 +984,93 @@ const closeEmailModal = () => {
           </div>
 
           <div class="flex justify-end mt-4">
-            <button @click="openAddModal"
-              class="bg-blue-500 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-full shadow">
+            <button v-if="canSendToProponent" @click="openAddModal" class="bg-blue-500 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-full shadow">
               <i class="fas fa-plus mr-1"></i> Add New Team Member
             </button>
           </div>
         </div>
+        <div v-else-if="activeTab === 'STATUS'" class="max-w-7xl mx-auto mt-4 px-4">
+          <h3 class="text-lg font-semibold text-gray-700 mb-4">Status</h3>
+          <table class="w-full text-sm text-left border">
+            <thead class="bg-blue-100">
+              <tr>
+                <th class="px-4 py-2">Transition</th>
+                <th class="px-4 py-2">Updated By</th>
+                <th class="px-4 py-2">Date Created</th>
+                <th class="px-4 py-2">Evaluation Level</th>
+                <th class="px-4 py-2">Remarks</th>
+                <th class="px-4 py-2">Status</th>
+                <th class="px-4 py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="status in statuses" :key="status.submission_status_id" class="border-t">
+                <td class="px-4 py-2">{{ status.transition_title || '-' }}</td>
+                <td class="px-4 py-2">{{ status.updated_by }}</td>
+                <td class="px-4 py-2">{{ formatDateTime(status.date_created) }}</td>
+                <td class="px-4 py-2">{{ evaluationLabel(status.evaluation_level) }}</td>
+                <td class="px-4 py-2 whitespace-pre-wrap" v-html="status.remarks" />
+                <td class="px-4 py-2">
+                  <span
+                    class="inline-block px-2 py-1 rounded text-black text-s"
+                    :style="{ backgroundColor: status.legend || '#999' }"
+                  >
+                    {{ status.status }}
+                  </span>
+                </td>
+                <td class="px-4 py-2">
+                  <button class="text-blue-600 hover:underline" v-if="canEdit(status) && canSendToProponent" @click="openEditModal(status)">
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Edit Status Modal -->
+        <Modal :show="showEditModal" @close="showEditModal = false">
+
+          <template #title>Edit Status</template>
+
+          <div class="space-y-4 px-4 py-2">
+            <div>
+              <label class="block font-medium">Actual Date *</label>
+              <input
+                type="date"
+                v-model="editForm.date_actual"
+                class="border p-2 w-full"
+              />
+            </div>
+
+            <div>
+              <label class="block font-medium">Remarks *</label>
+              <textarea
+                v-model="editForm.remarks"
+                rows="5"
+                class="border p-2 w-full"
+              ></textarea>
+            </div>
+
+            <!-- ✅ Save / Cancel buttons inside default slot -->
+            <div class="flex justify-end space-x-2 pt-4 border-t mt-4">
+              <button
+                @click="updateStatus"
+                class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+              >
+                Save
+              </button>
+              <button
+                @click="showEditModal = false"
+                class="text-gray-600 hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+
+        </Modal>
+
+
 
 
 

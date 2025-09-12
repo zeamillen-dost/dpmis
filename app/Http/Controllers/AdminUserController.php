@@ -12,6 +12,7 @@ use App\Models\Libraries\SDG;
 use App\Models\Libraries\Socioeconomic;
 use App\Models\SubmissionLib;
 use App\Models\SubmissionLibItems;
+use App\Models\SubmissionStatuses;
 use App\Models\User;
 use App\Models\Roles;
 use Illuminate\Support\Facades\Auth;
@@ -739,29 +740,31 @@ class AdminUserController extends Controller
             ->get();
     }
 
-    private function getMessages($submissionId)
-    {
-        return DB::table('utxvj_pm_submission_messages as sm')
-            ->leftJoin('utxvj_pm_messages as em', 'sm.email_id', '=', 'em.message_id')
-            ->leftJoin('users as u', 'em.sender_id', '=', 'u.id')
-            ->leftJoin('utxvj_pm_roles as sr', 'sr.role_id', '=', 'sm.sender_role_id')
-            ->leftJoin('utxvj_pm_roles as rr', 'rr.role_id', '=', 'sm.receiver_role_id')
-            ->where('sm.submission_id', $submissionId)
-            ->orderBy('em.date_created', 'desc')
-            ->select([
-                'sm.submission_id',
-                'em.subject',
-                'em.body',
-                'em.date_created',
-                'u.name as sender_name',
-                'sr.title as sender_role',
-                'rr.title as receiver_role',
-            ])
-            ->get();
-    }
+private function getMessages($submissionId)
+{
+    return DB::table('utxvj_pm_submission_messages as sm')
+        ->leftJoin('utxvj_pm_messages as em', 'sm.email_id', '=', 'em.message_id')
+        ->leftJoin('users as u', 'em.sender_id', '=', 'u.id')
+        ->leftJoin('utxvj_pm_roles as sr', 'sr.role_id', '=', 'sm.sender_role_id')
+        ->leftJoin('utxvj_pm_roles as rr', 'rr.role_id', '=', 'sm.receiver_role_id')
+        ->where('sm.submission_id', $submissionId)
+        ->select([
+            'sm.submission_id',
+            'em.subject',
+            'em.body',
+            'em.date_created',
+            'u.name as sender_name',
+            'sr.title as sender_role',
+            'rr.title as receiver_role',
+        ])
+        ->orderBy('em.date_created', 'desc')
+        ->get();
+}
+
 
     public function getProjectTeamMembers($submissionId)
     {
+        
         return DB::table('users as us')
             ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'us.id')
             ->leftJoin('utxvj_pm_user_roles as ur', 'ur.user_id', '=', 'us.id')
@@ -778,6 +781,49 @@ class AdminUserController extends Controller
             ->where('sub.submission_id', $submissionId)
             ->get();
     }
+
+    private function getSubmissionStatuses($submissionId)
+    {
+        return SubmissionStatuses::with(['user', 'status', 'transition'])
+            ->where('submission_id', $submissionId)
+            ->orderBy('date_created', 'asc')
+            ->get()
+            ->map(function ($status) {
+                return [
+                    'submission_status_id' => $status->submission_status_id,
+                    'transition_id'        => $status->transition_id,
+                    'transition_title'     => optional($status->transition)->title_past,
+                    'user_id'              => $status->user_id,
+                    'updated_by'           => optional($status->user)->name ?? 'System-Updated',
+                    'date_created'         => $status->date_created,
+                    'date_actual'          => $status->date_actual,
+                    'evaluation_level'     => $status->evaluation_level,
+                    'remarks'              => $status->remarks,
+                    'status'               => optional($status->status)->title,
+                    'legend'               => optional($status->status)->legend,
+                ];
+            });
+    }
+
+    public function updateDateRemarks(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|integer|exists:utxvj_pm_submission_statuses,submission_status_id',
+            'date_actual' => 'required|date',
+            'remarks' => 'nullable|string',
+        ]);
+
+        $status = SubmissionStatuses::find($validated['id']);
+        $status->date_actual = $validated['date_actual'];
+        $status->remarks = strip_tags($validated['remarks']);
+        $status->updated_at = now();
+        $status->save();
+
+        return response()->json(['success' => true]);
+    }
+
+
+
 
 
     public function viewDetails($id)
@@ -807,6 +853,8 @@ class AdminUserController extends Controller
 
         $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
 
+        $statuses = $this->getSubmissionStatuses($submission->submission_id);
+
         return Inertia::render('User/SubmissionDetails', [
             'submission'           => $submission,
             'availableActions'     => $availableActions,
@@ -825,6 +873,7 @@ class AdminUserController extends Controller
             'files'                => $file,
             'messages'             => $messages,
             'projectTeamMembers'   => $projectTeamMembers,
+            'statuses'             => $statuses,
 
         ]);
     }
