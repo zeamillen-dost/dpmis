@@ -38,7 +38,13 @@ class DashboardController extends Controller
 
     public function getCounts()
     {
-        \Log::info('DashboardController@getCounts called');
+         $user = Auth::user(); 
+             \Log::info('🧪 getCounts called by user', [
+        'id' => $user?->id,
+        'name' => $user?->name,
+        'email' => $user?->email
+    ]);
+
 
         return response()->json([
             'concept' => [
@@ -57,7 +63,8 @@ class DashboardController extends Controller
                 'for_revisions'     => Submissions::where('user_id', Auth::id())->whereIn('current_status', [11, 52])->count(),
                 'approved'          => Submissions::where('user_id', Auth::id())->whereIn('current_status', [16, 22])->count(),
                 'deferred'          => Submissions::where('user_id', Auth::id())->whereIn('current_status', [19])->count(),
-                'disapproved'       => Submissions::where('user_id', Auth::id())->whereIn('current_status', [8, 15, 44])->count()
+                'disapproved'       => Submissions::where('user_id', Auth::id())->whereIn('current_status', [8, 15, 44])->count(),
+                'all_submissions'   => Submissions::where('user_id', Auth::id())->where('current_status', '>', 1)->count()
                 ]
             ]);
     }

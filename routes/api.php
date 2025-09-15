@@ -96,7 +96,7 @@ Route::get('/csf/header', [CSFController::class, 'getCsfHeader']); // optional
 Route::post('/csf/submit', [CSFController::class, 'submit']);
 Route::get('/concept/user-info/{concept_id}', [ConceptSubmissionsController::class, 'getUserInfo']);
 Route::post('/component-project/save-lib', [ConceptSubmissionsController::class, 'saveComponentLIB']);
-Route::get('/component-projects', [ConceptSubmissionsController::class, 'getComponentProjects']);
+Route::get('/component-projects', [ConceptSubmissionsController::class, 'getComponentProjectsByConcept']);
 Route::get('/supplementaries', [SupplementariesController::class, 'index']);
 Route::get('/supplementaries/all', [SupplementariesController::class, 'all']);
 

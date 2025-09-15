@@ -72,14 +72,22 @@ agencies.value       = page.props.agencies || []
 const activeTab = ref('DETAILS');
 // All tab labels
 const allTabs = [
-  'ACTIONS', 'DETAILS', 'LINE-ITEM BUDGET', 'FILES', 'MESSAGES', 'PROJECT TEAM',
-  'STATUS', 'ORS/DV', 'FINANCIAL REPORT', 'EQUIPMENT',
+  { name: 'ACTIONS', icon: 'fa-solid fa-bolt' },
+  { name: 'DETAILS', icon: 'fa-solid fa-info-circle' },
+  { name: 'LINE-ITEM BUDGET', icon: 'fa-solid fa-coins' },
+  { name: 'FILES', icon: 'fa-solid fa-file-alt' },
+  { name: 'MESSAGES', icon: 'fa-solid fa-envelope' },
+  { name: 'PROJECT TEAM', icon: 'fa-solid fa-users' },
+  { name: 'STATUS', icon: 'fa-solid fa-flag' },
+  { name: 'ORS/DV', icon: 'fa-solid fa-receipt' },
+  { name: 'FINANCIAL REPORT', icon: 'fa-solid fa-chart-line' },
+  { name: 'EQUIPMENT', icon: 'fa-solid fa-tools' },
 ];
 
-// Only show ACTIONS tab for role_id 1 or 3
+
 const tabs = computed(() => {
   return allTabs.filter(tab => {
-    if (tab === 'ACTIONS') {
+    if (tab.name === 'ACTIONS') {
       return userRoleIds.value.includes(1) || userRoleIds.value.includes(3);
     }
     return true;
@@ -92,6 +100,8 @@ const loggedInUser = computed(() => page.props.auth?.user);
 
 // Check role IDs
 const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
+
+console.log("userrole_id" , userRoleIds)
 const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3].includes(id)));
 // Modal trigger (optional)
 const showCouncilModal = ref(false);
@@ -510,19 +520,21 @@ const updateStatus = async () => {
     <!--  Tab Navigation -->
     <div class="bg-white shadow rounded-lg overflow-x-auto">
       <div class="flex flex-wrap px-4 py-2 gap-2 text-xs font-semibold text-blue-700 whitespace-nowrap">
-        <template v-for="tab in tabs" :key="tab">
+        <template v-for="tab in tabs" :key="tab.name">
           <button
-            class="px-4 py-2 border rounded transition-all duration-200"
-            :class="activeTab === tab
+            class="flex items-center gap-1 px-4 py-2 border rounded transition-all duration-200"
+            :class="activeTab === tab.name
               ? 'bg-blue-700 text-white shadow'
               : 'bg-white hover:bg-blue-100 border-blue-300'"
-            @click="activeTab = tab"
+            @click="activeTab = tab.name"
           >
-            {{ tab }}
+            <font-awesome-icon :icon="tab.icon" class="w-4 h-4" />
+            {{ tab.name }}
           </button>
         </template>
       </div>
     </div>
+
 
     <!--  Tab Content -->
     <div class="bg-white shadow rounded-lg p-6">
@@ -918,11 +930,11 @@ const updateStatus = async () => {
           <table class="table-auto w-full border text-sm">
             <thead class="bg-blue-100 text-left">
               <tr>
-                <th class="px-2 py-1 w-1/6">Date</th>
-                <th class="px-2 py-1">Subject</th>
-                <th class="px-2 py-1 w-1/5">Sender Name</th>
-                <th class="px-2 py-1 w-1/5">Receiver</th>
-                <th class="px-2 py-1 w-10">Action</th>
+                <th class="px-2 py-1 w-1/6">DATE</th>
+                <th class="px-2 py-1">SUBJECT</th>
+                <th class="px-2 py-1 w-1/5">SENDER NAME</th>
+                <th class="px-2 py-1 w-1/5">RECEIVER</th>
+                <th class="px-2 py-1 w-1">ACTION</th>
               </tr>
             </thead>
             <tbody>
@@ -964,12 +976,12 @@ const updateStatus = async () => {
 
           <div class="overflow-x-auto">
             <table class="min-w-full text-sm text-left border">
-              <thead class="bg-blue-100 text-gray-700 uppercase text-xs">
+              <thead class="bg-blue-100 text-black-700 uppercase text-xs">
                 <tr>
-                  <th class="px-4 py-3">Name</th>
-                  <th class="px-4 py-3">Contact Details</th>
-                  <th class="px-4 py-3">Expertise</th>
-                  <th class="px-4 py-3">Role</th>
+                  <th class="px-4 py-3">NAME</th>
+                  <th class="px-4 py-3">CONTACT DETAILS</th>
+                  <th class="px-4 py-3">EXPERTISE</th>
+                  <th class="px-4 py-3">ROLE</th>
                 </tr>
               </thead>
               <tbody>
@@ -994,13 +1006,13 @@ const updateStatus = async () => {
           <table class="w-full text-sm text-left border">
             <thead class="bg-blue-100">
               <tr>
-                <th class="px-4 py-2">Transition</th>
-                <th class="px-4 py-2">Updated By</th>
-                <th class="px-4 py-2">Date Created</th>
-                <th class="px-4 py-2">Evaluation Level</th>
-                <th class="px-4 py-2">Remarks</th>
-                <th class="px-4 py-2">Status</th>
-                <th class="px-4 py-2">Action</th>
+                <th class="px-4 py-2">TRANSITION</th>
+                <th class="px-4 py-2">UPDATED BY</th>
+                <th class="px-4 py-2">DATE CREATED</th>
+                <th class="px-4 py-2">EVALUATION LEVEL</th>
+                <th class="px-4 py-2">REMARKS</th>
+                <th class="px-4 py-2">STATUS</th>
+                <th class="px-4 py-2">ACTION</th>
               </tr>
             </thead>
             <tbody>
@@ -1069,6 +1081,9 @@ const updateStatus = async () => {
           </div>
 
         </Modal>
+        <div v-if="activeTab === 'ORS/DV' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
+          ORS
+        </div>
 
 
 

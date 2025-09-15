@@ -35,6 +35,8 @@ class ConceptProposal extends Model
         'program_type',
         'overall_summary',
         'current_status',
+        'date_submitted',
+
     ];
 
 

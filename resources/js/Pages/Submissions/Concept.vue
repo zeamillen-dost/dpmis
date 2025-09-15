@@ -1173,10 +1173,25 @@ async function uploadSupplementaryFiles() {
     } else {
       Swal.fire('Upload failed', data?.message || 'Please try again.', 'error');
     }
-  } catch (err) {
-    //console.error(err);
-    Swal.fire('Upload failed', 'Please try again.', 'error');
-  } finally {
+    } catch (err) {
+      let msg = 'Please try again.';
+
+      if (err.response?.data?.message) {
+        const errors = err.response.data.message;
+
+        // Flatten Laravel's validation errors into a single readable string
+        if (typeof errors === 'object') {
+          msg = Object.values(errors).flat().join('\n');
+        } else {
+          msg = errors;
+        }
+
+        // Replace technical wording with simpler text
+        msg = msg.replace(/The files\.\d+ field must be a file of type: pdf\./gi, 'The file type should be PDF.');
+      }
+
+      Swal.fire('Upload failed', msg, 'error');
+    }finally {
     isUploading.value = false;
     uploadProgress.value = 0;
   }

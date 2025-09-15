@@ -5,6 +5,8 @@ import { ref } from 'vue';
 
 const page = usePage();
 // const isImpersonating = computed(() => !!page.props.impersonator_id);
+const counts = usePage().props.counts ?? {}
+
 
 const logoutAs = () => {
   router.post('/admin/logout-as')
@@ -19,7 +21,8 @@ const menus = ref([
         { name: 'PCAARD-2027', link: '/admin/proposals/view?type=pcaard-2027', icon: 'folder-open', color: 'bg-yellow-200' },
         { name: 'PCHRD-2027', link: '/admin/proposals/view?type=pchrd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
         { name: 'PCIEERD-2027', link: '/admin/proposals/view?type=pcieerd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
-        { name: 'New Received Proposals', link: '/admin/proposals/view?type=new-received', icon: 'folder-open', color: 'bg-green-100' },
+        { name: 'New Fullblown Received Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
+        { name: 'New Concept Received Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
         { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
         { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
         { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/admin/proposals/view?type=endorsed', icon: 'folder-open', color: 'bg-green-100' },
@@ -43,6 +46,18 @@ const menus = ref([
         ]
     },
 ]);
+
+const getCountForLink = (link) => {
+  if (!counts) return null; // ✅ Check if counts is defined
+
+  const match = link.match(/type=([\w-]+)/)
+  if (!match) return null
+
+  const type = match[1].replace(/-/g, '_') // convert to snake_case
+  return counts[type] ?? null
+}
+
+console.log('✅ counts available:', counts)
 
 </script>
 
@@ -73,12 +88,26 @@ const menus = ref([
                 </h2>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                <a v-for="menu in menu.menus" :key="menu.name" :href="menu.link" 
-                    class="w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer"
-                    :class="menu.color">
-                    <font-awesome-icon :icon="menu.icon" class="text-3xl mb-2 text-gray-700" />
-                    <span class="font-semibold text-gray-900 text-xl">{{ menu.name }}</span>
+                <a
+                    v-for="submenu in menu.menus"
+                    :key="submenu.name"
+                    :href="submenu.link"
+                    class="relative w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer"
+                    :class="submenu.color"
+                    >
+                    <font-awesome-icon :icon="submenu.icon" class="text-3xl mb-2 text-gray-700" />
+                    <span class="font-semibold text-gray-900 text-md">{{ submenu.name }}</span>
+
+                    <!-- Badge -->
+                    <span
+                        v-if="getCountForLink(submenu.link) !== null && getCountForLink(submenu.link) > 0"
+                        class="absolute top-1 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full"
+                        >
+                        {{ getCountForLink(submenu.link) }}
+                    </span>
+
                 </a>
+
             </div>
         </div>
 

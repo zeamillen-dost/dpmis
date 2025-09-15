@@ -8,6 +8,8 @@ import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 
 const page = usePage();
 const initialProposals = page.props.proposals || [];
+console.log('🔍 Props from Laravel:', page.props)
+console.log('🔍 initialProposals from Laravel:', page.initialProposals)
 
 const proposals = ref(initialProposals);
 const pagination = ref({}); // optional, if paginated from backend
@@ -226,7 +228,11 @@ const selectCouncil = async (council) => {
             </template>
           </td>
 
-          <td class="px-4 py-2">{{ proposal.proposal_code }}</td>
+          <td class="px-4 py-2">
+            {{ proposal.reference_id && proposal.program
+                ? proposal.program.proposal_code
+                : proposal.proposal_code }}
+          </td>
           <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
             <Link v-if="[2, 4, 6].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">

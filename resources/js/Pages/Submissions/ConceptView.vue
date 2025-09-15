@@ -148,6 +148,7 @@ const selectCouncil = async (council) => {
   }
 }
 
+const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
   </script>
 
 
@@ -379,22 +380,40 @@ const selectCouncil = async (council) => {
                 <th class="border border-black text-center p-2">Applied</th>
               </tr>
 
-                      <!-- Subtopic rows -->
-              <tr v-for="(label, type) in {
-                    1: 'a) Agriculture, Aquatic and Natural Resources',
-                    2: 'b) Health',
-                    3: 'c) Industry, Energy and Emerging Technology',
-                    4: 'd) Disaster Risk Reduction and Climate Change Adaptation'
+              <tr
+                v-for="(label, type) in {
+                  1: 'a) Agriculture, Aquatic and Natural Resources',
+                  2: 'b) Health',
+                  3: 'c) Industry, Energy and Emerging Technology',
+                  4: 'd) Disaster Risk Reduction and Climate Change Adaptation'
                 }"
-                :key="type">
+                :key="type"
+              >
                 <td class="border border-black p-2">{{ label }}</td>
+
+                <!-- BASIC -->
                 <td class="border border-black text-center">
-                    <input type="checkbox" disabled :checked="+concept.program_type === +type && +concept.program_id === 1"/>
+                  <input
+                    type="checkbox"
+                    disabled
+                    :checked="+concept.program_type === 1 && +concept.program_id === +type"
+                  />
                 </td>
+
+                <!-- APPLIED -->
                 <td class="border border-black text-center">
-                    <input type="checkbox" disabled :checked="+concept.program_type === +type && +concept.program_id === 2"/>
+                  <input
+                    type="checkbox"
+                    disabled
+                    :checked="+concept.program_type === 2 && +concept.program_id === +type"
+                  />
                 </td>
               </tr>
+
+
+
+
+
                   </table>
                   <!-- DOST Pillars & Thematic Areas -->
             <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
@@ -514,7 +533,7 @@ const selectCouncil = async (council) => {
               <tr v-for="(proj, index) in componentProjects" :key="index">
                 <td class="border p-2 italic">
                   Project {{ index + 1 }}:
-                  <Link :href="`/concept/view/${proj.concept_id}`" class="text-blue-600 hover:underline">
+                  <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
                     {{ proj.title }}
                   </Link>
                 </td>
@@ -590,7 +609,7 @@ const selectCouncil = async (council) => {
                   <tr v-for="(proj, index) in componentProjects" :key="index">
                     <td class="border p-2 italic">
                       Project {{ index + 1 }}:
-                      <Link :href="`/concept/view/${proj.concept_id}`" class="text-blue-600 hover:underline">
+                      <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
                         {{ proj.title }}
                       </Link>
                     </td>
@@ -796,11 +815,20 @@ const selectCouncil = async (council) => {
                 :key="type">
                 <td class="border border-black p-2">{{ label }}</td>
                 <td class="border border-black text-center">
-                    <input type="checkbox" disabled :checked="+concept.program_type === +type && +concept.program_id === 1"/>
-                </td>
-                <td class="border border-black text-center">
-                    <input type="checkbox" disabled :checked="+concept.program_type === +type && +concept.program_id === 2"/>
-                </td>
+  <input
+    type="checkbox"
+    disabled
+    :checked="concept.program_type == type && concept.program_id == 1"
+  />
+</td>
+<td class="border border-black text-center">
+  <input
+    type="checkbox"
+    disabled
+    :checked="concept.program_type == type && concept.program_id == 2"
+  />
+</td>
+
               </tr>
                   </table>
                   <!-- DOST Pillars & Thematic Areas -->
@@ -944,7 +972,7 @@ const selectCouncil = async (council) => {
               <tr v-for="(proj, index) in componentProjects" :key="index">
                 <td class="border p-2 italic">
                   Project {{ index + 1 }}:
-                  <Link :href="`/concept/view/${proj.concept_id}`" class="text-blue-600 hover:underline">
+                  <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
                     {{ proj.title }}
                   </Link>
                 </td>

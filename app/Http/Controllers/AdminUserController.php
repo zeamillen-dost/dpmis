@@ -439,11 +439,31 @@ class AdminUserController extends Controller
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 365);
                 break;
-            case 'new-received':
+            case 'new-fullblown-received':
                 $query->where('sub.current_status', 3)
                     ->whereNull('sub.program_id')
                     ->where('sub.agency_id', 0);
                 break;
+           case 'new-concept-received':
+            $query = DB::table('utxvj_pm_submissions_conceptproposal as concept')
+                ->select(
+                    'concept.concept_id',
+                    'concept.proposal_code',
+                    'concept.proposal_type',
+                    'concept.public_title as project_title',
+                    'concept.date_submitted',
+                    'stat.title as current_status_title',
+                    'cp.title as call_proposal_title',
+                    'u.name as submitter_name',
+                    'agen.title as implementing_agency_title'
+                )
+                ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'concept.call_proposal_id')
+                ->leftJoin('users as u', 'u.id', '=', 'concept.user_id')
+                ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'concept.current_status')
+                ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'concept.cooperating_agency_id')
+                ->where('concept.current_status', 3)
+                ->orderByDesc('concept.concept_id');
+            break;
             case 'council-cfp':
                 $query->where('sub.current_status', 3)
                     ->whereNull('sub.program_id')
@@ -483,6 +503,28 @@ class AdminUserController extends Controller
             'submissions' => $submissions
         ]);
     }
+
+    public function dashboard()
+    {
+        
+        return Inertia::render('Dashboards/AdminDashboard', [
+            'counts' => [
+                'nrcp_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 362)->where('proposal_type', '!=', 1)->count(),
+                'pcaard_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 363)->where('proposal_type', '!=', 1)->count(),
+                'pchrd_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 364)->where('proposal_type', '!=', 1)->count(),
+                'pcieerd_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 365)->where('proposal_type', '!=', 1)->count(),
+                'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')->where('current_status', 3)->count(),
+                'new_fullblown_received' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', 0)->count(),
+                'new_received_council' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', '!=', 0)->count(),
+                'council_cfp' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', '<>', 0)->count(),
+                'technicom' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', 4471)->count(),
+                'endorsed' => DB::table('utxvj_pm_submissions')->where('current_status', 38)->whereNotNull('agency_id')->count(),
+                'forwarded' => DB::table('utxvj_pm_submissions')->whereIn('current_status', [4, 30])->whereNull('program_id')->count(),
+                'all' => DB::table('utxvj_pm_submissions')->where('current_status', '>', 1)->count(),
+            ]
+        ]);
+    }
+
 
     private function getSubmissionDetails($id)
     {

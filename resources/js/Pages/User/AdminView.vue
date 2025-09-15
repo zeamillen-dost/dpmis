@@ -130,8 +130,15 @@ const toggleSort = (column) => {
       <tbody>
         <tr v-for="submission in submissionLists" :key="submission.submission_id">
             <td class="px-4 py-2 text-lg">{{ submission.proposal_code }}</td>
-            <td class="px-4 py-2 text-lg">{{ submission.project_title }}</td>
-            <td class="px-4 py-2 text-lg">{{ submission.program_title || '—' }}</td>
+           <td class="px-4 py-2 text-lg">
+              <span v-if="[1,3,5].includes(submission.proposal_type)">—</span>
+              <span v-else>{{ submission.project_title }}</span>
+            </td>
+            <td class="px-4 py-2 text-lg">
+              <span v-if="[1,3,5].includes(submission.proposal_type)">{{ submission.project_title }}</span>
+              <span v-else>—</span>
+            </td>
+
             <td class="px-4 py-2 text-lg">{{ submission.implementing_agency_title }}</td>
             <td class="px-4 py-2 text-lg">{{ submission.submitter_name }}</td>
             <td class="px-4 py-2 text-lg">{{ submission.call_proposal_title }}</td>
@@ -139,7 +146,14 @@ const toggleSort = (column) => {
             <td class="px-4 py-2 text-lg">{{ submission.current_status_title }}</td>
             <td class="px-4 py-2 text-lg">
                 <!-- You may add actions here -->
-                <Link :href="`/admin/submissions/${submission.submission_id}/view`" class="text-blue-600 hover:underline">View</Link>
+                <Link :href="submission.submission_id 
+                    ? `/admin/submissions/${submission.submission_id}/view` 
+                    : `/concept/${submission.concept_id}/view`"
+                  class="text-blue-600 hover:underline"
+                >
+                  View
+                </Link>
+
             </td>
         </tr>
 

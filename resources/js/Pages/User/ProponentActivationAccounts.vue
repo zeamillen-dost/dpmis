@@ -1,13 +1,11 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
-
 
 const users = ref({ data: [] })
 const perPage = 20
 const currentPage = ref(1)
-
 const total = ref(0)
 
 const fetchUsers = async () => {
@@ -18,12 +16,9 @@ const fetchUsers = async () => {
       page: currentPage.value,
     },
   })
-
   users.value = data.users
-  total.value = data.users.total 
+  total.value = data.users.total
 }
-
-
 
 const goToPage = (page) => {
   currentPage.value = page
@@ -46,7 +41,6 @@ const activateUser = async (id) => {
   try {
     await axios.post(`/admin/activate-user/${id}`)
     await fetchUsers()
-
     Swal.fire({
       icon: 'success',
       title: 'Successfully activated',
@@ -63,56 +57,105 @@ const activateUser = async (id) => {
   }
 }
 
+const isRecent = (dateString) => {
+  const createdAt = new Date(dateString)
+  const today = new Date()
+  const diff = today - createdAt
+  return diff < 30 * 24 * 60 * 60 * 1000 // 30 days
+}
 
+const recentUsers = computed(() =>
+  (users.value.data || []).filter(u => isRecent(u.created_at))
+)
+
+const oldUsers = computed(() =>
+  (users.value.data || []).filter(u => !isRecent(u.created_at))
+)
 </script>
 
 <template>
   <div class="p-6">
     <h3 class="text-3xl font-bold mb-4 text-blue-600">Proponent Accounts for Activation</h3>
-    <p class="text-gray-600 mb-4">Total blocked users: {{ total }}</p>
+    <p class="text-gray-600 mb-6">Total blocked users: {{ total }}</p>
 
-    <table class="min-w-full bg-white border border-gray-200 text-sm">
+    <!-- ✅ Recent Users Table -->
+    <h4 class="text-xl font-semibold mb-2 text-green-600">Recently Blocked (within 30 days)</h4>
+    <table class="min-w-full bg-white border border-gray-200 text-sm mb-8">
       <thead class="bg-blue-100">
         <tr>
-          <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Name</th>
-          <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Email</th>
-          <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Email Verified</th>
-          <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Username</th>
-          <th class="px-4 py-2 border-b border-gray-300 cursor-pointer text-blue-900">Action</th>
+          <th class="px-4 py-2 border-b">Name</th>
+          <th class="px-4 py-2 border-b">Email</th>
+          <th class="px-4 py-2 border-b">Email Verified</th>
+          <th class="px-4 py-2 border-b">Username</th>
+          <th class="px-4 py-2 border-b">Action</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="user in users.data" :key="user.id" class="border-t">
+        <tr v-for="user in recentUsers" :key="user.id" class="border-t">
           <td class="px-4 py-2 text-center">{{ user.name }}</td>
           <td class="px-4 py-2 text-center">{{ user.email }}</td>
-          <td class="px-4 py-2 text-center">
-            <span v-if="user.email_verified_at">Yes</span>
-            <span v-else>No</span>
-          </td>     
+          <td class="px-4 py-2 text-center">{{ user.email_verified_at ? 'Yes' : 'No' }}</td>
           <td class="px-4 py-2 text-center">{{ user.username }}</td>
           <td class="px-4 py-2 text-center">
-            <button  @click="activateUser(user.id)" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm">
-              Activate
-            </button>
+            <button @click="activateUser(user.id)" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm">Activate</button>
           </td>
         </tr>
-        <tr v-if="users.data.length === 0">
-          <td colspan="4" class="px-4 py-4 text-center text-gray-500">No blocked users found.</td>
+        <tr v-if="recentUsers.length === 0">
+          <td colspan="5" class="px-4 py-4 text-center text-gray-500">No recent blocked users.</td>
         </tr>
       </tbody>
     </table>
-      <div class="mt-4 flex items-center justify-center space-x-4 text-sm">
-          <button v-if="users.prev_page_url" @click="goToPage(users.current_page - 1)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow">
-              Prev
-          </button>
 
-          <span class="text-gray-700 font-medium">
-              Page <span class="text-blue-600">{{ users.current_page }}</span> of <span class="text-blue-600">{{ users.last_page }}</span>
-          </span>
+    <!-- ⏳ Old Users Table -->
+    <h4 class="text-xl font-semibold mb-2 text-red-600">Older Blocked Accounts (over 30 days)</h4>
+    <table class="min-w-full bg-white border border-gray-200 text-sm">
+      <thead class="bg-blue-100">
+        <tr>
+          <th class="px-4 py-2 border-b">Name</th>
+          <th class="px-4 py-2 border-b">Email</th>
+          <th class="px-4 py-2 border-b">Email Verified</th>
+          <th class="px-4 py-2 border-b">Username</th>
+          <th class="px-4 py-2 border-b">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="user in oldUsers" :key="user.id" class="border-t">
+          <td class="px-4 py-2 text-center">{{ user.name }}</td>
+          <td class="px-4 py-2 text-center">{{ user.email }}</td>
+          <td class="px-4 py-2 text-center">{{ user.email_verified_at ? 'Yes' : 'No' }}</td>
+          <td class="px-4 py-2 text-center">{{ user.username }}</td>
+          <td class="px-4 py-2 text-center">
+            <button @click="activateUser(user.id)" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm">Activate</button>
+          </td>
+        </tr>
+        <tr v-if="oldUsers.length === 0">
+          <td colspan="5" class="px-4 py-4 text-center text-gray-500">No old blocked users.</td>
+        </tr>
+      </tbody>
+    </table>
 
-          <button v-if="users.next_page_url" @click="goToPage(users.current_page + 1)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow">
-              Next
-          </button>
-      </div>
+    <!-- 🔁 Pagination -->
+    <div class="mt-6 flex items-center justify-center space-x-4 text-sm">
+      <button
+        v-if="users.prev_page_url"
+        @click="goToPage(users.current_page - 1)"
+        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow"
+      >
+        Prev
+      </button>
+
+      <span class="text-gray-700 font-medium">
+        Page <span class="text-blue-600">{{ users.current_page }}</span> of
+        <span class="text-blue-600">{{ users.last_page }}</span>
+      </span>
+
+      <button
+        v-if="users.next_page_url"
+        @click="goToPage(users.current_page + 1)"
+        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded shadow"
+      >
+        Next
+      </button>
+    </div>
   </div>
 </template>
