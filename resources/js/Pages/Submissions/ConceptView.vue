@@ -1,9 +1,24 @@
   <script setup>
-  import { ref, computed } from 'vue';
+  import { ref, computed, watchEffect } from 'vue';
   import { usePage, Link } from '@inertiajs/vue3';
   import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
   import Exportbutton from '@/Components/ExportButton.vue';
   import html2pdf from 'html2pdf.js';
+
+  defineProps({
+  auth: Object,
+  errors: Object,
+  concept: Object,
+  userInfo: Object,
+  componentProjects: Array,
+  estimatedBudgetary: Array,
+  totalProgramBudget: Number,
+  countries: Array,
+  regions: Array,
+  provinces: Array,
+  municipalities: Array,
+  barangays: Array,
+})
 
   const isExporting = ref(false)
 
@@ -98,6 +113,11 @@ function setActiveTile(tile) {
 
 const showCouncilModal = ref(false)
 const currentConceptId = ref(null) // rename for clarity
+  watchEffect(() => {
+    if (concept.value?.concept_id) {
+      currentConceptId.value = concept.value.concept_id
+    }
+  })
 const loading = ref(false)
 
 const openCouncilModal = () => {
@@ -116,15 +136,16 @@ async function getCouncilToken(code) {
 }
 
 const selectCouncil = async (council) => {
-  if (!currentConceptId.value) {
-    alert('Pick a proposal first.')
-    return
-  }
+  // if (!currentConceptId.value) {
+  //   alert('Pick a proposal first.')
+  //   return
+  // }
   showCouncilModal.value = false
   loading.value = true
   try {
     const tokenInfo = await getCouncilToken(council)
-    console.log('TOKEN OK:', tokenInfo)
+    console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
+
 
     const { data } = await axios.post('/forward-proposal', {
       council,
@@ -133,7 +154,7 @@ const selectCouncil = async (council) => {
     })
 
     if (data?.debug) {
-      console.log('DEBUG forward:', data)
+      console.log('DEBUG forward:', JSON.stringify(data, null, 2))
       alert('Debug: check console for token/endpoints/payload')
     } else if (data?.ok) {
       alert(data.message)

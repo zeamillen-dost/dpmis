@@ -388,7 +388,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::post('/admin/statuses/update-date-remarks', [AdminUserController::class, 'updateDateRemarks']);
-    Route::get('/dashboard', [AdminUserController::class, 'dashboard'])->name('dashboard');
 
 
 

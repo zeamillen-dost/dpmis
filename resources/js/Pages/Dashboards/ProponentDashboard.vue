@@ -39,6 +39,7 @@ const menus = ref([
       { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-red-200' },
       { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
       { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
+      { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half',  color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
       { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
       { name: 'Not Endorsed', link: '/concept/not-endorsed', icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept' },
       // { name: 'All Status', link: '/concept', icon: 'folder-open', color: 'bg-red-200', key: 'concept', section: 'concept' }

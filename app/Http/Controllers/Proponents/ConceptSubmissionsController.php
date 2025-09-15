@@ -99,6 +99,7 @@ class ConceptSubmissionsController extends Controller
         $statusCounts->push([
             'id' => -1,
             'title' => 'IN-PROGRESS EVALUATION',
+            'key'   => 'under_evaluation',
             'count' => $inProgressCount,
         ]);
 
@@ -1091,9 +1092,8 @@ class ConceptSubmissionsController extends Controller
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
         $isRegularUser = collect($roleIds)->contains(2);
 
-        // Handle 'in-progress' keyword as a special case
-        if ($statusSlug === 'in-progress') {
-            $inProgressStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
+       if ($statusSlug === 'under-evaluation') {
+            $underEvalStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
             $allowedProposalTypes = [2, 4, 6];
 
             $proposals = ConceptProposal::with([
@@ -1113,21 +1113,24 @@ class ConceptSubmissionsController extends Controller
                         });
                     });
                 })
-                ->whereIn('current_status', $inProgressStatusIds)
+                ->whereIn('current_status', $underEvalStatusIds)
                 ->whereIn('proposal_type', $allowedProposalTypes)
-                ->where(function ($q) {
-                    $q->whereNull('reference_id')
-                    ->orWhereColumn('user_id', 'program.user_id');
+                ->where(function ($q) use ($userId) {
+                    $q->whereNull('reference_id') // programs
+                    ->orWhereHas('program', function ($q2) use ($userId) {
+                        $q2->where('user_id', $userId); // only include component projects if same leader
+                    });
                 })
                 ->get();
 
             return Inertia::render('Submissions/ConceptStatusList', [
-                'statusLabel' => 'IN-PROGRESS EVALUATION',
-                'proposals' => $proposals,
-                'roleId' => $roleIds,
-                'statusId' => -1,
+                'statusLabel' => 'Under Evaluation',
+                'proposals'   => $proposals,
+                'roleId'      => $roleIds,
+                'statusId'    => -1,
             ]);
         }
+
 
         // Lookup status by title (slug-friendly)
         $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($statusSlug)])->first();

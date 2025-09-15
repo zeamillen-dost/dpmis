@@ -90,7 +90,8 @@ const canStaffAdminMenus = computed(() => {
                         <NavLink :href="route('concept.add')"  class="block text-white font-semibold px-2 py-1">Add New</NavLink>
                         <!-- <NavLink :href="route('concept.index')" class="block text-white font-semibold px-2 py-1">All Concept Proposal</NavLink> -->
                         <NavLink href="/concept/draft" class="block text-white font-semibold px-2 py-1">Draft</NavLink>
-                         <NavLink href="/concept/received" class="block text-white font-semibold px-2 py-1">Received</NavLink>
+                        <NavLink href="/concept/received" class="block text-white font-semibold px-2 py-1">Received</NavLink>
+                        <NavLink href="/concept/under-evaluation" class="block text-white font-semibold px-2 py-1">In Progress</NavLink>
                         <NavLink href="/concept/endorsed" class="block text-white font-semibold px-2 py-1">Endorsed</NavLink>
                         <NavLink href="/concept/not-endorsed" class="block text-white font-semibold px-2 py-1">Not Endorsed</NavLink>
                     </div>

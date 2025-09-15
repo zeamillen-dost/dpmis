@@ -504,27 +504,6 @@ class AdminUserController extends Controller
         ]);
     }
 
-    public function dashboard()
-    {
-        
-        return Inertia::render('Dashboards/AdminDashboard', [
-            'counts' => [
-                'nrcp_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 362)->where('proposal_type', '!=', 1)->count(),
-                'pcaard_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 363)->where('proposal_type', '!=', 1)->count(),
-                'pchrd_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 364)->where('proposal_type', '!=', 1)->count(),
-                'pcieerd_2027' => DB::table('utxvj_pm_submissions')->where('call_proposal_id', 365)->where('proposal_type', '!=', 1)->count(),
-                'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')->where('current_status', 3)->count(),
-                'new_fullblown_received' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', 0)->count(),
-                'new_received_council' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', '!=', 0)->count(),
-                'council_cfp' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', '<>', 0)->count(),
-                'technicom' => DB::table('utxvj_pm_submissions')->where('current_status', 3)->whereNull('program_id')->where('agency_id', 4471)->count(),
-                'endorsed' => DB::table('utxvj_pm_submissions')->where('current_status', 38)->whereNotNull('agency_id')->count(),
-                'forwarded' => DB::table('utxvj_pm_submissions')->whereIn('current_status', [4, 30])->whereNull('program_id')->count(),
-                'all' => DB::table('utxvj_pm_submissions')->where('current_status', '>', 1)->count(),
-            ]
-        ]);
-    }
-
 
     private function getSubmissionDetails($id)
     {
