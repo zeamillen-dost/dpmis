@@ -107,8 +107,9 @@ Route::get('/concept/{concept}/component-projects',
     [ConceptSubmissionsController::class, 'getComponentProjectsByConcept']);
 
 // Get ONE component project (for editing)
-Route::get('/concept/{concept}/component-projects/{project}',
-    [ConceptSubmissionsController::class, 'getSingleComponentProject']);
+Route::get('/concept/{concept}/component-projects/{project}',[ConceptSubmissionsController::class, 'getSingleComponentProject']);
+Route::get('/concept/{concept}/',[ConceptSubmissionsController::class, 'getConceptDetails']);
+
 
 // Delete ONE component project
 Route::delete('/concept/{concept}/component-projects/{project}',

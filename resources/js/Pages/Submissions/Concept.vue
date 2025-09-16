@@ -38,7 +38,7 @@ watch(mainStep, (newStep) => {
     window.history.replaceState({}, '', `/concept/add/${conceptId.value}?step=${newStep}`);
   }
 });
-
+const estimatedBudgetsLocal = ref([...props.estimatedBudgets]);
 // --- Text helpers ---
 function computeWordCount(text) {
   return text.replace(/<[^>]*>/g, '').trim().split(/\s+/).filter(w => w.length > 0).length;
@@ -486,12 +486,18 @@ async function fetchComponentProjects() {
 async function fetchEstimatedBudgets() {
   if (!conceptId.value) return;
   try {
-    const res = await axios.get(`api/estimated-budgetary/${conceptId.value}`);
-    props.estimatedBudgets = res.data;
+    const res = await axios.get(`/api/estimated-budgetary/${conceptId.value}`);
+    estimatedBudgetsLocal.value = res.data.map((item, i) => ({
+      ...item,
+      yearLabel: `Year ${i + 1}`,
+      estimatedBudget: parseFloat(item.eb_amount || 0),
+    }));
   } catch (e) {
     console.error("Failed to load estimated budgets", e);
+    estimatedBudgetsLocal.value = [];
   }
 }
+
 
 
 
@@ -596,7 +602,8 @@ onMounted(async () => {
 
   // Estimated budgetary
   try {
-    const cid = props.concept?.concept_id;
+   const cid = props.concept?.concept_id || conceptId.value;
+    console.log("CID", cid);
     if (cid) {
       const res = await axios.get(`/api/estimated-budgetary/${cid}`);
       estimatedBudgetary.value = res.data;
@@ -608,8 +615,8 @@ onMounted(async () => {
 
 watch(mainStep, async (newStep) => {
   if (newStep === 5) {
-    const cid = props.concept?.concept_id;
-
+   const cid = props.concept?.concept_id || conceptId.value;
+console.log("CID watch", cid);
     if (isProgramType.value) {
       // Refetch component projects
       try {
@@ -1075,11 +1082,13 @@ async function submitProposal(e) {
 
 // Summary and computed labels
 const estimatedBudgetary = ref([]);
-const totalEstimatedBudget = computed(() => {
-  return libEntries.value.reduce((sum, entry) => {
-    return sum + parseFloat(entry.estimatedBudget || 0);
-  }, 0);
-});
+const totalEstimatedBudget = computed(() =>
+  estimatedBudgetsLocal.value.reduce(
+    (sum, item) => sum + parseFloat(item.estimatedBudget || 0),
+    0
+  )
+);
+
 const totalProgramBudget = computed(() => {
   const list = Array.isArray(componentProjects?.value ?? componentProjects)
     ? (componentProjects.value ?? componentProjects)
@@ -2185,7 +2194,7 @@ async function uploadSupplementaryFiles() {
 
               <!-- PROJECT: Estimated Budgetary table (your original) -->
               <template v-else>
-                <div v-if="props.estimatedBudgets.length" class="overflow-x-auto">
+                <div v-if="estimatedBudgetsLocal.length" class="overflow-x-auto">
                   <table class="min-w-full border text-sm">
                     <thead class="bg-blue-100">
                       <tr>
@@ -2194,9 +2203,11 @@ async function uploadSupplementaryFiles() {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="(entry, index) in props.estimatedBudgets" :key="index">
+                      <tr v-for="(entry, index) in estimatedBudgetsLocal" :key="index">
                         <td class="border px-4 py-2">{{ entry.yearLabel }}</td>
-                        <td class="border px-4 py-2">₱{{ parseFloat(entry.estimatedBudget).toLocaleString() }}</td>
+                        <td class="border px-4 py-2">
+                          ₱{{ parseFloat(entry.estimatedBudget).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                        </td>
                       </tr>
                       <tr class="font-semibold bg-gray-100">
                         <td class="border px-4 py-2 text-right">Total Amount</td>
@@ -2209,6 +2220,7 @@ async function uploadSupplementaryFiles() {
                 </div>
                 <div v-else class="text-gray-600">No estimated budgetary data available.</div>
               </template>
+
             </section>
 
             <!-- ===== Step 4: Supplementary Files (Review) ===== -->
