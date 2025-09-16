@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Proponents;
 
 use App\Http\Controllers\Controller;
 use App\Models\CallProposals;
+use App\Models\ConceptProposal;
 use App\Models\Libraries\Agencies;
 use App\Models\Libraries\DostPillars;
 use App\Models\Libraries\PriorityAreas;
+use App\Models\User;
 use App\Providers\CouncilForwarder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +20,7 @@ use App\Models\Submissions;
 use App\Models\Transitions;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Mail;
 
 use Inertia\Inertia;
 
@@ -213,6 +216,7 @@ class ForwardProposalController extends Controller
         $data = $req->validate([
             'council'    => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
             'concept_id' => 'required|integer',
+            'remarks'    => 'nullable|string',
             'debug'      => 'nullable|boolean',
         ]);
 
@@ -224,7 +228,14 @@ class ForwardProposalController extends Controller
             return response()->json(['message' => 'Proposal not found'], 404);
         }
 
-        // Translate enumerations
+        //  Fetch User Info
+        $user = User::find($proposal->user_id);
+        $userInfo = $user ? [
+            'name'  => trim($user->name ?? ($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? '')),
+            'email' => $user->email,
+        ] : null;
+
+        // === ENUM maps (same as before) ===
         $proposalTypeMap = [
             1 => 'R&D Program',
             2 => 'R&D Project',
@@ -234,15 +245,8 @@ class ForwardProposalController extends Controller
             6 => 'Start-up Non R&D Program',
             7 => 'Technicom'
         ];
-
-        $classificationMap = [
-            1 => 'New Proposal',
-            2 => 'Resubmitted Proposal',
-            3 => 'Directed Proposal',
-        ];
-
+        $classificationMap = [1 => 'New Proposal', 2 => 'Resubmitted Proposal', 3 => 'Directed Proposal'];
         $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
-
         $programAreaMap = [
             1 => 'Agriculture',
             2 => 'Health',
@@ -250,31 +254,28 @@ class ForwardProposalController extends Controller
             4 => 'Disaster Risk Reduction and Climate Change Adaptation',
         ];
 
-        //  Call Proposal
-        $call = CallProposals::where('call_proposal_id', $proposal->call_proposal_id)
-            ->first();
+        // Call Proposal
+        $call = CallProposals::find($proposal->call_proposal_id);
 
-        //  DOST Pillars
+        // DOST Pillars
         $pillars = DostPillars::whereIn('pillars_id', explode(',', $proposal->pillars_id ?? ''))
             ->get(['pillars_id', 'title'])
             ->map(fn($p) => ['pillars_id' => $p->pillars_id, 'pillars_title' => $p->title]);
 
-        //  Priority Areas
+        // Priority Areas
         $pareas = PriorityAreas::whereIn('pareas_id', explode(',', $proposal->pareas_id ?? ''))
             ->get(['pareas_id', 'title'])
             ->map(fn($a) => ['pareas_id' => $a->pareas_id, 'pareas_title' => $a->title]);
 
-        //  Cooperating Agency
-        $agency = Agencies::where('agency_id', $proposal->cooperating_agency_id)
-            ->first();
-
+        // Cooperating Agency
+        $agency = Agencies::find($proposal->cooperating_agency_id);
         $cooperatingAgency = $agency ? [[
             'agency_id' => $agency->agency_id,
             'name'      => $agency->title,
             'acronym'   => $agency->acronym,
         ]] : [];
 
-        //  Implementation Sites
+        // Implementation Sites
         $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
             ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
             ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
@@ -294,7 +295,7 @@ class ForwardProposalController extends Controller
                 's.country_id', 'c.title as country',
             ]);
 
-        //  Files
+        // Files
         $files = DB::table('utxvj_pm_submissions_concept_files')
             ->where('concept_id', $proposal->concept_id)
             ->get()
@@ -305,18 +306,17 @@ class ForwardProposalController extends Controller
                 'uploaded_at' => $f->date_uploaded,
             ]);
 
-        //  Budget
+        // Budget
         $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
             ->where('concept_id', $proposal->concept_id)
             ->get(['concept_lib', 'lib_id', 'eb_amount', 'created_at'])
             ->map(fn($b) => [
                 'concept_lib' => $b->concept_lib,
-                'lib_id'      => $b->lib_id,
                 'amount'      => (float)$b->eb_amount,
                 'created'     => $b->created_at,
             ]);
 
-        //  Build Payload
+        // Build Payload
         $payload = [
             'concept' => [
                 'concept_id'              => $proposal->concept_id,
@@ -332,7 +332,9 @@ class ForwardProposalController extends Controller
                 'end_date'                => $proposal->target_completion_date,
                 'created_at'              => $proposal->created_at,
                 'updated_at'              => $proposal->updated_at,
-                'user_id'                 => $proposal->user_id,
+
+                //  user block instead of raw user_id
+                'user' => $userInfo,
 
                 // enums
                 'proposal_type'           => $proposalTypeMap[$proposal->proposal_type] ?? $proposal->proposal_type,
@@ -347,11 +349,10 @@ class ForwardProposalController extends Controller
             'cooperating_agency' => $cooperatingAgency,
             'sites'              => $sites,
             'files'              => $files,
-            'estimated_budgetary'             => [
-                'rows'  => $budgetRows,
-            ],
+            'estimated_budgetary'=> ['rows' => $budgetRows],
         ];
 
+       
         // Council API token
         $api   = $this->tokens->getEntryByCode($data['council']);
         if (!$api) {
@@ -362,13 +363,20 @@ class ForwardProposalController extends Controller
 
         DB::table('utxvj_pm_submissions_conceptproposal')
             ->where('concept_id', $data['concept_id'])
-            ->update(['current_status' => 37]);
+            ->update(['current_status' => 40]);
+        
+        $currentStatus = $proposal->current_status ?? null;
+
+        $transitionId = DB::table('utxvj_z_ajtechs_transitions')
+            ->where('connected_status_id', $currentStatus)
+            ->where('outgoing_status_id', 40)
+            ->value('transition_id');
 
         DB::table('utxvj_pm_submission_statuses')->insert([
             'submission_id'   => null, // concept proposals don’t always have submission_id
             'concept_id'      => $proposal->concept_id,
-            'status_id'       => 37, // Forwarded to Council
-            'remarks'         => "Forwarded to {$data['council']}",
+            'status_id'       => 40, // Forwarded to Council
+            'remarks'              => $data['remarks'] ?? "Forwarded to {$data['council']}", //  use submitted remarks or fallback
             'evaluation_level'=> 0,
             'user_id'         => Auth::id(),
             'agency_status_id'         => 0,
@@ -377,41 +385,91 @@ class ForwardProposalController extends Controller
             'agency_created_by'         => 0,
             'is_closed'         => 0,
             'is_council_notified'         => 0,
+            'transition_id'        => $transitionId,
             'date_modified'    => Carbon::now(),
             'date_created'    => Carbon::now(),
             'date_actual'     => Carbon::now(),
         ]);
 
+        $this->notifyForwardedToCouncil($proposal->concept_id, $data['council']);
+
+
         if ($req->boolean('debug')) {
             return response()->json([
                 'debug'   => true,
                 'message' => 'Debugging council forward — nothing sent.',
-                'api'     => [
-                    'id'        => $api->api_id,
-                    'title'     => $api->title,
-                    'base_uri'  => $api->uri,
-                    'endpoints' => [
-                        'token'    => $api->endpoint_token,
-                        'projects' => $api->endpoint_projects,
-                        'programs' => $api->endpoint_programs,
-                        'lib'      => $api->endpoint_lib,
-                        'files'    => $api->endpoint_file,
-                        'statuses' => $api->endpoint_statuses,
-                    ],
-                ],
-                'token'   => $token,
                 'payload' => $payload,
-                 //'status_updated_to' => 37,
             ]);
         }
 
         return response()->json([
             'ok'      => true,
-            'message' => "Forwarded to {$data['council']} successfully (simulated).",
+            'message' => "Forwarded successfully (simulated).",
             'payload' => $payload,
-            'status_updated_to' => 37,
         ]);
     }
+
+    protected function notifyForwardedToCouncil($conceptId, $councilName)
+    {
+        $concept = ConceptProposal::with('user.userData')->findOrFail($conceptId);
+
+        $proposalCode    = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+        $userData        = $concept->user->userData ?? null;
+        $proponentEmail  = $concept->user->email ?? null;
+
+        // Default values
+        $salutation = $userData?->title?->title ?? 'Mr./Ms.';  // if you have title relation loaded, otherwise hardcode logic
+        $fullName = $userData 
+            ? trim("{$userData->first_name} {$userData->middle_name} {$userData->last_name} {$userData->suffix_name}")
+            : $concept->user->name ?? 'Proponent';
+
+        $params = [
+            '{$salutation}'    => $salutation,
+            '{$name}'          => $fullName,
+            '{$proposal_code}' => $proposalCode,
+            '{$title}'         => $concept->public_title,
+            '{$council}'       => $councilName,
+        ];
+
+        // Load email template
+        $template = DB::table('utxvj_pm_emails')->where('email_key', 'Concept_Forwarded')->first();
+
+        if ($template && $proponentEmail) {
+            $subject = str_replace(array_keys($params), array_values($params), $template->subject);
+            $body    = str_replace(array_keys($params), array_values($params), $template->body);
+
+            // --- Send Email ---
+            Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+                $message->to($proponentEmail)
+                        ->subject($subject)
+                        ->html($body);
+            });
+
+            // --- Save to messages ---
+            DB::table('utxvj_pm_messages')->insert([
+                'sender_id'    => $concept->user_id,
+                'from'         => config('mail.from.address', 'noreply@dpmis.dost.gov.ph'),
+                'to'           => $proponentEmail,
+                'subject'      => $subject,
+                'body'         => $body,
+                'date_created' => now(),
+                'date_modefied'=> now(),
+                'status'       => 0
+            ]);
+
+            DB::table('utxvj_pm_submission_messages')->insert([
+                'email_id'         => $template->email_id,
+                'concept_id'       => $concept->concept_id,
+                'submission_id'    => null,
+                'sender_role_id'   => 0,
+                'receiver_role_id' => $template->to_role ?? 2, // proponent
+                'status'           => 0,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+        }
+    }
+
 
 
 

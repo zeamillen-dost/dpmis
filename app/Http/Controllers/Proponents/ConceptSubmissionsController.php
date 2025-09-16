@@ -783,6 +783,7 @@ class ConceptSubmissionsController extends Controller
             $concept = ConceptProposal::with('user')->findOrFail($concept_id);
             $concept->current_status = 3;
             $concept->date_submitted = now();
+            $concept->created_at = now();
             $concept->save();
 
             $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;

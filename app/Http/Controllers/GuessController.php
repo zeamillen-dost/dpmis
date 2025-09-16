@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ConceptProposal;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -76,36 +77,66 @@ class GuessController extends Controller
             return response()->json(['message' => 'Proposal code is required'], 400);
         }
 
-        // Find the submission via SubmissionData
+        // First, attempt to find by SubmissionData
         $submission = Submissions::whereHas('submissionData', function ($query) use ($proposal_code) {
             $query->where('proposal_code', $proposal_code);
         })->first();
 
-        if (!$submission) {
-            return response()->json(['message' => 'Submission not found'], 404);
+        if ($submission) {
+            
+            return response()->json([
+                'type' => 'submission',
+                'proposal_code' => $submission->submissionData->proposal_code,
+                'status' => $submission->currentStatus?->title,
+                'legend' => $submission->currentStatus?->legend,
+                'date_status_modified' => $submission->date_status_modified,
+                'statuses' => $submission->statuses->map(function ($status) {
+                    $submissionStatus = SubmissionStatuses::where('submission_status_id', $status->pivot->submission_status_id)
+                                        ->with(['transition', 'user'])
+                                        ->first();
+
+                    return [
+                        'status' => $status->title ?? null,
+                        'legend' => $status->legend ?? "",
+                        'agency_status_name' => $submissionStatus->agency_status_name ?? null,
+                        'date_created' => $submissionStatus->date_created ?? null,
+                        'transition' => $submissionStatus?->transition?->title_past,
+                        'user' => $submissionStatus?->user ? $submissionStatus->user->name : null
+                    ];
+                })
+            ]);
         }
 
-        return response()->json([
-            'proposal_code' => $submission->submissionData->proposal_code,
-            'status' => $submission->currentStatus?->title,
-            'legend' => $submission->currentStatus?->legend,
-            'date_status_modified' => $submission->date_status_modified,
-            'statuses' => $submission->statuses->map(function ($status) {
-                $submissionStatus = SubmissionStatuses::where('submission_status_id', $status->pivot->submission_status_id)
-                                    ->with(['transition', 'user']) // Load both transition & user
-                                    ->first();
-                return [
-                    'status' => $status->title ?? null,
-                    'legend' => $status->legend ?? "",
-                    'agency_status_name' => $submissionStatus->agency_status_name ?? null,
-                    'date_created' => $submissionStatus->date_created ?? null,
-                    'transition' => $submissionStatus?->transition?->title_past,
-                    'user' => $submissionStatus?->user ? $submissionStatus->user->name : null
-                ];
-            })
-        ]);
+        // If no submission found, fallback to ConceptProposal
+        $concept = ConceptProposal::where('proposal_code', $proposal_code)->first();
 
+        if ($concept) {
+            return response()->json([
+                'type' => 'concept',
+                'proposal_code' => $concept->proposal_code,
+                'status' => $concept->status?->title ?? $concept->current_status,
+                'legend' => $concept->status?->legend ?? '',
+                'date_status_modified' => $concept->date_submitted ?? $concept->updated_at,
+                'statuses' => SubmissionStatuses::where('concept_id', $concept->concept_id)
+                    ->with(['transition', 'user', 'status'])
+                    ->get()
+                    ->map(function ($status) {
+                        return [
+                            'status' => $status->status?->title ?? $status->status_id,
+                            'legend' => $status->status?->legend ?? '',
+                            'agency_status_name' => $status->agency_status_name,
+                            'date_created' => $status->date_created,
+                            'transition' => $status->transition?->title_past,
+                            'user' => $status->user?->name,
+                        ];
+                    })
+            ]);
+        }
+
+        return response()->json(['message' => 'No matching submission or concept proposal found.'], 404);
     }
+
+
 
     public function getDownloadableFiles(){
 

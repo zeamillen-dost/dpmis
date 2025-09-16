@@ -81,6 +81,11 @@ class ConceptProposal extends Model
     {
         return $this->hasMany(SiteOfImplementation::class, 'concept_id', 'concept_id');
     }
+
+    public function userData()
+    {
+        return $this->hasOne(UserData::class, 'user_id');
+    }
     
 
 

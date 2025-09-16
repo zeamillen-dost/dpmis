@@ -1,9 +1,11 @@
   <script setup>
   import { ref, computed, watchEffect } from 'vue';
-  import { usePage, Link } from '@inertiajs/vue3';
+  import { usePage, Link, router } from '@inertiajs/vue3';
   import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
   import Exportbutton from '@/Components/ExportButton.vue';
   import html2pdf from 'html2pdf.js';
+  import Swal from 'sweetalert2';
+
 
   defineProps({
   auth: Object,
@@ -20,6 +22,13 @@
   barangays: Array,
 })
 
+const getStatuses = async (conceptId) => {
+  router.reload({
+    only: ['concept'], // only refetch `concept` prop
+    preserveScroll: true,
+    preserveState: true,
+  })
+}
   const isExporting = ref(false)
 
   function exportToPDF() {
@@ -52,7 +61,6 @@
   const concept = computed(() => page.props.concept);
   const userInfo = computed(() => page.props.userInfo);
   const componentProjects = computed(() => page.props.componentProjects);
-
   // masterlists
   const countries = computed(() => page.props.countries);
   const regions = computed(() => page.props.regions);
@@ -112,12 +120,14 @@ function setActiveTile(tile) {
 }
 
 const showCouncilModal = ref(false)
-const currentConceptId = ref(null) // rename for clarity
+const currentConceptId = ref(null)
   watchEffect(() => {
     if (concept.value?.concept_id) {
       currentConceptId.value = concept.value.concept_id
     }
   })
+const forwardRemarks = ref('')
+const selectedCouncil = ref(null)
 const loading = ref(false)
 
 const openCouncilModal = () => {
@@ -125,8 +135,10 @@ const openCouncilModal = () => {
     alert('Pick a proposal first.')
     return
   }
-  currentConceptId.value = selectedIds.value[0] // use the first selected for now
+  currentConceptId.value = selectedIds.value[0]
   showCouncilModal.value = true
+  forwardRemarks.value = ''
+  selectedCouncil.value = null
 }
 
 async function getCouncilToken(code) {
@@ -135,37 +147,47 @@ async function getCouncilToken(code) {
   return data
 }
 
-const selectCouncil = async (council) => {
-  // if (!currentConceptId.value) {
-  //   alert('Pick a proposal first.')
-  //   return
-  // }
-  showCouncilModal.value = false
+const forward = async () => {
+  if (!selectedCouncil.value) {
+    Swal.fire('Missing Council', 'Please select a council.', 'warning')
+    return
+  }
+  if (!forwardRemarks.value.trim()) {
+    Swal.fire('Missing Remarks', 'Please enter your remarks.', 'warning')
+    return
+  }
+  if (!currentConceptId.value) {
+    Swal.fire('Missing Proposal', 'No concept proposal selected.', 'warning')
+    return
+  }
+
   loading.value = true
   try {
-    const tokenInfo = await getCouncilToken(council)
+    const tokenInfo = await getCouncilToken(selectedCouncil.value)
     console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
 
-
     const { data } = await axios.post('/forward-proposal', {
-      council,
-      concept_id: currentConceptId.value, // <— send concept_id
-      debug: true,                        // set to false when done debugging
+      council: selectedCouncil.value,
+      concept_id: currentConceptId.value,
+      remarks: forwardRemarks.value,
+      debug: true,
     })
 
     if (data?.debug) {
       console.log('DEBUG forward:', JSON.stringify(data, null, 2))
-      alert('Debug: check console for token/endpoints/payload')
+      Swal.fire('Debug Mode', 'Check the console for token/endpoints/payload.', 'info')
     } else if (data?.ok) {
-      alert(data.message)
+      Swal.fire('Success', 'Forwarded successfully.', 'success')
+      await getStatuses(currentConceptId.value)
     } else {
-      alert(data?.message || 'Forwarding failed.')
+      Swal.fire('Error', data?.message || 'Forwarding failed.', 'error')
     }
   } catch (err) {
     console.error(err)
-    alert(err.response?.data?.message || err.message || 'Request failed.')
+    Swal.fire('Request Failed', err.response?.data?.message || err.message || 'Something went wrong.', 'error')
   } finally {
     loading.value = false
+    showCouncilModal.value = false
   }
 }
 
@@ -1051,36 +1073,50 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       </div>
     </div><br /><br />
   </div>
-  <!-- Council Modal -->
+<!-- Council Modal -->
 <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
   <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
     <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
-    <ul class="space-y-3">
-      <li>
-        <button @click="selectCouncil('NRCP')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
-          NRCP
-        </button>
-      </li>
-      <li>
-        <button @click="selectCouncil('PCAARRD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
-          PCAARRD
-        </button>
-      </li>
-      <li>
-        <button @click="selectCouncil('PCIEERD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
-          PCIEERD
-        </button>
-      </li>
-      <li>
-        <button @click="selectCouncil('PCHRD')" class="w-full text-left px-4 py-2 border rounded hover:bg-blue-50">
-          PCHRD
+    <ul class="space-y-3 mb-4">
+      <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
+        <button
+          @click="selectedCouncil = council"
+          :class="[
+            'w-full text-left px-4 py-2 border rounded',
+            selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
+          ]"
+        >
+          {{ council }}
         </button>
       </li>
     </ul>
-    <div class="mt-6 text-right">
+
+    <!-- Remarks only if council selected -->
+    <div v-if="selectedCouncil" class="mb-4">
+      <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+      <textarea
+        id="forwardRemarks"
+        v-model="forwardRemarks"
+        class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
+        rows="3"
+        placeholder="Enter remarks for forwarding..."
+      ></textarea>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex justify-between items-center mt-4">
       <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
+      <button
+        v-if="selectedCouncil"
+        @click="forward"
+        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
+        :disabled="loading"
+      >
+        {{ loading ? 'Submitting...' : 'Submit' }}
+      </button>
     </div>
   </div>
 </div>
+
 </template>
 
