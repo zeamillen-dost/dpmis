@@ -119,14 +119,28 @@ Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::cl
 
 
 // Council API
-Route::post('v1/auth/login', [TokenAuthController::class, 'login'])->name('api.v1.auth.login');
+Route::post('v1/auth/token', [TokenAuthController::class, 'login'])->name('api.v1.auth.token');
 
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
 
   
-    Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'getProjectDetails'])
+    Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'searchProjects'])
         ->name('api.v1.dpmis.projects.index');
+
+    Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
+        ->name('api.v1.dpmis.equipment.index');
+
+
+    Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
+        ->name('api.v1.dpmis.equipment.index');
+    
+
+    Route::get('dpmis/statuses', [CouncilAPIController::class, 'listAllStatuses'])
+        ->name('api.v1.dpmis.statuses.index');
+
+
+    // Route::post('projects/details', [CouncilAPIController::class, 'searchProjects']);
 });
 
 
