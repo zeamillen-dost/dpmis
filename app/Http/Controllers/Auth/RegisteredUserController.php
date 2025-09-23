@@ -92,6 +92,7 @@
                     'password' => Hash::make($request->password),
                     'block' => 1, //  Block user after registration
                     'params' => json_encode(['activate' => 1]), // Set activate=1 on first registration
+                    'registerDate' => now(),
                 ]); 
 
                 $user->userRoles()->create([

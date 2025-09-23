@@ -12,16 +12,14 @@ const blockedCount = ref(0)
 const fetchBlockedCount = async () => {
   try {
     const { data } = await axios.get('/admin/proponent-activation-data', {
-      params: {
-        status: 'blocked',
-        perPage: 1,
-      },
+      params: { mode: 'count' }
     })
-    blockedCount.value = data.users.total
+    blockedCount.value = data.total
   } catch (err) {
     console.error('Fetch failed:', err)
   }
 }
+
 
 onMounted(fetchBlockedCount)
 
@@ -43,14 +41,29 @@ function toggleSection(section) {
 
 const page = usePage();
 const userRoles = (page.props.auth.user.roles || []).map(r => r.role_id);
+
+console.log("userroles", userRoles);
 const canAccessAdminMenus = computed(() => {
   const allowedRoles = [1];
   return userRoles.some(role => allowedRoles.includes(role));
 });
 const canStaffAdminMenus = computed(() => {
   const allowedRoles = [3, 4, 5, 8];
+
+  //  pure proponent (only role 2)
+  if (userRoles.length === 1 && userRoles[0] === 2) {
+    return false;
+  }
+
+  //  proponent + other role(s) = staff
+  if (userRoles.includes(2) && userRoles.length > 1) {
+    return true;
+  }
+
+  //  normal staff/admin check
   return userRoles.some(role => allowedRoles.includes(role));
 });
+
 </script>
 
 <template>
@@ -123,7 +136,7 @@ const canStaffAdminMenus = computed(() => {
                 </NavLink>
                 <hr/>
                 <!-- For Admin account: Accounts -->
-                <div v-if="canAccessAdminMenus && canStaffAdminMenus">
+                <div v-if="canAccessAdminMenus || canStaffAdminMenus">
                     <button @click="toggleSection('accounts')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="user-cog" class="text-lg"/>
                         <span class="text-lg">Accounts</span>
@@ -141,14 +154,14 @@ const canStaffAdminMenus = computed(() => {
                 </div>
 
                 <!-- For Admin account: Reports -->
-                <div v-if="canAccessAdminMenus && canStaffAdminMenus">
+                <div v-if="canAccessAdminMenus || canStaffAdminMenus">
                     <button @click="toggleSection('reports')" class="w-full flex gap-4 items-center px-2 py-2 text-white font-semibold hover:bg-blue-800 rounded">
                         <font-awesome-icon  icon="chart-line" class="text-lg"/>
                         <span class="text-lg">Reports</span>
                         <font-awesome-icon  :icon="openSections.reports ? 'chevron-up' : 'chevron-down'"/>
                     </button>
                     <div v-show="openSections.reports" class="flex flex-col ml-6 mt-1 text-white">
-                        <NavLink href="#" class="block text-white font-semibold px-2 py-1">CSF Reports</NavLink>
+                        <NavLink :href="route('csf.reports')"  class="block text-white font-semibold px-2 py-1">CSF Reports</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Finance Releases</NavLink>
                         <NavLink href="#" class="block text-white font-semibold px-2 py-1">Equipments Reports</NavLink>
                     </div>

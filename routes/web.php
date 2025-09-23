@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CSFController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\GuessController;
@@ -388,6 +389,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::post('/admin/statuses/update-date-remarks', [AdminUserController::class, 'updateDateRemarks']);
+    Route::get('/csf/export', [CSFController::class, 'export'])->name('csf.export');
+
+    Route::get('/csf/reports', function () {
+        return inertia('Dashboards/CsfReports'); // Vue page
+    })->name('csf.reports');
+    Route::get('/csf/search', [CSFController::class, 'search'])->name('csf.search');
+
 
 
 

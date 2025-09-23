@@ -15,6 +15,7 @@ use App\Models\SubmissionLibItems;
 use App\Models\SubmissionStatuses;
 use App\Models\User;
 use App\Models\Roles;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use App\Exports\UsersExport;
@@ -169,16 +170,62 @@ class AdminUserController extends Controller
 
     public function blockedUsers(Request $request)
     {
-        $query = User::with('roles')->where('block', 1);
-
         $perPage = $request->input('perPage', 10);
-        $users = $query->paginate($perPage);
+        $mode    = $request->input('mode', 'split'); // default: split
+
+        if ($mode === 'count') {
+            $recentCount = User::where('block', 1)
+                ->where('registerDate', '>=', now()->subDays(30))
+                ->count();
+
+            return response()->json([
+                'total' => $recentCount
+            ]);
+        }
+
+        // Get recent (within 30 days)
+        $recentUsers = User::with('roles')
+            ->where('block', 1)
+            ->where('registerDate', '>=', now()->subDays(30))
+            ->get()
+            ->map(fn($user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'email_verified_at' => $user->email_verified_at,
+                'created_at' => $user->created_at,
+                'registerDate' => $user->registerDate
+                    ? Carbon::parse($user->registerDate)->toIso8601String()
+                    : null,
+            ]);
+
+        // Get older (over 30 days) paginated
+        $oldUsers = User::with('roles')
+            ->where('block', 1)
+            ->where('registerDate', '<', now()->subDays(30))
+            ->paginate($perPage)
+            ->through(fn($user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'email_verified_at' => $user->email_verified_at,
+                'created_at' => $user->created_at,
+                'registerDate' => $user->registerDate
+                    ? Carbon::parse($user->registerDate)->toIso8601String()
+                    : null,
+            ]);
 
         return response()->json([
-            'users' => $users,
-            'auth_user' => Auth::user(),
+            'recent_users' => $recentUsers,
+            'old_users'    => $oldUsers,
+            'auth_user'    => Auth::user(),
         ]);
     }
+
+
+
 
 
     public function viewBlockedPage()

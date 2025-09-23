@@ -15,4 +15,9 @@ class SubmissionCsf extends Model
     {
         return $this->belongsTo(Submissions::class, 'submission_id', 'submission_id');
     }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
 }

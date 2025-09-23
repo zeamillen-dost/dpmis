@@ -90,10 +90,19 @@
   }
 
 
-  const formatDate = (dateString) => {
-    if (!dateString) return ''
-    return dateString.split(' ')[0] // keeps only 'YYYY-MM-DD'
-  }
+const formatDate = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return date.toLocaleString('en-PH', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+};
+
 
   const fetchRoles = async () => {
     const { data } = await axios.get('/admin/roles')
@@ -340,7 +349,7 @@ const deleteSelectedUsers = async () => {
                     <!-- <i class="fas fa-user-slash h-5 w-5"></i> -->
                      <font-awesome-icon  icon="fa-user-slash"/> 
                   </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
+                  <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
                     <font-awesome-icon  icon="fa-envelope"/> 
                   </button>
                   <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">

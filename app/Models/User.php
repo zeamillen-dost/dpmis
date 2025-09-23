@@ -48,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'area_assignment_ids',
         'expertise',
         'funding_agency_id',
+        'registerDate',
         'params'
     ];
 
@@ -71,6 +72,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'registerDate' => 'datetime',
         ];
     }
 
