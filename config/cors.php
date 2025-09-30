@@ -35,12 +35,21 @@ return [
 
     'allowed_origins_patterns' => [],
 
-    'allowed_headers' => ['*'],
+    // 'allowed_headers' => ['*'],
+    'allowed_headers' => [
+        'Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'X-Idempotency-Key','X-XSRF-TOKEN',
+    ],
 
-    'exposed_headers' => [],
+
+    // 'exposed_headers' => [],
+
+    'exposed_headers' => [
+        'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'Retry-After', 'X-Request-Id',
+    ],
 
     'max_age' => 86400,
 
-    'supports_credentials' => true,
-
+    // 'supports_credentials' => true,
+    // 'supports_credentials' => false, 
+    
 ];

@@ -22,4 +22,10 @@ class APISubmissionTmpLogs extends Model
     {
         return $this->belongsTo(Agencies::class, 'agency_id', 'agency_id');
     }
+
+
+    public function api(): BelongsTo
+    {
+        return $this->belongsTo(API::class, 'agency_id', 'agency_id'); // owner key is agency_id
+    }
 }

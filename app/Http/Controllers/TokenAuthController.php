@@ -37,7 +37,7 @@ class TokenAuthController extends Controller
             return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
-        $token = $user->createToken('council-api', ['dpmis:read'])->plainTextToken;
+        $token = $user->createToken('council-api', ['dpmis:read','dpmis:write'])->plainTextToken;
 
         return response()->json([
             'token_type'   => 'Bearer',

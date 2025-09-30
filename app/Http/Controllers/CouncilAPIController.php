@@ -9,217 +9,26 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Models\SubmissionLibItems;
-use Illuminate\Container\Attributes\Log;
+// use Illuminate\Container\Attributes\Log;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log as FacadesLog;
+use App\Models\APISubmissionTmpLogs;
+use App\Models\API as ApiConfig;
+use App\Models\SubmissionFiles;
+
+use App\Models\SubmissionData;
+use App\Models\API;
+use App\Models\APILibTmpLogs;
+use App\Models\APILogs;
+use App\Models\SubmissionLib;
 
 class CouncilAPIController extends Controller
 {
   
-    // public function getProjectDetails(Request $request)
-    //   {
-    //     // Inputs (JSON or query string both work)
-    //     $search      = trim((string) $request->input('search', ''));
-    //     $searchParam = $search !== '' ? "%{$search}%" : null;
 
-    //     $page    = max(1, (int) $request->input('page', 1));
-    //     $perPage = max(1, min(100, (int) $request->input('per_page', 10)));
-    //     $offset  = ($page - 1) * $perPage;
-
-    //     $allowedSort = ['proposal_code', 'submission_id'];
-    //     $sortByInput = $request->input('sort_by');
-    //     $sortBy      = in_array($sortByInput, $allowedSort, true) ? $sortByInput : 'proposal_code';
-    //     $sortDir     = strtolower($request->input('sort')) === 'desc' ? 'desc' : 'asc';
-
-    //     $statusFilter = [16, 22, 38, 46, 50];
-
-    //     // ---------- Count total distinct submissions ----------
-    //     $totalRecords = (int) Submissions::query()
-    //         ->from('utxvj_pm_submissions as s')
-    //         ->join('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
-    //         ->when($searchParam, fn($q) =>
-    //             $q->whereRaw('TRIM(LOWER(sd.public_title)) LIKE TRIM(LOWER(?))', [$searchParam])
-    //         )
-    //         ->whereIn('s.current_status', $statusFilter)
-    //         ->distinct('sd.submission_id')
-    //         ->count('sd.submission_id');
-
-    //     // ---------- Main aggregated query (Eloquent builder) ----------
-    //     $rows = Submissions::query()
-    //         ->from('utxvj_pm_submissions as s')
-    //         ->join('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
-    //         ->leftJoin('utxvj_pm_submission_data as sd_program', 'sd_program.submission_id', '=', 's.program_id')
-    //         ->leftJoin('utxvj_pm_submission_lib as lib', function ($j) {
-    //             $j->on('sd.submission_id', '=', 'lib.submission_id')
-    //               ->whereNotNull('lib.submission_id');
-    //         })
-    //         ->leftJoin('utxvj_pm_submission_lib_items as libitem', function ($j) {
-    //             $j->on('lib.lib_id', '=', 'libitem.lib_id')
-    //               ->whereNotNull('lib.lib_id');
-    //         })
-    //         ->leftJoin('utxvj_pm_agencies as agencies', 'agencies.agency_id', '=', 'sd.implementing_agency_id')
-    //         ->leftJoin('utxvj_pm_statuses as statuses', 'statuses.status_id', '=', 's.current_status')
-    //         ->leftJoin('utxvj_pm_personal_service_items as psi', 'libitem.ps_item_id', '=', 'psi.ps_item_id')
-    //         ->leftJoin('utxvj_pm_personal_services as ps', 'psi.ps_id', '=', 'ps.ps_id')
-    //         ->leftJoin('utxvj_pm_ftm_progress as prog', 'lib.lib_id', '=', 'prog.lib_id')
-    //         ->leftJoin('utxvj_users as user', 'user.id', '=', 's.user_id')
-    //         ->leftJoin('utxvj_pm_call_proposals as callproposals', 'callproposals.call_proposal_id', '=', 's.call_proposal_id')
-    //         ->leftJoin('utxvj_pm_agencies as monitor_agency', 'monitor_agency.agency_id', '=', 'callproposals.agency_id')
-    //         ->leftJoin('utxvj_pm_agencies as ps_agency_title', function ($j) {
-    //             $j->on('ps_agency_title.agency_id', '=', 'libitem.agency_id')
-    //               ->where('libitem.item', 1)->where('libitem.cost_type', 1);
-    //         })
-    //         ->leftJoin('utxvj_pm_agencies as mooe_agency_title', function ($j) {
-    //             $j->on('mooe_agency_title.agency_id', '=', 'libitem.agency_id')
-    //               ->where('libitem.item', 2)->where('libitem.cost_type', 1);
-    //         })
-    //         ->leftJoin('utxvj_pm_agencies as co_agency_title', function ($j) {
-    //             $j->on('co_agency_title.agency_id', '=', 'libitem.agency_id')
-    //               ->where('libitem.item', 3)->where('libitem.cost_type', 1);
-    //         })
-    //         ->when($searchParam, fn($q) =>
-    //             $q->whereRaw('TRIM(LOWER(sd.public_title)) LIKE TRIM(LOWER(?))', [$searchParam])
-    //         )
-    //         ->whereIn('s.current_status', $statusFilter)
-    //         ->selectRaw("
-    //             CAST(sd.submission_id AS CHAR) AS submission_id_sd,
-    //             CAST(s.submission_id  AS CHAR) AS submission_id_s,
-    //             sd.submission_id                       AS submission_id,
-    //             user.name                              AS project_leader,
-
-    //             -- wrap non-grouped columns to satisfy ONLY_FULL_GROUP_BY
-    //             MAX(sd.proposal_code)                  AS proposal_code,
-    //             MAX(sd_program.public_title)           AS program_title,
-    //             MAX(sd.public_title)                   AS project_title,
-    //             MAX(sd.objectives)                     AS objectives,
-    //             MAX(sd.description)                    AS description,
-    //             MAX(sd.economic_impact)                AS economic_impact,
-    //             MAX(sd.target_start_date)              AS target_start_date,
-    //             MAX(sd.target_completion_date)         AS target_completion_date,
-    //             MAX(statuses.title)                    AS current_status,
-    //             MAX(agencies.title)                    AS implementing_agency,
-    //             MAX(CASE WHEN callproposals.agency_id = 0 THEN 'DOST' ELSE monitor_agency.title END) AS monitoring_agency,
-
-    //             lib.submission_id                      AS lib_submission_id,
-    //             lib.lib_id                              AS lib_id,
-    //             MAX(prog.projectYear)                  AS projectYear,
-    //             libitem.counterpart_agency_id          AS counterpart_agency_id,
-
-    //             -- PS
-    //             SUM(CASE WHEN libitem.item = 1 AND libitem.cost_type = 0
-    //                 THEN COALESCE(libitem.ps_quantity,0)*COALESCE(libitem.ps_num_duration,0)*COALESCE(psi.salary,0) ELSE 0 END) AS ps_direct_cost,
-    //             SUM(CASE WHEN libitem.item = 1 AND libitem.cost_type = 1
-    //                 THEN COALESCE(libitem.ps_quantity,0)*COALESCE(libitem.ps_num_duration,0)*COALESCE(psi.salary,0) ELSE 0 END) AS ps_indirect_cost,
-
-    //             -- MOOE
-    //             SUM(CASE WHEN libitem.item = 2 AND libitem.cost_type = 0 THEN COALESCE(libitem.amount,0)  ELSE 0 END) AS mooe_direct_cost,
-    //             SUM(CASE WHEN libitem.item = 2 AND libitem.cost_type = 1 THEN COALESCE(libitem.amount,0)  ELSE 0 END) AS mooe_indirect_cost,
-
-    //             -- CO
-    //             SUM(CASE WHEN libitem.item = 3 AND libitem.cost_type = 0 THEN COALESCE(libitem.co_amount,0) ELSE 0 END) AS co_direct_cost,
-    //             SUM(CASE WHEN libitem.item = 3 AND libitem.cost_type = 1 THEN COALESCE(libitem.co_amount,0) ELSE 0 END) AS co_indirect_cost,
-
-    //             MAX(ps_agency_title.title)             AS ps_indirect_agency,
-    //             MAX(mooe_agency_title.title)           AS mooe_indirect_agency,
-    //             MAX(co_agency_title.title)             AS co_indirect_agency
-    //         ")
-    //         ->groupBy([
-    //             'sd.submission_id',
-    //             'lib.lib_id',
-    //             'libitem.counterpart_agency_id',
-    //             'user.name',
-    //         ])
-    //         // allow sorting by proposal_code (alias) or submission_id
-    //         ->when($sortBy === 'submission_id',
-    //             fn($q) => $q->orderBy('sd.submission_id', $sortDir),
-    //             fn($q) => $q->orderBy('proposal_code', $sortDir)
-    //         )
-    //         ->skip($offset)
-    //         ->take($perPage)
-    //         ->get();
-
-    //     // ---------- Reshape into nested structure ----------
-    //     $projects = [];
-    //     foreach ($rows as $row) {
-    //         $submissionId = $row->submission_id_sd ?? $row->submission_id_s ?? null;
-    //         $libId        = $row->lib_id;
-    //         $key          = "{$submissionId}_{$libId}";
-
-    //         if (!isset($projects[$key])) {
-    //             $projects[$key] = [
-    //                 'submission_id' => $submissionId,
-    //                 'details' => [
-    //                     'project_leader'         => $row->project_leader,
-    //                     'proposal_code'          => $row->proposal_code,
-    //                     'program_title'          => $row->program_title,
-    //                     'project_title'          => $row->project_title,
-    //                     'target_start_date'      => $row->target_start_date,
-    //                     'target_completion_date' => $row->target_completion_date,
-    //                     'objectives'             => $row->objectives,
-    //                     'description'            => $row->description,
-    //                     'economic_impact'        => $row->economic_impact,
-    //                     'current_status'         => $row->current_status,
-    //                     'implementing_agency'    => $row->implementing_agency,
-    //                     'monitoring_agency'      => $row->monitoring_agency,
-    //                 ],
-    //                 'lib' => [
-    //                     'lib_id'        => $row->lib_id,
-    //                     'submission_id' => $row->submission_id,
-    //                     'projectYear'   => $row->projectYear,
-    //                 ],
-    //                 'amount_summary' => [
-    //                     'dost'        => null,
-    //                     'counterpart' => [],
-    //                 ],
-    //             ];
-    //         }
-
-    //         $amountSummary = [
-    //             'counterpart_agency_id'  => $row->counterpart_agency_id,
-    //             'ps_direct_cost'         => (float) $row->ps_direct_cost,
-    //             'ps_indirect_cost'       => (float) $row->ps_indirect_cost,
-    //             'ps_monitoring_agency'   => $row->ps_indirect_agency,
-    //             'total_ps'               => (float) $row->ps_direct_cost + (float) $row->ps_indirect_cost,
-
-    //             'mooe_direct_cost'       => (float) $row->mooe_direct_cost,
-    //             'mooe_indirect_cost'     => (float) $row->mooe_indirect_cost,
-    //             'mooe_monitoring_agency' => $row->mooe_indirect_agency,
-    //             'total_mooe'             => (float) $row->mooe_direct_cost + (float) $row->mooe_indirect_cost,
-
-    //             'co_direct_cost'         => (float) $row->co_direct_cost,
-    //             'co_indirect_cost'       => (float) $row->co_indirect_cost,
-    //             'co_monitoring_agency'   => $row->co_indirect_agency,
-    //             'total_co'               => (float) $row->co_direct_cost + (float) $row->co_indirect_cost,
-    //         ];
-
-    //         $counterpart = [
-    //             'counterpart_agency_id' => $row->counterpart_agency_id,
-    //             'total_ps'              => (float) $row->ps_direct_cost + (float) $row->ps_indirect_cost,
-    //             'total_mooe'            => (float) $row->mooe_direct_cost + (float) $row->mooe_indirect_cost,
-    //             'total_co'              => (float) $row->co_direct_cost + (float) $row->co_indirect_cost,
-    //         ];
-
-    //         if ((int) ($row->counterpart_agency_id ?? 0) === 0) {
-    //             $projects[$key]['amount_summary']['dost'] = $amountSummary;
-    //         } else {
-    //             $projects[$key]['amount_summary']['counterpart'][] = $counterpart;
-    //         }
-    //     }
-
-    //     $projects   = array_values($projects);
-    //     $totalPages = (int) ceil($totalRecords / $perPage);
-
-    //     return response()->json([
-    //         'data' => $projects,
-    //         'pagination' => [
-    //             'current_page'      => $page,
-    //             'per_page'          => $perPage,
-    //             'total_records'     => $totalRecords,
-    //             'total_pages'       => $totalPages,
-    //             'has_next_page'     => $page < $totalPages,
-    //             'has_previous_page' => $page > 1,
-    //         ],
-    //     ]);
-    // }
+    
+  
 
 
 
@@ -524,4 +333,678 @@ class CouncilAPIController extends Controller
         ]);
     }
 
+
+
+    public function apisubmit()
+    {
+        // pull what Joomla was selecting via joins
+        $pending = APISubmissionTmpLogs::query()
+            ->where('sending', 0)
+            ->with([
+                'submission.submissionData',   // s + sd
+                'submission.user',             // u
+                'api',                         // a (by agency_id)
+            ])
+            ->get();
+
+        foreach ($pending as $log) {
+            $apiSubmissionLogId = $log->api_submission_log_id;
+
+            try {
+                $this->updateSendingStatus(1, $apiSubmissionLogId);
+
+                $submission = $log->submission;
+                $api        = $log->api;
+
+                if (!$submission || !$api) {
+                    Log::warning('Missing submission or API row', ['log_id' => $apiSubmissionLogId]);
+                    $this->updateSendingStatus(0, $apiSubmissionLogId);
+                    continue;
+                }
+
+                // auth on the partner system
+                $token = $this->requestToken($api);
+                if (!$token) {
+                    $this->updateAPIStatus(2, $submission->submission_id); // Failed
+                    $this->updateSendingStatus(0, $apiSubmissionLogId);
+                    continue;
+                }
+
+                // PROGRAM branch (proposal_type 1/3/5)
+                if (in_array((int)$submission->proposal_type, [1,3,5], true)) {
+
+                    $endpointProgram = rtrim($api->uri, '/') . $api->endpoint_programs;
+                    $programId = $submission->submission_id;
+
+                    $programPayload = $this->getAPIProgramData($programId);
+                    $submit = $this->forwardData($programPayload, $token, $endpointProgram, $api, $programId);
+
+                    if ($submit) {
+                        $failed = false;
+
+                        // program files
+                        $endpointFile = rtrim($api->uri, '/') . $api->endpoint_file;
+                        foreach ($this->getAPIFilesData($programId) as $filePayload) {
+                            $ok = $this->forwardData($filePayload, $token, $endpointFile, $api, $filePayload['doc_id'] ?? null);
+                            if (!$ok) {
+                                $this->saveFileLog(['file_id' => $filePayload['doc_id'] ?? null]);
+                                Log::warning("Failed to send File id {$filePayload['doc_id']} with program id {$programId}");
+                                $failed = true;
+                            }
+                        }
+
+                        // component projects
+                        $components = $this->getSubmissionComponentProjects($programId);
+                        foreach ($components as $proj) {
+                            $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+
+                            // refresh token like the Joomla code (optional)
+                            $token = $this->requestToken($api);
+
+                            $projectPayload = $this->getAPIProjectData($proj->submission_id);
+                            $ok = $this->forwardData($projectPayload, $token, $endpointProject, $api, $proj->submission_id);
+
+                            if ($ok) {
+                                // project files
+                                foreach ($this->getAPIFilesData($proj->submission_id) as $pf) {
+                                    $token = $this->requestToken($api);
+                                    $fo = $this->forwardData($pf, $token, $endpointFile, $api, $pf['doc_id'] ?? null);
+                                    if (!$fo) {
+                                        Log::warning("Failed to send project file id {$pf['doc_id']}");
+                                        $this->saveFileLog(['file_id' => $pf['doc_id'] ?? null]);
+                                        $failed = true;
+                                    }
+                                }
+
+                                // project LIB
+                                $proposalCode = optional($proj->submissionData)->proposal_code ?? '';
+                                $endpointLIB  = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+
+                                foreach ($this->getAPILIBData($proj->submission_id, $log->agency_id) as $lib) {
+                                    unset($lib['submission_id'], $lib['proposal_code']);
+                                    $lr = $this->forwardData($lib, $token, $endpointLIB, $api, $lib['lib_id'] ?? null);
+                                    if (!$lr) {
+                                        $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
+                                        Log::warning("Failed to send LIB id {$lib['lib_id']} of project id {$proj->submission_id}");
+                                        $failed = true;
+                                    }
+                                }
+
+                            } else {
+                                Log::warning("Failed to send component project id {$proj->submission_id}");
+                                $failed = true;
+                            }
+                        }
+
+                        if ($failed) {
+                            $this->updateAPIStatus(3, $programId); // Partial
+                            $this->updateSendingStatus(0, $apiSubmissionLogId);
+                        } else {
+                            $this->sendEmailToCouncil($submission, $api);
+                            $this->updateAPIStatus(1, $programId); // OK
+                            $this->saveWorkflowAction($programId);
+
+                            foreach ($components as $proj) {
+                                $this->saveWorkflowAction($proj->submission_id);
+                            }
+                            $this->deleteSubmissionLog($apiSubmissionLogId);
+                        }
+
+                    } else {
+                        Log::warning("Failed to send Program id {$submission->submission_id}");
+                        $this->updateAPIStatus(2, $programId); // Failed
+                        $this->updateSendingStatus(0, $apiSubmissionLogId);
+                    }
+
+                } else {
+                    // PROJECT branch
+                    $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+
+                    $projectPayload = $this->getAPIProjectData($submission->submission_id);
+                    $submit = $this->forwardData($projectPayload, $token, $endpointProject, $api, $submission->submission_id);
+
+                    if ($submit) {
+                        $failed = false;
+
+                        // LIB
+                        $proposalCode = optional($submission->submissionData)->proposal_code ?? '';
+                        $endpointLIB  = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+
+                        foreach ($this->getAPILIBData($submission->submission_id, $log->agency_id) as $lib) {
+                            unset($lib['submission_id'], $lib['proposal_code']);
+                            $lr = $this->forwardData($lib, $token, $endpointLIB, $api, $lib['lib_id'] ?? null);
+                            if (!$lr) {
+                                $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
+                                Log::warning("Failed to send LIB id {$lib['lib_id']} of project id {$submission->submission_id}");
+                                $failed = true;
+                            }
+                        }
+
+                        // FILES
+                        $endpointFile = rtrim($api->uri, '/') . $api->endpoint_file;
+                        foreach ($this->getAPIFilesData($submission->submission_id) as $pf) {
+                            $fo = $this->forwardData($pf, $token, $endpointFile, $api, $pf['doc_id'] ?? null);
+                            if (!$fo) {
+                                $this->saveFileLog(['file_id' => $pf['doc_id'] ?? null]);
+                                Log::warning("Failed to send file id {$pf['doc_id']} of project id {$submission->submission_id}");
+                                $failed = true;
+                            }
+                        }
+
+                        if ($failed) {
+                            $this->updateAPIStatus(3, $submission->submission_id); // Partial
+                            $this->updateSendingStatus(0, $apiSubmissionLogId);
+                        } else {
+                            $this->sendEmailToCouncil($submission, $api);
+                            $this->updateAPIStatus(1, $submission->submission_id); // OK
+                            $this->saveWorkflowAction($submission->submission_id);
+                            $this->deleteSubmissionLog($apiSubmissionLogId);
+                        }
+
+                    } else {
+                        Log::warning("Failed to send project id {$submission->submission_id}");
+                        $this->updateAPIStatus(2, $submission->submission_id); // Failed
+                        $this->updateSendingStatus(0, $apiSubmissionLogId);
+                    }
+                }
+
+            } catch (\Throwable $e) {
+                Log::error('apisubmit exception', [
+                    'log_id' => $apiSubmissionLogId,
+                    'msg'    => $e->getMessage(),
+                ]);
+                $this->updateSendingStatus(0, $apiSubmissionLogId);
+                // continue with next log
+            }
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+
+
+   
+
+    /**
+     * Build the file payloads expected by the partner API.
+     * Returns a plain PHP array (NOT JSON).
+     */
+    private function getAPIFilesData(int $submissionId): array
+    {
+        // Adjust the model/columns if your schema differs.
+        // Expected columns (or equivalents): doc_id, filename/name, mime/mime_type, size, url/path
+        $files = SubmissionFiles::where('submission_id', $submissionId)->get();
+
+        return $files->map(function ($f) {
+            return [
+                'doc_id' => $f->doc_id ?? $f->id ?? null,
+                'name'   => $f->filename ?? $f->name ?? null,
+                'mime'   => $f->mime ?? $f->mime_type ?? null,
+                'size'   => $f->size ?? null,
+                'url'    => $f->url ?? $f->path ?? null,
+            ];
+        })->all();
+    }
+
+    /**
+     * Record that a file failed to forward (simple log stub).
+     * If you later add a DB table for failed files, insert there instead.
+     */
+    private function saveFileLog(array $file): void
+    {
+        Log::warning('File forward failed', $file);
+    }
+
+    /**
+     * Notify council after a successful send (stub).
+     * Wire up Mailables later if needed.
+     */
+    private function sendEmailToCouncil(Submissions $submission, API $api): void
+    {
+        // Example if you add a Mailable later:
+        // Mail::to($api->email)
+        //     ->cc(array_filter(explode(',', (string) $api->email_cc)))
+        //     ->send(new SubmissionForwardedMail($submission));
+
+        Log::info('Email to council (stub)', [
+            'submission_id' => $submission->submission_id,
+            'to'            => $api->email,
+            'cc'            => $api->email_cc,
+        ]);
+    }
+
+    /**
+     * Save a workflow action/transition (stub).
+     * Hook this to your real workflow logic later.
+     */
+    private function saveWorkflowAction(int $submissionId): void
+    {
+        // e.g., insert into utxvj_pm_submission_statuses or call a service
+        Log::info('Workflow action recorded (stub)', ['submission_id' => $submissionId]);
+    }
+
+
+
+    private function requestToken(API $api): ?string
+    {
+        if (!$api->endpoint_token || !$api->client_id || !$api->client_secret) return null;
+
+        $resp = Http::asForm()->acceptJson()->post(rtrim($api->uri, '/') . $api->endpoint_token, [
+            'grant_type'    => 'client_credentials',
+            'client_id'     => $api->client_id,
+            'client_secret' => $api->client_secret,
+            'scope'         => 'dpmis:read dpmis:write',
+        ]);
+
+        return $resp->successful() ? $resp->json('access_token') : null;
+    }
+
+   /** Delete a tmp log row (queue item) */
+    private function deleteSubmissionLog(int $id): bool
+    {
+        try {
+            APISubmissionTmpLogs::where('api_submission_log_id', $id)->delete();
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('deleteSubmissionLog failed', ['log_id' => $id, 'err' => $e->getMessage()]);
+            return false;
+        }
+    }
+
+    /** Update api_status in utxvj_pm_submissions (status first, id second — matches your current calls) */
+    private function updateAPIStatus(int $status, int $submissionId): bool
+    {
+        try {
+            Submissions::where('submission_id', $submissionId)->update(['api_status' => $status]);
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('updateAPIStatus failed', ['submission_id' => $submissionId, 'status' => $status, 'err' => $e->getMessage()]);
+            return false;
+        }
+    }
+
+    /** Build Program payload (light but safe). Return ARRAY, not JSON string. */
+    private function getAPIProgramData(int $id, string $remarks = ''): array
+    {
+        // Pull main + data + user + call
+        $row = Submissions::query()
+            ->from('utxvj_pm_submissions as s')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
+            ->leftJoin('utxvj_pm_call_proposals as c', 'c.call_proposal_id', '=', 's.call_proposal_id')
+            ->leftJoin('utxvj_pm_user_data as r', 'r.user_id', '=', 'sd.researcher_id')
+            ->where('s.submission_id', $id)
+            ->selectRaw("
+                s.proposal_type,
+                sd.proposal_code as program_id,
+                sd.public_title  as program_title,
+                sd.pillars_id, sd.pareas_id, sd.socioE_ids,
+                r.dost_researcher_id as researcher_id,
+                sd.target_start_date as start_date,
+                sd.target_completion_date as end_date,
+                sd.rationale as significance,
+                sd.objectives as general_objective,
+                sd.specific_objectives,
+                sd.methodology,
+                sd.discussion,
+                sd.executive_summary,
+                c.call_proposal_id as call_id,
+                c.title as call_name,
+                c.start_date as call_start_date,
+                c.end_date as call_end_date,
+                c.agency_id,
+                s.proposal_classification,
+                s.reference_id,
+                c.code as call_code,
+                sd.date_submitted,
+                s.revision_id as revision_id
+            ")->first();
+
+        if (!$row) return [];
+
+        $data = (array)$row;
+
+        // Derived/embedded arrays (these helpers return [] if not found)
+        $data['is_dostco_call']   = ($data['agency_id'] ?? null) === 0 ? "1" : "0";
+        $data['remarks']          = $remarks;
+        $data['researcher']       = $this->getAPIResearcher($data['researcher_id'] ?? null);
+        $data['equipment']        = $this->getAPIEquipments($id);
+        $data['dostpillars']      = !empty($data['pillars_id']) ? $this->getAPIPillars((string)$data['pillars_id']) : [];
+        $data['priority_areas']   = !empty($data['pareas_id'])  ? $this->getAPIPAreas((string)$data['pareas_id'])  : [];
+        $data['socioEconomic']    = !empty($data['socioE_ids']) ? $this->getAPISocioE((string)$data['socioE_ids']) : [];
+
+        // Trim internal ids so the payload is partner-friendly
+        unset($data['agency_id'], $data['pillars_id'], $data['pareas_id'], $data['socioE_ids']);
+
+        return $data;
+    }
+
+    /** Build Project payload (light but safe). Return ARRAY, not JSON string. */
+    private function getAPIProjectData(int $id, string $remarks = ''): array
+    {
+        $row = Submissions::query()
+            ->from('utxvj_pm_submissions as s')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
+            ->leftJoin('utxvj_pm_call_proposals as c', 'c.call_proposal_id', '=', 's.call_proposal_id')
+            ->leftJoin('utxvj_pm_user_data as r', 'r.user_id', '=', 'sd.researcher_id')
+            ->leftJoin('utxvj_pm_hnrda as h', 'h.hnrda_id', '=', 'sd.hnrda_id')
+            ->leftJoin('utxvj_pm_hnrda_items as hi', 'hi.hnrda_item_id', '=', 'sd.hnrda_item_id')
+            ->leftJoin('utxvj_pm_nonrd as nd', 'nd.nonrd_id', '=', 'sd.nonrd_id')
+            ->where('s.submission_id', $id)
+            ->selectRaw("
+                s.submission_id, s.proposal_type,
+                sd.proposal_code as project_id,
+                s.program_id as program_id_temp,
+                sd.public_title as project_title,
+                sd.pillars_id, sd.pareas_id, sd.socioE_ids,
+                sd.research_type,
+                COALESCE(h.hnrda_id,'') as hnrda_id,
+                COALESCE(h.title,'') as hnrda_classification,
+                COALESCE(hi.hnrda_item_id,'') as hnrda_item_id,
+                COALESCE(hi.title,'') as hnrda_item,
+                sd.description,
+                sd.rationale as significance,
+                sd.literature,
+                sd.objectives as general_objective,
+                sd.specific_objectives,
+                sd.methodology,
+                sd.expected_outcome as outcomes,
+                sd.social_impact, sd.economic_impact,
+                sd.beneficiaries as target_beneficiaries,
+                sd.sustainability, sd.limitations,
+                sd.literature_cited,
+                sd.risks_assumptions,
+                COALESCE(nd.nonrd_id,'') as nonrd_id,
+                COALESCE(nd.title,'')  as nonrd_type,
+                sd.co_implementing_agency_ids,
+                sd.cooperating_agencies,
+                sd.sdg_ids,
+                sd.gad_score,
+                sd.executive_summary,
+                sd.scientific_framework,
+                sd.proposed_measure,
+                sd.implementing_agency_id,
+                c.call_proposal_id as call_id,
+                c.title as call_name,
+                c.start_date as call_start_date,
+                c.end_date as call_end_date,
+                c.agency_id,
+                s.proposal_classification,
+                s.reference_id,
+                sd.marketing_commercial_viability,
+                sd.introduction,
+                sd.project_management,
+                sd.startup_background,
+                sd.date_submitted,
+                sd.results_rd_conducted,
+                s.revision_id as revision_id,
+                r.dost_researcher_id as researcher_id
+            ")->first();
+
+        if (!$row) {
+            return [];
+        }
+
+        $data = (array) $row;
+
+        // Always have a safe submission id for downstream calls
+        $submissionIdVal = (int) ($data['submission_id'] ?? $id);
+
+        // normalize agency_id (can be '0' string)
+        $agencyIdNorm = isset($data['agency_id']) ? (int) $data['agency_id'] : null;
+
+        $data['is_dostco_call'] = ($agencyIdNorm === 0) ? "1" : "0";
+        $data['remarks']        = $remarks;
+
+        // Map program code if available
+        $data['program_id'] = '';
+        if (!empty($data['program_id_temp'])) {
+            $prog = SubmissionData::query()
+                ->where('submission_id', (int) $data['program_id_temp'])
+                ->value('proposal_code');
+            $data['program_id'] = $prog ?? '';
+        }
+
+        // Expand lookups
+        $data['implementing_agency'] = !empty($data['co_implementing_agency_ids'])
+            ? $this->getAPIAgencies((string) $data['co_implementing_agency_ids']) : [];
+
+        $data['cooperating_agency'] = !empty($data['cooperating_agencies'])
+            ? $this->getAPIAgencies((string) $data['cooperating_agencies']) : [];
+
+        $data['sdg']            = !empty($data['sdg_ids'])     ? $this->getAPISDG((string) $data['sdg_ids'])         : [];
+        $data['dostpillars']    = !empty($data['pillars_id'])  ? $this->getAPIPillars((string) $data['pillars_id'])  : [];
+        $data['priority_areas'] = !empty($data['pareas_id'])   ? $this->getAPIPAreas((string) $data['pareas_id'])    : [];
+        $data['socioEconomic']  = !empty($data['socioE_ids'])  ? $this->getAPISocioE((string) $data['socioE_ids'])   : [];
+
+        // 6Ps & sites/budgets (safe fallbacks)
+        $data['publication']              = $this->getAPIPublication($submissionIdVal);
+        $data['patent']                   = $this->getAPIPatent($submissionIdVal);
+        $data['product']                  = $this->getAPIProduct($submissionIdVal);
+        $data['people']                   = $this->getAPIPeople($submissionIdVal);
+        $data['place']                    = $this->getAPIPlace($submissionIdVal);
+        $data['policy']                   = $this->getAPIPolicy($submissionIdVal);
+        $data['lead_implementing_agency'] = $this->getAPIAgencies((int) ($data['implementing_agency_id'] ?? 0));
+        $data['sites']                    = $this->getAPIImplementationSites($submissionIdVal);
+        $data['budget_by_site']           = $this->getAPISitesBudget($submissionIdVal);
+        $data['researcher']               = $this->getAPIResearcher($data['researcher_id'] ?? null);
+
+        // Trim internals
+        unset(
+            $data['implementing_agency_id'],
+            $data['co_implementing_agency_ids'],
+            $data['cooperating_agencies'],
+            $data['sdg_ids'],
+            $data['pillars_id'],
+            $data['pareas_id'],
+            $data['socioE_ids'],
+            $data['program_id_temp'],
+            $data['agency_id']
+        );
+
+        return $data;
+    }
+
+
+    /** Build LIB payload array (years + PS/MOOE/CO buckets). */
+    private function getAPILIBData(int $submissionId, int $agencyId): array
+    {
+        $rows = SubmissionLib::query()
+            ->from('utxvj_pm_submission_lib as l')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'l.submission_id')
+            ->where('l.submission_id', $submissionId)
+            ->orderBy('l.lib_id')
+            ->get(['l.lib_id','l.cyear','sd.proposal_code']);
+
+        $y = 0;
+        $out = [];
+        foreach ($rows as $r) {
+            $y++;
+            $item = [
+                'lib_id'     => (int)$r->lib_id,
+                'year'       => (string)$y,
+                'project_id' => (string)($r->proposal_code ?? ''),
+                // NOTE: If you don’t have itemized PS/MOOE/CO yet, these helpers return [] safely.
+                'ps'   => $this->getAPIPS((int)$r->lib_id, $agencyId),
+                'mooe' => $this->getAPIMOOE((int)$r->lib_id, $agencyId),
+                'co'   => $this->getAPICO((int)$r->lib_id, $agencyId),
+            ];
+            $out[] = $item;
+        }
+        return $out;
+    }
+
+    /** Component projects for a Program */
+    private function getSubmissionComponentProjects(int $programId)
+    {
+        return Submissions::query()
+            ->from('utxvj_pm_submissions as s')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
+            ->where('s.program_id', $programId)
+            ->get(['s.submission_id', 'sd.proposal_code']);
+    }
+
+    /**
+     * Send payload to partner (Laravel HTTP client).
+     * Logs success/failure to utxvj_pm_api_logs (via saveLog()).
+     */
+    private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    {
+        // Accept array or pre-encoded JSON (keep back-compat with your Joomla code)
+        $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
+        if (!is_array($body)) $body = [];
+
+        try {
+            $req = Http::withToken($token)->acceptJson();
+
+            $resp = match (strtoupper($method)) {
+                'PUT'    => $req->put($endpoint, $body),
+                'PATCH'  => $req->patch($endpoint, $body),
+                'DELETE' => $req->delete($endpoint, $body),
+                default  => $req->post($endpoint, $body),
+            };
+
+            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+            if (!$resp->successful()) {
+                $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
+                $this->saveLog([
+                    'api_id'        => $api->api_id,
+                    'submission_id' => is_numeric($reference) ? (int)$reference : null,
+                    'status'        => 0,
+                    'remarks'       => $remarks,
+                ]);
+                Log::warning('forwardData failed', ['endpoint' => $endpoint, 'status' => $resp->status(), 'ref' => $reference]);
+                return false;
+            }
+
+            $this->saveLog([
+                'api_id'        => $api->api_id,
+                'submission_id' => is_numeric($reference) ? (int)$reference : null,
+                'status'        => 1,
+                'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
+            ]);
+            return true;
+
+        } catch (\Throwable $e) {
+            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+            $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage();
+            $this->saveLog([
+                'api_id'        => $api->api_id,
+                'submission_id' => is_numeric($reference) ? (int)$reference : null,
+                'status'        => 0,
+                'remarks'       => $remarks,
+            ]);
+            Log::error('forwardData exception', ['endpoint' => $endpoint, 'ref' => $reference, 'err' => $e->getMessage()]);
+            return false;
+        }
+    }
+
+
+    private function saveLIBLog(array $data): bool
+    {
+        try {
+            APILibTmpLogs::create([
+                'lib_id'        => $data['lib_id']        ?? null,
+                'submission_id' => $data['submission_id'] ?? null,
+                'remarks'       => $data['remarks']       ?? 'LIB forwarding failed',
+            ]);
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('saveLIBLog failed', [
+                'data' => $data,
+                'err'  => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+
+    /** Write to utxvj_pm_api_logs table */
+    private function saveLog(array $row): void
+    {
+        try {
+            APILogs::create([
+                'api_id'        => $row['api_id']        ?? null,
+                'submission_id' => $row['submission_id'] ?? null,
+                'status'        => $row['status']        ?? 0,
+                'remarks'       => $row['remarks']       ?? '',
+                'date_added'    => Carbon::now(), // keep a legacy-style timestamp if you need it
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('saveLog failed', ['row' => $row, 'err' => $e->getMessage()]);
+        }
+    }
+
+    /** Toggle tmp log "sending" flag (already used in your apisubmit) */
+    private function updateSendingStatus(int $flag, int $apiSubmissionLogId): void
+    {
+        APISubmissionTmpLogs::where('api_submission_log_id', $apiSubmissionLogId)
+            ->update(['sending' => $flag]);
+    }
+
+
+
+    public function debugProjectPayload(Request $request, int $submissionId)
+    {
+        $payload = $this->getAPIProjectData($submissionId, (string) $request->query('remarks', 'debug'));
+        if (empty($payload)) {
+            return response()->json(['ok'=>false, 'message'=>'No submission or empty payload'], 404);
+        }
+        return response()->json(['ok'=>true, 'submission_id'=>$submissionId, 'payload'=>$payload]);
+    }
+
+
+
+    public function debugProgramPayload(Request $request, int $submissionId)
+    {
+        $payload = $this->getAPIProgramData(
+            $submissionId,
+            (string) $request->query('remarks', 'debug')
+        );
+
+        if (empty($payload)) {
+            return response()->json(['ok' => false, 'message' => 'No submission or empty payload'], 404);
+        }
+
+        return response()->json([
+            'ok'            => true,
+            'submission_id' => $submissionId,
+            'payload'       => $payload,
+        ]);
+    }
+
+
+
+
+    /** ========== Minimal lookup helpers (return [] until you wire real tables) ========== */
+    private function getAPIResearcher($researcherId): array { return $researcherId ? ['researcher_id' => (string)$researcherId] : []; }
+    private function getAPIEquipments(int $submissionId): array { return []; }
+    private function getAPIPillars(string $idsCsv): array { return []; }
+    private function getAPIPAreas(string $idsCsv): array { return []; }
+    private function getAPISocioE(string $idsCsv): array { return []; }
+    private function getAPIAgencies(string|int $ids): array { return []; }
+    private function getAPISDG(string $idsCsv): array { return []; }
+    private function getAPIPublication(int $submissionId): array { return []; }
+    private function getAPIPatent(int $submissionId): array { return []; }
+    private function getAPIProduct(int $submissionId): array { return []; }
+    private function getAPIPeople(int $submissionId): array { return []; }
+    private function getAPIPlace(int $submissionId): array { return []; }
+    private function getAPIPolicy(int $submissionId): array { return []; }
+    private function getAPIImplementationSites(int $submissionId): array { return []; }
+    private function getAPISitesBudget(int $submissionId): array { return []; }
+
+    /** LIB buckets — safe stubs (return []). Replace with real queries to your lib items table later. */
+    private function getAPIPS(int $libId, int $agencyId): array   { return []; }
+    private function getAPIMOOE(int $libId, int $agencyId): array { return []; }
+    private function getAPICO(int $libId, int $agencyId): array   { return []; }
+
+    /** Replace the 'id' token in the LIB endpoint with the proposal code (Joomla-compatible). */
+    private function interpolateLibEndpoint(string $endpointLib, string $proposalCode): string
+    {
+        return preg_replace('/id/', $proposalCode, $endpointLib, 1);
+    }
+
+
+
+
+  
 }

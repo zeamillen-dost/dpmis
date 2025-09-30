@@ -35,12 +35,24 @@ return [
     |
     */
 
+    // 'guards' => [
+    //     'web' => [
+    //         'driver' => 'session',
+    //         'provider' => 'users',
+    //     ],
+    // ],
+
     'guards' => [
-        'web' => [
-            'driver' => 'session',
-            'provider' => 'users',
-        ],
+        'web' => ['driver' => 'session',  'provider' => 'users'], // for /login, /register (SPA)
+        'api' => ['driver' => 'passport', 'provider' => 'users'], // for external systems
     ],
+
+
+
+    // 'api' => [
+    //     'driver' => 'passport',  // <-- keep Passport here
+    //     'provider' => 'users',
+    // ],
 
     /*
     |--------------------------------------------------------------------------
@@ -78,7 +90,7 @@ return [
     |
     | These configuration options specify the behavior of Laravel's password
     | reset functionality, including the table utilized for token storage
-    | and the user provider that is invoked to actually retrieve users.
+    | and the user provider that is invoked to actually retrieve users.a
     |
     | The expiry time is the number of minutes that each reset token will be
     | considered valid. This security feature keeps tokens short-lived so

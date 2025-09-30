@@ -7,6 +7,11 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use GuzzleHttp\Client;
+// ⬇️ add these:
+use Laravel\Passport\Passport;
+use Carbon\CarbonInterval;
+
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,5 +38,19 @@ class AppServiceProvider extends ServiceProvider
                 'user' => Auth::user(),
             ],
         ]);
+
+
+
+        
+        // ✅ Define scopes shown / enforced by Passport
+        Passport::tokensCan([
+            'dpmis:read'  => 'Read DPMIS resources',
+            'dpmis:write' => 'Write DPMIS resources',
+        ]); // docs: Token Scopes → Defining Scopes. :contentReference[oaicite:1]{index=1}
+
+        // (Optional) Shorten token lifetimes
+        Passport::tokensExpireIn(CarbonInterval::hours(2));
+        Passport::refreshTokensExpireIn(CarbonInterval::days(30));
+        // docs: Configuration → Token Lifetimes. :contentReference[oaicite:2]{index=2}
     }
 }

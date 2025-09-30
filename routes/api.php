@@ -18,6 +18,8 @@ use App\Http\Controllers\CSFController;
 use App\Http\Controllers\Libraries\SupplementariesController;
 use App\Http\Controllers\ForwardProposalController;
 use App\Http\Controllers\TokenAuthController;
+use Laravel\Passport\Http\Middleware\CheckToken;
+use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -123,32 +125,70 @@ Route::get('/concepts/{id}/submission-check', [ConceptSubmissionsController::cla
 
 
 // Council API
-Route::post('v1/auth/token', [TokenAuthController::class, 'login'])->name('api.v1.auth.token');
+// Route::post('v1/auth/token', [TokenAuthController::class, 'login'])->name('api.v1.auth.token');
 
-Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
-    Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
+// Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+//     Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
 
   
-    Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'searchProjects'])
-        ->name('api.v1.dpmis.projects.index');
+//     Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'searchProjects'])
+//         ->name('api.v1.dpmis.projects.index');
 
-    Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
-        ->name('api.v1.dpmis.equipment.index');
+//     Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
+//         ->name('api.v1.dpmis.equipment.index');
+
+//     Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
+//         ->name('api.v1.dpmis.equipment.index');
+    
+//     Route::get('dpmis/statuses', [CouncilAPIController::class, 'listAllStatuses'])
+//         ->name('api.v1.dpmis.statuses.index');
+
+//     Route::post('dpmis/submit', [CouncilAPIController::class, 'apisubmit'])
+//         ->name('api.v1.dpmis.submit');
 
 
-    Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
-        ->name('api.v1.dpmis.equipment.index');
+
+    
+//     Route::get('dpmis/debug/project-payload/{submissionId}', [CouncilAPIController::class, 'debugProjectPayload'])
+//         ->name('api.v1.dpmis.debug.project_payload');
+
+
+//     Route::get('dpmis/debug/program-payload/{submissionId}',
+//         [CouncilAPIController::class, 'debugProgramPayload']
+//     )->name('api.v1.dpmis.debug.program_payload');
     
 
-    Route::get('dpmis/statuses', [CouncilAPIController::class, 'listAllStatuses'])
-        ->name('api.v1.dpmis.statuses.index');
+
+//     // Route::post('projects/details', [CouncilAPIController::class, 'searchProjects']);
+// });
 
 
+Route::post('v1/auth/token', [TokenAuthController::class, 'login']);
 
+Route::prefix('v1')->middleware('auth:api')->group(function () { // ⬅️ Passport here
+    Route::post('auth/logout', [TokenAuthController::class, 'logout']);
 
-    // Route::post('projects/details', [CouncilAPIController::class, 'searchProjects']);
+    Route::match(['GET','POST'], 'dpmis/projects',  [CouncilAPIController::class, 'searchProjects']);
+    Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment']);
+    Route::get('dpmis/statuses',                    [CouncilAPIController::class, 'listAllStatuses']);
+    Route::post('dpmis/submit',                     [CouncilAPIController::class, 'apisubmit']);
+
+    Route::get('dpmis/debug/project-payload/{submissionId}',  [CouncilAPIController::class, 'debugProjectPayload']);
+    Route::get('dpmis/debug/program-payload/{submissionId}',  [CouncilAPIController::class, 'debugProgramPayload']);
 });
 
+
+Route::get('/council/statuses', [CouncilAPIController::class, 'listAllStatuses']);
+Route::get('/council/projects', [CouncilAPIController::class, 'searchProjects']);
+Route::get('/council/equipment', [CouncilAPIController::class, 'listEquipment']);
+Route::post('/council/apisubmit', [CouncilAPIController::class, 'apisubmit']);
+
+
+// Your real endpoint
+// Route::post('/admin/apisubmit', [CouncilAPIController::class, 'apisubmit'])
+//     ->middleware([ CheckToken::using('dpmis:write'), 'throttle:30,1' ]);
+// Route::post('v1/dpmis/submit', [CouncilAPIController::class, 'apisubmit'])
+//     ->middleware(['auth:sanctum', 'ability:dpmis:write', 'throttle:60,1']);
 
 
 
