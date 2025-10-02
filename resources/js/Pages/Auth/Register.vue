@@ -66,51 +66,52 @@
             ]
         });
     
-        const handleFileUpload = (event) => {
-            const file = event.target.files[0];
+    const handleFileUpload = (event) => {
+        const file = event.target.files[0];
 
-            if (!file) return;
+        if (!file) return;
 
-            const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-            const maxSize = 20 * 1024 * 1024; // 20MB in bytes
+        const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+        const maxSize = 10 * 1024 * 1024; // 10MB in bytes
 
-            // Check file type
-            if (!validTypes.includes(file.type)) {
-                alert.message = `
-                    <ul class="list-disc list-inside space-y-1">
-                        <li>Invalid file type. Only JPG, JPEG, and PNG are allowed.</li>
-                    </ul>
-                `;
-                alert.show = true;
-                event.target.value = ''; // reset file input
-                form.image = ''; // clear image in form
-                imagePreview.value = null;
-                return;
-            }
+        // Check file type
+        if (!validTypes.includes(file.type)) {
+            alert.message = `
+                <ul class="list-disc list-inside space-y-1">
+                    <li>Invalid file type. Only JPG, JPEG, and PNG are allowed.</li>
+                </ul>
+            `;
+            alert.show = true;
+            event.target.value = ''; // reset file input
+            form.image = ''; // clear image in form
+            imagePreview.value = null;
+            return;
+        }
 
-            // Check file size
-            if (file.size > maxSize) {
-                alert.message = `
-                    <ul class="list-disc list-inside space-y-1">
-                        <li>File is too large. Maximum allowed size is 20MB.</li>
-                    </ul>
-                `;
-                alert.show = true;
-                event.target.value = '';
-                form.image = '';
-                imagePreview.value = null;
-                return;
-            }
+        // Check file size
+        if (file.size > maxSize) {
+            alert.message = `
+                <ul class="list-disc list-inside space-y-1">
+                    <li>File is too large. Maximum allowed size is 10MB.</li>
+                </ul>
+            `;
+            alert.show = true;
+            event.target.value = '';
+            form.image = '';
+            imagePreview.value = null;
+            return;
+        }
 
-            // If valid
-            form.image = file;
+        // If valid
+        form.image = file;
 
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                imagePreview.value = e.target.result;
-            };
-            reader.readAsDataURL(file);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            imagePreview.value = e.target.result;
         };
+        reader.readAsDataURL(file);
+    };
+
 
     const selectedAgency = ref(null)
     const onAgencySelected = (agency) => {
@@ -265,7 +266,7 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'Successfully Registered!',
-                    text: 'Please check your email to verify your account.',
+                    html: '<span style="color: red; font-weight: bold;">Please check your email to verify your account.</span>',
                 }).then(() => {
                     isSubmitting.value = false;
                     router.visit(route('login'));
@@ -273,13 +274,25 @@
             })
             .catch(error => {
                 isSubmitting.value = false;
+
+                let errorList = '';
+
+                if (error.response && error.response.data && error.response.data.errors) {
+                    const errors = error.response.data.errors;
+                    errorList = Object.values(errors)
+                        .flat()
+                        .map(e => `<li>${e}</li>`)
+                        .join('');
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Registration Failed',
-                     html: errorList
+                    html: errorList
                         ? `<ul class="text-left list-disc list-inside">${errorList}</ul>`
                         : 'Please check the form for missing or incorrect fields.',
                 });
+
                 console.error('Registration error:', error.response?.data || error);
             });
         };
@@ -581,7 +594,8 @@
             </div>
             <!-- ID Pic -->
             <div>
-                <InputLabel for="image"> 2x2 ID Picture (JPEG/PNG Format only) <span class="text-red-500">*</span></InputLabel>
+                <InputLabel for="image"> 2x2 ID Picture (JPEG/PNG Format only)  <span class="text-red-500">*</span></InputLabel>
+                <label class="text-red-500 text-xs">Maximum of 10 MB</label>
                 <input id="image" ref="fileInputRef" type="file" class="mt-1 block w-full" @change="handleFileUpload"   accept="image/*"  required autocomplete="off" />
                     <div v-if="imagePreview" class="mt-4">
                         <p class="text-sm text-gray-500">Image Preview:</p>
@@ -771,7 +785,7 @@
                     <TooltipLabel for-id="username" tooltip="A unique identifier used to log in to the system. Usernames are often a combination of letters and/or numbers and must be unique within the system." :required="true">
                     Username <span class="text-red-500">*</span>
                     </TooltipLabel>
-                    <TextInput id="username" type="text" class="mt-1 block w-full" v-model="form.username" required autocomplete="username" />
+                    <TextInput id="username" type="text" class="mt-1 block w-full" v-model="form.username"  @input="form.username = form.username.replace(/\s/g, '')" required autocomplete="username" />
                     <InputError class="mt-2" :message="form.errors.username" />
                 </div>
 
@@ -779,7 +793,7 @@
                     <TooltipLabel for-id="password" tooltip="A confidential string of characters used to authenticate a user's access to the system. A strong password typically includes a mix of letters, numbers, and symbols." :required="true">
                     Password <span class="text-red-500">*</span>
                     </TooltipLabel>
-                    <TextInput id="password" type="password" class="mt-1 block w-full" v-model="form.password" required autocomplete="new-password" />
+                    <TextInput id="password" type="password" class="mt-1 block w-full" v-model="form.password" @input="form.password = form.password.replace(/\s/g, '')" required autocomplete="new-password" />
                     <InputError class="mt-2" :message="form.errors.password" />
                 </div>
 
@@ -787,7 +801,7 @@
                     <TooltipLabel for-id="password_confirmation" tooltip="Used to verify the accuracy of the password. Must match the value entered in the password field." :required="true">
                     Confirm Password <span class="text-red-500">*</span>
                     </TooltipLabel>
-                    <TextInput id="password_confirmation" type="password" class="mt-1 block w-full" v-model="form.password_confirmation" required autocomplete="new-password" />
+                    <TextInput id="password_confirmation" type="password" class="mt-1 block w-full" v-model="form.password_confirmation" @input="form.password_confirmation = form.password_confirmation.replace(/\s/g, '')" required autocomplete="new-password" />
                     <InputError class="mt-2" :message="form.errors.password_confirmation" />
                 </div>
 

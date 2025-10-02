@@ -433,7 +433,7 @@ const updateStatus = async () => {
       remarks: editForm.remarks,
     })
 
-    // ✅ Update local array without re-fetch
+    //  Update local array without re-fetch
     const target = statuses.value.find(
       s => s.submission_status_id === selectedStatusId.value
     )
@@ -1063,7 +1063,7 @@ const updateStatus = async () => {
               ></textarea>
             </div>
 
-            <!-- ✅ Save / Cancel buttons inside default slot -->
+            <!--  Save / Cancel buttons inside default slot -->
             <div class="flex justify-end space-x-2 pt-4 border-t mt-4">
               <button
                 @click="updateStatus"

@@ -786,10 +786,17 @@
     watch(
       () => props.componentProjects,
       (val) => {
-        componentProjects.value = (val || []).map(normalizeProject);
+        if (Array.isArray(val)) {
+          componentProjects.value = val.map(normalizeProject);
+        } else if (val && Array.isArray(val.projects)) {
+          componentProjects.value = val.projects.map(normalizeProject);
+        } else {
+          componentProjects.value = [];
+        }
       },
       { immediate: true }
     );
+
 
     async function refreshComponentProjects() {
       try {
@@ -1317,7 +1324,7 @@
                   </div>
 
                   <div class="text-right mt-4 pr-6 font-bold text-lg">
-                    <div>Total Estimated Budgetery Requirement: ₱{{ totalBudget.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
+                    <div>Total Estimated Budgetary Requirement: ₱{{ totalBudget.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
                   </div>
                 </div>
                 <!-- Modal Footer -->

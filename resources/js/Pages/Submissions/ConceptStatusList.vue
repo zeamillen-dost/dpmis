@@ -79,19 +79,38 @@ function toggleSelectAll() {
 }
 
 const groupedProposals = computed(() => {
-  const all = proposals.value;
+  const all = [...proposals.value];
   const mainPrograms = all.filter(p => [1, 3, 5].includes(p.proposal_type));
+
   const results = [];
 
   mainPrograms.forEach(program => {
-    results.push(program); // Add the main program first
+    results.push({ ...program, isComponent: false });
 
     const components = all.filter(p => p.reference_id === program.concept_id);
-    results.push(...components); // Then add its components
+    components.forEach(comp => {
+      results.push({
+        ...comp,
+        isComponent: true,
+        parentProgram: program,
+      });
+    });
   });
+
+  const standaloneProjects = all.filter(
+    p => ![1, 3, 5].includes(p.proposal_type) && !p.reference_id
+  );
+  results.push(...standaloneProjects);
+
+  const orphanComponents = all.filter(
+    p => p.reference_id && !mainPrograms.some(prg => prg.concept_id === p.reference_id)
+  );
+  results.push(...orphanComponents);
 
   return results;
 });
+
+
 const currentUserRoles = page.props.roleId; // This is an array
 const isProponentOnly = computed(() => currentUserRoles.length === 1 && currentUserRoles[0] === 2);
 const isStaff = computed(() => currentUserRoles.length == 3);
@@ -180,7 +199,7 @@ const selectCouncil = async (council) => {
 
     <table class="min-w-full bg-white shadow rounded">
       <thead>
-        <tr class="bg-gray-100 text-left text-sm uppercase text-gray-600">
+        <tr class="bg-blue-200 text-left text-sm uppercase text-black-600">
           <th class="px-4 py-3">
             <template v-if="!isProponentOnly">
               <input
@@ -216,7 +235,8 @@ const selectCouncil = async (council) => {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="proposal in sortedProposals" :key="proposal.concept_id" class="border-t">
+        <tr v-for="proposal in groupedProposals" :key="proposal.concept_id" class="border-t">
+
           <td class="px-4 py-2">
             <template v-if="!isProponentOnly">
               <input
@@ -229,10 +249,14 @@ const selectCouncil = async (council) => {
           </td>
 
           <td class="px-4 py-2">
-            {{ proposal.reference_id && proposal.program
-                ? proposal.program.proposal_code
-                : proposal.proposal_code }}
-          </td>
+  <template v-if="proposal.isComponent && proposal.parentProgram">
+    {{ proposal.parentProgram.proposal_code }}
+  </template>
+  <template v-else>
+    {{ proposal.proposal_code }}
+  </template>
+</td>
+
           <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
             <Link v-if="[2, 4, 6].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
@@ -249,45 +273,53 @@ const selectCouncil = async (council) => {
             </Link>
 
             <!-- If it's a component project with a parent program -->
-            <Link v-else-if="proposal.reference_id && proposal.program" :href="route('concept.view', proposal.program.concept_id)">
-              {{ proposal.program.public_title }}
-            </Link>
+            <Link v-else-if="proposal.isComponent && proposal.parentProgram"
+      :href="route('concept.view', proposal.parentProgram.concept_id)">
+  {{ proposal.parentProgram.public_title }}
+</Link>
 
             <!-- Otherwise -->
             <span v-else>-</span>
           </td>
           <td class="px-4 py-2 leading-tight whitespace-normal">
-            <template v-if="proposal.reference_id">
-              <!-- If component project -->
+            <!-- If program -->
+            <template v-if="[1, 3, 5].includes(proposal.proposal_type)">
               <div>
                 <strong>Program Leader:</strong>
-                {{
-                  proposal.program?.user?.user_data
-                    ? proposal.program.user.user_data.first_name + ' ' + proposal.program.user.user_data.last_name
-                    : '-'
-                }}
-              </div>
-              <div>
-                <strong>Project Leader:</strong>
-                {{
-                  proposal.user?.user_data
-                    ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
-                    : '-'
-                }}
+                {{ proposal.user?.user_data
+                  ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
+                  : '-' }}
               </div>
             </template>
 
-            <template v-else>
+            <!-- If component project -->
+            <template v-else-if="proposal.isComponent">
               <div>
                 <strong>Program Leader:</strong>
-              {{
-                proposal.user?.user_data
+                {{ proposal.parentProgram?.user?.user_data
+                  ? proposal.parentProgram.user.user_data.first_name + ' ' + proposal.parentProgram.user.user_data.last_name
+                  : '-' }}
+              </div>
+              <div>
+                <strong>Project Leader:</strong>
+                {{ proposal.user?.user_data
                   ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
-                  : '-'
-              }}
+                  : '-' }}
+              </div>
+            </template>
+
+            <!-- If standalone project -->
+            <template v-else>
+              <div>
+                <strong>Project Leader:</strong>
+                {{ proposal.user?.user_data
+                  ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
+                  : '-' }}
               </div>
             </template>
           </td>
+
+
 
 
 

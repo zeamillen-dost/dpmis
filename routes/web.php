@@ -258,6 +258,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/submissions/file/{file}/delete', [FullBlownSubmissionsController::class, 'deleteSupplementaryFile']);
     // FullBlownSubmissions resource routes
     Route::resource('submissions', FullBlownSubmissionsController::class);
+    Route::get('/submissions/{submission}/equipments', [FullBlownSubmissionsController::class, 'getEquipments']);
+
 
 
     // Submission LIB resource routes
@@ -266,6 +268,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/lib/{lib}/counterpartAgency/{cpId}', [SubmissionLibController::class, 'updateCounterpartAgency']);
     Route::post('/lib/{lib}/createItem', [SubmissionLibController::class, 'createItem']);
     Route::put('/lib/{lib}/updateItem/{itemId}', [SubmissionLibController::class, 'updateItem']);
+    Route::get('/lib/by-submission/{submissionId}', [SubmissionLibController::class, 'bySubmission']);
+
 
     Route::get('/concept/add', [ConceptSubmissionsController::class, 'add'])->name('concept.add');
     Route::get('/concept/submissions', [ConceptSubmissionsController::class, 'index'])->name('concept.index');
@@ -342,13 +346,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submission/{submission_id}/concept/{concept_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
     Route::get('/submissions/{submission}/team-members',[FullBlownSubmissionsController::class, 'getTeamMember']);
     Route::get('/concepts/{conceptId}/components', [FullBlownSubmissionsController::class, 'components']);
-    Route::get('/submissions/{submission}/components/{component}/edit', [FullBlownSubmissionsController::class, 'fetchMinimalComponent']);
+    // For NEW component project prefill
+    Route::get('/submissions/{program}/components/{concept}/prefill',
+    [FullBlownSubmissionsController::class, 'fetchMinimalComponent']);
+
+    // For EDITING a component project using submission_id
+    Route::get('/submissions/component-project/{submission}/edit',
+    [FullBlownSubmissionsController::class, 'editComponentSubmission']);
+
     Route::get('/components/{conceptId}', [FullBlownSubmissionsController::class, 'editComponentProject']);
-    Route::get(
-    '/submissions/{submission}/components/{project}/lib',
-    [FullBlownSubmissionsController::class, 'showComponentLib']
-    )->name('component.lib');
-    Route::post('/component-project/saveComponentProject/{id}', [FullBlownSubmissionsController::class, 'saveComponentProject']);
+    Route::get( '/submissions/{submission}/components/{project}/lib',[FullBlownSubmissionsController::class, 'showComponentLib'])->name('component.lib');
+    Route::post('/component-project/save', [FullBlownSubmissionsController::class, 'saveComponentProject']);
     Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
     Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
     Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
@@ -395,6 +403,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return inertia('Dashboards/CsfReports'); // Vue page
     })->name('csf.reports');
     Route::get('/csf/search', [CSFController::class, 'search'])->name('csf.search');
+
+    Route::get('/ajax/concept-status/{statusId}', [ConceptSubmissionsController::class, 'statusPaginated'])
+    ->middleware(['auth']) // ensure user must be logged in
+    ->name('ajax.concept.status');
+
+
 
 
 

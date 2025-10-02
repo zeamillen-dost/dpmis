@@ -96,7 +96,7 @@ Route::get('/csf/header', [CSFController::class, 'getCsfHeader']); // optional
 Route::post('/csf/submit', [CSFController::class, 'submit']);
 Route::get('/concept/user-info/{concept_id}', [ConceptSubmissionsController::class, 'getUserInfo']);
 Route::post('/component-project/save-lib', [ConceptSubmissionsController::class, 'saveComponentLIB']);
-Route::get('/component-projects', [ConceptSubmissionsController::class, 'getComponentProjectsByConcept']);
+Route::get('/concept/component-projects/{concept_id}', [ConceptSubmissionsController::class, 'getComponentProjectsByConcept']);
 Route::get('/supplementaries', [SupplementariesController::class, 'index']);
 Route::get('/supplementaries/all', [SupplementariesController::class, 'all']);
 
@@ -115,6 +115,10 @@ Route::get('/concept/{concept}/',[ConceptSubmissionsController::class, 'getConce
 Route::delete('/concept/{concept}/component-projects/{project}',
     [ConceptSubmissionsController::class, 'deleteComponentProject']);
 Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::class, 'getComponentLIB']);
+
+// routes/api.php
+Route::get('/concepts/{id}/submission-check', [ConceptSubmissionsController::class, 'checkSubmission']);
+
 
 
 
@@ -138,6 +142,8 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     Route::get('dpmis/statuses', [CouncilAPIController::class, 'listAllStatuses'])
         ->name('api.v1.dpmis.statuses.index');
+
+
 
 
     // Route::post('projects/details', [CouncilAPIController::class, 'searchProjects']);

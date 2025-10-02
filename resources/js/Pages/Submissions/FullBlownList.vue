@@ -178,7 +178,14 @@ const statusLabel = computed(() => {
             {{ submission.project_lead?.last_name }}
           </td>
           <td class="px-4 py-2">{{ submission.cfp?.title }}</td>
-          <td class="px-4 py-2">{{ submission.submission_data?.date_submitted }}</td>
+          <td class="px-4 py-2">
+            {{ submission.submission_data?.date_submitted 
+                ? new Date(submission.submission_data.date_submitted)
+                    .toISOString()
+                    .slice(0, 16)
+                    .replace('T', ' ')
+                : '' }}
+          </td>
           <td class="px-4 py-2">{{ submission.current_status?.title }}</td>
           <td class="px-4 py-2">
             <div v-if="submission.current_status?.status_id == 1" class="flex gap-2">

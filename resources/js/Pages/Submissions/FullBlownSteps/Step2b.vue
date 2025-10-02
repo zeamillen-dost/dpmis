@@ -31,7 +31,7 @@ const localData = computed({
 })
 
 const researchTypeList = ref([
-  {id:0, label:'Select'},
+  {id:null, label:'-- Select Research Type --'},
   {id:1, label:'Basic'},
   {id:2, label:'Applied'}
 ])
@@ -64,9 +64,10 @@ const selectedCooperatingAgency = computed({
   }
 })
 const selectedResearchType = computed({
-  get: () => researchTypeList.value.find(i => i.id === localData.value.research_type) || 0,
+  get: () => researchTypeList.value.find(i => i.id === localData.value.research_type) || null,
   set: (s) => proposalFormStore.updateStep('step2b', { research_type: s?.id ?? null })
 })
+
 const selectedHnrda = computed({
   get: () => hnrda.value.find(i => i.hnrda_id === localData.value.hnrda_id) || null,
   set: (s) => proposalFormStore.updateStep('step2b', { hnrda_id: s?.hnrda_id ?? null })
@@ -263,11 +264,18 @@ async function loadSavedStep2bIfAny() {
   if (!proposalFormStore.submissionId) return false
   try {
     const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
+
     if (hasAnyStep2bData(data)) {
-      proposalFormStore.updateStep('step2b', data)
+      // ✅ merge program_equipments into store
+      proposalFormStore.updateStep('step2b', {
+        ...data,
+        program_equipments: Array.isArray(data.program_equipments) ? data.program_equipments : []
+      })
 
       if (Array.isArray(data.submission?.site_of_implementations)) {
-        await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
+        await hydrateSitesFromPayload({
+          site_of_implementations: data.submission.site_of_implementations
+        })
       }
 
       return true
@@ -277,6 +285,7 @@ async function loadSavedStep2bIfAny() {
   }
   return false
 }
+
 
 
 
@@ -330,13 +339,43 @@ watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
 
 /* ====== Actions ====== */
 async function handleNext() {
+  isSubmitted.value = true
+
+  const isInvalidResearchType = !selectedResearchType.value || selectedResearchType.value.id === 0
+  const isInvalidHNRDA = !selectedHnrda.value
+  const isInvalidHNRDAItem = !selectedHnrdaItem.value
+  const isInvalidSDG = !selectedSdg.value || selectedSdg.value.length === 0
+  const isInvalidSocioE = !selectedsocioE.value || selectedsocioE.value.length === 0
+  const isInvalidPortfolio = !selectedPortfolio.value
+
+  // 👇 Add this before save
+  if (
+    isInvalidResearchType || isInvalidHNRDA || isInvalidHNRDAItem ||
+    isInvalidSDG || isInvalidSocioE || isInvalidPortfolio
+  ) {
+    scrollToFirstError()
+
+    Swal.fire({
+      icon: 'error',
+      title: 'Missing Required Fields',
+      text: 'Please complete all fields marked with * before proceeding.',
+      toast: true,
+      position: 'top-end',
+      timer: 3000,
+      showConfirmButton: false
+    })
+    return
+  }
+
   if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
+
   window.sitesOfImplementation = sitesOfImplementation.value
   if (proposalFormStore.submissionId) {
     await proposalFormStore.saveStep(2, 'step2b')
     emit('next')
   }
 }
+
 function handlePrev() { emit('prev') }
 
 /* Pillar → Areas filter */
@@ -404,6 +443,44 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
     s[valueKey] = type === 'number' ? null : '';
   }
 };
+
+const showEquipmentModal = ref(false)
+const equipmentForm = ref({
+  equipment_name: '',
+  num_existing_equipment: '',
+  num_existing_equipment_collaborating: '',
+  num_to_purchased: '',
+  justification: '',
+})
+
+const { formData } = storeToRefs(proposalFormStore)
+
+function addEquipment() {
+  localData.value.program_equipments.push({ ...equipmentForm.value })
+  showEquipmentModal.value = false
+  equipmentForm.value = {
+    equipment_name: '',
+    num_existing_equipment: '',
+    num_existing_equipment_collaborating: '',
+    num_to_purchased: '',
+    justification: '',
+  }
+}
+
+function removeEquipment(index) {
+  localData.value.program_equipments.splice(index, 1)
+}
+
+const isSubmitted = ref(false)
+
+function scrollToFirstError() {
+  const errorElement = document.querySelector('.multiselect[aria-invalid="true"], .border-red-500');
+  if (errorElement) {
+    errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
 
 
 </script>
@@ -480,7 +557,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
             <!-- Co-Implementing Agencies -->
             <div>
-              <label class="font-bold text-left">Co-implementing Agencies: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">Co-implementing Agencies: </label>
               <div class="w-full mt-2">
                 <Multiselect
                   v-model="selectedCoImplementingAgency"
@@ -622,6 +699,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
           R&D PROGRAM / Proposal Classification
         </div>
         <div class="p-6 space-y-4">
+
           <!-- Type of Research -->
           <div>
             <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
@@ -633,15 +711,17 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                 placeholder="Select Research Type"
                 track-by="id"
                 label="label"
-                class="border border-gray-500 rounded"
+                :class="['border rounded', isSubmitted && !selectedResearchType ? 'border-red-500' : 'border-gray-500']"
               />
+              <p v-if="isSubmitted && !selectedResearchType" class="text-red-500 text-sm mt-1">This field is required.</p>
             </div>
           </div>
 
           <!-- R&D Priority Area and Program (HNRDA) -->
           <label class="block font-bold text-left">R&D Priority Area and Program</label>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- HNRDA Select -->
+
+            <!-- HNRDA -->
             <div>
               <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
               <div class="w-full mt-2">
@@ -652,12 +732,13 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                   placeholder="Select HNRDA"
                   track-by="hnrda_id"
                   label="title"
-                  class="border border-gray-500 rounded"
+                  :class="['border rounded', isSubmitted && !selectedHnrda ? 'border-red-500' : 'border-gray-500']"
                 />
+                <p v-if="isSubmitted && !selectedHnrda" class="text-red-500 text-sm mt-1">This field is required.</p>
               </div>
             </div>
 
-            <!-- HNRDA Item Select -->
+            <!-- HNRDA Item -->
             <div>
               <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
               <div class="w-full mt-2">
@@ -669,13 +750,14 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                   placeholder="Select HNRDA Item"
                   track-by="hnrda_item_id"
                   label="title"
-                  class="border border-gray-500 rounded"
+                  :class="['border rounded', isSubmitted && !selectedHnrdaItem ? 'border-red-500' : 'border-gray-500']"
                 />
+                <p v-if="isSubmitted && !selectedHnrdaItem" class="text-red-500 text-sm mt-1">This field is required.</p>
               </div>
             </div>
           </div>
 
-          <!-- Sustainable Development Goal (SDG) Addressed -->
+          <!-- SDG -->
           <div>
             <label class="font-bold text-left">Sustainable Development Goal (SDG) Addressed: <span class="text-red-500">*</span></label>
             <div class="w-full mt-2">
@@ -686,12 +768,13 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                 placeholder="Select SDG"
                 track-by="sdg_id"
                 label="title"
-                class="border border-gray-500 rounded"
+                :class="['border rounded', isSubmitted && (!selectedSdg || selectedSdg.length === 0) ? 'border-red-500' : 'border-gray-500']"
               />
+              <p v-if="isSubmitted && (!selectedSdg || selectedSdg.length === 0)" class="text-red-500 text-sm mt-1">This field is required.</p>
             </div>
           </div>
 
-          <!-- 8-Point Socio-Economic Agenda  -->
+          <!-- Socio-Economic Agenda -->
           <div>
             <label class="font-bold text-left">8-Point Socio-Economic Agenda: <span class="text-red-500">*</span></label>
             <div class="w-full mt-2">
@@ -702,8 +785,9 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                 placeholder="Select 8-Point Socio-Economic Agenda"
                 track-by="socioE_id"
                 label="title"
-                class="border border-gray-500 rounded"
+                :class="['border rounded', isSubmitted && (!selectedsocioE || selectedsocioE.length === 0) ? 'border-red-500' : 'border-gray-500']"
               />
+              <p v-if="isSubmitted && (!selectedsocioE || selectedsocioE.length === 0)" class="text-red-500 text-sm mt-1">This field is required.</p>
             </div>
           </div>
 
@@ -715,21 +799,24 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
                 v-model="selectedPortfolio"
                 :options="portfolio"
                 :multiple="false"
-                placeholder="Select 8-Point Socio-Economic Agenda"
+                placeholder="Select DOST Portfolio"
                 track-by="portfolio_id"
                 label="title"
-                class="border border-gray-500 rounded"
+                :class="['border rounded', isSubmitted && !selectedPortfolio ? 'border-red-500' : 'border-gray-500']"
               />
+              <p v-if="isSubmitted && !selectedPortfolio" class="text-red-500 text-sm mt-1">This field is required.</p>
             </div>
           </div>
+
         </div>
       </div>
+
 
       <!-- (5) DOST Pillars Pursued | (6) DOST Thematic Areas Covered -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- (5) DOST PillARS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedDostPillars"
@@ -745,7 +832,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
         <!-- (6) PRIORITY AREAS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedPriorityAreas"
@@ -762,9 +849,9 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
       <!-- (7) EXECUTIVE SUMMARY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.executive_summary" class="border border-gray-300" />
+          <TinyEditor v-model="localData.executive_summary" class="border border-gray-300" required />
         </div>
       </div>
 
@@ -775,24 +862,24 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
           <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
             <div>
               <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.introduction" />
+              <TinyEditor v-model="localData.introduction" required/>
             </div>
             <div>
               <label class="block font-bold text-left">SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.scientific_framework" />
+              <TinyEditor v-model="localData.scientific_framework" required/>
             </div>
           </div>
             <div>
               <label class="block font-bold text-left">GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.objectives" />
+              <TinyEditor v-model="localData.objectives" required/>
             </div>
             <div>
               <label class="block font-bold text-left">SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.specific_objectives" />
+              <TinyEditor v-model="localData.specific_objectives" required/>
             </div>
             <div>
               <label class="block font-bold text-left">RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.rationale" />
+              <TinyEditor v-model="localData.rationale" required/>
             </div>
           </div>
       </div>
@@ -800,37 +887,37 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
       <!-- (9) REVIEW OF LITERATURE -->
        <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE <span class="text-red-500">*</span></div>
           <div class="p-6">
-            <TinyEditor v-model="localData.literature" />
+            <TinyEditor v-model="localData.literature" required/>
           </div>
         </div>
       </div>
 
       <!-- (10) METHODOLOGY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.methodology" />
+          <TinyEditor v-model="localData.methodology" required/>
         </div>
       </div>
 
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
       <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS </div>
           <div class="p-6 space-y-4">
             <div>
               <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.expected_outcome" />
+              <TinyEditor v-model="localData.expected_outcome" required/>
             </div>
             <div>
               <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.social_impact" />
+              <TinyEditor v-model="localData.social_impact" required/>
             </div>
             <div>
               <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.economic_impact" />
+              <TinyEditor v-model="localData.economic_impact" required/>
             </div>
           </div>
         </div>
@@ -838,7 +925,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
         <!-- (12) EXPECTED OUTPUTS (6Ps) -->
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-            EXPECTED OUTPUTS (6Ps)
+            EXPECTED OUTPUTS (6Ps) <span class="text-red-500">*</span>
           </div>
 
           <div class="p-6 space-y-6">
@@ -1606,7 +1693,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
   
         <!-- (13) TARGET BENEFICIARIES -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor v-model="localData.beneficiaries" />
           </div>
@@ -1614,7 +1701,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
   
         <!-- (14) SUSTAINABILITY PLAN -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor v-model="localData.sustainability" />
           </div>
@@ -1623,7 +1710,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
       <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE <span class="text-red-500">*</span></div>
         <div class="p-6 space-y-4">
           <AlertBox type="warning" margin="mb-2">
             <h2 class="text-lg font-semibold">Note: </h2>
@@ -1637,7 +1724,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
       <!-- (16) LIMITATIONS OF THE PROJECT -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.limitations" />
         </div>
@@ -1645,7 +1732,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
 
       <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.risks_assumptions" />
         </div>
@@ -1655,7 +1742,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
     <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
       <!-- (18) LITERATURE CITED -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.literature_cited" />
         </div>
@@ -1665,7 +1752,7 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
           <!-- (19) MARKETING -->
     <div v-if=" checkIsStartupProject(proposalType)">
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.marketing_commercial_viability" />
         </div>
@@ -1678,6 +1765,100 @@ const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
         <div class="p-6">
           <TinyEditor v-model="localData.discussion" />
+        </div>
+      </div>
+      <!-- SUMMARY OF EQUIPMENT -->
+      <div class="border rounded shadow-lg bg-white mt-6">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
+          <span>
+            Summary of Equipment Relevant to the Program <span class="text-red-500">*</span>
+          </span>
+          <AddnewButton @click="showEquipmentModal = true">+ New</AddnewButton>
+        </div>
+
+
+        <div class="p-6">
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm table-auto border">
+              <thead class="bg-gray-100 text-gray-800 font-semibold">
+                <tr>
+                  <th class="border px-4 py-2 text-center">Name</th>
+                  <th class="border px-4 py-2 text-center">Existing (Agency)</th>
+                  <th class="border px-4 py-2 text-center">Existing (Collaborators)</th>
+                  <th class="border px-4 py-2 text-center">To Be Purchased</th>
+                  <th class="border px-4 py-2">Justification</th>
+                  <th class="border px-4 py-2 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in localData.program_equipments" :key="index">
+                  <td class="border px-4 py-2">{{ item.equipment_name }}</td>
+                  <td class="border px-4 py-2 text-center">{{ item.num_existing_equipment }}</td>
+                  <td class="border px-4 py-2 text-center">{{ item.num_existing_equipment_collaborating }}</td>
+                  <td class="border px-4 py-2 text-center">{{ item.num_to_purchased }}</td>
+                  <td class="border px-4 py-2">{{ item.justification }}</td>
+                  <td class="border px-4 py-2 text-center">
+                    <button class="text-red-600 hover:text-red-800" @click="removeEquipment(index)">
+                      <i class="fa fa-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="!localData.program_equipments.length">
+                  <td colspan="6" class="text-center py-3 text-gray-400 italic">No equipment added yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Equipment Modal -->
+    <div v-if="showEquipmentModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+      <div class="bg-white w-full max-w-lg rounded-lg shadow-lg">
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+          <h2 class="text-lg font-semibold text-gray-800">Add Equipment</h2>
+          <button @click="showEquipmentModal = false" class="text-gray-500 hover:text-gray-700 text-2xl leading-none">&times;</button>
+        </div>
+
+        <!-- Form -->
+        <div class="p-6 space-y-4">
+          <input
+            v-model="equipmentForm.equipment_name"
+            type="text"
+            placeholder="Name of Equipment *"
+            class="w-full border rounded px-4 py-2"
+          />
+          <input
+            v-model="equipmentForm.num_existing_equipment"
+            type="number"
+            placeholder="Existing Equipment in the Agency (number) *"
+            class="w-full border rounded px-4 py-2"
+          />
+          <input
+            v-model="equipmentForm.num_existing_equipment_collaborating"
+            type="number"
+            placeholder="Existing Equipment from Other Collaborating Agency/ies (Local and Abroad) (number) *"
+            class="w-full border rounded px-4 py-2"
+          />
+          <input
+            v-model="equipmentForm.num_to_purchased"
+            type="number"
+            placeholder="To Be Purchased (number) *"
+            class="w-full border rounded px-4 py-2"
+          />
+          <textarea
+            v-model="equipmentForm.justification"
+            rows="3"
+            placeholder="Justification for the Purchase *"
+            class="w-full border rounded px-4 py-2"
+          ></textarea>
+        </div>
+
+        <!-- Footer Buttons -->
+        <div class="px-6 py-4 border-t border-gray-200 flex justify-end space-x-2">
+          <button @click="showEquipmentModal = false" class="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400">Cancel</button>
+          <button @click="addEquipment" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Add</button>
         </div>
       </div>
     </div>

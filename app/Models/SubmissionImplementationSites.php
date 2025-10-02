@@ -10,7 +10,7 @@ class SubmissionImplementationSites extends Model
     protected $table = 'utxvj_pm_submission_implementation_sites';
     protected $primaryKey = 'site_id';
 
-    // ✅ Add this so you can use `create()` and `updateOrCreate()`
+    //  Add this so you can use `create()` and `updateOrCreate()`
     protected $fillable = [
         'concept_id',
         'submission_id',
@@ -27,7 +27,7 @@ class SubmissionImplementationSites extends Model
         'foreign_region',
     ];
 
-    public $timestamps = false; // ✅ Optional, but necessary if your table has no `created_at` or `updated_at`
+    public $timestamps = false; //  Optional, but necessary if your table has no `created_at` or `updated_at`
 
     public function submission(): BelongsTo
     {

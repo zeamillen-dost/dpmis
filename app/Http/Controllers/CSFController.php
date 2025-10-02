@@ -182,88 +182,135 @@ private function exportAll(Request $request)
 }
 
 
-    private function exportQuarterly(Request $request)
-{
-    $dateStart = $request->query('date_start');
-    $dateEnd = $request->query('date_end');
+   private function exportQuarterly(Request $request)
+    {
+        $dateStart = $request->query('date_start');
+        $dateEnd = $request->query('date_end');
 
-    $filePath = public_path('template/Client Satisfaction Feedback (CSF) Report-Quarterly.xlsx');
-    $reader = new Reader();
-    $spreadsheet = $reader->load($filePath);
-    $sheet = $spreadsheet->getSheetByName('CSF Quarterly Report');
+        $filePath = public_path('template/Client Satisfaction Feedback (CSF) Report-Quarterly.xlsx');
+        $reader = new Reader();
+        $spreadsheet = $reader->load($filePath);
+        $sheet = $spreadsheet->getSheetByName('CSF Quarterly Report');
 
-    $feedbacks = SubmissionCsf::with('user.userData')->whereBetween('date_submitted', [$dateStart, $dateEnd])->get();
+        $feedbacks = SubmissionCsf::with('user.userData')
+            ->whereBetween('date_submitted', [$dateStart, $dateEnd])
+            ->get();
 
-    if ($feedbacks->isEmpty()) {
-        return response()->json(['message' => 'No data found for the selected date range.'], 404);
+        if ($feedbacks->isEmpty()) {
+            return response()->json(['message' => 'No data found for the selected date range.'], 404);
+        }
+
+        // === AGE & SEX direct increment logic ===
+
+        $ageCellMap = [
+            '21 and under' => 11,
+            '22 to 34'     => 12,
+            '35 to 44'     => 13,
+            '45 to 54'     => 14,
+            '55 to 64'     => 15,
+            'Above 65'     => 16,
+            'No Response'  => 17,
+        ];
+
+        $sexCellMap = [
+            'Female' => 25,
+            'Male' => 26,
+            'No Response' => 27,
+        ];
+
+        // Clear all age/sex counts in Excel first
+        foreach ($ageCellMap as $row) {
+            $sheet->setCellValue("H$row", 0);
+        }
+        foreach ($sexCellMap as $row) {
+            $sheet->setCellValue("H$row", 0);
+        }
+
+        foreach ($feedbacks as $f) {
+            // AGE → determine age bracket
+            $age = (int) $f->age;
+            $ageLabel = 'No Response';
+            if ($age > 0 && $age <= 21) $ageLabel = '21 and under';
+            elseif ($age >= 22 && $age <= 34) $ageLabel = '22 to 34';
+            elseif ($age >= 35 && $age <= 44) $ageLabel = '35 to 44';
+            elseif ($age >= 45 && $age <= 54) $ageLabel = '45 to 54';
+            elseif ($age >= 55 && $age <= 64) $ageLabel = '55 to 64';
+            elseif ($age >= 65) $ageLabel = 'Above 65';
+
+            $ageRow = $ageCellMap[$ageLabel];
+            $currentAgeCount = (int) $sheet->getCell("H$ageRow")->getValue();
+            $sheet->setCellValue("H$ageRow", $currentAgeCount + 1);
+
+            // SEX → determine gender
+            $genderLabel = 'No Response';
+            if ($f->gender === 0) $genderLabel = 'Male';
+            elseif ($f->gender === 1) $genderLabel = 'Female';
+
+            $sexRow = $sexCellMap[$genderLabel];
+            $currentSexCount = (int) $sheet->getCell("H$sexRow")->getValue();
+            $sheet->setCellValue("H$sexRow", $currentSexCount + 1);
+        }
+
+        // === Ratings Map ===
+        $ratingMap = [
+            'Responsiveness to queries/concerns'       => [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
+            'Quality of transaction of product/service'=> [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
+        ];
+
+        foreach ($feedbacks as $f) {
+            $fb = json_decode($f->feedback, true);
+
+            if (isset($fb['csf_q1']) && is_array($fb['csf_q1'])) {
+                $fb['csf_q1'] = implode(',', $fb['csf_q1']);
+            }
+
+            $q1 = (int) ($fb['csf_q1'] ?? 0);
+            $q2 = (int) ($fb['csf_q2'] ?? 0);
+
+            if (isset($ratingMap['Responsiveness to queries/concerns'][$q1])) {
+                $ratingMap['Responsiveness to queries/concerns'][$q1]++;
+            }
+
+            if (isset($ratingMap['Quality of transaction of product/service'][$q2])) {
+                $ratingMap['Quality of transaction of product/service'][$q2]++;
+            }
+        }
+
+        // === Place Rating Counts in Excel ===
+        $sheet->setCellValue('G48', $ratingMap['Responsiveness to queries/concerns'][5]);
+        $sheet->setCellValue('G49', $ratingMap['Responsiveness to queries/concerns'][4]);
+        $sheet->setCellValue('G50', $ratingMap['Responsiveness to queries/concerns'][3]);
+        $sheet->setCellValue('G51', $ratingMap['Responsiveness to queries/concerns'][2]);
+        $sheet->setCellValue('G52', $ratingMap['Responsiveness to queries/concerns'][1]);
+
+        $sheet->setCellValue('G59', $ratingMap['Quality of transaction of product/service'][5]);
+        $sheet->setCellValue('G60', $ratingMap['Quality of transaction of product/service'][4]);
+        $sheet->setCellValue('G61', $ratingMap['Quality of transaction of product/service'][3]);
+        $sheet->setCellValue('G62', $ratingMap['Quality of transaction of product/service'][2]);
+        $sheet->setCellValue('G63', $ratingMap['Quality of transaction of product/service'][1]);
+
+        $totalResponsesQ1 = array_sum($ratingMap['Responsiveness to queries/concerns']);
+        $totalPointsQ1 = $ratingMap['Responsiveness to queries/concerns'][5] * 5 +
+                        $ratingMap['Responsiveness to queries/concerns'][4] * 4 +
+                        $ratingMap['Responsiveness to queries/concerns'][3] * 3 +
+                        $ratingMap['Responsiveness to queries/concerns'][2] * 2 +
+                        $ratingMap['Responsiveness to queries/concerns'][1] * 1;
+
+        $averageQ1 = $totalResponsesQ1 > 0 ? round($totalPointsQ1 / $totalResponsesQ1, 2) : '-';
+        $sheet->setCellValue('G54', $averageQ1);
+
+        // === Export XLSX ===
+        $writer = new Xlsx($spreadsheet);
+        $filename = 'Client Satisfaction Feedback (CSF) Report-Quarterly.xlsx';
+
+        ob_end_clean();
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header("Content-Disposition: attachment;filename=\"$filename\"");
+        header('Cache-Control: max-age=0');
+        $writer->save('php://output');
+        exit;
     }
 
-    // Initialize counters
-    $ratingMap = [
-        'Responsiveness to queries/concerns'       => [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
-        'Quality of transaction of product/service'=> [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
-    ];
-
-    foreach ($feedbacks as $f) {
-        $fb = json_decode($f->feedback, true);
-
-        if (isset($fb['csf_q1']) && is_array($fb['csf_q1'])) {
-            $fb['csf_q1'] = implode(',', $fb['csf_q1']);
-        }
-
-        $q1 = (int) ($fb['csf_q1'] ?? 0);
-        $q2 = (int) ($fb['csf_q2'] ?? 0);
-
-        if (isset($ratingMap['Responsiveness to queries/concerns'][$q1])) {
-            $ratingMap['Responsiveness to queries/concerns'][$q1]++;
-        }
-
-        if (isset($ratingMap['Quality of transaction of product/service'][$q2])) {
-            $ratingMap['Quality of transaction of product/service'][$q2]++;
-        }
-    }
-
-    // === MANUAL PLACEMENT for Responsiveness to queries/concerns ===
-    $sheet->setCellValue('G48', $ratingMap['Responsiveness to queries/concerns'][5]);
-    $sheet->setCellValue('G49', $ratingMap['Responsiveness to queries/concerns'][4]);
-    $sheet->setCellValue('G50', $ratingMap['Responsiveness to queries/concerns'][3]);
-    $sheet->setCellValue('G51', $ratingMap['Responsiveness to queries/concerns'][2]);
-    $sheet->setCellValue('G52', $ratingMap['Responsiveness to queries/concerns'][1]);
-
-    // === MANUAL PLACEMENT for Quality of transaction of product/service ===
-    $sheet->setCellValue('G59', $ratingMap['Quality of transaction of product/service'][5]);
-    $sheet->setCellValue('G60', $ratingMap['Quality of transaction of product/service'][4]);
-    $sheet->setCellValue('G61', $ratingMap['Quality of transaction of product/service'][3]);
-    $sheet->setCellValue('G62', $ratingMap['Quality of transaction of product/service'][2]);
-    $sheet->setCellValue('G63', $ratingMap['Quality of transaction of product/service'][1]);
-
-    // You can manually compute total, %VS, and average if needed
-    // For example:
-    $totalResponsesQ1 = array_sum($ratingMap['Responsiveness to queries/concerns']);
-    $totalPointsQ1 = $ratingMap['Responsiveness to queries/concerns'][5] * 5 +
-                     $ratingMap['Responsiveness to queries/concerns'][4] * 4 +
-                     $ratingMap['Responsiveness to queries/concerns'][3] * 3 +
-                     $ratingMap['Responsiveness to queries/concerns'][2] * 2 +
-                     $ratingMap['Responsiveness to queries/concerns'][1] * 1;
-
-    $averageQ1 = $totalResponsesQ1 > 0 ? round($totalPointsQ1 / $totalResponsesQ1, 2) : '-';
-
-    // Write average to correct cell (G54 is example)
-    $sheet->setCellValue('G54', $averageQ1);
-
-    // Repeat above calculation if needed for Q2...
-
-    // Save and export
-    $writer = new Xlsx($spreadsheet);
-    $filename = 'Client Satisfaction Feedback (CSF) Report-Quarterly.xlsx';
-
-    ob_end_clean();
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header("Content-Disposition: attachment;filename=\"$filename\"");
-    header('Cache-Control: max-age=0');
-    $writer->save('php://output');
-    exit;
-}
 
 
     public function export(Request $request)

@@ -3,13 +3,11 @@ import { ref, watch, computed, onMounted } from 'vue'
 import axios from 'axios'
 import CounterpartTable from './CounterpartTable.vue'
 import CounterpartModal from './CounterpartModal.vue'
-import { router } from '@inertiajs/vue3'
+import FullblownComponentProject from './fullblownComponentProject.vue'
 import Swal from 'sweetalert2'
-
-
 import { useProposalFormStore } from '@/stores/proposalFormStore'
-const proposalFormStore = useProposalFormStore()
 
+const proposalFormStore = useProposalFormStore()
 const emit = defineEmits(['update:modelValue', 'next','prev'])
 
 const isLoadingStep3 = ref(true) 
@@ -86,7 +84,6 @@ onMounted(async () => {
   isLoadingStep3.value = false
 })
 
-
 watch(isProgram, async (now) => {
   if (now) {
     isLoadingStep3.value = true
@@ -94,7 +91,6 @@ watch(isProgram, async (now) => {
     isLoadingStep3.value = false
   }
 })
-
 
 watch(() => proposalFormStore.submissionId,
   async (newVal) => {
@@ -114,15 +110,50 @@ watch(() => proposalFormStore.submissionId,
   { immediate: true }
 )
 
-const componentConcept = ref(null)
 const showEditModal = ref(false)
+const isEditingComponent = ref(false)
+const selectedComponentConcept = ref(null)
 
-async function editProject(row) {
-  const programConceptId = proposalFormStore.submissionId
-  const target = `/submissions/${programConceptId}/components/${row.concept_id}/edit`
-  router.visit(target)  // this will load fullblownComponentProject.vue
+const editProject = (row, index) => {
+  // Update store so fullblownComponentProject.vue sees the values
+  proposalFormStore.formData.component = {
+    ...(proposalFormStore.formData.component || {}),
+    concept_id: row.concept_id,
+    submission_id: row.submission_id,
+  }
+
+  selectedComponentConcept.value = row
+
+  console.log('[STEP3] Opening edit modal with:', {
+    concept_id: row.concept_id,
+    submission_id: row.submission_id,
+  })
+
+  console.log('[📝 Edit Component]', {
+    index,
+    concept_id: row.concept_id,
+    submission_id: row.submission_id,
+    reference_id: proposalFormStore.formData?.main?.submission_id,
+  })
+
+  showEditModal.value = true
 }
+
+
+
+function closeEditModal() {
+  showEditModal.value = false
+  selectedComponentConcept.value = null
+  isEditingComponent.value = false
+}
+
 const isBelowThreshold = ref(false)
+
+async function handleComponentSaved(savedComponent) {
+  showEditModal.value = false
+  selectedComponentConcept.value = null
+  await fetchProgramRowsViaReference() //  this will refresh the table
+}
 
 </script>
 
@@ -131,16 +162,14 @@ const isBelowThreshold = ref(false)
     <h2 class="text-lg font-bold mb-2">Step 3: Line-Item Budget</h2>
     <hr/>
 
-        <!-- Loading spinner -->
     <div v-show="isLoadingStep3" class="flex flex-col items-center justify-center py-20">
       <img src="/loading.gif" alt="Loading..." class="w-20 h-20 mb-4" />
       <p class="text-gray-600 text-lg">Loading your data...</p>
     </div>
 
-
     <div v-show="!isLoadingStep3">
 
-      <!--  PROGRAM VIEW -->
+      <!-- PROGRAM VIEW -->
       <div v-if="isProgram" class="mt-4">
         <div class="flex justify-between items-center mb-3">
           <h3 class="text-xl font-bold">Component Projects</h3>
@@ -158,39 +187,29 @@ const isBelowThreshold = ref(false)
                 <th class="text-center p-3 font-semibold">ACTION</th>
               </tr>
             </thead>
-              <tbody>
-                <tr v-for="(row, index) in programRows" :key="row.concept_id" class="border-b">
-                  <td class="p-3">
-                    <div class="font-medium">{{ row.title || 'Untitled' }}</div>
-                  </td>
-                  <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
-                  <td class="p-3 text-right">{{ peso(row.counterpart_total) }}</td>
-                  <td class="p-3 text-right">{{ peso(row.dost_total) }}</td>
-                  <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
-                  <td class="p-3 text-center">
-                    <button
-                      type="button"
-                      class="px-2 py-1 rounded text-blue-600 hover:underline hover:text-blue-800"
-                      @click="editProject(row)"
-                    >
-                      Edit
-                    </button>
+            <tbody>
+              <tr v-for="(row, index) in programRows" :key="row.concept_id" class="border-b">
+                <td class="p-3">
+                  <div class="font-medium">{{ row.title || 'Untitled' }}</div>
+                </td>
+                <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
+                <td class="p-3 text-right">{{ peso(row.counterpart_total) }}</td>
+                <td class="p-3 text-right">{{ peso(row.dost_total) }}</td>
+                <td class="p-3 text-right">{{ peso(row.lib_total) }}</td>
+                <td class="p-3 text-center">
+                  <button type="button" class="px-2 py-1 rounded text-blue-600 hover:underline hover:text-blue-800" @click="editProject(row, index)">
+                    Edit
+                  </button>
 
-                    <button
-                      type="button"
-                      class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800"
-                      @click="confirmDeleteComponentProject(row)"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-
+                  <button type="button" class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800" @click="confirmDeleteComponentProject(row)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            </tbody>
           </table>
         </div>
 
-        <!-- Totals -->
         <div class="mt-4 space-y-1">
           <div class="text-right">
             <span class="font-bold text-xl mr-3">Total Proposed Budget:</span>
@@ -206,7 +225,6 @@ const isBelowThreshold = ref(false)
           </div>
         </div>
 
-        <!-- Nav buttons -->
         <div class="mt-6 flex justify-between">
           <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
             ← Back
@@ -216,9 +234,32 @@ const isBelowThreshold = ref(false)
             Next →
           </button>
         </div>
+
+                <!-- MODAL WRAPPER -->
+        <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+          <div class="bg-white w-[90vw] max-w-6xl rounded-lg shadow-lg overflow-y-auto max-h-[95vh] relative">
+            
+            <!-- Close Button -->
+            <button @click="showEditModal = false" class="absolute top-2 right-2 text-gray-500 hover:text-red-600 text-xl">
+              &times;
+            </button>
+
+            <!-- FullblownComponentProject form -->
+            <FullblownComponentProject
+              :concept-id="selectedComponentConcept?.concept_id"
+              :submission-id="selectedComponentConcept?.submission_id"
+              :is-editing="true"
+              @close="showEditModal = false"
+              @component-saved="handleComponentSaved"
+            />
+
+          </div>
+        </div>
+
+
       </div>
 
-      <!-- PROJECT VIEW (your original) -->
+      <!-- PROJECT VIEW -->
       <div v-else>
         <div class="flex justify-between mb-4">
           <h3 class="text-xl font-bold mb-4">Counterpart</h3>
@@ -226,14 +267,14 @@ const isBelowThreshold = ref(false)
 
         <CounterpartTable :items="counterparts" @edit="editCounterpart" @delete="deleteCounterpart" @update:isBelowThreshold="isBelowThreshold = $event"/>
 
-        <CounterpartModal v-model="modalVisible" :formData="selectedCounterpart"  @save="saveCounterpart"/>
+        <CounterpartModal v-model="modalVisible" :formData="selectedCounterpart" @save="saveCounterpart"/>
 
         <div class="mt-6 flex justify-between">
           <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
             ← Back
           </button>
           <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-          <button type="submit" @click="handleNext"   :disabled="isBelowThreshold" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"  :class="isBelowThreshold ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'">
+          <button type="submit" @click="handleNext" :disabled="isBelowThreshold" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700" :class="isBelowThreshold ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'">
             Next →
           </button>
         </div>

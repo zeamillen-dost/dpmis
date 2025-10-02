@@ -60,9 +60,9 @@ function formatBytes(bytes) {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
 }
-function formatDate(dt) {
-  if (!dt) return "";
-  return new Date(dt).toLocaleString();
+function formatDate(dateString) {
+  if (!dateString) return '—';
+  return new Date(dateString).toISOString().slice(0, 10); // YYYY-MM-DD
 }
 
 // --- Step 1/2 fields ---
@@ -295,7 +295,7 @@ function addSite() {
 const totalSteps = computed(() => {
   const programTypes = [1, 3, 5];
   const selected = Number(selectedProposalType.value);
-  return programTypes.includes(selected) ? 5 : 5;
+  return programTypes.includes(selected) ? 4 : 4;
 });
 
 function showValidationError(groupedErrors) {
@@ -440,7 +440,7 @@ async function goToMainStep(step) {
     if (!saved) return;
   }
 
-  if (step === 5) {
+  if (step === 4) {
     const ok = await saveConceptProposal(4);
     if (!ok) return;
 
@@ -468,12 +468,30 @@ async function goToMainStep(step) {
   }
 }
 const isComponentProjectsLoading = ref(false);
+
+const normalizeProject = (p) => ({
+  concept_id: p.concept_id ?? p.id ?? null,
+  user_id: p.user_id,
+  public_title: p.public_title,
+  startDate: p.target_start_date,
+  endDate: p.target_completion_date,
+  estimatedBudgetary: Array.isArray(p.estimatedBudgetary)
+    ? p.estimatedBudgetary
+    : (Array.isArray(p.estimated_budgetary) ? p.estimated_budgetary : []),
+  computedAmount: p.computedAmount ?? p.computed_amount ?? null,
+  ...p, // preserve other fields
+});
+
 async function fetchComponentProjects() {
   if (!conceptId.value) return;
   isComponentProjectsLoading.value = true;
   try {
-    const res = await axios.get(`/api/component-projects/${conceptId.value}`);
-    componentProjects.value = res.data;
+    const { data } = await axios.get(`/api/concept/${conceptId.value}/component-projects`);
+    componentProjects.value = Array.isArray(data)
+      ? data.map(normalizeProject)
+      : Array.isArray(data.projects)
+        ? data.projects.map(normalizeProject)
+        : [];
   } catch (e) {
     console.error("Failed to load component projects", e);
     componentProjects.value = [];
@@ -481,7 +499,6 @@ async function fetchComponentProjects() {
     isComponentProjectsLoading.value = false;
   }
 }
-
 
 async function fetchEstimatedBudgets() {
   if (!conceptId.value) return;
@@ -614,27 +631,13 @@ onMounted(async () => {
 });
 
 watch(mainStep, async (newStep) => {
-  if (newStep === 5) {
+  if (newStep === 4) {
    const cid = props.concept?.concept_id || conceptId.value;
 console.log("CID watch", cid);
     if (isProgramType.value) {
-      // Refetch component projects
-      try {
-        const { data: projects } = await axios.get(`/api/component-projects/${cid}`);
-        componentProjects.value = projects;
-      } catch (e) {
-        console.error('Failed to fetch component projects:', e);
-        componentProjects.value = [];
-      }
+      await fetchComponentProjects();
     } else {
-      // Refetch estimated budgetary
-      try {
-        const { data: budgets } = await axios.get(`/api/estimated-budgetary/${cid}`);
-        estimatedBudgetary.value = budgets;
-      } catch (e) {
-        console.error('Failed to fetch estimated budgetary:', e);
-        estimatedBudgetary.value = [];
-      }
+      await fetchEstimatedBudgets();
     }
   }
 });
@@ -692,62 +695,11 @@ async function saveConceptProposal(status = 1) {
   try {
     const step = mainStep.value;
 
-    // STEP 4: upload supplementary files (PDF only)
-    if (step === 4) {
-      if (!conceptId.value) {
-        const ok = await saveConceptProposal(1);
-        if (!ok || !conceptId.value) {
-          Swal.fire('Error', 'Unable to create the concept record before upload.', 'error');
-          return false;
-        }
-      }
-      const validRows = supplementaryFiles.value.filter(e => e?.file && e?.type);
-      if (validRows.length === 0) {
-        // Swal.fire('Notice', 'Please select at least one PDF and its type.', 'info');
-        return true; // nothing to upload is okay
-      }
-
-      const fd = new FormData();
-      fd.append('step', 4);
-      fd.append('concept_id', conceptId.value);
-      fd.append('proposal_type', selectedProposalType.value ?? '');
-      fd.append('current_status', status);
-
-      let count = 0;
-      validRows.forEach((e) => {
-        if (e?.file && e?.type) {
-          fd.append(`files[${count}]`, e.file);
-          fd.append(`types[${count}]`, e.type);
-          count++;
-        }
-      });
-
-      const { data } = await axios.post('/api/concept-proposal/save', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        onUploadProgress: (p) => {
-          if (p.total) uploadProgress.value = Math.round((p.loaded * 100) / p.total);
-        },
-      });
-
-      if (data?.success) {
-        Swal.fire('Uploaded', `${validRows.length} file(s) uploaded successfully.`, 'success');
-        if (Array.isArray(data.saved_files)) {
-          existingFiles.value = [...data.saved_files, ...existingFiles.value];
-        } else {
-          await fetchExistingSupplementaryFiles();
-        }
-        clearQueuedFiles();
-        return true;
-      }
-      showValidationError(['Failed to save Step 4 (supplementary files).']);
-      return false;
-    }
-
-    // STEPS 1–3 & 5: normal JSON payload
+    // Build the full JSON payload for saving the concept (Steps 1–5)
     const payload = {
       step,
       concept_id: conceptId.value,
-      submission_id: props.userInfo.submission_id || null, // harmless if unused
+      submission_id: props.userInfo.submission_id || null,
       user_id: props.userInfo.id,
       call_proposal_id: selectedCallProposal.value,
       proposal_type: selectedProposalType.value,
@@ -755,6 +707,7 @@ async function saveConceptProposal(status = 1) {
       public_title: isProgramType.value ? programTitle.value : projectTitle.value,
       target_start_date: isProgramType.value ? programStartDate.value : projectStartDate.value,
       target_completion_date: isProgramType.value ? programEndDate.value : projectEndDate.value,
+      type_of_project: selectedProjectType.value,
       estimated_budgetary_years: libEntries.value.map((entry, index) => ({
         lib_id: entry.lib_id || index + 1,
         eb_amount: parseFloat(entry.estimatedBudget || 0),
@@ -789,6 +742,7 @@ async function saveConceptProposal(status = 1) {
       payload.overall_summary = proposalSummary.value;
     }
 
+    // Save main concept proposal
     const { data } = await axios.post('/api/concept-proposal/save', payload);
 
     if (data?.success) {
@@ -798,20 +752,53 @@ async function saveConceptProposal(status = 1) {
       if (conceptId.value) {
         window.history.replaceState({}, '', `/concept/add/${conceptId.value}?step=${step}`);
       }
-      return true;
+    } else {
+      return false;
     }
 
-    } catch (error) {
-    if (error.response && error.response.status === 422) {
-      // Laravel validation error
+    // STEP 4 — Upload Supplementary Files after concept save
+    if (step === 4 && supplementaryFiles.value.length > 0) {
+      const fd = new FormData();
+      fd.append('step', 4);
+      fd.append('concept_id', conceptId.value);
+      fd.append('proposal_type', selectedProposalType.value ?? '');
+      fd.append('current_status', status);
+
+      supplementaryFiles.value.forEach((e, index) => {
+        if (e?.file && e?.type) {
+          fd.append(`files[${index}]`, e.file);
+          fd.append(`types[${index}]`, e.type);
+        }
+      });
+
+      const uploadResponse = await axios.post('/api/concept-proposal/save', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (p) => {
+          if (p.total) uploadProgress.value = Math.round((p.loaded * 100) / p.total);
+        },
+      });
+
+      if (uploadResponse.data?.success) {
+        Swal.fire('Uploaded', `${supplementaryFiles.value.length} file(s) uploaded successfully.`, 'success');
+        existingFiles.value = [...(uploadResponse.data.saved_files ?? []), ...existingFiles.value];
+        clearQueuedFiles();
+      } else {
+        showValidationError(['Failed to upload supplementary files.']);
+        return false;
+      }
+    }
+
+    return true;
+  } catch (error) {
+    if (error.response?.status === 422) {
       showValidationError(error.response.data.errors);
     } else {
       showValidationError('Something went wrong. Please try again.');
     }
-
     return false;
   }
 }
+
 
 // Step 5 review helpers
 const selectedCallProposal = ref(null);
@@ -879,8 +866,8 @@ const selectedProposalTypeLabel = computed(() => {
   const map = {
     1: 'R&D Program', 2: 'R&D Project',
     3: 'Non-R&D Program', 4: 'Non-R&D Project',
-    5: 'Startup R&D Program', 6: 'Startup R&D Project',
-    7: 'TECHNICOM R&D Project'
+    // 5: 'Startup R&D Program', 6: 'Startup R&D Project',
+    // 7: 'TECHNICOM R&D Project'
   };
   return map[selectedProposalType.value] || '—';
 });
@@ -899,7 +886,8 @@ const selectedPillarLabel = computed(() => {
     1: 'Human Wellbeing',
     2: 'Wealth Creation',
     3: 'Wealth Protection',
-    4: 'Sustainability'
+    4: 'Sustainability',
+    5: 'Governance'
   };
   return map[selectedPillar.value] || '—';
 });
@@ -914,7 +902,7 @@ const selectedThemeLabel = computed(() => {
     '6': 'Climate, Disaster Resilience, and Human Security',
     '7': 'Energy and Utilities System',
     '8': 'Environment and Natural Resources',
-    '9': 'STI Governance'
+    '9': 'Governance'
   };
   const key = String(selectedThemes.value);
   const label = map[key];
@@ -960,19 +948,31 @@ const libEntries = ref([]);
 const calculateYears = () => {
   const startDate = new Date(projectStartDate.value);
   const endDate = new Date(projectEndDate.value);
-  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return;
-  const yearDiff = endDate.getFullYear() - startDate.getFullYear();
+  if (isNaN(startDate) || isNaN(endDate) || endDate <= startDate) return;
+
+  // Calculate full difference in days
+  const timeDiff = endDate.getTime() - startDate.getTime();
+  const daysDiff = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)); // ms → days
+
+  // Determine year count based on total days
+  const yearCount = Math.ceil(daysDiff / 365); // 1 LIB per 365 days
+
   const years = [];
-  for (let i = 0; i < yearDiff; i++) {
+  for (let i = 0; i < yearCount; i++) {
     years.push({
       yearLabel: `Year ${i + 1}`,
       yearValue: startDate.getFullYear() + i,
+      estimatedBudget: 0,
       counterpart_fund: 0,
       dost_fund: 0,
     });
   }
+
   libEntries.value = years;
 };
+
+
+
 watch([projectStartDate, projectEndDate], calculateYears, { immediate: true });
 
 const totalBudget = computed(() =>
@@ -1057,21 +1057,21 @@ async function submitProposal(e) {
 
   // your existing validation
   if (!proposalSummary.value.trim()) {
-    showValidationError(['Step 5', 'Project Summary is required']);
+    showValidationError(['Step 4', 'Project Summary is required']);
     return;
   }
 
   try {
     isSubmitting.value = true;
-    const saved = await saveConceptProposal(5);
+    const saved = await saveConceptProposal(4);
     if (saved) {
       Swal.fire({
         icon: 'success',
-        title: 'Proposal submitted successfully!',
-        text: 'Please make sure to accomplish the Client Satisfaction Form (CSF) as part of the process. Your feedback is important!',
+        title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
         confirmButtonColor: '#3085d6',
         confirmButtonText: 'OK',
       }).then(() => {
+         console.log('[DEBUG] Showing CSF modal...');
         showCSFModal.value = true;
       });
     }
@@ -1149,7 +1149,7 @@ async function uploadSupplementaryFiles() {
 
     const fd = new FormData();
     fd.append('step', 4);                               // controller routes to Step 4 handler
-    fd.append('concept_id', conceptId.value);           // ✅ concept-based FK (no submission_id)
+    fd.append('concept_id', conceptId.value);           //  concept-based FK (no submission_id)
     fd.append('proposal_type', selectedProposalType.value ?? '');
 
     validRows.forEach((e, idx) => {
@@ -1205,6 +1205,29 @@ async function uploadSupplementaryFiles() {
     uploadProgress.value = 0;
   }
 }
+
+const selectedProjectType = ref(null)
+const projectTypes = [
+  { id: 1, label: 'Research and Development' },
+  { id: 2, label: 'R&D Results Utilization' },
+  { id: 3, label: 'Innovative Human Resource Development' },
+  { id: 4, label: 'Provision of Quality S&T Service' }
+]
+const isProgramSelectionDisabled = computed(() =>
+  [3, 4].includes(Number(selectedProposalType.value))
+)
+
+const selectedProjectTypeLabel = computed(() => {
+  if (!selectedProjectType.value) return '';
+  // If selectedProjectType is an integer → map to label
+  const typeMap = {
+    1: 'Research and Development',
+    2: 'R&D Results Utilization',
+    3: 'Innovative Human Resource Development',
+    4: 'Provision of Quality S&T Service'
+  };
+  return typeMap[selectedProjectType.value] || selectedProjectType.value;
+});
 
 </script>
 
@@ -1296,13 +1319,13 @@ async function uploadSupplementaryFiles() {
                         <option value="3">Non-R&D Program (Minimum of 2 component projects required)</option>
                         <option value="4">Non-R&D Project</option>
                       </optgroup>
-                      <optgroup label="Startup R&D">
+                      <!-- <optgroup label="Startup R&D">
                         <option value="5">Startup R&D Program (Minimum of 2 component projects required)</option>
                         <option value="6">Startup R&D Project</option>
                       </optgroup>
                       <optgroup label="TECHNICOM">
                         <option value="7">TECHNICOM R&D Project</option>
-                      </optgroup>
+                      </optgroup> -->
                     </select>
                   </div>
                   <!-- <div class="flex justify-end gap-4 pt-6">
@@ -1457,7 +1480,7 @@ async function uploadSupplementaryFiles() {
             <!-- II. PROJECT LEADER PROFILE -->
             <div class="mb-4 border rounded shadow">
                 <button class="w-full text-left px-6 py-4 bg-blue-100 font-semibold text-gray-800 flex justify-between items-center" @click="currentStepInner = currentStepInner === 3 ? null : 3">
-                   <span>IV. {{ isProgramType ? 'PROGRAM LEADER PROFILE' : 'PROJECT LEADER PROFILE' }}</span>
+                   <span>II. {{ isProgramType ? 'PROGRAM LEADER PROFILE' : 'PROJECT LEADER PROFILE' }}</span>
                   <svg :class="{ 'rotate-180': currentStepInner === 3 }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                   </svg>
@@ -1648,58 +1671,141 @@ async function uploadSupplementaryFiles() {
                           </template>
                   </div>
 
+                  <!-- STEP 3: Type of Project -->
+                  <div class="mb-6">
+                    <label class="block font-medium mb-1 text-gray-800">
+                      <span class="underline font-semibold">Type of Project</span>
+                      <span class="text-red-500">*</span>
+                    </label>
+                    <table class="w-full border text-sm">
+                      <tbody>
+                        <tr v-for="(type, index) in projectTypes" :key="index">
+                          <td class="border px-2 py-1">
+                            <label class="flex items-center gap-2">
+                              <input
+                                type="radio"
+                                 :value="type.id"
+                                v-model="selectedProjectType"
+                                :disabled="(
+                                  [1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development'
+                                ) || (
+                                  [3, 4].includes(Number(selectedProposalType)) && type.label === 'Research and Development'
+                                )"
+                              />
+                              <span
+                                :class="[
+                                  'font-xl',
+                                  ([1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development') ||
+                                  ([3, 4].includes(Number(selectedProposalType)) && type.label === 'Research and Development')
+                                    ? 'opacity-40 cursor-not-allowed'
+                                    : ''
+                                ]"
+                              >
+                                {{ type.label }}
+                              </span>
+                            </label>
+                          </td>
+                          <td class="border px-2 py-1 text-blue-600 text-sm text-right pr-4">
+                            <span v-if="type.note">{{ type.note }}</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
 
-                  <!-- R&D Program -->
+
+
+                  <!-- Step 4 R&D Program -->
                   <div>
-                    <label class="block font-medium mb-1">R&D Program<span class="text-red-500">*</span></label>
+                    <label class="block font-medium mb-1">
+                      R&D Program<span class="text-red-500">*</span>
+                    </label>
                     <table class="w-full border text-medium">
                       <thead>
                         <tr class="bg-gray-100">
                           <th class="border px-2 py-1 text-left">Program</th>
-                          <th class="border px-2 py-1 text-center" >Basic</th>
+                          <th class="border px-2 py-1 text-center">Basic</th>
                           <th class="border px-2 py-1 text-center">Applied</th>
                         </tr>
                       </thead>
-                        <tbody>
-                          <tr>
-                            <td class="border px-2 py-1">a) Agriculture, Aquatic and Natural Resources</td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Basic' }" v-model="selectedProgram" />
-                            </td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Applied' }" v-model="selectedProgram" />
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="border px-2 py-1">b) Health</td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Health', type: 'Basic' }" v-model="selectedProgram" />
-                            </td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Health', type: 'Applied' }" v-model="selectedProgram" />
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="border px-2 py-1">c) Industry, Energy and Emerging Technology</td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Basic' }" v-model="selectedProgram" />
-                            </td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Applied' }" v-model="selectedProgram" />
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="border px-2 py-1">d) Disaster Risk Reduction and Climate Change Adaptation</td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Basic' }" v-model="selectedProgram" />
-                            </td>
-                            <td class="border px-2 py-1 text-center">
-                              <input type="radio" :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Applied' }" v-model="selectedProgram" />
-                            </td>
-                          </tr>
-                        </tbody>
+                      <tbody>
+                        <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                          <td class="border px-2 py-1">a) Agriculture, Aquatic and Natural Resources</td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Basic' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Applied' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                        </tr>
+
+                        <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                          <td class="border px-2 py-1">b) Health</td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Health', type: 'Basic' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Health', type: 'Applied' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                        </tr>
+
+                        <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                          <td class="border px-2 py-1">c) Industry, Energy and Emerging Technology</td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Basic' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Applied' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                        </tr>
+
+                        <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                          <td class="border px-2 py-1">d) Disaster Risk Reduction and Climate Change Adaptation</td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Basic' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                          <td class="border px-2 py-1 text-center">
+                            <input type="radio"
+                              :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Applied' }"
+                              v-model="selectedProgram"
+                              :disabled="isProgramSelectionDisabled"
+                            />
+                          </td>
+                        </tr>
+                      </tbody>
                     </table>
                   </div>
+
+
+                  <!-- Step 5 Pillars and Thematic  -->
                   <div class="flex flex-col md:flex-row gap-8 mb-4">
                       <!-- DOST Pillar Pursued -->
                     <div class="flex-1">
@@ -1718,6 +1824,9 @@ async function uploadSupplementaryFiles() {
                         </label>
                         <label class="flex items-center gap-2">
                           <input type="radio" value="4" v-model="selectedPillar" /> Sustainability
+                        </label>
+                        <label class="flex items-center gap-2">
+                          <input type="radio" value="5" v-model="selectedPillar" /> Governance
                         </label>
                       </div>
                     </div>
@@ -1768,9 +1877,11 @@ async function uploadSupplementaryFiles() {
                               <input type="radio" v-model="selectedThemes" value="8" />
                               Energy and Utilities System
                             </label>
+                          </template>
+                          <template v-else-if="selectedPillar === '5'">
                             <label class="flex items-center gap-2">
                               <input type="radio" v-model="selectedThemes" value="9" />
-                              STI Governance
+                                Governance
                             </label>
                           </template>
                         </div>
@@ -1790,7 +1901,7 @@ async function uploadSupplementaryFiles() {
                 </button>
                 <div v-if="currentStepInner === 4" class="p-6 space-y-4">
                   <p class="text-medium text-gray-600 italic mb-2">
-                    Please briefly describe your proposed research project...
+                   (Please briefly describe your proposed project ensuring the clarity of the scientific rationale; the deficit, needs, gaps or problems to be addressed; significance and the solutions/benefits that it will offer; and relevance to the Philippine context. Include basis of problem identification (i.e., roadmap, value chain, industry request, etc.). Explicitly identify the objectives of the project and its target accomplishments and outputs. (Maximum of 1,500 words).
                   </p>
                   <Editor
                     v-model="proposalSummary"
@@ -1886,7 +1997,7 @@ async function uploadSupplementaryFiles() {
               </div>
 
               <div class="text-right mt-4 pr-6 font-bold text-lg">
-                <div>Total Estimated Budgetery Requirement: ₱{{ totalBudget.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
+                <div>Total Estimated Budgetary Requirement: ₱{{ totalBudget.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</div>
 
               </div>
             </div>
@@ -1897,161 +2008,10 @@ async function uploadSupplementaryFiles() {
               <button type="button" @click="goToMainStep(4)"  :disabled="!isSaveAndNextEnabled" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"  :class="isSaveAndNextEnabled ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 cursor-not-allowed'"> Save and Next →</button>
             </div>
           </div>
-          
-          <!-- Step 4: Supplementary Files Upload  -->
-          <div v-if="mainStep === 4">
-            <div class="w-full px-6 py-4 bg-blue-100 text-blue-800 font-bold text-lg rounded shadow-sm border border-blue-300">
-              Step 4: Upload Supplementary Files
-            </div>
-
-            <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
-              <div class="flex justify-between items-start">
-                <p class="text-md text-black-600">
-                  Please upload any additional documents or supplementary files that support your project.
-                  <br />
-                  <span class="text-BLACK-500">
-                    Note: Submission of supplementary files is not mandatory at this stage of the Concept Proposal. These will be required during the Full-Blown Proposal phase. 
-                  </span><br></br><b class="text-red-500">Upload in PDF format only.</b>
-                </p>
-                <AddnewButton @click="addSupplementaryFile">Add Supplementary File</AddnewButton>
-              </div>
-            <div v-if="supplementaryFiles.length > 0" class="mt-4 space-y-4">
-              <div
-                v-for="(entry, index) in supplementaryFiles"
-                :key="index"
-                class="space-y-2 border p-4 rounded-md bg-gray-50"
-              >
-                <div>
-                  <label class="block text-md font-medium text-black-700 mb-1">Supplementary File Type</label>
-                  <select v-model="entry.type" class="block w-full border border-gray-300 rounded-md text-md px-3 py-2">
-                    <option disabled value="">Select Supplementary File Type</option>
-                    <option v-for="t in fileTypes" :key="t.id" :value="t.title">
-                      {{ t.title }}
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block text-md font-medium text-black-700 mb-1">Supplementary File</label>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    @change="(e) => updateFile(index, e)"
-                    class="block w-full text-sm border border-gray-300 rounded-md"
-                  />
-                  <p v-if="entry.file" class="text-xs text-gray-600 mt-1">
-                    Selected: {{ entry.file.name }} ({{ formatBytes(entry.file.size) }})
-                  </p>
-                </div>
-
-                <button @click="removeFile(index)" class="text-red-600 text-xs underline">Remove</button>
-              </div>
-
-              <!-- Upload controls (only visible when at least one row exists) -->
-              <div class="flex justify-end gap-4 pt-6">
-                <button
-                  @click="uploadSupplementaryFiles"
-                  :disabled="isUploading || supplementaryFiles.length === 0"
-                  class="px-4 py-2 bg-blue-600 text-white rounded-md disabled:opacity-50"
-                >
-                  <span v-if="!isUploading">Upload File</span>
-                  <span v-else>Uploading… {{ uploadProgress }}%</span>
-                </button>
-
-                <button
-                  v-if="!isUploading"
-                  @click="clearQueuedFiles"
-                  class="px-3 py-2 bg-gray-200 rounded-md text-sm"
-                >
-                  Clear queued files
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-8">
-              <h3 class="font-semibold text-gray-800 mb-2">Uploaded Supplementary Files</h3>
-
-              <div v-if="existingFiles.length === 0" class="text-sm text-gray-500">
-                No files uploaded yet.
-              </div>
-
-              <div v-else class="border rounded-md overflow-hidden">
-                <!-- Header row -->
-                <div class="grid grid-cols-12 items-center bg-blue-100 text-gray-700 uppercase text-xs font-semibold px-4 py-2">
-                  <div class="col-span-4">Type</div>
-                  <div class="col-span-5">File Name</div>
-                  <div class="col-span-2">Date</div>
-                  <div class="col-span-1 text-center">Action</div>
-                </div>
-
-                <!-- List rows -->
-                <ul class="divide-y">
-                  <li
-                    v-for="file in existingFiles"
-                    :key="file.concept_file_id"
-                    class="grid grid-cols-12 items-center px-4 py-3 bg-white"
-                  >
-                    <!-- TYPE -->
-                    <div class="col-span-4 text-sm">
-                      {{ file.type }}
-                    </div>
-
-                    <!-- FILE NAME (show original if available) -->
-                    <div class="col-span-5 text-sm break-all">
-                      {{ file.title_orig || file.title }}
-                    </div>
-
-                    <!-- DATE (YYYY-MM-DD look) -->
-                    <div class="col-span-2 text-sm">
-                      {{ String(file.date_uploaded).slice(0, 10) }}
-                    </div>
-
-                    <!-- ACTION: download + delete as round blue icons -->
-                    <div class="col-span-1">
-                      <div class="flex items-center justify-center gap-2">
-                        <!-- Download -->
-                       <a :href="`/api/concept/supplementary-files/${file.concept_file_id}/download`" class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white" aria-label="Download" title="Download">
-                          <!-- Download icon -->
-                          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 3a1 1 0 0 1 1 1v8.586l2.293-2.293a1 1 0 1 1 1.414 1.414l-4.007 4.007a1.25 1.25 0 0 1-1.768 0L6.925 11.707a1 1 0 0 1 1.414-1.414L10.5 12.454V4a1 1 0 0 1 1-1z"/>
-                            <path d="M5 20a2 2 0 0 1-2-2v-2a1 1 0 1 1 2 0v2h14v-2a1 1 0 1 1 2 0v2a2 2 0 0 1-2 2H5z"/>
-                          </svg>
-                        </a>
-
-                        <!-- Delete -->
-                        <button
-                          @click="deleteSupplementaryFile(file.concept_file_id)"
-                          class="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white"
-                          aria-label="Delete"
-                          title="Delete"
-                        >
-                          <!-- X icon -->
-                          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M6.225 4.811a1 1 0 0 1 1.414 0L12 9.172l4.361-4.361a1 1 0 1 1 1.414 1.414L13.414 10.586l4.361 4.361a1 1 0 1 1-1.414 1.414L12 12l-4.361 4.361a1 1 0 0 1-1.414-1.414l4.361-4.361-4.361-4.361a1 1 0 0 1 0-1.414z"/>
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            </div>
-            <!-- Navigation Buttons -->
-            <div class="flex justify-end gap-4 pt-6">
-              <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50">
-                Previous Page
-              </button>
-              <button type="button" @click="goToMainStep(5)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
-                Save and Next →
-              </button>
-            </div>
-          </div>
 
 
           <!-- Step 5 View -->
-          <div v-if="mainStep === 5" class="space-y-8">
+          <div v-if="mainStep === 4" class="space-y-8">
 
             <!-- Step Header -->
             <div class="w-full px-6 py-4 bg-blue-100 text-blue-800 font-bold text-lg rounded shadow-sm border border-blue-300">
@@ -2073,15 +2033,15 @@ async function uploadSupplementaryFiles() {
 
               <div class="gap-10 text-black-700 text-sm">
                 <div><span class="text-lg font-bold">Public Title:</span> <span class="text-lg">{{ isProgramType ? programTitle : projectTitle }}</span></div>
-                <div><span class="text-lg font-bold">Start Date:</span> <span class="text-lg">{{ (isProgramType ? programStartDate : projectStartDate)?.slice(0, 10) }}</span></div>
-                <div><span class="text-lg font-bold">End Date:</span> <span class="text-lg">{{ (isProgramType ? programEndDate : projectEndDate)?.slice(0, 10) }}</span></div>
+                <div><span class="text-lg font-bold">Start Date:</span> <span class="text-lg">{{ formatDate(isProgramType ? programStartDate : projectStartDate)}}</span></div>
+                <div><span class="text-lg font-bold">End Date:</span> <span class="text-lg">{{ formatDate(isProgramType ? programEndDate : projectEndDate) }}</span></div>
               </div>
 
               <div>
                 <span class="text-lg font-bold">
                   {{ isProgramType
-                      ? 'Principal Research Question to be Addressed by the Program (maximum of 100 words):'
-                      : 'Principal Research Question to be Addressed (maximum of 100 words):'
+                      ? 'Principal Question to be Addressed by the Program (maximum of 100 words):'
+                      : 'Principal Question to be Addressed (maximum of 100 words):'
                   }}
                 </span>
                 <div class="p-4 bg-gray-50 border rounded-md text-lg leading-relaxed text-black-700"
@@ -2129,7 +2089,11 @@ async function uploadSupplementaryFiles() {
                   <span v-else class="text-gray-500 italic">
                     No sites of implementation defined.
                   </span>
-
+                  
+                  <div v-if="!isProgramType">
+                    <span class="text-lg font-bold">Type of Project: </span>
+                    <span class="text-lg"> {{ selectedProjectTypeLabel }}</span>
+                  </div>
                   <!-- R&D Program shown only for Project per your request -->
                   <div><span class="text-lg font-bold">R&amp;D Program:</span> <span class="text-lg">{{ selectedProgramLabel }}</span></div>
 
@@ -2151,7 +2115,7 @@ async function uploadSupplementaryFiles() {
                 {{ isProgramType ? 'Step 3: Program Component Projects Summary' : 'Step 3: Estimated Budgetary' }}
               </h2>
 
-              <!-- PROGRAM: Component projects table -->
+            <!-- PROGRAM: Component projects table -->
             <template v-if="isProgramType">
               <div v-if="isComponentProjectsLoading" class="text-gray-500 italic">Loading...</div>
               <div v-if="componentProjects?.length" class="overflow-x-auto">
@@ -2161,28 +2125,40 @@ async function uploadSupplementaryFiles() {
                       <th class="px-4 py-2 border">Project Title</th>
                       <th class="px-4 py-2 border">Start Date</th>
                       <th class="px-4 py-2 border">End Date</th>
-                      <th class="px-4 py-2 border">Project Leader</th> <!-- NEW -->
+                      <th class="px-4 py-2 border">Project Leader</th>
                       <th class="px-4 py-2 border">Budget (₱)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="(proj, i) in componentProjects" :key="i">
                       <td class="px-4 py-2 border">{{ proj.title }}</td>
-                      <td class="px-4 py-2 border">{{ proj.startDate?.split('T')[0] }}</td>
-                      <td class="px-4 py-2 border">{{ proj.endDate?.split('T')[0] }}</td>
+
+                      <!-- Clean date: show YYYY-MM-DD -->
+                      <td class="px-4 py-2 border">{{ proj.startDate ? proj.startDate.slice(0, 10) : '—' }}</td>
+                      <td class="px-4 py-2 border">{{ proj.endDate ? proj.endDate.slice(0, 10) : '—' }}</td>
+
+                      <td class="px-4 py-2 border">{{ proj.full_name }}</td>
+
+                      <!-- Budget: sum of estimatedBudgetary -->
                       <td class="px-4 py-2 border">
-                        {{ 
-                          proj.full_name
+                        ₱{{
+                          proj.estimatedBudgetary && proj.estimatedBudgetary.length
+                            ? proj.estimatedBudgetary.reduce((sum, item) => sum + parseFloat(item.eb_amount || 0), 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+                            : '0.00'
                         }}
                       </td>
-                      <td class="px-4 py-2 border">
-                        ₱{{ Number(proj.amount ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                      </td>
                     </tr>
+
+                    <!-- Program Grand Total -->
                     <tr class="font-semibold bg-gray-100">
                       <td class="px-4 py-2 border text-right" colspan="4">Program Grand Total</td>
                       <td class="px-4 py-2 border">
-                        ₱{{ Number(totalProgramBudget).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                        ₱{{
+                          componentProjects.reduce((sum, proj) => {
+                            const projTotal = proj.estimatedBudgetary?.reduce((s, item) => s + parseFloat(item.eb_amount || 0), 0) || 0;
+                            return sum + projTotal;
+                          }, 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+                        }}
                       </td>
                     </tr>
                   </tbody>
@@ -2190,6 +2166,7 @@ async function uploadSupplementaryFiles() {
               </div>
               <div v-else class="text-gray-600">No component projects added.</div>
             </template>
+
 
 
               <!-- PROJECT: Estimated Budgetary table (your original) -->
@@ -2223,7 +2200,7 @@ async function uploadSupplementaryFiles() {
 
             </section>
 
-            <!-- ===== Step 4: Supplementary Files (Review) ===== -->
+            <!-- ===== Step 4: Supplementary Files (Review) =====
             <section class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
               <h2 class="text-xl font-semibold text-blue-800 border-b pb-2 mb-4">
                 Step 4: Supplementary Files
@@ -2251,7 +2228,7 @@ async function uploadSupplementaryFiles() {
                   </tbody>
                 </table>
               </div>
-            </section>
+            </section> -->
 
 
             <!-- Terms & Conditions -->

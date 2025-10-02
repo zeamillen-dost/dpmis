@@ -27,6 +27,10 @@ class SubmissionData extends Model
     public $incrementing = false; // Since submission_id is also a foreign key
     protected $keyType = 'int';
 
+    protected $casts = [
+        'date_submitted' => 'datetime',
+    ];
+
     protected $fillable = [
         'submission_id',
         'proposal_code',
@@ -189,5 +193,10 @@ class SubmissionData extends Model
         $co = $this->coImplementingAgencies();
 
         return $main ? $co->prepend($main) : $co;
+    }
+
+    public function programEquipments()
+    {
+        return $this->hasMany(SubmissionProgramEquipments::class, 'submission_id', 'submission_id');
     }
 }

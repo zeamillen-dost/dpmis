@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\UserRoles;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,38 +78,58 @@ class DashboardController extends Controller
 
 
 
-    public function getCounts()
-    {
-         $user = Auth::user(); 
-             \Log::info('🧪 getCounts called by user', [
-        'id' => $user?->id,
-        'name' => $user?->name,
-        'email' => $user?->email
-    ]);
+        public function getCounts()
+        {
+            $user   = Auth::user(); 
+            $userId = $user?->id;
 
+            $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+            $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
-        return response()->json([
-            'concept' => [
-                'drafts'        => ConceptProposal::where('user_id', Auth::id())->where('current_status', 1)->count(),
-                'received'      => ConceptProposal::where('user_id', Auth::id())->where('current_status', 3)->count(),
-                'under_evaluation'      => ConceptProposal::where('user_id', Auth::id())->whereIn('current_status', [4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32, 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51])->count(),
-                'endorsed'      => ConceptProposal::where('user_id', Auth::id())->where('current_status', 53)->count(),
-                'not-endorsed'  => ConceptProposal::where('user_id', Auth::id())->where('current_status', 54)->count(),
-                'concept'       => ConceptProposal::where('user_id', Auth::id())->count() // for 'All Status'
-            ],
-            'fullblown' => [
-                'drafts'            => Submissions::where('user_id', Auth::id())->whereIn('current_status', [1])->count(),
-                'received'          => Submissions::where('user_id', Auth::id())->whereIn('current_status', [2, 3])->count(),
-                'under_evaluation'  => Submissions::where('user_id', Auth::id())->whereIn('current_status', [4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32,
-                                                                                                                                36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51
-                                                                                                                            ])->count(),
-                'for_revisions'     => Submissions::where('user_id', Auth::id())->whereIn('current_status', [11, 52])->count(),
-                'approved'          => Submissions::where('user_id', Auth::id())->whereIn('current_status', [16, 22])->count(),
-                'deferred'          => Submissions::where('user_id', Auth::id())->whereIn('current_status', [19])->count(),
-                'disapproved'       => Submissions::where('user_id', Auth::id())->whereIn('current_status', [8, 15, 44])->count(),
-                'all_submissions'   => Submissions::where('user_id', Auth::id())->where('current_status', '>', 1)->count()
+            // Concept Proposal base query (admin vs proponent)
+            $conceptBase = ConceptProposal::query()
+                ->when(!$isAdmin, function ($q) use ($userId) {
+                    $q->where(function ($inner) use ($userId) {
+                        $inner->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+                            ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
+                                $sub->select('concept_id')
+                                    ->from('utxvj_pm_submissions_conceptproposal')
+                                    ->where('user_id', $userId);
+                            });
+                    });
+                });
+
+            // Fullblown base query
+            $fullblownBase = Submissions::query()
+                ->when(!$isAdmin, fn($q) => $q->where('user_id', $userId));
+
+            return response()->json([
+                'concept' => [
+                    'drafts'           => (clone $conceptBase)->where('current_status', 1)->count(),
+                    'received'         => (clone $conceptBase)->where('current_status', 3)->count(),
+                    'under_evaluation' => (clone $conceptBase)->whereIn('current_status', [
+                        4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32,
+                        36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51
+                    ])->count(),
+                    'endorsed'         => (clone $conceptBase)->where('current_status', 53)->count(),
+                    'not-endorsed'     => (clone $conceptBase)->where('current_status', 54)->count(),
+                    'concept'          => (clone $conceptBase)->count(), // total for 'All Status'
+                ],
+                'fullblown' => [
+                    'drafts'           => (clone $fullblownBase)->where('current_status', 1)->count(),
+                    'received'         => (clone $fullblownBase)->whereIn('current_status', [2, 3])->count(),
+                    'under_evaluation' => (clone $fullblownBase)->whereIn('current_status', [
+                        4, 6, 9, 10, 14, 17, 20, 24, 27, 29, 30, 32,
+                        36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51
+                    ])->count(),
+                    'for_revisions'    => (clone $fullblownBase)->whereIn('current_status', [11, 52])->count(),
+                    'approved'         => (clone $fullblownBase)->whereIn('current_status', [16, 22])->count(),
+                    'deferred'         => (clone $fullblownBase)->where('current_status', 19)->count(),
+                    'disapproved'      => (clone $fullblownBase)->whereIn('current_status', [8, 15, 44])->count(),
+                    'all_submissions'  => (clone $fullblownBase)->where('current_status', '>', 1)->count(),
                 ]
             ]);
-    }
+        }
+
 
 }

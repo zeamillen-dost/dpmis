@@ -15,11 +15,17 @@ import { useProposalFormStore } from '@/stores/proposalFormStore'
 const proposalFormStore = useProposalFormStore()
 const props = defineProps({
   programId: Number,
-  projectId: Number
+  projectId: Number,
+  submission: Object,
+  conceptId: Number,       // 👈 match step3.vue
+  submissionId: Number,    // 👈 match step3.vue
+  isEditing: Boolean,  
 })
+const { libraries, selectedConcept, libMap  } = storeToRefs(proposalFormStore)
+
 const localData = computed({
   get: () => proposalFormStore.formData.component,
-  set: (val) => proposalFormStore.updateStep('component', val)
+  set: (val) => proposalFormStore.updateStep('component', { concept_id: props.conceptId })
 })
 const libItems = computed({
   get: () => proposalFormStore.formData.step3,
@@ -27,65 +33,66 @@ const libItems = computed({
 })
 const currentSubmissionId = ref(null)
 const finalSubmissionId = computed(() =>
-  localData.value?.submission_id ||
-  proposalFormStore.formData.component?.submission_id ||
-  proposalFormStore.submissionId
+  localData.value?.submission_id
+  || proposalFormStore.componentSubmissionId
+  || null
 )
+
+
 async function generateLibYears(submissionId, startDate, endDate) {
   if (!submissionId || !startDate || !endDate) return
 
   const subId = typeof submissionId === 'object' && submissionId.value
     ? submissionId.value
     : submissionId
-console.log('📌 proposalFormStore.submissionId =', proposalFormStore.submissionId)
-  console.log('[LIB DEBUG] startDate:', startDate)
-  console.log('[LIB DEBUG] endDate:', endDate)
 
-  const startYear = new Date(startDate).getFullYear()
-  const endYear = new Date(endDate).getFullYear()
+  const start = new Date(startDate)
+  const end = new Date(endDate)
 
-  console.log('[LIB DEBUG] Parsed startYear:', startYear)
-  console.log('[LIB DEBUG] Parsed endYear:', endYear)
+  const diffMonths =
+    (end.getFullYear() - start.getFullYear()) * 12 +
+    (end.getMonth() - start.getMonth())
+
+  //  FIX: Only add +1 year if it's more than 12 months
+  const totalYears = diffMonths > 12 ? Math.ceil(diffMonths / 12) : 1
 
   const libRows = []
 
-  for (let year = startYear; year <= endYear; year++) {
-    // Simulate a LIB row without saving to backend
+  for (let i = 1; i <= totalYears; i++) {
     libRows.push({
-      cyear: year,
+      cyear: `Year ${i}`,
       dost_fund: 0,
       counterpart_fund: 0,
       total: 0,
       items: [],
       counter_part_funds: [],
-      // Optional dummy fields
       submission_id: subId,
       draft_lib_revision_id: 0,
       status: 0,
     })
-    console.log(`[LIB] ✅ Simulated lib for year ${year}`)
   }
 
-  // Only keep latest submissionId
-  const libMapObj = {}
-  for (const row of libRows) {
-    libMapObj[row.cyear] = row
-  }
-  libMap.value = {
-    [subId]: libMapObj
-  }
+  //  FIX: clear stale rows for this submissionId
+  libMap.value[subId] = {}
 
-  console.log('[LIB] ✅ Final libMap:', JSON.stringify(libMap.value, null, 2))
-  console.log('[DEBUG] typeof submissionId:', typeof subId, subId)
-  console.log('[DEBUG] typeof libMap key:', Object.keys(libMap.value))
+  libRows.forEach((row, idx) => {
+    libMap.value[subId][`Year ${idx + 1}`] = row
+  })
 
-  // Sync to step3
-  proposalFormStore.updateStep('step3', libRows)
+  console.log('[LIB]  Final libMap:', JSON.stringify(libMap.value, null, 2))
+
+  //  Overwrite step3 instead of merging
+  proposalFormStore.updateStep('step3', [...libRows])
 }
+
 
 const activeLibRows = computed(() => {
   const rowsObj = libMap.value[finalSubmissionId.value] || {}
-return Object.values(rowsObj).sort((a, b) => a.cyear - b.cyear)
+  return Object.values(rowsObj).sort((a, b) => {
+    const aYear = Number(String(a.cyear).replace(/[^0-9]/g, ''))
+    const bYear = Number(String(b.cyear).replace(/[^0-9]/g, ''))
+    return aYear - bYear
+  })
 })
 
 const libKey = computed(() => {
@@ -104,7 +111,7 @@ watch(
   ],
   ([sid, s, e]) => {
     if (sid && s && e) {
-      generateLibYears(sid, s, e)
+      generateLibYears(sid, s, e)   // will not pollute program libMap anymore
     }
   },
   { immediate: true }
@@ -121,17 +128,20 @@ function switchTab(tab) {
   if (tab === 'lib') {
     const startDate = localData.value.target_start_date
     const endDate = localData.value.target_completion_date
-    const newSubmissionId = proposalFormStore.formData.component?.submission_id || proposalFormStore.componentSubmissionId
+    const newSubmissionId = proposalFormStore.formData.component?.submission_id 
+      || proposalFormStore.componentSubmissionId 
+      || null
 
     if (startDate && endDate && newSubmissionId) {
       generateLibYears(newSubmissionId, startDate, endDate)
     } else {
-      console.warn('⛔ Missing data for LIB generation:', { startDate, endDate, submissionId })
+      console.warn('⛔ Missing data for LIB generation (component context only):', { 
+        startDate, endDate, newSubmissionId 
+      })
     }
   }
 }
 
-const { libraries, selectedConcept, libMap  } = storeToRefs(proposalFormStore)
 
 console.log('[S2B] selectedConcept:', selectedConcept)
 const agencies = computed(() => libraries.value.agencies || [])
@@ -415,8 +425,9 @@ onMounted(async () => {
     countries.value = data
   } catch {}
 
-  await loadSavedStep2bIfAny() || await prefillFromConcept()
-
+  if (!props.submission) {
+    await loadSavedStep2bIfAny() || await prefillFromConcept()
+  }
 
    const s = localData.value.six_ps || {}
 
@@ -459,52 +470,76 @@ watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
 
 /* ====== Actions ====== */
 async function handleNext() {
-  if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
+  if (!formRef.value.checkValidity()) {
+    return formRef.value.reportValidity()
+  }
+
+  // make sites available to store
   window.sitesOfImplementation = sitesOfImplementation.value
 
   try {
-    const conceptId = componentConcept.value?.concept_id
-    if (!conceptId) {
-      await Swal.fire({ icon: 'error', title: 'Save Failed', text: 'Missing component concept ID.' })
-      return
+    console.log('[DEBUG handleNext] componentConcept:', JSON.parse(JSON.stringify(componentConcept.value)))
+    console.log('[DEBUG handleNext] localData:', JSON.parse(JSON.stringify(localData.value)))
+
+    // ✅ Step 1: Hydrate concept_id & submission_id from props
+    if (!localData.value.concept_id && props.conceptId) {
+      localData.value.concept_id = props.conceptId
+      console.warn('[handleNext] Injected missing concept_id from props:', props.conceptId)
     }
 
-    //  Save the component and receive updated submission ID, dates, etc.
-    const savedComponent = await proposalFormStore.saveComponentProject(conceptId)
+    if (!localData.value.submission_id && props.submissionId) {
+      localData.value.submission_id = props.submissionId
+      console.warn('[handleNext] Injected missing submission_id from props:', props.submissionId)
+    }
 
-    //  Use submission ID from saved component, else fallback to store/localData
-    const submissionId = savedComponent?.submission_id || localData.value?.submission_id || proposalFormStore.submissionId
-    const startDate = savedComponent?.target_start_date || localData.value?.target_start_date
-    const endDate = savedComponent?.target_completion_date || localData.value?.target_completion_date
-    
+    // ✅ Step 2: FORCE save the correct values to store before calling saveComponentProject
+    proposalFormStore.updateStep('component', {
+      ...localData.value,
+      concept_id: localData.value.concept_id,
+      submission_id: localData.value.submission_id,
+    })
+
+    // ✅ Step 3: Save component
+    const savedComponent = await proposalFormStore.saveComponentProject()
+
+    const submissionId = savedComponent?.submission_id
+    const startDate    = savedComponent?.target_start_date || localData.value?.target_start_date
+    const endDate      = savedComponent?.target_completion_date || localData.value?.target_completion_date
 
     if (!submissionId || !startDate || !endDate) {
       console.warn('[handleNext] Missing start/end/submissionId:', startDate, endDate, submissionId)
       return
     }
 
-    // ✅ Update concept state if needed
-    componentConcept.value.submission_id = submissionId
+    // ✅ Step 4: Ensure componentConcept is populated for use in parent
+    componentConcept.value = {
+      ...(componentConcept.value || {}),
+      concept_id: localData.value.concept_id,
+      submission_id: submissionId,
+    }
 
-    console.log('[LIB DEBUG] startDate:', startDate)
-    console.log('[LIB DEBUG] endDate:', endDate)
-    console.log('[LIB DEBUG] Using final submissionId:', submissionId)
-
-    // ✅ Generate LIB rows into libMap using the new submission ID
+    // ✅ Step 5: Generate LIB rows
     await generateLibYears(submissionId, startDate, endDate)
 
-    // ✅ Save progress to store
+    // ✅ Step 6: Persist to store
     await proposalFormStore.saveStep(2, 'component')
     await nextTick()
 
-    await Swal.fire({
+    // ✅ Show alert and only switch tab after user confirms
+    Swal.fire({
       icon: 'success',
-      title: 'Component Saved',
-      text: 'The component project has been saved successfully!',
-      confirmButtonText: 'OK'
+      title: 'Details Saved',
+      text: 'Proceed to Line-Item Budget form!',
+      confirmButtonText: 'Go to LIB',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      backdrop: true
+    }).then(result => {
+      if (result.isConfirmed) {
+        switchTab('lib')
+        // emit('component-saved', savedComponent)
+      }
     })
-
-    switchTab('lib') // 👈 auto-switch to LIB tab
 
   } catch (err) {
     console.error('[handleNext ERROR]', err)
@@ -516,6 +551,11 @@ async function handleNext() {
     })
   }
 }
+
+
+
+
+
 
 
 
@@ -562,17 +602,11 @@ function checkIsProgram(type) {
   return [1, 3, 5].includes(type);
 }
 
-function checkIsRDProject(type) {
-  return type === 2;
-}
+const isRDProject = computed(() => localData.value?.proposal_type === 2)
+const isNonRDProject = computed(() => localData.value?.proposal_type === 4)
+const isStartupProject = computed(() => localData.value?.proposal_type === 6)
 
-function checkIsNonRDProject(type) {
-  return type === 4;
-}
 
-function checkIsStartupProject(type) {
-  return type === 6;
-}
 
 const proposalType = computed(() => {
   const fromComponent = componentConcept.value?.proposal_type
@@ -585,34 +619,145 @@ const proposalType = computed(() => {
 const componentConcept = ref(null)
 
 onMounted(async () => {
-  try {
+  // 1) EDIT MODE – we have a saved submission from the server
+  if (props.submission) {
+    const s = props.submission
+
+    componentConcept.value = s
+    proposalFormStore.componentSubmissionId = s.submission_id
+
+    //  merge root-level + submission_data + concept_id
+    proposalFormStore.updateStep('component', {
+      ...(s.submission_data || {}),
+      concept_id: s.concept_id 
+                  || s.submission_data?.concept_id 
+                  || selectedConcept.value?.concept?.concept_id   // 👈 fallback here
+                  || props.projectId,                            // 👈 fallback to prop
+      submission_id: s.submission_id,
+      target_start_date: fmtDate(s.submission_data?.target_start_date || s.target_start_date),
+      target_completion_date: fmtDate(s.submission_data?.target_completion_date || s.target_completion_date),
+    })
+
+    if (Array.isArray(s.implementation_sites)) {
+      await hydrateSitesFromPayload({
+        site_of_implementations: s.implementation_sites
+      })
+    }
+
+    return
+  }
+
+  // 2) PREFILL MODE – no submission yet, so fallback to concept
+  if (props.projectId) {
     const res = await axios.get(`/components/${props.projectId}`)
     componentConcept.value = res.data
 
-    console.log('[DEBUG] Loaded componentConcept:', res.data)
-
-    // Now hydrate Step2b form with this component's data
     proposalFormStore.updateStep('component', {
-      public_title: res.data.public_title,
+      ...res.data,
+      concept_id: res.data.concept_id,   // keep this
       target_start_date: fmtDate(res.data.target_start_date),
       target_completion_date: fmtDate(res.data.target_completion_date),
-      implementing_agency_id: res.data.implementing_agency_id ?? null,
-      cooperating_agencies: res.data.cooperating_agency_id ? `"${res.data.cooperating_agency_id}"` : '',
-      pillars_id: res.data.pillars_id ?? null,
-      pareas_id: res.data.pareas_id ?? null,
-      descriptive_summary: res.data.descriptive_summary,
-      // other fields if needed...
     })
 
     if (Array.isArray(res.data.site_of_implementations)) {
-      await hydrateSitesFromPayload({ site_of_implementations: res.data.site_of_implementations })
+      await hydrateSitesFromPayload({
+        site_of_implementations: res.data.site_of_implementations
+      })
     }
-
-  } catch (err) {
-    console.error('Error fetching component concept:', err)
-    Swal.fire('Error', 'Failed to load component project data', 'error')
   }
 })
+
+
+async function hydrateFromSubmission(submission) {
+  componentConcept.value = submission
+  proposalFormStore.componentSubmissionId = submission.submission_id
+
+  // 🧠 Use proposal_type from submission if available, otherwise fallback to concept (e.g., submission.concept.proposal_type)
+  const proposalType =
+    submission?.submission?.proposal_type ??
+    submission?.proposal_type ??
+    submission?.concept?.proposal_type ?? null
+
+  proposalFormStore.updateStep('component', {
+    ...(submission.submission_data || {}),
+    concept_id: submission.concept_id,
+    submission_id: submission.submission_id,
+    proposal_type: proposalType,
+    target_start_date: fmtDate(submission.submission_data?.target_start_date || submission.target_start_date),
+    target_completion_date: fmtDate(submission.submission_data?.target_completion_date || submission.target_completion_date),
+  })
+
+  if (Array.isArray(submission.implementation_sites)) {
+    await hydrateSitesFromPayload({
+      site_of_implementations: submission.implementation_sites,
+    })
+  }
+}
+
+
+async function hydrateFromConcept(concept) {
+  componentConcept.value = concept
+
+  proposalFormStore.updateStep('component', {
+    ...concept,
+    concept_id: concept.concept_id,
+    target_start_date: fmtDate(concept.target_start_date),
+    target_completion_date: fmtDate(concept.target_completion_date),
+  })
+
+  if (Array.isArray(concept.site_of_implementations)) {
+    await hydrateSitesFromPayload({ site_of_implementations: concept.site_of_implementations })
+  }
+}
+
+
+onMounted(async () => {
+  console.log('[S2B] 🔍 Hydration Entry:')
+  console.log('➡ props.submissionId:', props.submissionId)
+  console.log('➡ props.conceptId:', props.conceptId)
+  console.log('➡ props.projectId:', props.projectId)
+  console.log('➡ props.submission:', props.submission)
+
+  try {
+    // 1) If props.submission is directly passed
+    if (props.submission && props.submission.submission_id) {
+      console.log('[S2B] ✅ Hydrating from props.submission')
+      await hydrateFromSubmission(props.submission)
+      return
+    }
+
+    // 2) If submissionId is passed (Edit mode)
+    if (props.submissionId) {
+      const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
+      console.log('[S2B] ✅ heyHydrating from submissionId via API:', data)
+      await hydrateFromSubmission(data)
+      return
+    }
+
+    // 3) If conceptId is passed but no submission yet (New Mode)
+    if (props.conceptId) {
+      const { data: check } = await axios.get(`/api/concepts/${props.conceptId}/submission-check`)
+      const submissionId = check?.submission_id ?? null
+      console.log('[S2B] 🔍 Check result:', check)
+
+      if (submissionId) {
+        const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
+        console.log('[S2B] ✅ Hydrating from concept → submission:', submissionId)
+        await hydrateFromSubmission(data)
+      } else {
+        const { data } = await axios.get(`/components/${props.conceptId}`)
+        console.log('[S2B] 🟡 Fallback to concept only:', data)
+        await hydrateFromConcept(data)
+      }
+    }
+  } catch (err) {
+    console.error('[S2B ❌ Error in onMounted hydration]', err)
+  }
+})
+
+
+
+
 
 function goBackToStep3() {
   const programConceptId = proposalFormStore.submissionId
@@ -628,6 +773,39 @@ function goBackToStep3() {
 
 const isBelowThreshold = ref(false)
 
+
+// Clears the paired value when the *_enabled checkbox is turned OFF
+const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
+  const s = localData.value.six_ps;
+  if (!s[enabledKey]) {
+    s[valueKey] = type === 'number' ? null : '';
+  }
+};
+
+onMounted(() => {
+  if (!proposalFormStore.formData.component?.public_title) {
+    proposalFormStore.formData.component = {
+      ...(proposalFormStore.formData.component || {}),
+      concept_id: props.conceptId,
+      submission_id: props.submissionId,
+    }
+  }
+})
+
+
+watch(() => activeTab.value, async (tab) => {
+  if (tab === 'lib' && finalSubmissionId.value) {
+    console.log('[LIB WATCHER] Fetching LIB rows for', finalSubmissionId.value)
+    const { data } = await axios.get(`/lib/by-submission/${finalSubmissionId.value}`)
+    const normalized = proposalFormStore.normalizeLibRows(data)
+    console.log('[LIB WATCHER] Normalized:', normalized)
+    proposalFormStore.updateStep('step3', normalized)
+  }
+}, { immediate: true })
+
+watch(proposalType, (v) => {
+  console.log('[DEBUG] proposalType is:', v)
+})
 
 </script>
 
@@ -646,8 +824,7 @@ const isBelowThreshold = ref(false)
     </button>
 
     <button
-      @click="switchTab('lib')"
-      :class="[
+      @click="switchTab('lib')":class="[
         'pb-2 font-semibold',
         activeTab === 'lib' ? 'border-b-2 border-blue-600 text-blue-700' : 'text-gray-600 hover:text-blue-600'
       ]"
@@ -664,7 +841,7 @@ const isBelowThreshold = ref(false)
           <!-- Project Title -->
           <div class="space-y-2">
             <label class="block text-sm font-medium text-gray-700">
-              <span>Component Project Title
+              <span>Proposal Title
               </span>
             </label>
             <textarea v-model="localData.public_title" class="w-full border p-3 rounded" required></textarea>
@@ -755,10 +932,10 @@ const isBelowThreshold = ref(false)
       </div>
 
       <!-- Site of Implementation -->
-      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+      <div v-if="isRDProject || isNonRDProject || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
-          <span>Site(s) of Implementation <span class="text-red-500">*</span></span>
+          <span>SITE(S) OF IMPLEMENTATION <span class="text-red-500">*</span></span>
           <AddnewButton label="New Site(s) of Implementation" @click="addSite">
             Another Site of Implementation
           </AddnewButton>
@@ -854,111 +1031,114 @@ const isBelowThreshold = ref(false)
       </div>
 
       <!-- (4) R&D PROGRAM / Proposal Classification -->
+    
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          R&D PROGRAM / Proposal Classification
-        </div>
-        <div class="p-6 space-y-4">
-          <!-- Type of Research -->
-          <div>
-            <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
-            <div class="w-full mt-2">
-              <Multiselect
-                v-model="selectedResearchType"
-                :options="researchTypeList"
-                :multiple="false"
-                placeholder="Select Research Type"
-                track-by="id"
-                label="label"
-                class="border border-gray-500 rounded"
-              />
-            </div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+            Proposal Classification
           </div>
+          <div v-if="isRDProject || isStartupProject">
+            <div class="p-6 space-y-4">
+              <!-- Type of Research -->
+              <div>
+                <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedResearchType"
+                    :options="researchTypeList"
+                    :multiple="false"
+                    placeholder="Select Research Type"
+                    track-by="id"
+                    label="label"
+                    class="border border-gray-500 rounded"
+                  />
+                </div>
+              </div>
 
-          <!-- R&D Priority Area and Program (HNRDA) -->
-          <label class="block font-bold text-left">R&D Priority Area and Program</label>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- HNRDA Select -->
+              <!-- R&D Priority Area and Program (HNRDA) -->
+              <label class="block font-bold text-left">R&D Priority Area and Program</label>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- HNRDA Select -->
+                <div>
+                  <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+                  <div class="w-full mt-2">
+                    <Multiselect
+                      v-model="selectedHnrda"
+                      :options="hnrda"
+                      :multiple="false"
+                      placeholder="Select HNRDA"
+                      track-by="hnrda_id"
+                      label="title"
+                      class="border border-gray-500 rounded"
+                    />
+                  </div>
+                </div>
+
+                <!-- HNRDA Item Select -->
+                <div>
+                  <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+                  <div class="w-full mt-2">
+                    <Multiselect
+                      v-model="selectedHnrdaItem"
+                      :options="filteredHnrdaItems"
+                      :multiple="false"
+                      :disabled="!selectedHnrda"
+                      placeholder="Select HNRDA Item"
+                      track-by="hnrda_item_id"
+                      label="title"
+                      class="border border-gray-500 rounded"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sustainable Development Goal (SDG) Addressed -->
             <div>
-              <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">Sustainable Development Goal (SDG) Addressed: <span class="text-red-500">*</span></label>
               <div class="w-full mt-2">
                 <Multiselect
-                  v-model="selectedHnrda"
-                  :options="hnrda"
-                  :multiple="false"
-                  placeholder="Select HNRDA"
-                  track-by="hnrda_id"
+                  v-model="selectedSdg"
+                  :options="sdg"
+                  :multiple="true"
+                  placeholder="Select SDG"
+                  track-by="sdg_id"
                   label="title"
                   class="border border-gray-500 rounded"
                 />
               </div>
             </div>
 
-            <!-- HNRDA Item Select -->
+            <!-- 8-Point Socio-Economic Agenda  -->
             <div>
-              <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">8-Point Socio-Economic Agenda: <span class="text-red-500">*</span></label>
               <div class="w-full mt-2">
                 <Multiselect
-                  v-model="selectedHnrdaItem"
-                  :options="filteredHnrdaItems"
-                  :multiple="false"
-                  :disabled="!selectedHnrda"
-                  placeholder="Select HNRDA Item"
-                  track-by="hnrda_item_id"
+                  v-model="selectedsocioE"
+                  :options="socioeconomic"
+                  :multiple="true"
+                  placeholder="Select 8-Point Socio-Economic Agenda"
+                  track-by="socioE_id"
                   label="title"
                   class="border border-gray-500 rounded"
                 />
               </div>
             </div>
-          </div>
 
-          <!-- Sustainable Development Goal (SDG) Addressed -->
-          <div>
-            <label class="font-bold text-left">Sustainable Development Goal (SDG) Addressed: <span class="text-red-500">*</span></label>
-            <div class="w-full mt-2">
-              <Multiselect
-                v-model="selectedSdg"
-                :options="sdg"
-                :multiple="true"
-                placeholder="Select SDG"
-                track-by="sdg_id"
-                label="title"
-                class="border border-gray-500 rounded"
-              />
+            <!-- DOST Portfolio -->
+            <div>
+              <label class="font-bold text-left">DOST Portfolio: <span class="text-red-500">*</span></label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedPortfolio"
+                  :options="portfolio"
+                  :multiple="false"
+                  placeholder="Select 8-Point Socio-Economic Agenda"
+                  track-by="portfolio_id"
+                  label="title"
+                  class="border border-gray-500 rounded"
+                />
+              </div>
             </div>
-          </div>
-
-          <!-- 8-Point Socio-Economic Agenda  -->
-          <div>
-            <label class="font-bold text-left">8-Point Socio-Economic Agenda: <span class="text-red-500">*</span></label>
-            <div class="w-full mt-2">
-              <Multiselect
-                v-model="selectedsocioE"
-                :options="socioeconomic"
-                :multiple="true"
-                placeholder="Select 8-Point Socio-Economic Agenda"
-                track-by="socioE_id"
-                label="title"
-                class="border border-gray-500 rounded"
-              />
-            </div>
-          </div>
-
-          <!-- DOST Portfolio -->
-          <div>
-            <label class="font-bold text-left">DOST Portfolio: <span class="text-red-500">*</span></label>
-            <div class="w-full mt-2">
-              <Multiselect
-                v-model="selectedPortfolio"
-                :options="portfolio"
-                :multiple="false"
-                placeholder="Select 8-Point Socio-Economic Agenda"
-                track-by="portfolio_id"
-                label="title"
-                class="border border-gray-500 rounded"
-              />
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1009,40 +1189,40 @@ const isBelowThreshold = ref(false)
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">INTRODUCTION</div>
         <div class="p-6 space-y-4">
-          <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+          <div v-if="isRDProject || isNonRDProject || isStartupProject">
             <div>
               <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.introduction" />
-            </div>
+            </div><br />
             <div>
-              <label class="block font-bold text-left">SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
+              <label class="block font-bold text-left">SCIENTIFIC BASIS/THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.scientific_framework" />
-            </div>
+            </div><br />
           </div>
             <div>
               <label class="block font-bold text-left">GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.objectives" />
-            </div>
+            </div><br />
             <div>
               <label class="block font-bold text-left">SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.specific_objectives" />
-            </div>
+            </div><br />
             <div>
-              <label class="block font-bold text-left">RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
+              <label class="block font-bold text-left">RATIONALE/SIGNIFICANCE (not exceed 300 words) : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.rationale" />
-            </div>
+            </div><br />
           </div>
-      </div>
+      </div><br />
 
       <!-- (9) REVIEW OF LITERATURE -->
-       <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+      <div v-if="isRDProject  || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF RELATED LITERATURE</div>
           <div class="p-6">
             <TinyEditor v-model="localData.literature" />
           </div>
         </div>
-      </div>
+      </div><br />
 
       <!-- (10) METHODOLOGY -->
       <div class="border rounded shadow-lg bg-white">
@@ -1050,370 +1230,797 @@ const isBelowThreshold = ref(false)
         <div class="p-6">
           <TinyEditor v-model="localData.methodology" />
         </div>
-      </div>
+      </div><br />
 
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
-      <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
+      <div v-if="isRDProject || isNonRDProject || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
           <div class="p-6 space-y-4">
             <div>
               <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.expected_outcome" />
-            </div>
+            </div><br />
             <div>
               <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.social_impact" />
             </div>
-            <div>
+            <div><br />
               <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
               <TinyEditor v-model="localData.economic_impact" />
             </div>
           </div>
-        </div>
+        </div><br />
 
         <!-- (12) EXPECTED OUTPUTS (6Ps) -->
-        <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXPECTED OUTPUTS (6Ps)</div>
-        <div class="p-6 space-y-6">
-          <!-- Publications -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2"> Publications </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.pub_isoscopus_enabled" />
-                <span class="ml-2">Number of ISI- and/or SCOPUS- indexed publications</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pub_isoscopus" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.pub_highimpact_enabled" />
-                <span class="ml-2">High impact factor journal publication</span>
-              </div>
-              <textarea v-model="localData.six_ps.pub_highimpact" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.pub_industry_enabled" />
-                <span class="ml-2">Industry Article Citation Impact (i.e., the influence and impact)</span>
-              </div>
-              <textarea v-model="localData.six_ps.pub_industry" class="col-span-12 md:col-span-6 block rounded border p-2"></textarea>
-            </div>
-          </div>
-
-          <!-- Patents -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2"> Patents </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_volume_enabled" />
-                <span class="ml-2">Total Patent Volume (registered under WIPO/ IPOPHL)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_volume" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_success_enabled" />
-                <span class="ml-2"> Total Patent Success (i.e., the ratio of patent application to grants over the assessed timeframe)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_success" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_globalPat_enabled" />
-                <span class="ml-2"> Number of Global Patents (i.e., the percentage of patents for which coverage was sought with the US, European and Japanese patent offices)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_globalPat" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_um_enabled" />
-                <span class="ml-2">Number of utility models (filed and granted by WIPO/IPOPHL)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_um" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_citations_enabled" />
-                <span class="ml-2">Patent Citations (i.e., total number of times a patent has been cited by other patents)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_citations" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_percentCited_enabled" />
-                <span class="ml-2">Percent of Patents Cited (i.e., the proportion of patents cited by other patents one or more times)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_percentCited" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_umFiled_enabled" />
-                <span class="ml-2">Number Utility Models filed</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_umFiled" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_umGranted_enabled" />
-                <span class="ml-2">Number of Utility Models granted</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_umGranted" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_ipFiled_enabled" />
-                <span class="ml-2">Number IP Patents filed</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_ipFiled" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pat_granted_enabled" />
-                <span class="ml-2">Number of Patents granted</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pat_granted" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-          </div>
-
-          <!-- Products/Processes -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2">Products/Processes</div>
-
-            <!-- 1. R&D Ideation -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_rdIdeation_enabled" />
-                <span class="ml-2">R&D Ideation informed by industry, consumer, community, or market needs aligned with industry</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_rdIdeation" class="col-span-12 md:col-span-6 block rounded border p-2" />
+        <div v-if="isRDProject || isNonRDProject || isStartupProject">
+          <div class="border rounded shadow-lg bg-white">
+            <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+              EXPECTED OUTPUTS (6Ps)
             </div>
 
-            <!-- 2. Technology Readiness -->
-            <div class="mb-4">
-              <div class="mb-2 font-medium text-black-700">Technology Readiness (select the category that best fits the proposed R&D)</div>
+            <div class="p-6 space-y-6">
+              <!-- Publications -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2"> Publications </div>
 
-              <div class="space-y-4">
-                <div v-for="n in 9" :key="n" class="grid grid-cols-12 gap-2 items-start">
-                  <!-- Radio -->
-                  <div class="col-span-12 md:col-span-6 flex items-start space-x-2">
+                <!-- Number of ISI/SCOPUS -->
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-6">
                     <input
-                      type="radio"
-                      :name="'trl_group'"
-                      :value="n"
-                      v-model="selectedTrl"
-                      class="mt-1"
+                      type="checkbox"
+                      v-model="localData.six_ps.pub_isoscopus_enabled"
+                      @change="toggleSixPs('pub_isoscopus_enabled','pub_isoscopus','number')"
                     />
-                    <label class="cursor-pointer">
-                      <span class="font-semibold">TRL {{ n }}</span>
-                      <span class="ml-1 italic text-gray-600" v-if="trlLabels[n]">— {{ trlLabels[n] }}</span>
-                    </label>
+                    <span class="ml-2">Number of ISI- and/or SCOPUS- indexed publications</span>
                   </div>
-
-                  <!-- Textarea for the selected TRL only -->
-                 <textarea
-                    :id="'prod_trl' + n"
-                    v-model="localData.six_ps[`prod_trl${n}`]"
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pub_isoscopus"
+                    :disabled="!localData.six_ps.pub_isoscopus_enabled"
                     class="col-span-12 md:col-span-6 block rounded border p-2"
-                    :placeholder="`Describe TRL ${n} progress…`"
+                    :class="!localData.six_ps.pub_isoscopus_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <!-- High impact factor -->
+                <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pub_highimpact_enabled"
+                      @change="toggleSixPs('pub_highimpact_enabled','pub_highimpact')"
+                    />
+                    <span class="ml-2">High impact factor journal publication</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.pub_highimpact"
+                    :disabled="!localData.six_ps.pub_highimpact_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.pub_highimpact_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- Industry Article Citation Impact -->
+                <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pub_industry_enabled"
+                      @change="toggleSixPs('pub_industry_enabled','pub_industry')"
+                    />
+                    <span class="ml-2">Industry Article Citation Impact (i.e., the influence and impact)</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.pub_industry"
+                    :disabled="!localData.six_ps.pub_industry_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.pub_industry_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- Patents -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2"> Patents </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_volume_enabled"
+                      @change="toggleSixPs('pat_volume_enabled','pat_volume','number')"
+                    />
+                    <span class="ml-2">Total Patent Volume (registered under WIPO/ IPOPHL)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_volume"
+                    :disabled="!localData.six_ps.pat_volume_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_volume_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_success_enabled"
+                      @change="toggleSixPs('pat_success_enabled','pat_success','number')"
+                    />
+                    <span class="ml-2"> Total Patent Success (i.e., the ratio of patent application to grants over the assessed timeframe)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_success"
+                    :disabled="!localData.six_ps.pat_success_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_success_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_globalPat_enabled"
+                      @change="toggleSixPs('pat_globalPat_enabled','pat_globalPat','number')"
+                    />
+                    <span class="ml-2"> Number of Global Patents (…US, European and Japanese patent offices)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_globalPat"
+                    :disabled="!localData.six_ps.pat_globalPat_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_globalPat_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_um_enabled"
+                      @change="toggleSixPs('pat_um_enabled','pat_um','number')"
+                    />
+                    <span class="ml-2">Number of utility models (filed and granted by WIPO/IPOPHL)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_um"
+                    :disabled="!localData.six_ps.pat_um_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_um_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_citations_enabled"
+                      @change="toggleSixPs('pat_citations_enabled','pat_citations','number')"
+                    />
+                    <span class="ml-2">Patent Citations (i.e., total number of times a patent has been cited by other patents)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_citations"
+                    :disabled="!localData.six_ps.pat_citations_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_citations_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_percentCited_enabled"
+                      @change="toggleSixPs('pat_percentCited_enabled','pat_percentCited','number')"
+                    />
+                    <span class="ml-2">Percent of Patents Cited (…cited by other patents one or more times)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_percentCited"
+                    :disabled="!localData.six_ps.pat_percentCited_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_percentCited_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_umFiled_enabled"
+                      @change="toggleSixPs('pat_umFiled_enabled','pat_umFiled','number')"
+                    />
+                    <span class="ml-2">Number Utility Models filed</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_umFiled"
+                    :disabled="!localData.six_ps.pat_umFiled_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_umFiled_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_umGranted_enabled"
+                      @change="toggleSixPs('pat_umGranted_enabled','pat_umGranted','number')"
+                    />
+                    <span class="ml-2">Number of Utility Models granted</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_umGranted"
+                    :disabled="!localData.six_ps.pat_umGranted_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_umGranted_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_ipFiled_enabled"
+                      @change="toggleSixPs('pat_ipFiled_enabled','pat_ipFiled','number')"
+                    />
+                    <span class="ml-2">Number IP Patents filed</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_ipFiled"
+                    :disabled="!localData.six_ps.pat_ipFiled_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_ipFiled_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pat_granted_enabled"
+                      @change="toggleSixPs('pat_granted_enabled','pat_granted','number')"
+                    />
+                    <span class="ml-2">Number of Patents granted</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pat_granted"
+                    :disabled="!localData.six_ps.pat_granted_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pat_granted_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+              </div>
+
+              <!-- Products/Processes -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2">Products/Processes</div>
+
+                <!-- 1. R&D Ideation -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_rdIdeation_enabled"
+                      @change="toggleSixPs('prod_rdIdeation_enabled','prod_rdIdeation')"
+                    />
+                    <span class="ml-2">R&D Ideation informed by industry, consumer, community, or market needs aligned with industry</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_rdIdeation"
+                    :disabled="!localData.six_ps.prod_rdIdeation_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_rdIdeation_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 2. Technology Readiness -->
+                <div class="mb-4">
+                  <div class="mb-2 font-medium text-black-700">Technology Readiness (select the category that best fits the proposed R&D)</div>
+
+                  <div class="space-y-4">
+                    <div v-for="n in 9" :key="n" class="grid grid-cols-12 gap-2 items-start">
+                      <!-- Radio -->
+                      <div class="col-span-12 md:col-span-6 flex items-start space-x-2">
+                        <input
+                          type="radio"
+                          :name="'trl_group'"
+                          :value="n"
+                          v-model="selectedTrl"
+                          class="mt-1"
+                        />
+                        <label class="cursor-pointer">
+                          <span class="font-semibold">TRL {{ n }}</span>
+                          <span class="ml-1 italic text-gray-600" v-if="trlLabels[n]">— {{ trlLabels[n] }}</span>
+                        </label>
+                      </div>
+
+                      <!-- Textarea for the selected TRL only -->
+                      <textarea
+                        :id="'prod_trl' + n"
+                        v-model="localData.six_ps[`prod_trl${n}`]"
+                        class="col-span-12 md:col-span-6 block rounded border p-2"
+                        :placeholder="`Describe TRL ${n} progress…`"
+                        :disabled="selectedTrl !== n"
+                        :class="selectedTrl !== n && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                      ></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. Investment and Market Readiness -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_investment_enabled"
+                      @change="toggleSixPs('prod_investment_enabled','prod_investment')"
+                    />
+                    <span class="ml-2">Investment and Market Readiness Level</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_investment"
+                    :disabled="!localData.six_ps.prod_investment_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_investment_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 4. R&D Tech Transfer -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_rdTechtransfer_enabled"
+                      @change="toggleSixPs('prod_rdTechtransfer_enabled','prod_rdTechtransfer')"
+                    />
+                    <span class="ml-2">R&D leading to any of the following Tech Transfer to Commercialization Modalities:</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_rdTechtransfer"
+                    :disabled="!localData.six_ps.prod_rdTechtransfer_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_rdTechtransfer_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 5. R&D Extension -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_rdExtension_enabled"
+                      @change="toggleSixPs('prod_rdExtension_enabled','prod_rdExtension')"
+                    />
+                    <span class="ml-2">R&D leading to Extension <i>(i.e., knowledge diffusion and skills transfer)</i></span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_rdExtension"
+                    :disabled="!localData.six_ps.prod_rdExtension_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_rdExtension_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 6. Integrated & used market info -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_integrated_enabled"
+                      @change="toggleSixPs('prod_integrated_enabled','prod_integrated')"
+                    />
+                    <span class="ml-2">Integrated and used market, customer/user, trade, system requirement info in the R&D</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_integrated"
+                    :disabled="!localData.six_ps.prod_integrated_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_integrated_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 7. Business Canvas -->
+                <div class="grid grid-cols-12 gap-2 mb-4 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_canvasDev_enabled"
+                      @change="toggleSixPs('prod_canvasDev_enabled','prod_canvasDev')"
+                    />
+                    <span class="ml-2">Business canvas developed</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_canvasDev"
+                    :disabled="!localData.six_ps.prod_canvasDev_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_canvasDev_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+
+                <!-- 8. Product Commercialized -->
+                <div class="grid grid-cols-12 gap-2 mb-2 items-start">
+                  <div class="col-span-12 md:col-span-6">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.prod_rdCommercialized_enabled"
+                      @change="toggleSixPs('prod_rdCommercialized_enabled','prod_rdCommercialized')"
+                    />
+                    <span class="ml-2">R&D product is commercialized</span>
+                  </div>
+                  <textarea
+                    v-model="localData.six_ps.prod_rdCommercialized"
+                    :disabled="!localData.six_ps.prod_rdCommercialized_enabled"
+                    class="col-span-12 md:col-span-6 block rounded border p-2"
+                    :class="!localData.six_ps.prod_rdCommercialized_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- People Services -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2"> People Services </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_gradStudies_enabled"
+                      @change="toggleSixPs('ppl_gradStudies_enabled','ppl_gradStudies','number')"
+                    />
+                    <span class="ml-2">  Number of faculty provided support for graduate studies (MS/PhD)</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_gradStudies"
+                    :disabled="!localData.six_ps.ppl_gradStudies_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_gradStudies_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_profDev_enabled"
+                      @change="toggleSixPs('ppl_profDev_enabled','ppl_profDev','number')"
+                    />
+                    <span class="ml-2">  Number of faculty/ research staff provided support for continuing professional development</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_profDev"
+                    :disabled="!localData.six_ps.ppl_profDev_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_profDev_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_policies_enabled"
+                      @change="toggleSixPs('ppl_policies_enabled','ppl_policies','number')"
+                    />
+                    <span class="ml-2">  Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_policies"
+                    :disabled="!localData.six_ps.ppl_policies_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_policies_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_stMsmes_enabled"
+                      @change="toggleSixPs('ppl_stMsmes_enabled','ppl_stMsmes','number')"
+                    />
+                    <span class="ml-2">  Number of S&T MSMEs assisted through skills transfer + Peso Value of S&T SMEs</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_stMsmes"
+                    :disabled="!localData.six_ps.ppl_stMsmes_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_stMsmes_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_stiJobs_enabled"
+                      @change="toggleSixPs('ppl_stiJobs_enabled','ppl_stiJobs','number')"
+                    />
+                    <span class="ml-2">  Number of STI jobs created</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_stiJobs"
+                    :disabled="!localData.six_ps.ppl_stiJobs_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_stiJobs_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_stStartups_enabled"
+                      @change="toggleSixPs('ppl_stStartups_enabled','ppl_stStartups','number')"
+                    />
+                    <span class="ml-2">  Number of S&T startups or enterprises created</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_stStartups"
+                    :disabled="!localData.six_ps.ppl_stStartups_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_stStartups_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.ppl_extension_enabled"
+                      @change="toggleSixPs('ppl_extension_enabled','ppl_extension','number')"
+                    />
+                    <span class="ml-2">  Number of extension beneficiaries trained, and extension materials produced</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.ppl_extension"
+                    :disabled="!localData.six_ps.ppl_extension_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.ppl_extension_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+              </div>
+
+              <!-- Places/Partnerships -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2"> Places/Partnerships </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_projects_enabled"
+                      @change="toggleSixPs('pp_projects_enabled','pp_projects','number')"
+                    />
+                    <span class="ml-2"> Number of projects conducted jointly with industry</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_projects"
+                    :disabled="!localData.six_ps.pp_projects_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_projects_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_incubatees_enabled"
+                      @change="toggleSixPs('pp_incubatees_enabled','pp_incubatees','number')"
+                    />
+                    <span class="ml-2"> Number of incubatees assisted by Technology Business Incubators</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_incubatees"
+                    :disabled="!localData.six_ps.pp_incubatees_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_incubatees_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_investment_enabled"
+                      @change="toggleSixPs('pp_investment_enabled','pp_investment','number')"
+                    />
+                    <span class="ml-2"> Total investments or grants received by the startups under the Technology Business incubators</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_investment"
+                    :disabled="!localData.six_ps.pp_investment_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_investment_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_pesoValue_enabled"
+                      @change="toggleSixPs('pp_pesoValue_enabled','pp_pesoValue','number')"
+                    />
+                    <span class="ml-2"> Total Peso Value of industry-sponsored research expenditures</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_pesoValue"
+                    :disabled="!localData.six_ps.pp_pesoValue_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_pesoValue_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_privateS_enabled"
+                      @change="toggleSixPs('pp_privateS_enabled','pp_privateS','number')"
+                    />
+                    <span class="ml-2"> Number of individual private sector entities funding research grants and contracts</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_privateS"
+                    :disabled="!localData.six_ps.pp_privateS_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_privateS_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_industryCollab_enabled"
+                      @change="toggleSixPs('pp_industryCollab_enabled','pp_industryCollab','number')"
+                    />
+                    <span class="ml-2"> Number of industry collaborators</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_industryCollab"
+                    :disabled="!localData.six_ps.pp_industryCollab_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_industryCollab_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_commCollab_enabled"
+                      @change="toggleSixPs('pp_commCollab_enabled','pp_commCollab','number')"
+                    />
+                    <span class="ml-2"> Number of community-based collaborators</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_commCollab"
+                    :disabled="!localData.six_ps.pp_commCollab_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_commCollab_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_grants_enabled"
+                      @change="toggleSixPs('pp_grants_enabled','pp_grants','number')"
+                    />
+                    <span class="ml-2"> Number of grants, contracts and sub-agreements from private sector entities</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_grants"
+                    :disabled="!localData.six_ps.pp_grants_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_grants_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pp_umCommercialized_enabled"
+                      @change="toggleSixPs('pp_umCommercialized_enabled','pp_umCommercialized','number')"
+                    />
+                    <span class="ml-2"> Number of utility models commercialized/adopted by communities, LGUs, independent enterprises</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pp_umCommercialized"
+                    :disabled="!localData.six_ps.pp_umCommercialized_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pp_umCommercialized_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
+                  />
+                </div>
+              </div>
+
+              <!-- Policies -->
+              <div class="border rounded p-4">
+                <div class="font-bold mb-2"> Policies </div>
+
+                <div class="grid grid-cols-12 gap-2 mb-2 items-center">
+                  <div class="col-span-12 md:col-span-8">
+                    <input
+                      type="checkbox"
+                      v-model="localData.six_ps.pol_policies_enabled"
+                      @change="toggleSixPs('pol_policies_enabled','pol_policies','number')"
+                    />
+                    <span class="ml-2"> Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
+                  </div>
+                  <input
+                    type="number"
+                    v-model="localData.six_ps.pol_policies"
+                    :disabled="!localData.six_ps.pol_policies_enabled"
+                    class="col-span-12 md:col-span-4 block rounded border p-2"
+                    :class="!localData.six_ps.pol_policies_enabled && 'bg-gray-100 opacity-60 cursor-not-allowed'"
+                    min="0"
                   />
                 </div>
               </div>
             </div>
-
-
-            <!-- 3. Investment and Market Readiness -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_investment_enabled" />
-                <span class="ml-2">Investment and Market Readiness Level</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_investment" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-
-            <!-- 4. R&D Tech Transfer -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_rdTechtransfer_enabled" />
-                <span class="ml-2">R&D leading to any of the following Tech Transfer to Commercialization Modalities:</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_rdTechtransfer" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-
-            <!-- 5. R&D Extension -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_rdExtension_enabled" />
-                <span class="ml-2">R&D leading to Extension <i>(i.e., knowledge diffusion and skills transfer)</i></span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_rdExtension" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-
-            <!-- 6. Integrated & used market info -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_integrated_enabled" />
-                <span class="ml-2">Integrated and used market, customer/user, trade, system requirement info in the R&D</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_integrated" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-
-            <!-- 7. Business Canvas -->
-            <div class="grid grid-cols-12 gap-2 mb-4 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_canvasDev_enabled" />
-                <span class="ml-2">Business canvas developed</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_canvasDev" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
-
-            <!-- 8. Product Commercialized -->
-            <div class="grid grid-cols-12 gap-2 mb-2 items-start">
-              <div class="col-span-12 md:col-span-6">
-                <input type="checkbox" v-model="localData.six_ps.prod_rdCommercialized_enabled" />
-                <span class="ml-2">R&D product is commercialized</span>
-              </div>
-              <textarea v-model="localData.six_ps.prod_rdCommercialized" class="col-span-12 md:col-span-6 block rounded border p-2" />
-            </div>
           </div>
-
-
-          <!-- People Services -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2"> People Services </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_gradStudies_enabled" />
-                <span class="ml-2">  Number of faculty provided support for graduate studies (MS/PhD)</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_gradStudies" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_profDev_enabled" />
-                <span class="ml-2">  Number of faculty/ research staff provided support for continuing professional development</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_profDev" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_policies_enabled" />
-                <span class="ml-2">  Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_policies" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_stMsmes_enabled" />
-                <span class="ml-2">  Number of S&T MSMEs assisted through skills transfer + Peso Value of S&T SMEs</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_stMsmes" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_stiJobs_enabled" />
-                <span class="ml-2">  Number of STI jobs created</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_stiJobs" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_stStartups_enabled" />
-                <span class="ml-2">  Number of S&T startups or enterprises created</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_stStartups" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.ppl_extension_enabled" />
-                <span class="ml-2">  Number of extension beneficiaries trained, and extension materials produced</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.ppl_extension" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-          </div>
-
-          <!-- Places/Partnerships -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2"> Places/Partnerships </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_projects_enabled" />
-                <span class="ml-2"> Number of projects conducted jointly with industry</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_projects" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_incubatees_enabled" />
-                <span class="ml-2"> Number of incubatees assisted by Technology Business Incubators</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_incubatees" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_investment_enabled" />
-                <span class="ml-2"> Total investments or grants received by the startups under the Technology Business incubators</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_investment" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_pesoValue_enabled" />
-                <span class="ml-2"> Total Peso Value of industry-sponsored research expenditures</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_pesoValue" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_privateS_enabled" />
-                <span class="ml-2"> Number of individual private sector entities funding research grants and contracts</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_privateS" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_industryCollab_enabled" />
-                <span class="ml-2"> Number of industry collaborators</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_industryCollab" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_commCollab_enabled" />
-                <span class="ml-2"> Number of community-based collaborators</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_commCollab" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_grants_enabled" />
-                <span class="ml-2"> Number of grants, contracts and sub-agreements from private sector entities</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_grants" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pp_umCommercialized_enabled" />
-                <span class="ml-2"> Number of utility models commercialized/adopted by communities, LGUs, independent enterprises</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pp_umCommercialized" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-          </div>
-
-          <!-- Policies -->
-          <div class="border rounded p-4">
-            <div class="font-bold mb-2"> Policies </div>
-            <div class="grid grid-cols-12 gap-2 mb-2 items-center">
-              <div class="col-span-12 md:col-span-8">
-                <input type="checkbox" v-model="localData.six_ps.pol_policies_enabled" />
-                <span class="ml-2"> Number of policies, policy recommendations, local and national legislative bills developed, filed, and passed</span>
-              </div>
-              <input type="number" v-model="localData.six_ps.pol_policies" class="col-span-12 md:col-span-4 block rounded border p-2" />
-            </div>
-          </div>
-        </div>
-        </div>
+        </div><br />
   
         <!-- (13) TARGET BENEFICIARIES -->
         <div class="border rounded shadow-lg bg-white">
@@ -1421,16 +2028,16 @@ const isBelowThreshold = ref(false)
           <div class="p-6">
             <TinyEditor v-model="localData.beneficiaries" />
           </div>
-        </div>
+        </div><br />
   
         <!-- (14) SUSTAINABILITY PLAN -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN</div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN (if applicable)</div>
           <div class="p-6">
             <TinyEditor v-model="localData.sustainability" />
           </div>
         </div>
-      </div>
+      </div><br />
 
       <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
       <div class="border rounded shadow-lg bg-white">
@@ -1442,9 +2049,9 @@ const isBelowThreshold = ref(false)
           </AlertBox>
           <input type="number" v-model="localData.gad_score" step="any" class="w-full border p-2 rounded" required />
         </div>
-      </div>
+      </div><br />
 
-    <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+    <div v-if="isRDProject  || isStartupProject">
 
       <!-- (16) LIMITATIONS OF THE PROJECT -->
       <div class="border rounded shadow-lg bg-white">
@@ -1452,63 +2059,98 @@ const isBelowThreshold = ref(false)
         <div class="p-6">
           <TinyEditor v-model="localData.limitations" />
         </div>
-      </div>
+      </div><br />
 
       <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS</div>
         <div class="p-6">
           <TinyEditor v-model="localData.risks_assumptions" />
         </div>
       </div>
-    </div>
 
-    <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
       <!-- (18) LITERATURE CITED -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED</div>
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED/REFERENCES</div>
         <div class="p-6">
           <TinyEditor v-model="localData.literature_cited" />
         </div>
       </div>
-    </div>
+    </div><br />
 
           <!-- (19) MARKETING -->
-    <div v-if=" checkIsStartupProject(proposalType)">
+    <div v-if=" isStartupProject">
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY</div>
         <div class="p-6">
           <TinyEditor v-model="localData.marketing_commercial_viability" />
         </div>
       </div>
-    </div>
+    </div><br />
+
+              <!-- (20) Project Management -->
+    <div v-if=" isNonRDProject">
+      <div class="border rounded shadow-lg bg-white">
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PROJECT MANAGEMENT (not to exceed one page)</div>
+        <div class="p-6">
+          <TinyEditor v-model="localData.project_management" />
+        </div>
+      </div>
+    </div><br />
 
                 <!-- DISCUSSION  -->
-      <div v-if=" checkIsProgram(proposalType)">
+      <div v-if="checkIsProgram(proposalType.value)">
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
           <div class="p-6">
             <TinyEditor v-model="localData.marketing_commercial_viability" />
           </div>
         </div>
-      </div>
+      </div> <br />
 
       <!-- Actions -->
-      <div class="flex items-center justify-between pt-2">
-        <button @click="goBackToStep3" type="button" class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700">← Back to Step 2 Main Page</button>
-        <a href="/dashboard" class="px-4 py-2 border rounded bg-white hover:bg-gray-50">Cancel</a>
-        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Next →</button>
+      <div class="flex items-center justify-between pt-2" v-if="activeTab === 'details'">
+        <button 
+          @click="goBackToStep3" 
+          type="button" 
+          class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700">
+          ← Back to Step 2 Main Page
+        </button>
+
+        <a href="/dashboard" 
+          class="px-4 py-2 border rounded bg-white hover:bg-gray-50">
+          Cancel
+        </a>
+
+        <!-- Save & Next (Details → LIB) -->
+        <button 
+          type="button" 
+          @click="handleNext" 
+          class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">
+          Next →
+        </button>
       </div>
     </form>
         <!-- <div class="text-xs text-gray-500">
           LIB Key: {{ libKey }} | submissionId: {{ finalSubmissionId }}
         </div> -->
 <!-- <pre class="text-xs">{{ JSON.stringify(activeLibRows, null, 2) }}</pre> -->
-    <CounterpartTable  :items="activeLibRows"  :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId" @update:isBelowThreshold="isBelowThreshold = $event"/>
+    <CounterpartTable :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId" @update:isBelowThreshold="isBelowThreshold = $event"/>
 
-    <div v-if="activeTab === 'lib'" class="flex justify-end mb-4">
-      <button class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"  @click="goBackToStep3">
+    <!-- LIB Actions -->
+    <div v-if="activeTab === 'lib'" class="flex justify-between pt-2">
+      <!-- <button 
+        class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"  
+        @click="goBackToStep3">
         ← Back to Step 2 Main Page
+      </button> -->
+
+      <!-- Save & Close (emits back to parent) -->
+      <button 
+        type="button" 
+        class="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700" 
+        @click="$emit('component-saved', localData)">
+        Save & Close
       </button>
     </div>
 

@@ -197,7 +197,9 @@ export const useProposalFormStore = defineStore('proposalForm', {
           pol_policies_enabled:0,
 
         },
-        submission:{}
+        submission:{},
+        program_equipments: [],
+
       },
       component: {
         public_title: "",
@@ -439,17 +441,28 @@ export const useProposalFormStore = defineStore('proposalForm', {
           continue;
         }
         // If both are objects, merge deeply (optional)
-        if (typeof data[field] === 'object' && typeof existing[field] === 'object' && data[field] !== null) {
+        if (Array.isArray(data[field])) {
+          // Replace arrays like program_equipments
+          updated[field] = [...data[field]]
+        } else if (typeof data[field] === 'object' && typeof existing[field] === 'object' && data[field] !== null) {
+          // Merge nested objects like six_ps
           updated[field] = { ...existing[field], ...data[field] };
         } else {
           updated[field] = data[field];
         }
+
       }
       this.formData[key] = updated;
     },
-    async saveStep(step,key) {
+    async saveStep(step, key) {
       if (!this.submissionId) {
         throw new Error('Submission ID not set')
+      }
+
+      // 🚨 Guard: if this is a component, delegate to saveComponentProject
+      if (key === 'component') {
+        console.log(`[SKIP → saveComponentProject] saveStep(${step}, ${key})`)
+        return await this.saveComponentProject()
       }
 
       let payload = {
@@ -457,22 +470,25 @@ export const useProposalFormStore = defineStore('proposalForm', {
         ...this.formData[key],
       }
 
+      // Attach concept_id on Step 1
       if (step === 1 && this.formData.step1.concept_proposal) {
         payload.concept_id = this.formData.step1.concept_proposal
       }
-      if(step > 1){
+
+      // Step > 1: always include proposal_type
+      if (step > 1) {
         const proposal_type = this.formData.step1.proposal_type
-        console.log("proposal_type", this.formData.step1);
         payload = {
           step,
           proposal_type,
           ...this.formData[key],
         }
-        console.log("payload", payload);
+        console.log('[DEBUG payload]', payload)
       }
 
+      // Step 2: handle Sites of Implementation
       if (step === 2 && typeof window !== 'undefined') {
-        const sitesOfImplementation = window.sitesOfImplementation || [] // fallback if not defined
+        const sitesOfImplementation = window.sitesOfImplementation || []
 
         payload.sites_of_implementation = sitesOfImplementation.map(site => ({
           country_id: site.country,
@@ -488,6 +504,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
         }))
       }
 
+      // Step 7: final submission
       if (step === 7) {
         payload = {
           step: 7,
@@ -496,17 +513,16 @@ export const useProposalFormStore = defineStore('proposalForm', {
         }
       }
 
-
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
-        
-        console.log("Response", res);
-        console.log(`Step ${step} saved`, res.data)
+        console.log(`✅ Step ${step} saved`, res.data)
+        return res.data
       } catch (err) {
-        console.error(`Error saving step ${step}`, err.response?.data || err.message)
+        console.error(`❌ Error saving step ${step}`, err.response?.data || err.message)
         throw err
       }
     },
+
     async createSubmission() {
       const payload = this.formData.step1
 
@@ -530,85 +546,144 @@ export const useProposalFormStore = defineStore('proposalForm', {
       )
       this.selectedConcept = found ? found.raw : null
     },
-    async saveComponentProject(conceptId) {
-      console.log('[DEBUG] saveComponentProject was called with conceptId:', conceptId)
+    
+    normalizeLibRows(libRows = []) {
+      return libRows.map((row, i) => ({
+        ...row,
+        cyear: `Year ${i + 1}`,   // force Year 1, Year 2, Year 3...
+      }))
+    },
+    async saveComponentProject() {
       const component = this.formData.component || {}
+
+      // Build sites
       const sitesRaw = window.sitesOfImplementation || []
-      const sites = sitesRaw.map(s => {
-        if (Number(s.country) === 177) {
-          return {
-            country_id: s.country ?? null,
-            region_id: s.region || null,
-            province_id: s.province || null,
-            municipality_id: s.municipality || null,
-            barangay_id: s.barangay || null,
-            foreign_region: null,
-            foreign_province: null,
-            foreign_municipality: null,
-            foreign_barangay: null,
-            foreign_district: null,
-          }
-        }
-        return {
-          country_id: s.country ?? null,
-          region_id: null,
-          province_id: null,
-          municipality_id: null,
-          barangay_id: null,
-          foreign_region: s.foreign_region || '',
-          foreign_province: s.foreign_province || '',
-          foreign_municipality: s.foreign_municipality || '',
-          foreign_barangay: s.foreign_barangay || '',
-          foreign_district: s.foreign_district || '',
-        }
+      const sites = sitesRaw.map(s =>
+        Number(s.country) === 177
+          ? {
+              country_id: s.country ?? null,
+              region_id: s.region || null,
+              province_id: s.province || null,
+              municipality_id: s.municipality || null,
+              barangay_id: s.barangay || null,
+              foreign_region: null,
+              foreign_province: null,
+              foreign_municipality: null,
+              foreign_barangay: null,
+              foreign_district: null,
+            }
+          : {
+              country_id: s.country ?? null,
+              region_id: null,
+              province_id: null,
+              municipality_id: null,
+              barangay_id: null,
+              foreign_region: s.foreign_region || '',
+              foreign_province: s.foreign_province || '',
+              foreign_municipality: s.foreign_municipality || '',
+              foreign_barangay: s.foreign_barangay || '',
+              foreign_district: s.foreign_district || '',
+            }
+      )
+
+      // Get concept_id
+      const conceptId =
+        this.formData?.component?.concept_id ||
+        component?.concept_id ||
+        this.formData?.selectedConcept?.concept?.concept_id ||
+        this.formData?.projectId ||
+        null
+
+      if (!conceptId) {
+        throw new Error('Missing concept_id for component project.')
+      }
+
+      // Get component's own submission_id
+      const componentSubmissionId =
+        this.formData?.component?.submission_id ||
+        this.componentSubmissionId || 
+        null
+
+      // Get reference_id (parent program submission_id)
+      const referenceId =
+        this.formData?.main?.submission_id ||
+        this.submissionId ||
+        this.formData?.submissionId ||
+        null
+
+      // ✅ Now safe to log
+      console.log('[💾 saveComponentProject] Using:', {
+        concept_id: conceptId,
+        submission_id: componentSubmissionId,
+        reference_id: referenceId,
       })
 
+      // Final payload
       const payload = {
         ...component,
         concept_id: conceptId,
-        reference_id: this.formData?.main?.submission_id || this.submissionId || this.formData?.submissionId,
-        sites_of_implementation: sites,  
+        submission_id: componentSubmissionId,
+        reference_id: referenceId,
+        sites_of_implementation: sites,
       }
 
-      console.log('[DEBUG] final payload:', JSON.stringify(payload, null, 2))
+      console.log('[DEBUG] Saving component project with payload:', payload)
+      console.log('[STORE] concept_id:', conceptId)
+      console.log('[STORE] component:', component)
 
-      try {
-        const { data } = await axios.post(
-          `/component-project/saveComponentProject/${conceptId}`,
-          payload
-        )
-        
-              console.log('[DEBUG] New submission IsD received:', data.submission_id)
+      // Save via API
+      const { data } = await axios.post('/component-project/save', payload)
 
-       if (data.lib_rows) {
+      // Update submission_id in store
+      // Update submission_id in store + sync componentProjects
+      if (data?.submission_id) {
+        this.componentSubmissionId = data.submission_id
+
+        this.formData.component = {
+          ...(this.formData.component || {}),
+          ...data,
+          submission_id: data.submission_id,
+        }
+
+        // 🔥 Update the list (insert if new)
+        if (Array.isArray(this.formData.componentProjects)) {
+          const idx = this.formData.componentProjects.findIndex(
+            c => String(c.concept_id) === String(data.component_id)
+          )
+          if (idx !== -1) {
+            this.formData.componentProjects[idx] = {
+              ...this.formData.componentProjects[idx],
+              ...data,
+              submission_id: data.submission_id,
+            }
+          } else {
+            // New component → push into array
+            this.formData.componentProjects.push({
+              ...data,
+              submission_id: data.submission_id,
+            })
+          }
+        }
+      }
+
+
+
+      // Update libMap
+      if (data.lib_rows) {
         if (!this.libMap) this.libMap = {}
+        if (!this.libMap[data.submission_id]) this.libMap[data.submission_id] = {}
 
-        if (!this.libMap[data.submission_id]) {
-          this.libMap[data.submission_id] = {} // ✅ Initialize nested object
-        }
-
-        for (const row of data.lib_rows) {
-          this.libMap[data.submission_id][row.cyear] = row.lib_id || row // fallback to row if lib_id is missing
-        }
-
-        console.log('[saveComponentProject] Updated libMap:', this.libMap)
+        const normalized = this.normalizeLibRows(data.lib_rows)
+        normalized.forEach(row => {
+          this.libMap[data.submission_id][row.cyear] = row
+          this.formData.step3 = normalized
+        })
       }
 
-        if (data?.submission_id) {
-          this.componentSubmissionId = data.submission_id
-        }
-        this.formData.component = { ...this.formData.component, ...data }
-        return data
-      } catch (error) {
-        console.error(' Error saving component project:', error)
-        throw error
-      }
+      this.formData.component = { ...this.formData.component, ...data }
+
+      return data
     }
-
-
-
-
-
 
   }
 })

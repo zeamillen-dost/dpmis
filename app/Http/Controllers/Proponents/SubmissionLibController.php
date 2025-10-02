@@ -274,4 +274,19 @@ class SubmissionLibController extends Controller
             'lib' => $submissionLib,
         ]);
     }
+
+    public function bySubmission($submissionId)
+    {
+        $libs = SubmissionLib::with(
+            'submission',
+            'counterPartFunds.agency',
+            'items.counterpartAgency'
+        )
+        ->where('submission_id', $submissionId)
+        ->orderBy('cyear')
+        ->get();
+
+        return response()->json($libs);
+    }
+
 }

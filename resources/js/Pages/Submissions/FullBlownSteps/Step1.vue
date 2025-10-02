@@ -20,20 +20,26 @@ const saving = ref(false)
 // helper: clear fields that depend on a selected concept
 function clearConceptDrivenFields() {
   localData.value.proposal_type = ''
-  localData.value.call_for_proposal = ''
+  localData.value.call_proposal_id = ''
 }
 
-// helper: sync fields from the selected concept payload
 function syncSelectedConceptToStep1() {
-  const sc = proposalFormStore.selectedConcept
-  const c = sc?.concept
-  if (!c) return
+  const concept = proposalFormStore.selectedConcept
+  if (!concept) return
 
-  // keep Concept Proposal (concept_id) as user-selected via v-model
-  // set dependent fields from payload:
-  localData.value.proposal_type = c.proposal_type != null ? String(c.proposal_type) : ''
-  localData.value.call_for_proposal = c.call_proposal_id ?? ''
+  // 👇 Only override if no values are yet set
+  if (!localData.value.concept_proposal) {
+    proposalFormStore.updateStep('step1', {
+      ...proposalFormStore.formData.step1,
+      concept_proposal: concept.concept_id,
+      call_proposal_id: concept.call_proposal_id,
+      proposal_type: concept.proposal_type,
+      proposal_classification: concept.proposal_classification,
+    })
+  }
 }
+
+
 
 onMounted(async () => {
   try {
@@ -54,7 +60,7 @@ onMounted(async () => {
 })
 
 // When Concept Proposal changes:
-// - If user selects a concept → sync proposal_type & call_for_proposal from payload
+// - If user selects a concept → sync proposal_type & call_proposal_id from payload
 // - If user clears it → blank out dependent fields
 watch(
   () => localData.value.concept_proposal,
@@ -87,21 +93,9 @@ async function handleNext() {
   }
 }
 
-// Load saved step1 when submissionId appears
-watch(
-  () => proposalFormStore.submissionId,
-  async (newVal) => {
-    if (newVal) {
-      try {
-        const { data } = await axios.get(`/submissions/${newVal}/step1`)
-        proposalFormStore.updateStep('step1', data)
-      } catch (err) {
-        console.error('Failed to load Step 1 data:', err)
-      }
-    }
-  },
-  { immediate: true }
-)
+
+const filteredConceptOptions = computed(() => endorsedConceptOptions.value)
+
 </script>
 
 
@@ -143,24 +137,25 @@ watch(
                         name="concept"
                         class="col-span-9 w-full border px-3 py-2"
                         required
-                        >
+                      >
                         <option value="">Select</option>
                         <option
-                            v-for="opt in endorsedConceptOptions"
-                            :key="opt.value"
-                            :value="opt.value"
+                          v-for="opt in filteredConceptOptions"
+                          :key="opt.value"
+                          :value="opt.value"
                         >
-                            {{ opt.label }}
+                          {{ opt.label }}
                         </option>
-                    </select>
+                      </select>
+
                 </div>
                 <!-- Call for Proposal -->
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right">Call for Proposal: <span class="text-red-500">*</span></label>
                     <select 
-                        v-model="localData.call_for_proposal" 
-                        id="call_for_proposal" 
-                        name="call_for_proposal" 
+                        v-model="localData.call_proposal_id" 
+                        id="call_proposal_id" 
+                        name="call_proposal_id" 
                         class="col-span-9 w-full border px-3 py-2" 
                         required
                     >

@@ -54,6 +54,8 @@ use App\Models\Libraries\ResearchGrantTypes;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\StatusNotificationMail;
 use App\Models\EmailTemplate;
+use App\Models\Libraries\SixPsAdditional;
+use App\Models\SubmissionProgramEquipments;
 
 
 
@@ -234,7 +236,7 @@ class FullBlownSubmissionsController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'call_for_proposal' => 'nullable|integer',
+            'call_proposal_id' => 'nullable|integer',
             'proposal_type' => 'required|integer',
             'proposal_classification' => 'required|integer',
             'backlog' => 'nullable|integer',
@@ -248,7 +250,7 @@ class FullBlownSubmissionsController extends Controller
         $data = [
             'proposal_type' => $validated['proposal_type'],
             'proposal_classification' => $validated['proposal_classification'],
-            'call_proposal_id' => $validated['call_for_proposal'],
+            'call_proposal_id' => $validated['call_proposal_id'],
             'backlog' => $validated['backlog'] ?? 0,
             'submission_progress' => $submission_progress,
             'last_modified' => $now,
@@ -433,20 +435,22 @@ class FullBlownSubmissionsController extends Controller
         )->with(['callProposal', 'conceptProposal'])->findOrFail($id);
 
         return response()->json([
-            'concept_id' => $submission->concept_id,
-            'concept_title' => $submission->conceptProposal?->public_title ?? null,
-            'call_proposal_id' => $submission->call_proposal_id,
-            'call_proposal_title' => $submission->callProposal?->title,
-            'proposal_type' => $submission->proposal_type,
-            'proposal_classification' => $submission->proposal_classification,
+            // match your Pinia store keys:
+            'concept_proposal'       => $submission->concept_id,
+            'concept_title'          => $submission->conceptProposal?->public_title ?? null,
+            'call_proposal_id'      => $submission->call_proposal_id,
+            'call_proposal_title'    => $submission->callProposal?->title,
+            'proposal_type'          => $submission->proposal_type,
+            'proposal_classification'=> $submission->proposal_classification,
         ]);
     }
 
 
 
+
     public function getStep2b($id)
     {
-        $submissionData = SubmissionData::with("submission","sixPs")->where('submission_id', $id)->firstOrFail();
+        $submissionData = SubmissionData::with("submission","sixPs", "programEquipments")->where('submission_id', $id)->firstOrFail();
 
         return response()->json($submissionData);
     }
@@ -670,6 +674,12 @@ class FullBlownSubmissionsController extends Controller
             'sites_of_implementation.*.foreign_municipality' => 'nullable|string',
             'sites_of_implementation.*.foreign_barangay' => 'nullable|string',
             'sites_of_implementation.*.foreign_district' => 'nullable|string',
+            'program_equipments' => 'nullable|array',
+            'program_equipments.*.equipment_name' => 'nullable|string',
+            'program_equipments.*.num_existing_equipment' => 'nullable|integer',
+            'program_equipments.*.num_existing_equipment_collaborating' => 'nullable|integer',
+            'program_equipments.*.num_to_purchased' => 'nullable|integer',
+            'program_equipments.*.justification' => 'nullable|string',
         ]);
 
         //Save submission Data
@@ -680,7 +690,7 @@ class FullBlownSubmissionsController extends Controller
                 'proposal_code' => $validated['proposal_code'] ?? "",
                 'public_title' => $validated['public_title'],
                 'scientific_title' => $validated['scientific_title'] ?? "",
-                'description' => $validated['description'] ?? "",
+                'description' => $validated['description'],
                 'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
                 'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
                 'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
@@ -807,6 +817,21 @@ class FullBlownSubmissionsController extends Controller
             $this->saveProponentLeader($id, (int)$proposalType, (int)$validated['researcher_id']);
         }
 
+        if (!empty($validated['program_equipments'])) {
+            // Delete previous equipment records
+            SubmissionProgramEquipments::where('submission_id', $id)->delete();
+
+            foreach ($validated['program_equipments'] as $equipment) {
+               SubmissionProgramEquipments::create([
+                    'submission_id' => $id,
+                    'equipment_name' => $equipment['equipment_name'] ?? '',
+                    'num_existing_equipment' => $equipment['num_existing_equipment'] ?? 0,
+                    'num_existing_equipment_collaborating' => $equipment['num_existing_equipment_collaborating'] ?? 0,
+                    'num_to_purchased' => $equipment['num_to_purchased'] ?? 0,
+                    'justification' => $equipment['justification'] ?? '',
+                ]);
+            }
+        }
         
         //Create LIB
         $this->createLIB($id, $validated['target_start_date'], $validated['target_completion_date']);
@@ -814,283 +839,674 @@ class FullBlownSubmissionsController extends Controller
         return response()->json(['message' => 'Step 2 data saved successfully.']);
     }
 
-    public function saveComponentProject(Request $request, $id)
+//     public function saveComponentProject(Request $request)
+//     {
+//         \Log::info('[saveComponentProject] Incoming payload', $request->all());
+//         \Log::info('[Incoming] Component Save', [
+//     'concept_id' => $request->concept_id,
+//     'submission_id' => $request->submission_id,
+//     'reference_id' => $request->reference_id,
+// ]);
+
+
+//         // 0) Validate and capture in $validated (same as saveStep2)
+//         $validated = $request->validate([
+//             'concept_id' => 'required|integer',
+//             'public_title' => 'required|string|max:255',
+//             'scientific_title' => 'nullable|string|max:255',
+//             'description' => 'nullable|string',
+//             'implementing_agency_id' => 'nullable|integer',
+//             'co_implementing_agency_ids' => 'nullable|string',
+//             'cooperating_agencies' => 'nullable|string',
+//             'research_type' => 'nullable|integer',
+//             'hnrda_id' => 'nullable|integer',
+//             'hnrda_item_id' => 'nullable|integer',
+//             'sdg_ids' => 'nullable|string',
+//             'pillars_id' => 'nullable|integer',
+//             'pareas_id' => 'nullable|integer',
+//             'socioE_ids' => 'nullable|string',
+//             'portfolio_ids' => 'nullable|string',
+//             'executive_summary' => 'nullable|string',
+//             'introduction' => 'nullable|string',
+//             'rationale' => 'nullable|string',
+//             'scientific_framework' => 'nullable|string',
+//             'objectives' => 'nullable|string',
+//             'specific_objectives' => 'nullable|string',
+//             'literature' => 'nullable|string',
+//             'methodology' => 'nullable|string',
+//             'six_p_publication' => 'nullable|string',
+//             'six_p_patent' => 'nullable|string',
+//             'six_p_product' => 'nullable|string',
+//             'six_p_people' => 'nullable|string',
+//             'six_p_place' => 'nullable|string',
+//             'six_p_policy' => 'nullable|string',
+//             'expected_outcome' => 'nullable|string',
+//             'social_impact' => 'nullable|string',
+//             'economic_impact' => 'nullable|string',
+//             'beneficiaries' => 'nullable|string',
+//             'sustainability' => 'nullable|string',
+//             'gad_score' => 'nullable|numeric',
+//             'limitations' => 'nullable|string',
+//             'risks_assumptions' => 'nullable|string',
+//             'literature_cited' => 'nullable|string',
+//             'project_management' => 'nullable|string',
+//             'startup_background' => 'nullable|string',
+//             'duration' => 'nullable|integer',
+//             'target_start_date' => 'nullable|date',
+//             'target_completion_date' => 'nullable|date',
+//             'multi_year' => 'nullable|integer',
+//             'project_year' => 'nullable|integer',
+//             'program' => 'nullable|integer',
+//             'first_project_id' => 'nullable|integer',
+//             'monitoring_agency_ids' => 'nullable|string',
+//             'evaluating_agency_ids' => 'nullable|string',
+//             'proponent_agency_ids' => 'nullable|string',
+//             'other_implementing_agency' => 'nullable|integer',
+//             'cl_ids' => 'nullable|string',
+//             'region_id' => 'nullable|integer',
+//             'province_id' => 'nullable|integer',
+//             'municipality_id' => 'nullable|integer',
+//             'barangay_id' => 'nullable|integer',
+//             'nationwide' => 'nullable|integer',
+//             'region_ids' => 'nullable|string',
+//             'province_ids' => 'nullable|string',
+//             'municipality_ids' => 'nullable|string',
+//             'multi_country' => 'nullable|integer',
+//             'countries' => 'nullable|string',
+//             'discussion' => 'nullable|string',
+//             'nonrd_id' => 'nullable|integer',
+//             'researcher_id' => 'nullable|integer',
+//             'marketing_commercial_viability' => 'nullable|string',
+//             'proposed_measure' => 'nullable|string',
+//             'results_rd_conducted' => 'nullable|string',
+//             'prexc_id' => 'nullable|integer',
+//             'dost_outcome_id' => 'nullable|integer',
+//             'pdp_id' => 'nullable|integer',
+//             'pdp_item_id' => 'nullable|integer',
+//             'function_id' => 'nullable|integer',
+//             'sites_of_implementation' => 'nullable|array',
+//             'sites_of_implementation.*.country_id' => 'nullable|integer',
+//             'sites_of_implementation.*.region_id' => 'nullable|integer',
+//             'sites_of_implementation.*.province_id' => 'nullable|integer',
+//             'sites_of_implementation.*.municipality_id' => 'nullable|integer',
+//             'sites_of_implementation.*.barangay_id' => 'nullable|integer',
+//             'sites_of_implementation.*.foreign_region' => 'nullable|string',
+//             'sites_of_implementation.*.foreign_province' => 'nullable|string',
+//             'sites_of_implementation.*.foreign_municipality' => 'nullable|string',
+//             'sites_of_implementation.*.foreign_barangay' => 'nullable|string',
+//             'sites_of_implementation.*.foreign_district' => 'nullable|string',
+//         ]);
+
+//         $conceptId = (int) $validated['concept_id'];
+//         $componentSubmissionId = $request->input('submission_id');
+//         $programSubmissionId = $request->input('reference_id');
+
+//         // 1) Load concept (project)
+//         $concept = ConceptProposal::findOrFail($conceptId);
+//         $callProposal = CallProposals::find($concept->call_proposal_id);
+//             $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
+
+
+            
+//         // 2) Find or create the component submission (safe version)
+//         $submission = null;
+
+//         if ($componentSubmissionId) {
+//             $submission = Submissions::find($componentSubmissionId);
+
+//             // ⛔ Guard: If submission_id == reference_id → this is the program, do not allow
+//             if ($submission && $submission->submission_id === (int)$programSubmissionId) {
+//                 \Log::warning('[BLOCKED - DIRECT] Attempt to update Program submission using submission_id.', [
+//                     'concept_id' => $conceptId,
+//                     'submission_id' => $submission->submission_id,
+//                     'reference_id' => $submission->reference_id,
+//                     'incoming_reference_id' => $programSubmissionId,
+//                 ]);
+
+//                 return response()->json([
+//                     'error' => 'Direct overwrite of program submission detected. Aborting.',
+//                 ], 400);
+//             }
+//         }
+
+
+//         // Otherwise create a new submission using concept_id + reference_id
+//         if (!$submission) {
+//             // ⛔ Make sure we never overwrite the program submission
+//             $existing = Submissions::where('concept_id', $conceptId)
+//                 ->where('reference_id', $programSubmissionId)
+//                 ->first();
+
+//             if ($existing && $existing->submission_id === (int) $programSubmissionId) {
+//                 \Log::warning('[BLOCKED] Attempt to overwrite program submission.', [
+//                     'concept_id' => $conceptId,
+//                     'submission_id' => $existing->submission_id,
+//                     'reference_id' => $existing->reference_id,
+//                     'incoming_reference_id' => $programSubmissionId,
+//                 ]);
+
+//                 return response()->json([
+//                     'error' => 'This request would overwrite the program submission. Aborting.'
+//                 ], 400);
+//             }
+
+//             // ✅ Safe to create new
+//             $submission = new Submissions();
+//             $submission->concept_id    = $conceptId;
+//             $submission->reference_id  = $programSubmissionId;
+//             $submission->proposal_type = $request->input('proposal_type');
+//             $submission->user_id       = $request->input('user_id') ?? auth()->id();
+//             $submission->call_proposal_id = $concept->call_proposal_id;
+//             $submission->proposal_classification = $concept->proposal_classification;
+//             $submission->evaluating_agency = $evaluatingAgencyId;
+//         }
+
+
+
+//         // 3) Always update mutable fields
+//         $submission->agency_id            = $validated['implementing_agency_id'] ?? 0;
+//         $submission->api_status           = 0;
+//         $submission->pm_id                = 0;
+//         $submission->voucher_code         = '';
+//         $submission->revision_id          = 0;
+//         $submission->draft_revision_id    = 0;
+//         $submission->current_status       = 1;
+//         $submission->submission_progress  = 3;
+//         $submission->current_round        = 1;
+//         $submission->last_modified        = now();
+//         $submission->save();
+
+//         $submissionId = $submission->submission_id;
+
+//         // 4) Save submission_data
+//         SubmissionData::updateOrCreate(
+//             ['submission_id' => $submissionId],
+//             [
+//                 'revision_id' => $validated['revision_id'] ?? 0,
+//                 'proposal_code' => $validated['proposal_code'] ?? "",
+//                 'public_title' => $validated['public_title'],
+//                 'scientific_title' => $validated['scientific_title'] ?? "",
+//                 'description' => $validated['description'] ?? "",
+//                 'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
+//                 'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
+//                 'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
+//                 'research_type' => $validated['research_type'] ?? "",
+//                 'hnrda_id' => $validated['hnrda_id'] ?? null,
+//                 'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
+//                 'sdg_ids' => $validated['sdg_ids'] ?? "",
+//                 'pillars_id' => $validated['pillars_id'] ?? null,
+//                 'pareas_id' => $validated['pareas_id'] ?? null,
+//                 'socioE_ids' => $validated['socioE_ids'] ?? "",
+//                 'portfolio_ids' => $validated['portfolio_ids'] ?? "",
+//                 'executive_summary' => $validated['executive_summary'] ?? "",
+//                 'introduction' => $validated['introduction'] ?? "",
+//                 'rationale' => $validated['rationale'] ?? "",
+//                 'scientific_framework' => $validated['scientific_framework'] ?? "",
+//                 'objectives' => $validated['objectives'] ?? "",
+//                 'specific_objectives' => $validated['specific_objectives'] ?? "",
+//                 'literature' => $validated['literature'] ?? "",
+//                 'methodology' => $validated['methodology'] ?? "",
+//                 'six_p_publication' => $validated['six_p_publication'] ?? "",
+//                 'six_p_patent' => $validated['six_p_patent'] ?? "",
+//                 'six_p_product' => $validated['six_p_product'] ?? "",
+//                 'six_p_people' => $validated['six_p_people'] ?? "",
+//                 'six_p_place' => $validated['six_p_place'] ?? "",
+//                 'six_p_policy' => $validated['six_p_policy'] ?? "",
+//                 'expected_outcome' => $validated['expected_outcome'] ?? "",
+//                 'social_impact' => $validated['social_impact'] ?? "",
+//                 'economic_impact' => $validated['economic_impact'] ?? "",
+//                 'beneficiaries' => $validated['beneficiaries'] ?? "",
+//                 'sustainability' => $validated['sustainability'] ?? "",
+//                 'gad_score' => $validated['gad_score'] ?? "",
+//                 'limitations' => $validated['limitations'] ?? "",
+//                 'risks_assumptions' => $validated['risks_assumptions'] ?? "",
+//                 'literature_cited' => $validated['literature_cited'] ?? "",
+//                 'project_management' => $validated['project_management'] ?? "",
+//                 'startup_background' => $validated['startup_background'] ?? "",
+//                 'duration' => $validated['duration'] !== '' ? $validated['duration'] : null,
+//                 'target_start_date' => !empty($validated['target_start_date']) ? $validated['target_start_date'] : null,
+//                 'target_completion_date' => !empty($validated['target_completion_date']) ? $validated['target_completion_date'] : null,
+//                 'multi_year' => $validated['multi_year'] !== '' ? $validated['multi_year'] : null,
+//                 'project_year' => $validated['project_year'] !== '' ? $validated['project_year'] : null,
+//                 'program' => $validated['program'] !== '' ? $validated['program'] : null,
+//                 'first_project_id' => $validated['first_project_id'] ?? null,
+//                 'monitoring_agency_ids' => $validated['monitoring_agency_ids'] ?? "",
+//                 'evaluating_agency_ids' => $validated['evaluating_agency_ids'] ?? "",
+//                 'proponent_agency_ids' => $validated['proponent_agency_ids'] ?? "",
+//                 'other_implementing_agency' => $validated['other_implementing_agency'] ?? "",
+//                 'cl_ids' => $validated['cl_ids'] ?? "",
+//                 'region_id' => $validated['region_id'] ?? null,
+//                 'province_id' => $validated['province_id'] ?? null,
+//                 'municipality_id' => $validated['municipality_id'] ?? null,
+//                 'barangay_id' => $validated['barangay_id'] ?? null,
+//                 'nationwide' => $validated['nationwide'] !== '' ? $validated['nationwide'] : null,
+//                 'region_ids' => $validated['region_ids'] ?? "",
+//                 'province_ids' => $validated['province_ids'] ?? "",
+//                 'municipality_ids' => $validated['municipality_ids'] ?? "",
+//                 'multi_country' => $validated['multi_country'] !== '' ? $validated['multi_country'] : null,
+//                 'countries' => $validated['countries'] ?? "",
+//                 'discussion' => $validated['discussion'] ?? "",
+//                 'nonrd_id' => $validated['nonrd_id'] ?? null,
+//                 'researcher_id' => $validated['researcher_id'] ?? null,
+//                 'proposed_measure' => $validated['proposed_measure'] ?? "",
+//                 'marketing_commercial_viability' => $validated['marketing_commercial_viability'] ?? "",
+//                 'results_rd_conducted' => $validated['results_rd_conducted'] ?? "",
+//                 'prexc_id' => $validated['prexc_id'] ?? null,
+//                 'dost_outcome_id' => $validated['dost_outcome_id'] ?? null,
+//                 'pdp_id' => $validated['pdp_id'] ?? null,
+//                 'pdp_item_id' => $validated['pdp_item_id'] ?? 0,
+//                 'function_id' => $validated['function_id'] ?? 0,
+//                 'date_submitted' => now(),
+//             ]
+//         );
+
+//         // 5) Sites of Implementation
+//         $sites = $validated['sites_of_implementation'] ?? [];
+//         if (is_array($sites)) {
+//             SiteOfImplementation::where('submission_id', $submissionId)->delete();
+//             foreach ($sites as $site) {
+//                 if (!($site['country_id'] ?? null)) continue;
+//                 SiteOfImplementation::create([
+//                     'concept_id'        => $conceptId,
+//                     'submission_id'     => $submissionId,
+//                     'country_id'        => $site['country_id'] ?? null,
+//                     'region_id'         => $site['region_id'] ?? null,
+//                     'province_id'       => $site['province_id'] ?? null,
+//                     'municipality_id'   => $site['municipality_id'] ?? null,
+//                     'barangay_id'       => $site['barangay_id'] ?? null,
+//                     'foreign_region'    => $site['foreign_region'] ?? null,
+//                     'foreign_province'  => $site['foreign_province'] ?? null,
+//                     'foreign_municipality'=> $site['foreign_municipality'] ?? null,
+//                     'foreign_barangay'  => $site['foreign_barangay'] ?? null,
+//                     'foreign_district'  => $site['foreign_district'] ?? null,
+//                 ]);
+//             }
+//         }
+
+//         // 6) LIB rows
+//         $this->createLIB(
+//             $submissionId,
+//             $validated['target_start_date'] ?? null,
+//             $validated['target_completion_date'] ?? null
+//         );
+//         $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
+//         if ($libRows->isEmpty()) {
+//             $this->createLIB($submissionId, $validated['target_start_date'], $validated['target_completion_date']);
+//             $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
+//         }
+
+
+//         // 7) Link concept → submission
+//         if (!$concept->submission_id) {
+//             $concept->submission_id = $submissionId;
+//             $concept->save();
+//         }
+
+//         return response()->json([
+//             'submission_id' => $submissionId,
+//             'component_id'  => $conceptId,
+//             'public_title'  => $validated['public_title'],
+//             'lib_rows'      => $libRows,
+//         ]);
+//     }
+
+    public function saveComponentProject(Request $request)
     {
-        $data = $request->all();
+        \Log::info('[saveComponentProject] Incoming payload', $request->all());
+        \Log::info('[Incoming] Component Save', [
+            'concept_id' => $request->concept_id,
+            'submission_id' => $request->submission_id,
+            'reference_id' => $request->reference_id,
+        ]);
 
-        // 1. Check if concept already has a submission (1:1 mapping)
-        $concept = ConceptProposal::where('concept_id', $request->concept_id)->first();
+        // 🚨 Failsafe: submission_id == reference_id → reject immediately
+        if ($request->submission_id == $request->reference_id) {
+            \Log::error('[FATAL] submission_id matches reference_id — blocking overwrite of program.', [
+                'concept_id' => $request->concept_id,
+                'submission_id' => $request->submission_id,
+                'reference_id' => $request->reference_id,
+            ]);
 
-        if ($concept && $concept->submission_id) {
-            // Update existing submission
-            $submission = Submissions::find($concept->submission_id);
-            if (!$submission) {
-                return response()->json(['error' => 'Submission not found for given concept_id.'], 404);
+            return response()->json([
+                'error' => 'Cannot overwrite the Program submission. submission_id matches reference_id.',
+            ], 400);
+        }
+
+                $validated = $request->validate([
+                'concept_id' => 'required|integer',
+                'public_title' => 'required|string|max:255',
+                'scientific_title' => 'nullable|string|max:255',
+                'description' => 'nullable|string',
+                'implementing_agency_id' => 'nullable|integer',
+                'co_implementing_agency_ids' => 'nullable|string',
+                'cooperating_agencies' => 'nullable|string',
+                'research_type' => 'nullable|integer',
+                'hnrda_id' => 'nullable|integer',
+                'hnrda_item_id' => 'nullable|integer',
+                'sdg_ids' => 'nullable|string',
+                'pillars_id' => 'nullable|integer',
+                'pareas_id' => 'nullable|integer',
+                'socioE_ids' => 'nullable|string',
+                'portfolio_ids' => 'nullable|string',
+                'executive_summary' => 'nullable|string',
+                'introduction' => 'nullable|string',
+                'rationale' => 'nullable|string',
+                'scientific_framework' => 'nullable|string',
+                'objectives' => 'nullable|string',
+                'specific_objectives' => 'nullable|string',
+                'literature' => 'nullable|string',
+                'methodology' => 'nullable|string',
+                'six_p_publication' => 'nullable|string',
+                'six_p_patent' => 'nullable|string',
+                'six_p_product' => 'nullable|string',
+                'six_p_people' => 'nullable|string',
+                'six_p_place' => 'nullable|string',
+                'six_p_policy' => 'nullable|string',
+                'expected_outcome' => 'nullable|string',
+                'social_impact' => 'nullable|string',
+                'economic_impact' => 'nullable|string',
+                'beneficiaries' => 'nullable|string',
+                'sustainability' => 'nullable|string',
+                'gad_score' => 'nullable|numeric',
+                'limitations' => 'nullable|string',
+                'risks_assumptions' => 'nullable|string',
+                'literature_cited' => 'nullable|string',
+                'project_management' => 'nullable|string',
+                'startup_background' => 'nullable|string',
+                'duration' => 'nullable|integer',
+                'target_start_date' => 'nullable|date',
+                'target_completion_date' => 'nullable|date',
+                'multi_year' => 'nullable|integer',
+                'project_year' => 'nullable|integer',
+                'program' => 'nullable|integer',
+                'first_project_id' => 'nullable|integer',
+                'monitoring_agency_ids' => 'nullable|string',
+                'evaluating_agency_ids' => 'nullable|string',
+                'proponent_agency_ids' => 'nullable|string',
+                'other_implementing_agency' => 'nullable|integer',
+                'cl_ids' => 'nullable|string',
+                'region_id' => 'nullable|integer',
+                'province_id' => 'nullable|integer',
+                'municipality_id' => 'nullable|integer',
+                'barangay_id' => 'nullable|integer',
+                'nationwide' => 'nullable|integer',
+                'region_ids' => 'nullable|string',
+                'province_ids' => 'nullable|string',
+                'municipality_ids' => 'nullable|string',
+                'multi_country' => 'nullable|integer',
+                'countries' => 'nullable|string',
+                'discussion' => 'nullable|string',
+                'nonrd_id' => 'nullable|integer',
+                'researcher_id' => 'nullable|integer',
+                'marketing_commercial_viability' => 'nullable|string',
+                'proposed_measure' => 'nullable|string',
+                'results_rd_conducted' => 'nullable|string',
+                'prexc_id' => 'nullable|integer',
+                'dost_outcome_id' => 'nullable|integer',
+                'pdp_id' => 'nullable|integer',
+                'pdp_item_id' => 'nullable|integer',
+                'function_id' => 'nullable|integer',
+                'sites_of_implementation' => 'nullable|array',
+                'sites_of_implementation.*.country_id' => 'nullable|integer',
+                'sites_of_implementation.*.region_id' => 'nullable|integer',
+                'sites_of_implementation.*.province_id' => 'nullable|integer',
+                'sites_of_implementation.*.municipality_id' => 'nullable|integer',
+                'sites_of_implementation.*.barangay_id' => 'nullable|integer',
+                'sites_of_implementation.*.foreign_region' => 'nullable|string',
+                'sites_of_implementation.*.foreign_province' => 'nullable|string',
+                'sites_of_implementation.*.foreign_municipality' => 'nullable|string',
+                'sites_of_implementation.*.foreign_barangay' => 'nullable|string',
+                'sites_of_implementation.*.foreign_district' => 'nullable|string',
+                'six_ps' => 'nullable|array',
+            ]);
+
+        $conceptId = (int) $validated['concept_id'];
+        $componentSubmissionId = $request->input('submission_id');
+        $programSubmissionId = $request->input('reference_id');
+
+        // 1) Load concept
+        $concept = ConceptProposal::findOrFail($conceptId);
+        $callProposal = CallProposals::find($concept->call_proposal_id);
+        $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
+
+        // 2) Load or create component submission
+        $submission = null;
+
+        
+    if ($componentSubmissionId) {
+        $submission = Submissions::find($componentSubmissionId);
+
+        // 🛑 Block if this is pointing to the Program
+        if ($submission && $submission->submission_id == $programSubmissionId) {
+            \Log::warning('[BLOCKED - EXISTING MATCH] Editing Program submission as component.', [
+                'concept_id' => $conceptId,
+                'submission_id' => $submission->submission_id,
+                'reference_id' => $submission->reference_id,
+                'incoming_reference_id' => $programSubmissionId,
+            ]);
+
+            return response()->json([
+                'error' => 'Submission ID is pointing to the Program submission. Aborting.',
+            ], 400);
+        }
+    }
+
+    // ✅ Only log if $submission is found
+    if ($submission) {
+        \Log::info('[SUBMISSION UPDATE]', [
+            'submission_id' => $submission->submission_id,
+            'reference_id'  => $submission->reference_id,
+            'concept_id'    => $conceptId,
+            'public_title'  => $validated['public_title'],
+        ]);
+    } else {
+        \Log::info('[SUBMISSION NEW]', [
+            'concept_id'    => $conceptId,
+            'reference_id'  => $programSubmissionId,
+            'public_title'  => $validated['public_title'],
+        ]);
+    }
+
+        // If no valid submission found, attempt to create
+        if (!$submission) {
+            // Check if such a submission already exists
+            $existing = Submissions::where('concept_id', $conceptId)
+                ->where('reference_id', $programSubmissionId)
+                ->first();
+
+            if ($existing && $existing->submission_id == $programSubmissionId) {
+                \Log::warning('[BLOCKED - EXISTING CREATED MATCH] Would overwrite program submission.', [
+                    'concept_id' => $conceptId,
+                    'submission_id' => $existing->submission_id,
+                    'reference_id' => $existing->reference_id,
+                ]);
+
+                return response()->json([
+                    'error' => 'This request would overwrite the Program submission. Aborting.',
+                ], 400);
             }
-        } else {
-            // Create new submission
+
+            // ✅ Safe to create new submission
             $submission = new Submissions();
-            $submission->proposal_type = $request->proposal_type;
-            $submission->user_id = $request->input('user_id')  
-                ?? $request->input('componentConcept.user_id') 
-                ?? auth()->id();
+            $submission->concept_id    = $conceptId;
+            $submission->reference_id  = $programSubmissionId;
+            $submission->proposal_type = $concept->proposal_type;
+            $submission->user_id       = $request->input('user_id') ?? auth()->id();
+            $submission->call_proposal_id = $concept->call_proposal_id;
+            $submission->proposal_classification = $concept->proposal_classification;
+            $submission->evaluating_agency = $evaluatingAgencyId;
         }
 
-        // Populate shared fields
-        $submission->reference_id = $request->input('reference_id') 
-            ?? $request->input('componentConcept.reference_id') 
-            ?? $request->input('componentConcept.submission_id') 
-            ?? null;
-
-        $submission->agency_id = $request->implementing_agency_id ?? 0;
-        $submission->call_proposal_id = $request->call_proposal_id;
-        $submission->proposal_classification = $request->proposal_classification ?? 1;
-        $submission->evaluating_agency = $request->evaluating_agency ?? 0;
-
-        // Optional: Copy from parent
-        if ($parent = Submissions::find($request->reference_id)) {
-            $submission->call_proposal_id = $parent->call_proposal_id ?? 0;
-            $submission->proposal_classification = $parent->proposal_classification ?? 1;
-            $submission->division_id = $parent->division_id ?? 0;
-            $submission->section_id = $parent->section_id ?? null;
-            $submission->research_grant_type_id = $parent->research_grant_type_id ?? null;
-            $submission->evaluating_agency = $parent->evaluating_agency ?? 0;
-        }
-
-        // Static values (always updated)
-        $submission->api_status = 0;
-        $submission->pm_id = 0;
-        $submission->voucher_code = '';
-        $submission->revision_id = 0;
-        $submission->draft_revision_id = 0;
-        $submission->current_status = 1;
-        $submission->submission_progress = 3; // step 2 complete
-        $submission->current_round = 1;
-        $submission->last_modified = now();
+        // 3) Update submission fields
+        $submission->agency_id            = $validated['implementing_agency_id'] ?? 0;
+        $submission->api_status           = 0;
+        $submission->pm_id                = 0;
+        $submission->voucher_code         = '';
+        $submission->revision_id          = 0;
+        $submission->draft_revision_id    = 0;
+        $submission->current_status       = 1;
+        $submission->submission_progress  = 3;
+        $submission->current_round        = 1;
+        $submission->last_modified        = now();
         $submission->save();
 
         $submissionId = $submission->submission_id;
 
-        // 2. Validate fields
-        $validated = $request->validate([
-            'public_title' => 'required|string|max:255',
-            'description' => 'nullable|string|max:255',
-            'scientific_title' => 'nullable|string|max:255',
-            'proposal_code' => 'nullable|string|max:255',
-            'revision_id' => 'nullable|integer',
-            'implementing_agency_id' => 'nullable|integer',
-            'co_implementing_agency_ids' => 'nullable|string',
-            'cooperating_agencies' => 'nullable|string',
-            'research_type' => 'nullable|integer',
-            'hnrda_id' => 'nullable|integer',
-            'hnrda_item_id' => 'nullable|integer',
-            'sdg_ids' => 'nullable|string',
-            'pillars_id' => 'nullable|integer',
-            'pareas_id' => 'nullable|integer',
-            'socioE_ids' => 'nullable|string',
-            'portfolio_ids' => 'nullable|string',
-            'executive_summary' => 'nullable|string',
-            'introduction' => 'nullable|string',
-            'rationale' => 'nullable|string',
-            'scientific_framework' => 'nullable|string',
-            'objectives' => 'nullable|string',
-            'specific_objectives' => 'nullable|string',
-            'literature' => 'nullable|string',
-            'methodology' => 'nullable|string',
-            'expected_outcome' => 'nullable|string',
-            'social_impact' => 'nullable|string',
-            'economic_impact' => 'nullable|string',
-            'beneficiaries' => 'nullable|string',
-            'sustainability' => 'nullable|string',
-            'gad_score' => 'nullable|numeric',
-            'limitations' => 'nullable|string',
-            'risks_assumptions' => 'nullable|string',
-            'literature_cited' => 'nullable|string',
-            'project_management' => 'nullable|string',
-            'startup_background' => 'nullable|string',
-            'duration' => 'nullable|integer',
-            'target_start_date' => 'nullable|date',
-            'target_completion_date' => 'nullable|date',
-            'multi_year' => 'nullable|integer',
-            'project_year' => 'nullable|integer',
-            'program' => 'nullable|integer',
-            'first_project_id' => 'nullable|integer',
-            'monitoring_agency_ids' => 'nullable|string',
-            'evaluating_agency_ids' => 'nullable|string',
-            'proponent_agency_ids' => 'nullable|string',
-            'other_implementing_agency' => 'nullable|integer',
-            'cl_ids' => 'nullable|string',
-            'region_id' => 'nullable|integer',
-            'province_id' => 'nullable|integer',
-            'municipality_id' => 'nullable|integer',
-            'barangay_id' => 'nullable|integer',
-            'nationwide' => 'nullable|integer',
-            'region_ids' => 'nullable|string',
-            'province_ids' => 'nullable|string',
-            'municipality_ids' => 'nullable|string',
-            'multi_country' => 'nullable|integer',
-            'countries' => 'nullable|string',
-            'discussion' => 'nullable|string',
-            'nonrd_id' => 'nullable|integer',
-            'researcher_id' => 'nullable|integer',
-            'marketing_commercial_viability' => 'nullable|string',
-            'proposed_measure' => 'nullable|string',
-            'results_rd_conducted' => 'nullable|string',
-            'prexc_id' => 'nullable|integer',
-            'dost_outcome_id' => 'nullable|integer',
-            'pdp_id' => 'nullable|integer',
-            'pdp_item_id' => 'nullable|integer',
-            'function_id' => 'nullable|integer',
-            'six_ps' => 'nullable|array',
-            'sites_of_implementation' => 'nullable|array',
-            'sites_of_implementation.*.country_id' => 'nullable|integer',
-            'sites_of_implementation.*.region_id' => 'nullable|integer',
-            'sites_of_implementation.*.province_id' => 'nullable|integer',
-            'sites_of_implementation.*.municipality_id' => 'nullable|integer',
-            'sites_of_implementation.*.barangay_id' => 'nullable|integer',
-            'sites_of_implementation.*.foreign_region' => 'nullable|string',
-            'sites_of_implementation.*.foreign_province' => 'nullable|string',
-            'sites_of_implementation.*.foreign_municipality' => 'nullable|string',
-            'sites_of_implementation.*.foreign_barangay' => 'nullable|string',
-            'sites_of_implementation.*.foreign_district' => 'nullable|string',
-        ]);
-
-        // 3. Save SubmissionData (create only)
-        SubmissionData::updateOrCreate(
-            ['submission_id' => $submissionId],
-            [
-                'revision_id' => $validated['revision_id'] ?? 0,
-                'proposal_code' => $validated['proposal_code'] ?? "",
-                'public_title' => $validated['public_title'],
-                'scientific_title' => $validated['scientific_title'] ?? "",
-                'description' => $validated['description'] ?? "",
-                'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
-                'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
-                'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
-                'research_type' => $validated['research_type'] ?? "",
-                'hnrda_id' => $validated['hnrda_id'] ?? null,
-                'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
-                'sdg_ids' => $validated['sdg_ids'] ?? "",
-                'pillars_id' => $validated['pillars_id'] ?? null,
-                'pareas_id' => $validated['pareas_id'] ?? null,
-                'socioE_ids' => $validated['socioE_ids'] ?? "",
-                'portfolio_ids' => $validated['portfolio_ids'] ?? "",
-                'executive_summary' => $validated['executive_summary'] ?? "",
-                'introduction' => $validated['introduction'] ?? "",
-                'rationale' => $validated['rationale'] ?? "",
-                'scientific_framework' => $validated['scientific_framework'] ?? "",
-                'objectives' => $validated['objectives'] ?? "",
-                'specific_objectives' => $validated['specific_objectives'] ?? "",
-                'literature' => $validated['literature'] ?? "",
-                'methodology' => $validated['methodology'] ?? "",
-                'expected_outcome' => $validated['expected_outcome'] ?? "",
-                'social_impact' => $validated['social_impact'] ?? "",
-                'economic_impact' => $validated['economic_impact'] ?? "",
-                'beneficiaries' => $validated['beneficiaries'] ?? "",
-                'sustainability' => $validated['sustainability'] ?? "",
-                'gad_score' => $validated['gad_score'] ?? "",
-                'limitations' => $validated['limitations'] ?? "",
-                'risks_assumptions' => $validated['risks_assumptions'] ?? "",
-                'literature_cited' => $validated['literature_cited'] ?? "",
-                'project_management' => $validated['project_management'] ?? "",
-                'startup_background' => $validated['startup_background'] ?? "",
-                'duration' => $validated['duration'] ?? null,
-                'target_start_date' => $validated['target_start_date'] ?? "",
-                'target_completion_date' => $validated['target_completion_date'] ?? "",
-                'multi_year' => $validated['multi_year'] ?? null,
-                'project_year' => $validated['project_year'] ?? null,
-                'program' => $validated['program'] ?? null,
-                'first_project_id' => $validated['first_project_id'] ?? null,
-                'monitoring_agency_ids' => $validated['monitoring_agency_ids'] ?? "",
-                'evaluating_agency_ids' => $validated['evaluating_agency_ids'] ?? "",
-                'proponent_agency_ids' => $validated['proponent_agency_ids'] ?? "",
-                'other_implementing_agency' => $validated['other_implementing_agency'] ?? "",
-                'cl_ids' => $validated['cl_ids'] ?? "",
-                'region_id' => $validated['region_id'] ?? null,
-                'province_id' => $validated['province_id'] ?? null,
-                'municipality_id' => $validated['municipality_id'] ?? null,
-                'barangay_id' => $validated['barangay_id'] ?? null,
-                'nationwide' => $validated['nationwide'] ?? null,
-                'region_ids' => $validated['region_ids'] ?? "",
-                'province_ids' => $validated['province_ids'] ?? "",
-                'municipality_ids' => $validated['municipality_ids'] ?? "",
-                'multi_country' => $validated['multi_country'] ?? null,
-                'countries' => $validated['countries'] ?? "",
-                'discussion' => $validated['discussion'] ?? "",
-                'nonrd_id' => $validated['nonrd_id'] ?? null,
-                'researcher_id' => $validated['researcher_id'] ?? null,
-                'marketing_commercial_viability' => $validated['marketing_commercial_viability'] ?? "",
-                'proposed_measure' => $validated['proposed_measure'] ?? "",
-                'results_rd_conducted' => $validated['results_rd_conducted'] ?? "",
-                'prexc_id' => $validated['prexc_id'] ?? null,
-                'dost_outcome_id' => $validated['dost_outcome_id'] ?? null,
-                'pdp_id' => $validated['pdp_id'] ?? null,
-                'pdp_item_id' => $validated['pdp_item_id'] ?? 0,
-                'function_id' => $validated['function_id'] ?? 0,
-            ]
-        );
-
-        // 4. Save 6Ps data
-        if (!empty($validated['six_ps'])) {
-            $sixPsData = $validated['six_ps'];
-            unset($sixPsData['submission_id']);
-            SubmissionSixPs::updateOrCreate(
+            // 4) Save submission_data
+            SubmissionData::updateOrCreate(
                 ['submission_id' => $submissionId],
-                [...$sixPsData]
+                [
+                    'submission_id' => $submissionId,
+                    'revision_id' => $validated['revision_id'] ?? 0,
+                    'proposal_code' => $validated['proposal_code'] ?? "",
+                    'public_title' => $validated['public_title'],
+                    'scientific_title' => $validated['scientific_title'] ?? "",
+                    'description' => $validated['description'] ?? "",
+                    'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
+                    'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
+                    'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
+                    'research_type' => $validated['research_type'] ?? "",
+                    'hnrda_id' => $validated['hnrda_id'] ?? null,
+                    'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
+                    'sdg_ids' => $validated['sdg_ids'] ?? "",
+                    'pillars_id' => $validated['pillars_id'] ?? null,
+                    'pareas_id' => $validated['pareas_id'] ?? null,
+                    'socioE_ids' => $validated['socioE_ids'] ?? "",
+                    'portfolio_ids' => $validated['portfolio_ids'] ?? "",
+                    'executive_summary' => $validated['executive_summary'] ?? "",
+                    'introduction' => $validated['introduction'] ?? "",
+                    'rationale' => $validated['rationale'] ?? "",
+                    'scientific_framework' => $validated['scientific_framework'] ?? "",
+                    'objectives' => $validated['objectives'] ?? "",
+                    'specific_objectives' => $validated['specific_objectives'] ?? "",
+                    'literature' => $validated['literature'] ?? "",
+                    'methodology' => $validated['methodology'] ?? "",
+                    'six_p_publication' => $validated['six_p_publication'] ?? "",
+                    'six_p_patent' => $validated['six_p_patent'] ?? "",
+                    'six_p_product' => $validated['six_p_product'] ?? "",
+                    'six_p_people' => $validated['six_p_people'] ?? "",
+                    'six_p_place' => $validated['six_p_place'] ?? "",
+                    'six_p_policy' => $validated['six_p_policy'] ?? "",
+                    'expected_outcome' => $validated['expected_outcome'] ?? "",
+                    'social_impact' => $validated['social_impact'] ?? "",
+                    'economic_impact' => $validated['economic_impact'] ?? "",
+                    'beneficiaries' => $validated['beneficiaries'] ?? "",
+                    'sustainability' => $validated['sustainability'] ?? "",
+                    'gad_score' => $validated['gad_score'] ?? "",
+                    'limitations' => $validated['limitations'] ?? "",
+                    'risks_assumptions' => $validated['risks_assumptions'] ?? "",
+                    'literature_cited' => $validated['literature_cited'] ?? "",
+                    'project_management' => $validated['project_management'] ?? "",
+                    'startup_background' => $validated['startup_background'] ?? "",
+                    'duration' => $validated['duration'] !== '' ? $validated['duration'] : null,
+                    'target_start_date' => !empty($validated['target_start_date']) ? $validated['target_start_date'] : null,
+                    'target_completion_date' => !empty($validated['target_completion_date']) ? $validated['target_completion_date'] : null,
+                    'multi_year' => $validated['multi_year'] !== '' ? $validated['multi_year'] : null,
+                    'project_year' => $validated['project_year'] !== '' ? $validated['project_year'] : null,
+                    'program' => $validated['program'] !== '' ? $validated['program'] : null,
+                    'first_project_id' => $validated['first_project_id'] ?? null,
+                    'monitoring_agency_ids' => $validated['monitoring_agency_ids'] ?? "",
+                    'evaluating_agency_ids' => $validated['evaluating_agency_ids'] ?? "",
+                    'proponent_agency_ids' => $validated['proponent_agency_ids'] ?? "",
+                    'other_implementing_agency' => $validated['other_implementing_agency'] ?? "",
+                    'cl_ids' => $validated['cl_ids'] ?? "",
+                    'region_id' => $validated['region_id'] ?? null,
+                    'province_id' => $validated['province_id'] ?? null,
+                    'municipality_id' => $validated['municipality_id'] ?? null,
+                    'barangay_id' => $validated['barangay_id'] ?? null,
+                    'nationwide' => $validated['nationwide'] !== '' ? $validated['nationwide'] : null,
+                    'region_ids' => $validated['region_ids'] ?? "",
+                    'province_ids' => $validated['province_ids'] ?? "",
+                    'municipality_ids' => $validated['municipality_ids'] ?? "",
+                    'multi_country' => $validated['multi_country'] !== '' ? $validated['multi_country'] : null,
+                    'countries' => $validated['countries'] ?? "",
+                    'discussion' => $validated['discussion'] ?? "",
+                    'nonrd_id' => $validated['nonrd_id'] ?? null,
+                    'researcher_id' => $validated['researcher_id'] ?? null,
+                    'proposed_measure' => $validated['proposed_measure'] ?? "",
+                    'marketing_commercial_viability' => $validated['marketing_commercial_viability'] ?? "",
+                    'results_rd_conducted' => $validated['results_rd_conducted'] ?? "",
+                    'prexc_id' => $validated['prexc_id'] ?? null,
+                    'dost_outcome_id' => $validated['dost_outcome_id'] ?? null,
+                    'pdp_id' => $validated['pdp_id'] ?? null,
+                    'pdp_item_id' => $validated['pdp_item_id'] ?? 0,
+                    'function_id' => $validated['function_id'] ?? 0,
+                    'date_submitted' => now(),
+                ]
             );
-        }
 
-        // 5. Save Sites of Implementation
-        if (!empty($validated['sites_of_implementation'])) {
-            SiteOfImplementation::where('submission_id', $submissionId)->delete(); // clear old
-            foreach ($validated['sites_of_implementation'] as $site) {
+    \Log::info('[SUBMISSION_DATA UPDATE]', [
+        'submission_id' => $submissionId,
+        'public_title'  => $validated['public_title'],
+    ]);
+
+
+        //Save SixPs Additional
+            $sixpsPayload = $request->input('six_ps') ?? null;
+            if (is_array($sixpsPayload)) {
+                SixPsAdditional::updateOrCreate(
+                    ['submission_id' => $submissionId],
+                    array_merge(['submission_id' => $submissionId], $sixpsPayload)
+                );
+                \Log::info('[SIXPS SAVED]', ['submission_id' => $submissionId]);
+            }
+        // 5) Sites of implementation
+        $sites = $validated['sites_of_implementation'] ?? [];
+        if (is_array($sites)) {
+            SiteOfImplementation::where('submission_id', $submissionId)->delete();
+            foreach ($sites as $site) {
                 if (!($site['country_id'] ?? null)) continue;
-
                 SiteOfImplementation::create([
-                    'concept_id'           => $request->concept_id,
-                    'submission_id'        => $submissionId,
-                    'country_id'           => $site['country_id'] ?? null,
-                    'region_id'            => $site['region_id'] ?? null,
-                    'province_id'          => $site['province_id'] ?? null,
-                    'municipality_id'      => $site['municipality_id'] ?? null,
-                    'barangay_id'          => $site['barangay_id'] ?? null,
-                    'foreign_region'       => $site['foreign_region'] ?? null,
-                    'foreign_province'     => $site['foreign_province'] ?? null,
-                    'foreign_municipality' => $site['foreign_municipality'] ?? null,
-                    'foreign_barangay'     => $site['foreign_barangay'] ?? null,
-                    'foreign_district'     => $site['foreign_district'] ?? null,
+                    'concept_id'        => $conceptId,
+                    'submission_id'     => $submissionId,
+                    'country_id'        => $site['country_id'] ?? null,
+                    'region_id'         => $site['region_id'] ?? null,
+                    'province_id'       => $site['province_id'] ?? null,
+                    'municipality_id'   => $site['municipality_id'] ?? null,
+                    'barangay_id'       => $site['barangay_id'] ?? null,
+                    'foreign_region'    => $site['foreign_region'] ?? null,
+                    'foreign_province'  => $site['foreign_province'] ?? null,
+                    'foreign_municipality'=> $site['foreign_municipality'] ?? null,
+                    'foreign_barangay'  => $site['foreign_barangay'] ?? null,
+                    'foreign_district'  => $site['foreign_district'] ?? null,
                 ]);
             }
         }
 
-        // 6. Save Proponent Leader (if needed)
-        if (!empty($validated['researcher_id'])) {
-            $this->saveProponentLeader($submissionId, (int)$submission->proposal_type, (int)$validated['researcher_id']);
+        // 6) LIB rows
+        $this->createLIB(
+            $submissionId,
+            $validated['target_start_date'] ?? null,
+            $validated['target_completion_date'] ?? null
+        );
+        $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
+        if ($libRows->isEmpty()) {
+            $this->createLIB($submissionId, $validated['target_start_date'], $validated['target_completion_date']);
+            $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
         }
 
-        // 7. Create LIB
-        $this->createLIB($submissionId, $validated['target_start_date'] ?? null, $validated['target_completion_date'] ?? null);
+        // 7) Link concept → submission (only if not yet linked)
+    if (!$concept->submission_id && $programSubmissionId != $submissionId) {
+        \Log::info('[LINK] Attaching submission_id to component concept', [
+            'concept_id' => $concept->concept_id,
+            'new_submission_id' => $submissionId,
+        ]);
+        $concept->submission_id = $submissionId;
+        $concept->save();
+    }
 
-        $libRows = SubmissionLib::where('submission_id', $submissionId)
-        ->orderBy('cyear')
-        ->get();
 
-        // 8. Update concept proposal only if not yet linked
-        if ($concept && !$concept->submission_id) {
-            $concept->submission_id = $submissionId;
-            $concept->save();
-        }
-
-        // 9. Return response
         return response()->json([
             'submission_id' => $submissionId,
-            'component_id' => $request->concept_id,
-            'public_title' => $validated['public_title'],
-            'description' => $validated['description'],
-            'lib_rows' => $libRows,
-            'submission' => $submission
+            'component_id'  => $conceptId,
+            'public_title'  => $validated['public_title'],
+            'lib_rows'      => $libRows,
         ]);
     }
+
+
+
+
 
     //before putting email
     // private function saveStep7(Request $request, $id)
@@ -1255,7 +1671,7 @@ class FullBlownSubmissionsController extends Controller
             'is_council_notified' => 'nullable|boolean',
         ]);
 
-        // ✅ Auto-resolve transition_id if not manually passed
+        //  Auto-resolve transition_id if not manually passed
         $transitionId = $validated['transition_id'] ?? null;
 
         if (!$transitionId) {
@@ -1335,8 +1751,15 @@ class FullBlownSubmissionsController extends Controller
         // Save proposal code
         SubmissionData::updateOrCreate(
             ['submission_id' => $submission->submission_id],
-            ['proposal_code' => $proposalCode]
+            ['proposal_code' => $proposalCode,
+            'date_submitted' => now(),]
+            
         );
+
+        if ($submission->concept_id) {
+            ConceptProposal::where('concept_id', $submission->concept_id)
+                ->update(['submission_id' => $submission->submission_id]);
+        }
 
         // Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
@@ -2203,6 +2626,7 @@ class FullBlownSubmissionsController extends Controller
 
             return [
                 'concept_id'        => $c->concept_id,
+                 'submission_id'     => $c->submission_id,
                 'title'             => $latestTitle,
                 'proposal_type'     => $c->proposal_type,
                 'proposal_code'     => $c->proposal_code,
@@ -2237,6 +2661,26 @@ class FullBlownSubmissionsController extends Controller
         'projectId' => (int) $conceptId
     ]);
     }
+
+public function editComponentSubmission($submissionId)
+{
+    $submission = Submissions::with(['submissionData', 'implementationSites'])
+        ->where('submission_id', $submissionId)
+        ->firstOrFail();
+
+    return response()->json([
+        'submission_id'        => $submission->submission_id,
+        'submission'           => $submission,
+        'concept_id'           => $submission->concept_id,
+        'submission_data'      => $submission->submissionData,
+        'implementation_sites' => $submission->implementationSites,
+    ]);
+}
+
+
+
+
+
 
     public function editComponentProject($conceptId)
     {
@@ -2733,6 +3177,15 @@ class FullBlownSubmissionsController extends Controller
         ]);
     }
 
+    public function getEquipments($submission_id)
+    {
+        $equipments = SubmissionProgramEquipments::where('submission_id', $submission_id)->get();
+
+        return response()->json([
+            'ok' => true,
+            'equipments' => $equipments,
+        ]);
+    }
 
 
 

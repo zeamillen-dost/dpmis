@@ -162,6 +162,13 @@ function updateFile(index, event) {
     event.target.value = ''
     return
   }
+  const MAX_SIZE = 10 * 1024 * 1024 // 10 MB in bytes
+  if (file.size > MAX_SIZE) {
+    Swal.fire('File too large', 'Maximum file size is 10 MB', 'warning')
+    event.target.value = ''
+    return
+  }
+
   supplementaryFiles.value[index].file = file
 }
 
@@ -338,6 +345,10 @@ const canProceed = computed(() => missingMandatory.value.length === 0)
             <div>
               <label class="block text-md font-medium text-black-700 mb-1">Supplementary File</label>
               <input type="file" accept="application/pdf" @change="(e) => updateFile(index, e)" class="block w-full text-sm border border-gray-300 rounded-md" />
+              <p class="text-xs text-gray-600 mt-1">
+                Only <span class="font-semibold">PDF</span> files are allowed.
+                <span class="font-semibold text-red-600">Maximum size: 10 MB</span>.
+              </p>
               <p v-if="entry.file" class="text-xs text-gray-600 mt-1">
                 Selected: {{ entry.file.name }} ({{ formatBytes(entry.file.size) }})
               </p>

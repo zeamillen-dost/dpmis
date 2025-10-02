@@ -314,8 +314,7 @@ const handleNext = async () => {
 
     Swal.fire({
       icon: 'success',
-      title: 'Proposal submitted successfully!',
-      text: 'Please make sure to accomplish the Client Satisfaction Form (CSF) as part of the process. Your feedback is important!',
+      title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
       confirmButtonColor: '#3085d6',
       confirmButtonText: 'OK',
     }).then(() => {
@@ -346,7 +345,8 @@ onMounted(async () => {
     loadSteps(),
     loadLibraries(),
     fetchSitesOfImplementation(),
-    fetchLineItemBudget()
+    fetchLineItemBudget(),
+    fetchEquipments(),
   ])
   isLoadingStep7.value = false 
   console.timeEnd('init')
@@ -371,6 +371,25 @@ function total(key) {
     .toLocaleString(undefined, { minimumFractionDigits: 2 });
 }
 
+const equipmentList = ref([])
+const isLoadingEquipments = ref(false)
+
+async function fetchEquipments() {
+  if (!submissionId) return
+  isLoadingEquipments.value = true
+  try {
+    const { data } = await axios.get(`/submissions/${submissionId}/equipments`)
+    if (data.ok) {
+      equipmentList.value = data.equipments || []
+    }
+  } catch (err) {
+    console.warn('[S7] Failed to fetch equipments', err)
+  } finally {
+    isLoadingEquipments.value = false
+  }
+}
+
+
 </script>
 
 <template>
@@ -385,16 +404,16 @@ function total(key) {
 
       <div v-show="!isLoadingStep7">
          <!-- STEP 1 -->
-        <section v-if="step1" class="text-sm space-y-1">
-          <h3 class="font-semibold text-blue-800">Step 1: Introduction</h3>
+        <section v-if="step1" class="text-sm space-y-1 mb-8 ">
+          <h3 class="font-semibold text-blue-800 text-lg ">Step 1: Introduction</h3>
           <div><strong>Call for Proposal:</strong> {{ step1.call_proposal_title }}</div>
           <div><strong>Type of Proposal:</strong> {{ proposalTypes[step1.proposal_type] }}</div>
           <div><strong>Proposal Classification:</strong> {{ proposalClassifications[step1.proposal_classification] }}</div>
         </section>
 
         <!-- STEP 2 -->
-        <section v-if="step2" class="text-sm space-y-1">
-          <h3 class="font-semibold text-blue-800">{{ detailsHeader }}</h3>
+        <section v-if="step2" class="text-sm space-y-1 mb-8">
+          <h3 class="font-semibold text-blue-800 text-lg">{{ detailsHeader }}</h3>
 
           <div><strong>{{ titleLabel }}:</strong> {{ step2.public_title }}</div>
           <div><strong>Start Date:</strong>  {{ step2.target_start_date?.split(' ')[0] }}</div>
@@ -479,9 +498,9 @@ function total(key) {
             <div><strong>Expected Outcomes:</strong><div v-html="step2.expected_outcome"></div></div><br />
             <div><strong>Social Impact:</strong><div v-html="step2.social_impact"></div></div><br />
             <div><strong>Economic Impact:</strong><div v-html="step2.economic_impact"></div></div><br />
+            <div><strong>Target Beneficiaries:</strong><div v-html="step2.beneficiaries"></div></div><br />
+            <div><strong>Sustainability Plan:</strong><div v-html="step2.sustainability"></div></div><br />
           </template>
-          <div><strong>Target Beneficiaries:</strong><div v-html="step2.beneficiaries"></div></div><br />
-          <div><strong>Sustainability Plan:</strong><div v-html="step2.sustainability"></div></div><br />
           <div><strong>GAD Score:</strong> {{ step2.gad_score }}</div><br />
           <template v-if="!isProgram">
             <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
@@ -489,10 +508,40 @@ function total(key) {
             <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
           </template>
             <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
-        </section>
+            <div><strong> Summary of Equipment Relevant to the Program: </strong><div v-html="step2.discussion"></div></div><br />
+            <div class="mt-2">
+  <table class="table-auto border w-full text-xs mt-1">
+    <thead class="bg-blue-100">
+      <tr>
+        <th class="border px-2 py-1 text-center">Name of Equipment</th>
+        <th class="border px-2 py-1 text-center">Existing in Agency</th>
+        <th class="border px-2 py-1 text-center">Existing in Collaborating Agency</th>
+        <th class="border px-2 py-1 text-center">To Be Purchased</th>
+        <th class="border px-2 py-1 text-center">Justification</th>
+      </tr>
+    </thead>
+    <tbody v-if="equipmentList.length">
+      <tr v-for="eq in equipmentList" :key="eq.equipment_id">
+        <td class="border px-2 py-1">{{ eq.equipment_name }}</td>
+        <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment }}</td>
+        <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment_collaborating }}</td>
+        <td class="border px-2 py-1 text-center">{{ eq.num_to_purchased }}</td>
+        <td class="border px-2 py-1">{{ eq.justification }}</td>
+      </tr>
+    </tbody>
+    <tbody v-else>
+      <tr>
+        <td colspan="5" class="border px-2 py-2 text-center">No equipment data available.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+
+          </section>
 
         <!-- STEP 3: Line Item Budget -->
-        <section v-if="step3" class="text-sm space-y-1">
+        <section v-if="step3" class="text-lg space-y-1 mb-8">
           <h3 class="font-semibold text-blue-800" v-if="isProgram">
             Step 3: Component Project & Line Item Budget Susmmsary
           </h3>
@@ -578,8 +627,8 @@ function total(key) {
         </section>
 
 
-        <section v-if="team.length" class="text-sm space-y-2">
-          <h3 class="font-semibold text-blue-800">Step 4: Team Members</h3>
+        <section v-if="team.length" class="text-sm space-y-2 mb-8">
+          <h3 class="font-semibold text-blue-800 text-lg">Step 4: Team Members</h3>
           <table class="w-full text-left border text-sm">
             <thead class="bg-blue-100 font-semibold">
               <tr>
@@ -600,8 +649,8 @@ function total(key) {
 
 
         <!-- STEP 6: Supplementary Files -->
-        <section v-if="files.length" class="text-sm space-y-2">
-          <h3 class="font-semibold text-blue-800">Step 5: Supplementary Files</h3>
+        <section v-if="files.length" class="text-sm space-y-2 mb-8">
+          <h3 class="font-semibold text-blue-800 text-lg">Step 5: Supplementary Files</h3>
 
           <table class="w-full text-left border shadow text-sm">
             <thead class="bg-blue-100 font-semibold">

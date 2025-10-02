@@ -13,6 +13,7 @@
     import axios from 'axios';
     import { useProposalFormStore } from '@/stores/proposalFormStore'
     import { storeToRefs } from 'pinia'
+    import Swal from 'sweetalert2';
 
     const props = defineProps({
         submission_id: 0,
@@ -66,11 +67,88 @@
         { key: 'step7', label: ['Step 6', 'Review & Submit'], component: Step7 }
     ]
 
-    function goToStep(index) {
-        if (index >= 0 && index < steps.length) {
+    async function goToStep(index) {
+        const current = currentStep.value
+
+        // Allow backward navigation freely
+        if (index <= current) {
+            currentStep.value = index
+            return
+        }
+
+        // Validate current step before moving forward
+        const isValid = await validateStep(current)
+        if (isValid) {
             currentStep.value = index
         }
     }
+
+    async function validateStep(stepIndex) {
+        const stepKey = steps[stepIndex]?.key
+        const data = proposalFormStore.formData[stepKey]
+
+        switch (stepKey) {
+            case 'step1':
+            if (
+                !data.concept_proposal ||
+                !data.call_for_proposal ||
+                !data.proposal_type ||
+                !data.proposal_classification
+            ) {
+                Swal.fire({
+                icon: 'warning',
+                title: 'Step 1 Required',
+                text: 'Please complete all required fields before moving to Step 2.'
+                })
+                return false
+            }
+            break
+
+            case 'step2b':
+            if (
+                !data.public_title ||
+                !data.description ||
+                !data.implementing_agency_id
+                // add more required fields here if needed
+            ) {
+                Swal.fire({
+                icon: 'warning',
+                title: 'Step 2 Required',
+                text: 'Please fill out Project Title, Description, and Implementing Agency.'
+                })
+                return false
+            }
+            break
+
+            case 'step3':
+            if (!proposalFormStore.formData.step3.length) {
+                Swal.fire({
+                icon: 'warning',
+                title: 'Step 3 Required',
+                text: 'Please input at least one LIB entry before continuing.'
+                })
+                return false
+            }
+            break
+
+            case 'step4':
+            // Optional: Validate team members, etc.
+            break
+
+            case 'step5':
+            // Optional: Validate supplementary files
+            break
+
+            // Add more cases for other steps if needed
+
+            default:
+            break
+        }
+
+        return true
+    }
+
+
 
     function seedLibrariesFromProps () {
         proposalFormStore.setLibraries({
@@ -121,6 +199,43 @@
         { immediate: true }
     )
 
+onMounted(async () => {
+    proposalFormStore.submissionId = props.submission_id
+    seedLibrariesFromProps()
+
+    if (props.submission_id > 0) {
+        // 🧪 Load step1 only ONCE when opening a saved submission
+        try {
+            const { data } = await axios.get(`/submissions/${props.submission_id}/step1`)
+            proposalFormStore.updateStep('step1', data)
+
+            const conceptId = data?.concept_id || data?.concept_proposal
+            if (conceptId) {
+            await proposalFormStore.chooseConceptById(conceptId)
+
+            const concept = proposalFormStore.selectedConcept
+
+            if (concept) {
+                proposalFormStore.updateStep('step1', {
+                ...proposalFormStore.formData.step1,
+                concept_proposal: concept.concept_id,
+                call_for_proposal: concept.call_proposal_id,
+                proposal_type: concept.proposal_type,
+                proposal_classification: concept.proposal_classification,
+                })
+            } else {
+                console.warn('⚠️ No selectedConcept found for conceptId:', conceptId)
+            }
+            }
+
+
+        } catch (err) {
+            console.error('Failed to load Step 1:', err)
+        }
+    }
+})
+
+
 </script>
 
 <template>
@@ -136,16 +251,24 @@
         </div>
 
         <div class="flex flex-wrap w-full gap-2 mb-1">
-            <button v-for="(step, index) in steps" :key="index"
+            <button
+                v-for="(step, index) in steps"
+                :key="index"
                 class="flex-1 px-3 py-1 rounded border text-center whitespace-pre-line text-xs"
-                :class="{'bg-blue-600 text-white': currentStep === index,'bg-gray-200': currentStep !== index}"
-                @click="goToStep(index)"
+                :class="{
+                'bg-blue-600 text-white': currentStep === index,
+                'bg-gray-200 cursor-default': index > currentStep,
+                'hover:bg-blue-300': index < currentStep
+                }"
+                :disabled="index > currentStep"
+                @click="index <= currentStep ? goToStep(index) : null"
             >
                 <span v-for="(line, i) in step.label" :key="i">
                 {{ line }}<br v-if="i < step.label.length - 1" />
                 </span>
             </button>
         </div>
+
 
         <component
             :is="steps[currentStep].component"

@@ -49,7 +49,7 @@ const menus = ref([
     classification: 'Full Blown Proposals',
     icon: 'file-signature',
     menus: [
-      { name: 'ADD NEW', link: '/fullblown/add', icon: 'plus-circle', color: 'bg-blue-200' },
+      { name: 'ADD NEW', link: '/submissions/create', icon: 'plus-circle', color: 'bg-blue-200' },
       { name: 'Drafts', link: '/fullblown/status?type=drafts', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
       { name: 'Received', link: '/fullblown/status?type=received', icon: 'check-circle', color: 'bg-blue-200', key: 'received', section: 'fullblown' },
       { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },

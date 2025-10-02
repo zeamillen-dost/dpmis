@@ -16,7 +16,7 @@
   @endcomponent
 
   <p style="color: #dc2626; font-weight: bold;">
-    After verification, an administrator will be notified. You’ll get a confirmation once it's activated.
+    After verification, an administrator will be notified to activate your account. You’ll get a confirmation once it is done. 
   </p>
 
   <p><strong>Your account details:</strong></p>

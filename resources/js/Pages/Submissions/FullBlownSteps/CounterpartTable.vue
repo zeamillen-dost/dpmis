@@ -78,12 +78,18 @@
   const sectionColspan = (item) =>
     (item.counter_part_funds?.length || 1) + (proposalFormStore.implementingAgencies?.length || 0) + 2
 
-  const sumAmount = (rows, pred = () => true) =>
-    rows.filter(pred).reduce((s, l) => s + (+l.amount || 0), 0)
+const sumAmount = (rows, pred = () => true) =>
+  rows.filter(pred).reduce((s, l) => {
+    const isCounterpart = l.counterpart_agency_id > 0
+    const amt = isCounterpart
+      ? parseFloat(l.counterpart_amount ?? l.amount ?? 0) //  manual input wins
+      : parseFloat(l.amount ?? 0)                        //  DOST stays automatic
+    return s + amt
+  }, 0)
 
 
-  // Use this to get the rows for a section
-  function getSectionItems(sec, group) {
+   // Use this to get the rows for a section
+   function getSectionItems(sec, group) {
     if (!sec) return [];
     // PS (code=1) has sub-sections (salary/honoraria)
     if (group.code === 1 && Array.isArray(sec.sub)) {
@@ -131,55 +137,60 @@
     }
     showCounterpartModal.value = false
   }
-  async function submitCpModal () {
-    if (!cpModalForm.value.agency || !cpModalForm.value.agency.agency_id) {
-      alert('Please select a funding agency.')
-      return
-    }
-
-    try {
-      cpModalForm.value.agency_id = cpModalForm.value.agency?.agency_id
-
-      // show a loading indicator
-      Swal.fire({
-        title: 'Saving...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading()
-        }
-      })
-
-      let res
-      if (cpModalForm.value.counterpart_fund_id) {
-        res = await axios.put(
-          `/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`,
-          cpModalForm.value
-        )
-      } else {
-        res = await axios.post(
-          `/lib/${cpModalForm.value.lib_id}/counterpartAgency`,
-          cpModalForm.value
-        )
-      }
-
-      // ✅ update Pinia
-      proposalFormStore.updateStep('step3', res.data.lib)
-
-      // replace loading with success immediately
-      Swal.fire({
-        icon: 'success',
-        title: 'Adding counterpart saved successfully!',
-        confirmButtonColor: '#3085d6',
-        confirmButtonText: 'OK',
-      }).then(() => {
-        closeCpModal()
-      })
-    } catch (err) {
-      console.error('Error creating submission', err.response?.data || err.message)
-      Swal.fire('Error', 'Something went wrong while saving.', 'error')
-      throw err
-    }
+async function submitCpModal () {
+  if (!cpModalForm.value.agency || !cpModalForm.value.agency.agency_id) {
+    alert('Please select a funding agency.')
+    return
   }
+
+  try {
+    cpModalForm.value.agency_id = cpModalForm.value.agency?.agency_id
+
+    // show a loading indicator
+    Swal.fire({
+      title: 'Saving...',
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading()
+      }
+    })
+
+    let res
+    if (cpModalForm.value.counterpart_fund_id) {
+      res = await axios.put(
+        `/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`,
+        cpModalForm.value
+      )
+    } else {
+      res = await axios.post(
+        `/lib/${cpModalForm.value.lib_id}/counterpartAgency`,
+        cpModalForm.value
+      )
+    }
+
+    // ✅ normalize and rebuild step3
+    const updatedLibs = proposalFormStore.normalizeLibRows(res.data.lib)
+
+    // Replace with fresh array (triggers reactivity in Vue)
+    proposalFormStore.updateStep('step3', updatedLibs)
+
+    // success
+    Swal.fire({
+      icon: 'success',
+      title: 'Counterpart saved successfully!',
+      confirmButtonColor: '#3085d6',
+      confirmButtonText: 'OK',
+    }).then(() => {
+      closeCpModal()
+    })
+  } catch (err) {
+    console.error('Error creating submission', err.response?.data || err.message)
+    Swal.fire('Error', 'Something went wrong while saving.', 'error')
+    throw err
+  }
+}
+
+
 
 
   // ---------- sums / util ----------
@@ -270,6 +281,7 @@
 
   // open modal (accept row or id)
   const openModal = (category, libRowOrId) => {
+    editingItemId.value = null
     modalCategory.value = category
 
     let row = libRowOrId
@@ -331,39 +343,79 @@
 
   const closeModal = () => { showModal.value = false }
 
+  const isSaving = ref(false)
   async function submitModal () {
     try {
-      const payload =
-        modalCategory.value === 'ps'
-          ? { lib_id: modalLibId.value, category: 'ps',   ...psForm.value }
-          : modalCategory.value === 'mooe'
-          ? { lib_id: modalLibId.value, category: 'mooe', ...mooeForm.value }
-          : { lib_id: modalLibId.value, category: 'co',   ...coForm.value, amount: coForm.value.co_quantity * coForm.value.co_amount  }
+      isSaving.value = true
+      Swal.fire({
+        title: 'Saving...',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading()
+      })
 
-      const { data } = await axios.post(`/lib/${modalLibId.value}/createItem`, payload)
+      let payload
+      if (modalCategory.value === 'ps') {
+        payload = {
+          lib_id: modalLibId.value,
+          category: 'ps',
+          ...psForm.value,
+          amount: psForm.value.counterpart_agency_id === 0
+            ? psForm.value.amount
+            : psForm.value.counterpart_amount || psForm.value.amount
+        }
+      } else if (modalCategory.value === 'mooe') {
+        payload = {
+          lib_id: modalLibId.value,
+          category: 'mooe',
+          ...mooeForm.value,
+          amount: mooeForm.value.counterpart_agency_id === 0
+            ? mooeForm.value.amount
+            : mooeForm.value.counterpart_amount || mooeForm.value.amount
+        }
+      } else {
+        payload = {
+          lib_id: modalLibId.value,
+          category: 'co',
+          ...coForm.value,
+          amount: coForm.value.counterpart_agency_id === 0
+            ? coForm.value.co_quantity * coForm.value.co_amount
+            : coForm.value.counterpart_amount || (coForm.value.co_quantity * coForm.value.co_amount)
+        }
+      }
 
-      // // EITHER use the computed setter:
-      // if (Array.isArray(data?.lib)) {
-      //   items.value = data.lib            // <- triggers proposalFormStore.updateStep('step3', ...)
-      // }
+      let data
+      if (editingItemId.value) {
+        // EDIT EXISTING
+        ({ data } = await axios.put(`/lib/${modalLibId.value}/updateItem/${editingItemId.value}`, payload))
+      } else {
+        // CREATE NEW
+        ({ data } = await axios.post(`/lib/${modalLibId.value}/createItem`, payload))
+      }
 
-      // OR directly call your store method:
-      if (Array.isArray(data?.lib)) proposalFormStore.updateStep('step3', data.lib)
+      if (Array.isArray(data?.lib)) {
+        proposalFormStore.updateStep('step3', data.lib)
+      }
 
+      Swal.fire({
+        icon: 'success',
+        title: 'LIB saved successfully!',
+        confirmButtonColor: '#3085d6',
+        confirmButtonText: 'OK',
+      }).then(() => closeModal())
     } catch (e) {
       console.error('Saving LIB item failed:', e?.response?.data ?? e)
-    } finally {
       Swal.fire({
-          icon: 'success',
-          title: 'LIB saved successfully!',
-          confirmButtonColor: '#3085d6',
-          confirmButtonText: 'OK',
-        }).then(() => {
-          closeModal()
-        });
-      
+        icon: 'error',
+        title: 'Error',
+        text: 'Saving failed. Please try again.'
+      })
+    } finally {
+      isSaving.value = false
     }
   }
+
+
 
   const toArray = (raw) => {
     if (!raw) return []
@@ -409,7 +461,10 @@
     { immediate: true }
   )
 
+  const editingItemId = ref(null)
+
   const openEditModal = (lib, group = null) => {
+    editingItemId.value = lib.lib_item_id
     // 1) Find the parent LIB row (needed for counterpart list / default agencies)
     const row = Object.values(items.value || {}).find(r => +r.lib_id === +lib.lib_id)
     if (!row) {
@@ -486,8 +541,6 @@
   }
 
   const deleteLibItem = async (lib) => {
-    console.log('Attempting to delete item with ID:', lib.lib_item_id)
-
     const confirm = await Swal.fire({
       title: 'Are you sure?',
       text: 'This will permanently delete the item.',
@@ -570,34 +623,39 @@
               </td>
               <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
 
-              <!-- COUNTERPART TOTAL -->
-              <td class="p-3 border border-blue-800">
-                {{
-                  item.items
-                    .filter(i => i.counterpart_agency_id > 0)
-                    .reduce((s, i) => s + parseFloat(i.amount || 0), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+                <!-- COUNTERPART TOTAL -->
+                <td class="p-3 border border-blue-800">
+                  {{
+                    item.items
+                      .filter(i => i.counterpart_agency_id > 0)
+                      .reduce((s, i) => s + parseFloat(i.counterpart_amount ?? i.amount ?? 0), 0)
+                      .toLocaleString(undefined, { minimumFractionDigits: 2 })
+                  }}
+                </td>
 
-              <!-- DOST TOTAL -->
-              <td class="p-3 border border-blue-800">
-                {{
-                  item.items
-                    .filter(i => i.counterpart_agency_id === 0)
-                    .reduce((s, i) => s + parseFloat(i.amount || 0), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+                <!-- DOST TOTAL -->
+                <td class="p-3 border border-blue-800">
+                  {{
+                    item.items
+                      .filter(i => i.counterpart_agency_id === 0)
+                      .reduce((s, i) => s + parseFloat(i.amount ?? 0), 0)
+                      .toLocaleString(undefined, { minimumFractionDigits: 2 })
+                  }}
+                </td>
 
-              <!-- GRAND TOTAL -->
-              <td class="p-3 border border-blue-800 text-center font-semibold">
-                {{
-                  item.items
-                    .reduce((s, i) => s + parseFloat(i.amount || 0), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+                <!-- GRAND TOTAL -->
+                <td class="p-3 border border-blue-800 text-center font-semibold">
+                  {{
+                    item.items
+                      .reduce((s, i) => {
+                        return s + (i.counterpart_agency_id > 0 
+                          ? parseFloat(i.counterpart_amount ?? i.amount ?? 0) 
+                          : parseFloat(i.amount ?? 0))
+                      }, 0)
+                      .toLocaleString(undefined, { minimumFractionDigits: 2 })
+                  }}
+                </td>
+
 
               <!-- ACTION -->
               <td class="p-3 border border-blue-800">
@@ -736,7 +794,10 @@
                                     <td class="border border-blue-200 p-2 text-right"
                                         v-for="cp in (item.counter_part_funds || [])"
                                         :key="'cf-' + (cp.agency?.agency_id ?? cp.counterpart_fund_id)">
-                                      {{ (cp.agency?.agency_id === lib.counterpart_agency_id) ? formatMoney(lib.amount) : '0.00' }}
+                                      {{ (cp.agency?.agency_id === lib.counterpart_agency_id) 
+                                        ? formatMoney(lib.counterpart_amount ?? lib.amount) 
+                                        : '0.00' }}
+
                                     </td>
                                   </template>
                                   <template v-else>
@@ -747,7 +808,11 @@
                                   <td class="border border-blue-200 p-2 text-right"
                                       v-for="agency in (proposalFormStore.implementingAgencies || [])"
                                       :key="'dost-' + agency.agency_id">
-                                    {{ (agency.agency_id === lib.counterpart_dost) ? formatMoney(lib.amount) : '0.00' }}
+                                    {{
+                                      (lib.counterpart_agency_id === 0 && agency.agency_id === lib.counterpart_dost)
+                                        ? formatMoney(lib.amount)
+                                        : '0.00'
+                                    }}
                                   </td>
 
                                   <!-- actions -->
@@ -783,11 +848,14 @@
                                   </template>
 
                                   <td class="border border-blue-300 p-2 text-right bg-blue-50"
-                                      :colspan="(proposalFormStore.implementingAgencies?.length || 0)">
-                                    {{ formatMoney(
-                                        sumAmount(sub.items, l => l.counterpart_dost).toFixed(2)
-                                      ) }}
-                                  </td>
+                                    :colspan="(proposalFormStore.implementingAgencies?.length || 0)">
+                                  {{ formatMoney(
+                                      sumAmount(
+                                        sub.items,
+                                        l => l.counterpart_agency_id === 0 && l.counterpart_dost // only DOST rows
+                                      ).toFixed(2)
+                                    ) }}
+                                </td>
                                   <td class="border border-blue-300 p-2 bg-blue-50"></td>
                                 </tr>
                               </template>
@@ -821,83 +889,96 @@
                               -->
                             </template>
 
-                            <!-- ========== MOOE / CO (unchanged path) ========== -->
-                            <template v-else>
-                              <tr v-if="getSectionItems(sec, group).length">
-                                <td class="py-2 px-2 font-semibold bg-gray-50" :colspan="sectionColspan(item)">
-                                  {{ sec.label }}
-                                </td>
-                              </tr>
-
-                              <tr v-for="lib in getSectionItems(sec, group)" :key="lib.lib_item_id">
-                                <td class="border border-blue-200 p-2">
-                                  {{ formatItemText(lib, group.code) }}
-                                </td>
-
-                                <template v-if="item.counter_part_funds?.length">
-                                  <td class="border border-blue-200 p-2 text-right"
-                                      v-for="cp in (item.counter_part_funds || [])"
-                                      :key="'cf-' + (cp.agency?.agency_id ?? cp.counterpart_fund_id)">
-                                    {{ (cp.agency?.agency_id === lib.counterpart_agency_id) ? formatMoney(lib.amount) : '0.00' }}
+                            <!-- ========== MOOE / CO ========== -->
+                              <template v-else>
+                                <tr v-if="getSectionItems(sec, group).length">
+                                  <td class="py-2 px-2 font-semibold bg-gray-50" :colspan="sectionColspan(item)">
+                                    {{ sec.label }}
                                   </td>
-                                </template>
-                                <template v-else>
-                                  <td class="border border-blue-200 p-2 text-right">0.00</td>
-                                </template>
+                                </tr>
 
-                                <td class="border border-blue-200 p-2 text-right"
-                                    v-for="agency in (proposalFormStore.implementingAgencies || [])"
-                                    :key="'dost-' + agency.agency_id">
-                                  {{ (agency.agency_id === lib.counterpart_dost) ? formatMoney(lib.amount) : '0.00' }}
-                                </td>
+                                <tr v-for="lib in getSectionItems(sec, group)" :key="lib.lib_item_id">
+                                  <td class="border border-blue-200 p-2">
+                                    {{ formatItemText(lib, group.code) }}
+                                  </td>
 
-                                <td class="border border-blue-200 p-2 text-center">
-                                  <div class="flex gap-2 justify-center">
-                                    <button type="button" @click.stop="openEditModal(lib, group)" class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
-                                      <font-awesome-icon icon="pencil" />
-                                    </button>
-                                    <button @click.stop="deleteLibItem(lib)" class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
-                                      <font-awesome-icon icon="trash" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
+                                  <!-- Counterpart columns -->
+                                  <template v-if="item.counter_part_funds?.length">
+                                    <td class="border border-blue-200 p-2 text-right"
+                                        v-for="cp in (item.counter_part_funds || [])"
+                                        :key="'cf-' + (cp.agency?.agency_id ?? cp.counterpart_fund_id)">
+                                      {{ (cp.agency?.agency_id === lib.counterpart_agency_id) 
+                                          ? formatMoney(lib.counterpart_amount ?? lib.amount) 
+                                          : '0.00' }}
+                                    </td>
+                                  </template>
+                                  <template v-else>
+                                    <td class="border border-blue-200 p-2 text-right">0.00</td>
+                                  </template>
 
-                              <tr v-if="getSectionItems(sec, group).length" class="font-bold">
-                                <td class="border border-blue-300 p-2 bg-blue-50">
-                                  Sub-total for {{ group.label }}
-                                </td>
+                                  <!-- DOST columns -->
+                                  <td class="border border-blue-200 p-2 text-right"
+                                      v-for="agency in (proposalFormStore.implementingAgencies || [])"
+                                      :key="'dost-' + agency.agency_id">
+                                    {{
+                                      (lib.counterpart_agency_id === 0 && agency.agency_id === lib.counterpart_dost)
+                                        ? formatMoney(lib.amount)
+                                        : '0.00'
+                                    }}
+                                  </td>
 
-                                <template v-if="item.counter_part_funds?.length">
+                                  <!-- Actions -->
+                                  <td class="border border-blue-200 p-2 text-center">
+                                    <div class="flex gap-2 justify-center">
+                                      <button type="button" @click.stop="openEditModal(lib, group)" class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
+                                        <font-awesome-icon icon="pencil" />
+                                      </button>
+                                      <button @click.stop="deleteLibItem(lib)" class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
+                                        <font-awesome-icon icon="trash" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+
+                                <!-- Subtotal -->
+                                <tr v-if="getSectionItems(sec, group).length" class="font-bold">
+                                  <td class="border border-blue-300 p-2 bg-blue-50">
+                                    Sub-total for {{ group.label }}
+                                  </td>
+
+                                  <template v-if="item.counter_part_funds?.length">
+                                    <td class="border border-blue-300 p-2 text-right bg-blue-50"
+                                        v-for="cp in (item.counter_part_funds || [])"
+                                        :key="'cf-total-' + (cp.agency?.agency_id ?? cp.counterpart_fund_id)">
+                                      {{ formatMoney(
+                                          getSectionItems(sec, group)
+                                            .filter(l => (cp.agency?.agency_id === l.counterpart_agency_id))
+                                            .reduce((s, l) => s + (+l.amount || 0), 0).toFixed(2)
+                                        ) }}
+                                    </td>
+                                  </template>
+                                  <template v-else>
+                                    <td class="border border-blue-300 p-2 text-right bg-blue-50">0.00</td>
+                                  </template>
+
+                                  <!--  Only sum DOST rows -->
                                   <td class="border border-blue-300 p-2 text-right bg-blue-50"
-                                      v-for="cp in (item.counter_part_funds || [])"
-                                      :key="'cf-total-' + (cp.agency?.agency_id ?? cp.counterpart_fund_id)">
+                                      :colspan="(proposalFormStore.implementingAgencies?.length || 0)">
                                     {{ formatMoney(
                                         getSectionItems(sec, group)
-                                          .filter(l => (cp.agency?.agency_id === l.counterpart_agency_id))
+                                          .filter(l => l.counterpart_agency_id === 0 && l.counterpart_dost)
                                           .reduce((s, l) => s + (+l.amount || 0), 0).toFixed(2)
                                       ) }}
                                   </td>
-                                </template>
-                                <template v-else>
-                                  <td class="border border-blue-300 p-2 text-right bg-blue-50">0.00</td>
-                                </template>
 
-                                <td class="border border-blue-300 p-2 text-right bg-blue-50"
-                                    :colspan="(proposalFormStore.implementingAgencies?.length || 0)">
-                                  {{ formatMoney(
-                                      getSectionItems(sec, group)
-                                        .filter(l => l.counterpart_dost)
-                                        .reduce((s, l) => s + (+l.amount || 0), 0).toFixed(2)
-                                    ) }}
-                                </td>
-                                <td class="border border-blue-300 p-2 bg-blue-50"></td>
-                              </tr>
+                                  <td class="border border-blue-300 p-2 bg-blue-50"></td>
+                                </tr>
 
-                              <tr v-else>
-                                <td colspan="3" class="text-center p-3 text-gray-500">No items</td>
-                              </tr>
-                            </template>
+                                <tr v-else>
+                                  <td colspan="3" class="text-center p-3 text-gray-500">No items</td>
+                                </tr>
+                              </template>
+
 
                           </template>
                         </tbody>
@@ -933,7 +1014,7 @@
 
     <!-- ---------- TRI-MODAL ---------- -->
     <div v-if="showModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div class="bg-white w-[1000px] max-w-[95vw] rounded shadow-lg p-6">
+      <div class="bg-white w-[1000px] max-w-[95vw] rounded shadow-lg p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-start justify-between mb-4">
           <h3 class="text-lg font-bold">
             Add/Edit {{ modalCategory === 'ps' ? 'Personnel Services' : modalCategory === 'mooe' ? 'MOOE' : 'Capital Outlay' }}
@@ -968,13 +1049,13 @@
               </select>
             </div>
 
-            <!-- NO YEAR RATE -->
-
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">Position/Designation *</div>
             <div class="col-span-9">
               <select v-model.number="psForm.ps_item_id" class="w-full border rounded px-2 py-1">
                 <option value="0" disabled>Select item</option>
-                <option v-for="p in filteredPositions" :key="p.ps_item_id" :value="p.ps_item_id"> {{ p.label || [p.service_title || p.title, p.salary_grade ? `SG ${p.salary_grade}` : ''].filter(Boolean).join(' – ') }}</option>
+                <option v-for="p in filteredPositions" :key="p.ps_item_id" :value="p.ps_item_id">
+                  {{ p.label || [p.service_title || p.title, p.salary_grade ? `SG ${p.salary_grade}` : ''].filter(Boolean).join(' – ') }}
+                </option>
               </select>
             </div>
 
@@ -988,26 +1069,38 @@
               <input v-model.number="psForm.ps_num_duration" type="number" min="1" class="w-full border rounded px-2 py-1" placeholder="e.g., months" />
             </div>
 
+            <!-- Funding agency -->
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">Funding agency *</div>
             <div class="col-span-9">
               <select v-model.number="psForm.counterpart_agency_id" class="w-full border rounded px-2 py-1">
-                <option value="" selected="selected" disabled>Select Funding Agency</option>
-                <option value="0">DOST</option>
+                <option value="" disabled>Select Funding Agency</option>
+                <option :value="0">DOST</option>
                 <option v-for="cf in counterpartAgencies" :key="cf.counterpart_fund_id" :value="cf.agency?.agency_id">
                   {{ cf.agency?.title }} ({{ cf.agency?.code }})
                 </option>
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
-            <div class="col-span-9">
-              <select v-model.number="psForm.counterpart_dost" class="w-full border rounded px-2 py-1">
-                <option value="0" disabled>Select item</option>
-                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                  {{ a.title }} ({{ a.code }})
-                </option>
-              </select>
-            </div>
+            <!-- If DOST -->
+            <template v-if="psForm.counterpart_agency_id === 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
+              <div class="col-span-9">
+                <select v-model.number="psForm.counterpart_dost" class="w-full border rounded px-2 py-1">
+                  <option value="" disabled>Select item</option>
+                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                    {{ a.title }} ({{ a.code }})
+                  </option>
+                </select>
+              </div>
+            </template>
+
+            <!-- If NOT DOST -->
+            <template v-else-if="psForm.counterpart_agency_id && psForm.counterpart_agency_id !== 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Amount of counterpart fund *</div>
+              <div class="col-span-9">
+                <input v-model.number="psForm.counterpart_amount" type="number" min="0" step="0.01" placeholder="Enter amount" class="w-full border rounded px-2 py-1" />
+              </div>
+            </template>
 
             <div class="col-span-3 text-right pt-2 font-medium">Percent Time Devoted to the Project *</div>
             <div class="col-span-9">
@@ -1080,26 +1173,38 @@
               <input v-model.number="mooeForm.amount" type="number" min="0" step="0.01" class="w-full border rounded px-2 py-1" />
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium">Funding agency</div>
+             <!-- Funding agency -->
+          <div class="col-span-3 text-right pt-2 font-medium">Funding agency *</div>
             <div class="col-span-9">
               <select v-model.number="mooeForm.counterpart_agency_id" class="w-full border rounded px-2 py-1">
-                 <option value="" selected="selected" disabled>Select Funding Agency</option>
-                <option value="0">DOST</option>
+                <option value="" disabled>Select Funding Agency</option>
+                <option :value="0">DOST</option>
                 <option v-for="cf in counterpartAgencies" :key="cf.counterpart_fund_id" :value="cf.agency?.agency_id">
                   {{ cf.agency?.title }} ({{ cf.agency?.code }})
                 </option>
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
-            <div class="col-span-9">
-              <select v-model.number="mooeForm.counterpart_dost" class="w-full border rounded px-2 py-1">
-                <option value="0" disabled>Select item</option>
-                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                  {{ a.title }} ({{ a.code }})
-                </option>
-              </select>
-            </div>
+            <!-- If DOST -->
+            <template v-if="mooeForm.counterpart_agency_id === 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
+              <div class="col-span-9">
+                <select v-model.number="mooeForm.counterpart_dost" class="w-full border rounded px-2 py-1">
+                  <option value="" disabled>Select item</option>
+                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                    {{ a.title }} ({{ a.code }})
+                  </option>
+                </select>
+              </div>
+            </template>
+
+            <!-- If NOT DOST
+            <template v-else-if="mooeForm.counterpart_agency_id && mooeForm.counterpart_agency_id !== 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Amount of counterpart fund *</div>
+              <div class="col-span-9">
+                <input v-model.number="mooeForm.counterpart_amount" type="number" min="0" step="0.01" placeholder="Enter amount" class="w-full border rounded px-2 py-1" />
+              </div>
+            </template> -->
           </div>
         </template>
 
@@ -1141,26 +1246,38 @@
             </div>
 
 
-            <div class="col-span-3 text-right pt-2 font-medium">Funding agency</div>
+             <!-- Funding agency -->
+          <div class="col-span-3 text-right pt-2 font-medium">Funding agency *</div>
             <div class="col-span-9">
               <select v-model.number="coForm.counterpart_agency_id" class="w-full border rounded px-2 py-1">
-                <option value="" selected="selected" disabled>Select Funding Agency</option>
-                <option value="0">DOST</option>
+                <option value="" disabled>Select Funding Agency</option>
+                <option :value="0">DOST</option>
                 <option v-for="cf in counterpartAgencies" :key="cf.counterpart_fund_id" :value="cf.agency?.agency_id">
                   {{ cf.agency?.title }} ({{ cf.agency?.code }})
                 </option>
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
-            <div class="col-span-9">
-              <select v-model.number="coForm.counterpart_dost" class="w-full border rounded px-2 py-1">
-                <option value="0" disabled>Select item</option>
-                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                  {{ a.title }} ({{ a.code }})
-                </option>
-              </select>
-            </div>
+            <!-- If DOST -->
+            <template v-if="coForm.counterpart_agency_id === 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Agency where DOST fund will be allocated *</div>
+              <div class="col-span-9">
+                <select v-model.number="coForm.counterpart_dost" class="w-full border rounded px-2 py-1">
+                  <option value="" disabled>Select item</option>
+                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                    {{ a.title }} ({{ a.code }})
+                  </option>
+                </select>
+              </div>
+            </template>
+
+            <!-- If NOT DOST -->
+            <!-- <template v-else-if="coForm.counterpart_agency_id && coForm.counterpart_agency_id !== 0">
+              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Amount of counterpart fund *</div>
+              <div class="col-span-9">
+                <input v-model.number="coForm.counterpart_amount" type="number" min="0" step="0.01" placeholder="Enter amount" class="w-full border rounded px-2 py-1" />
+              </div>
+            </template> -->
           </div>
         </template>
 

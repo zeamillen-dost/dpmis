@@ -124,8 +124,7 @@ console.log('Submitting Feedback Payload:', {
 
     await Swal.fire({
       icon: 'success',
-      title: 'Thank you!',
-      text: 'Your feedback was successfully submitted.',
+      title: 'Proposal Successfully Submitted!',
       confirmButtonText: 'Return to Dashboard',
     })
 

@@ -39,7 +39,12 @@ class ConceptSubmissionsController extends Controller
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
-        $rawCounts = ConceptProposal::with('program') // 👈 ensure relation loaded
+        /**
+         * =======================
+         * STATUS COUNTS (RAW)
+         * =======================
+         */
+        $rawCounts = ConceptProposal::with('program')
             ->when(!$isAdmin, function ($query) use ($userId) {
                 $query->where(function ($q) use ($userId) {
                     $q->where('user_id', $userId)
@@ -50,15 +55,16 @@ class ConceptSubmissionsController extends Controller
                     });
                 });
             })
-            ->where(function ($q) {
-                $q->whereNull('reference_id') // always programs
-                ->orWhereColumn('user_id', 'program.user_id'); // only components if same leader
-            })
-            ->selectRaw('current_status, COUNT(DISTINCT COALESCE(reference_id, concept_id)) as total')
+            ->selectRaw('current_status, COUNT(DISTINCT concept_id) as total')
             ->groupBy('current_status')
             ->pluck('total', 'current_status')
             ->toArray();
 
+        /**
+         * =======================
+         * STATUS LIST
+         * =======================
+         */
         $statuses = Statuses::all();
 
         $keepTitlesLower = collect([
@@ -74,7 +80,7 @@ class ConceptSubmissionsController extends Controller
             return $keepTitlesLower->contains(strtolower($status->title));
         })->map(function ($status) use ($rawCounts) {
             return [
-                'id' => $status->status_id,
+                'id'    => $status->status_id,
                 'title' => $status->title,
                 'count' => $rawCounts[$status->status_id] ?? 0,
             ];
@@ -86,41 +92,47 @@ class ConceptSubmissionsController extends Controller
 
         $inProgressCount = ConceptProposal::with('program')
             ->when(!$isAdmin, function ($query) use ($userId) {
-                $query->where('user_id', $userId);
-            })
-            ->whereIn('current_status', $inProgressStatusIds)
-            ->whereIn('proposal_type', $allowedProposalTypes)
-            ->where(function ($q) {
-                $q->whereNull('reference_id')
-                ->orWhereColumn('user_id', 'program.user_id');
-            })
-            ->count();
-
-        $statusCounts->push([
-            'id' => -1,
-            'title' => 'IN-PROGRESS EVALUATION',
-            'key'   => 'under_evaluation',
-            'count' => $inProgressCount,
-        ]);
-
-        // Normalize proposals
-        $proposals = ConceptProposal::with([
-                'status',
-                'program.user.userData',
-                'cooperatingAgency',
-                'callProposal'
-            ])
-            ->when(!$isAdmin, function ($query) use ($userId) {
-                $query->where('user_id', $userId)
+                $query->where(function ($q) use ($userId) {
+                    $q->where('user_id', $userId)
                     ->orWhereIn('reference_id', function ($sub) use ($userId) {
                         $sub->select('concept_id')
                             ->from('utxvj_pm_submissions_conceptproposal')
                             ->where('user_id', $userId);
                     });
+                });
             })
-            ->where(function ($q) {
-                $q->whereNull('reference_id')
-                ->orWhereColumn('user_id', 'program.user_id');
+            ->whereIn('current_status', $inProgressStatusIds)
+            ->whereIn('proposal_type', $allowedProposalTypes)
+            ->count();
+
+        $statusCounts->push([
+            'id'    => -1,
+            'title' => 'IN-PROGRESS EVALUATION',
+            'key'   => 'under_evaluation',
+            'count' => $inProgressCount,
+        ]);
+
+        /**
+         * =======================
+         * PROPOSAL LIST
+         * =======================
+         */
+        $proposals = ConceptProposal::with([
+                'status',
+                'program.user.userData',
+                'cooperatingAgency',
+                'callProposal',
+                'user.userData',
+            ])
+            ->when(!$isAdmin, function ($query) use ($userId) {
+                $query->where(function ($q) use ($userId) {
+                    $q->where('user_id', $userId)
+                    ->orWhereIn('reference_id', function ($sub) use ($userId) {
+                        $sub->select('concept_id')
+                            ->from('utxvj_pm_submissions_conceptproposal')
+                            ->where('user_id', $userId);
+                    });
+                });
             })
             ->get()
             ->map(function ($proposal) {
@@ -143,6 +155,8 @@ class ConceptSubmissionsController extends Controller
             })
             ->values();
 
+
+
         return Inertia::render('Submissions/ConceptList', [
             'statusCounts' => $statusCounts,
             'isAdmin'      => $isAdmin,
@@ -150,6 +164,7 @@ class ConceptSubmissionsController extends Controller
             'proposals'    => $proposals,
         ]);
     }
+
 
     public function add($id = null): Response
     {
@@ -603,7 +618,8 @@ class ConceptSubmissionsController extends Controller
                     'prqa_byProgram' => 'nullable|string',
                     'user_department' => 'nullable|string',
                     'user_role_responsibility' => 'nullable|string',
-                    'overall_summary' => 'nullable|string'
+                    'overall_summary' => 'nullable|string',
+                    'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
                 ]);
             } else { // PROJECT
                 $data = $request->validate([
@@ -623,7 +639,8 @@ class ConceptSubmissionsController extends Controller
                     'program_id' => 'nullable|integer',
                     'program_type' => 'nullable|integer',
                     'overall_summary' => 'nullable|string',
-                    'current_status' => 'nullable|integer'
+                    'current_status' => 'nullable|integer',
+                    'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
                 ]);
             }
 
@@ -658,6 +675,7 @@ class ConceptSubmissionsController extends Controller
             return response()->json(['success' => true]);
         }
 
+
         // Step 3: Project - Estimated Budget | Program - Component Projects handled separately
         if ($step == 3) {
             $concept_id = $request->input('concept_id');
@@ -683,219 +701,230 @@ class ConceptSubmissionsController extends Controller
             return response()->json(['success' => true]);
         }
 
-        // Step 4: Supplementary Files (PDF-only, concept_id as the only FK)
-       if ($step == 4) {
-            $conceptId = (int) $request->input('concept_id');
+    //     // Step 4: Supplementary Files (PDF-only, concept_id as the only FK)
+    //    if ($step == 4) {
+    //         $conceptId = (int) $request->input('concept_id');
 
-            if (!$request->hasFile('files')) {
-                return response()->json(['success' => true, 'saved_files' => []]);
-            }
+    //         if (!$request->hasFile('files')) {
+    //             return response()->json(['success' => true, 'saved_files' => []]);
+    //         }
+
+    //         try {
+    //             $request->validate([
+    //                 'files'         => 'array|min:1',
+    //                 'files.*'       => 'file|mimes:pdf|max:51200', // PDF only
+    //                 'types'         => 'array',
+    //                 'types.*'       => 'required|string|max:255',
+    //                 'concept_id'    => 'required|integer',
+    //             ]);
+    //         } catch (ValidationException $e) {
+    //             return response()->json([
+    //                 'success' => false,
+    //                 'message' => $e->errors(),   // return the real validation errors
+    //             ], 422);
+    //         }
+
+    //         $files = $request->file('files', []);
+    //         $types = $request->input('types', []);
+
+    //         if (count($files) !== count($types)) {
+    //             return response()->json(['success' => false, 'message' => 'Files and types count mismatch'], 422);
+    //         }
+
+    //         $saved = [];
+
+    //         foreach ($files as $i => $file) {
+    //             if (!$file) continue;
+
+    //             $typeLabel  = $types[$i] ?? 'Supplementary';
+    //             $origName   = $file->getClientOriginalName();
+    //             $ext        = 'pdf'; // enforced
+
+    //             DB::beginTransaction();
+    //             try {
+    //                 // 1) Create row first to get concept_file_id
+    //                 $conceptFileId = DB::table('utxvj_pm_submissions_concept_files')->insertGetId([
+    //                     'concept_id'    => $conceptId,
+    //                     'title'         => '',              // placeholder; update after saving
+    //                     'type'          => $typeLabel,
+    //                     'size'          => 0,               // update after saving
+    //                     'title_orig'    => $origName,
+    //                     'upload_type'   => 'supplementary',
+    //                     'date_uploaded' => now(),
+    //                 ]);
+
+    //                 // 2) Final filename (unique & traceable)
+    //                 $baseName  = "{$conceptId}-{$conceptFileId}-concept-supplementary";
+    //                 $fileName  = "{$baseName}.{$ext}";
+
+    //                 // 3) Private storage absolute path
+    //                 $absDir = storage_path("submissions/concept/{$conceptId}/supplementary");
+    //                 File::ensureDirectoryExists($absDir);
+
+    //                 // 4) Save bytes to private storage (no public copy)
+    //                 $absPath = $absDir . DIRECTORY_SEPARATOR . $fileName;
+    //                 File::put($absPath, File::get($file->getRealPath()));
+
+    //                 // 5) Update DB (title + size)
+    //                 $bytes = $file->getSize();
+    //                 DB::table('utxvj_pm_submissions_concept_files')
+    //                     ->where('concept_file_id', $conceptFileId)
+    //                     ->update([
+    //                         'title' => $fileName,
+    //                         'size'  => $bytes,
+    //                     ]);
+
+    //                 DB::commit();
+
+    //                 // 6) Return without public_url
+    //                 $saved[] = [
+    //                     'concept_file_id' => $conceptFileId,
+    //                     'concept_id'      => $conceptId,
+    //                     'title'           => $fileName,
+    //                     'title_orig'      => $origName,
+    //                     'type'            => $typeLabel,
+    //                     'size'            => $bytes,
+    //                     'date_uploaded'   => now()->toDateTimeString(),
+    //                     // 'public_url'    => null, // omitted entirely
+    //                 ];
+    //             } catch (\Throwable $e) {
+    //                 DB::rollBack();
+    //                 throw $e;
+    //             }
+    //         }
+
+    //         return response()->json(['success' => true, 'saved_files' => $saved]);
+    //     }
+
+       if ($step == 4) {
+            DB::beginTransaction();
 
             try {
-                $request->validate([
-                    'files'         => 'array|min:1',
-                    'files.*'       => 'file|mimes:pdf|max:51200', // PDF only
-                    'types'         => 'array',
-                    'types.*'       => 'required|string|max:255',
-                    'concept_id'    => 'required|integer',
-                ]);
-            } catch (ValidationException $e) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $e->errors(),   // return the real validation errors
-                ], 422);
-            }
+                $concept_id = $request->input('concept_id');
+                $concept = ConceptProposal::with('user')->findOrFail($concept_id);
 
-            $files = $request->file('files', []);
-            $types = $request->input('types', []);
+                $concept->current_status = 3;
+                $concept->date_submitted = now();
+                $concept->created_at = now();
+                $concept->save();
 
-            if (count($files) !== count($types)) {
-                return response()->json(['success' => false, 'message' => 'Files and types count mismatch'], 422);
-            }
+                $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+                $salutation = $concept->user->salutation ?? 'Mr./Ms.';
+                $surname = $concept->user->surname ?? 'Proponent';
+                $proponentEmail = $concept->user->email ?? null;
 
-            $saved = [];
+                $params = [
+                    '{$salutation}'    => $salutation,
+                    '{$name}'          => $surname,
+                    '{$proposal_code}' => $proposal_code,
+                    '{$title}'         => $concept->public_title,
+                ];
 
-            foreach ($files as $i => $file) {
-                if (!$file) continue;
+                // Save 2 statuses: 2 = New Proposal, 3 = Received
+                $this->saveSubmissionStatus(new Request([
+                    'concept_id'         => $concept->concept_id,
+                    'status_id'          => 2,
+                    'remarks'            => 'New Proposal Submitted',
+                    'agency_status_name' => 'New submitted proposal',
+                    'agency_status_type' => 1,
+                    'user_id'            => $concept->user_id,
+                ]), 'concept');
 
-                $typeLabel  = $types[$i] ?? 'Supplementary';
-                $origName   = $file->getClientOriginalName();
-                $ext        = 'pdf'; // enforced
+                $this->saveSubmissionStatus(new Request([
+                    'concept_id'         => $concept->concept_id,
+                    'status_id'          => 3,
+                    'remarks'            => 'Received Concept Proposal',
+                    'agency_status_name' => 'Received proposal',
+                    'agency_status_type' => 1,
+                    'user_id'            => 0,
+                ]), 'concept');
 
-                DB::beginTransaction();
-                try {
-                    // 1) Create row first to get concept_file_id
-                    $conceptFileId = DB::table('utxvj_pm_submissions_concept_files')->insertGetId([
-                        'concept_id'    => $conceptId,
-                        'title'         => '',              // placeholder; update after saving
-                        'type'          => $typeLabel,
-                        'size'          => 0,               // update after saving
-                        'title_orig'    => $origName,
-                        'upload_type'   => 'supplementary',
-                        'date_uploaded' => now(),
+                //  Commit DB first — no email sent yet
+                DB::commit();
+
+                // ---------- 1. Submission_New (to staff) ----------
+                $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
+                if ($newTemplate) {
+                    $toStaff = 'apleus@dost.gov.ph';
+                    $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
+                    $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
+
+                    Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
+                        $message->to($toStaff)
+                                ->subject($subject)
+                                ->html($body);
+                    });
+
+                    DB::table('utxvj_pm_messages')->insert([
+                        'sender_id'     => $concept->user_id,
+                        'from'          => $proponentEmail,
+                        'to'            => $toStaff,
+                        'subject'       => $subject,
+                        'body'          => $body,
+                        'date_created'  => now(),
+                        'date_modefied' => now(),
+                        'status'        => 0
                     ]);
 
-                    // 2) Final filename (unique & traceable)
-                    $baseName  = "{$conceptId}-{$conceptFileId}-concept-supplementary";
-                    $fileName  = "{$baseName}.{$ext}";
-
-                    // 3) Private storage absolute path
-                    $absDir = storage_path("submissions/concept/{$conceptId}/supplementary");
-                    File::ensureDirectoryExists($absDir);
-
-                    // 4) Save bytes to private storage (no public copy)
-                    $absPath = $absDir . DIRECTORY_SEPARATOR . $fileName;
-                    File::put($absPath, File::get($file->getRealPath()));
-
-                    // 5) Update DB (title + size)
-                    $bytes = $file->getSize();
-                    DB::table('utxvj_pm_submissions_concept_files')
-                        ->where('concept_file_id', $conceptFileId)
-                        ->update([
-                            'title' => $fileName,
-                            'size'  => $bytes,
-                        ]);
-
-                    DB::commit();
-
-                    // 6) Return without public_url
-                    $saved[] = [
-                        'concept_file_id' => $conceptFileId,
-                        'concept_id'      => $conceptId,
-                        'title'           => $fileName,
-                        'title_orig'      => $origName,
-                        'type'            => $typeLabel,
-                        'size'            => $bytes,
-                        'date_uploaded'   => now()->toDateTimeString(),
-                        // 'public_url'    => null, // omitted entirely
-                    ];
-                } catch (\Throwable $e) {
-                    DB::rollBack();
-                    throw $e;
+                    DB::table('utxvj_pm_submission_messages')->insert([
+                        'email_id'         => $newTemplate->email_id,
+                        'concept_id'       => $concept->concept_id,
+                        'submission_id'    => null,
+                        'sender_role_id'   => 0,
+                        'receiver_role_id' => $newTemplate->to_role ?? 3,
+                        'status'           => 0,
+                        'created_at'       => now(),
+                        'updated_at'       => now(),
+                    ]);
                 }
-            }
 
-            return response()->json(['success' => true, 'saved_files' => $saved]);
+                // ---------- 2. Submission_Received (to proponent) ----------
+                $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
+                if ($receivedTemplate && $proponentEmail) {
+                    $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
+                    $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
+
+                    Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+                        $message->to($proponentEmail)
+                                ->subject($subject)
+                                ->html($body);
+                    });
+
+                    DB::table('utxvj_pm_messages')->insert([
+                        'sender_id'     => $concept->user_id,
+                        'from'          => $proponentEmail,
+                        'to'            => $proponentEmail,
+                        'subject'       => $subject,
+                        'body'          => $body,
+                        'date_created'  => now(),
+                        'date_modefied' => now(),
+                        'status'        => 0
+                    ]);
+
+                    DB::table('utxvj_pm_submission_messages')->insert([
+                        'email_id'         => $receivedTemplate->email_id,
+                        'concept_id'       => $concept->concept_id,
+                        'submission_id'    => null,
+                        'sender_role_id'   => 0,
+                        'receiver_role_id' => $receivedTemplate->to_role ?? 2,
+                        'status'           => 0,
+                        'created_at'       => now(),
+                        'updated_at'       => now(),
+                    ]);
+                }
+
+                return response()->json(['success' => true]);
+
+            } catch (\Throwable $e) {
+                DB::rollBack(); //  rollback DB if error
+                \Log::error('Proposal submission failed: ' . $e->getMessage());
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Something went wrong while submitting proposal.'
+                ], 500);
+            }
         }
-
-        if ($step == 5) {
-            $concept_id = $request->input('concept_id');
-            $concept = ConceptProposal::with('user')->findOrFail($concept_id);
-            $concept->current_status = 3;
-            $concept->date_submitted = now();
-            $concept->created_at = now();
-            $concept->save();
-
-            $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
-            $salutation = $concept->user->salutation ?? 'Mr./Ms.';
-            $surname = $concept->user->surname ?? 'Proponent';
-            $proponentEmail = $concept->user->email ?? null;
-
-            $params = [
-                '{$salutation}' => $salutation,
-                '{$name}' => $surname,
-                '{$proposal_code}' => $proposal_code,
-                '{$title}' => $concept->public_title,
-            ];
-
-            // ---------- 1. Submission_New (to project staff) ----------
-            $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
-            if ($newTemplate) {
-                $toStaff = 'apleus@dost.gov.ph'; //=> 'records@g,masison@dost.gov.ph,noreply-dpmis@dost.gov.ph,proponent@g,hldaltarejos@dost.gov.ph' temp override 
-                $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
-                $body = str_replace(array_keys($params), array_values($params), $newTemplate->body);
-
-                Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
-                    $message->to($toStaff)
-                            ->subject($subject)
-                            ->html($body);
-                });
-
-                DB::table('utxvj_pm_messages')->insert([
-                    'sender_id'     => $concept->user_id,
-                    'from'          => $proponentEmail,
-                    'to'            => $toStaff,
-                    'subject'       => $subject,
-                    'body'          => $body,
-                    'date_created'  => now(),
-                    'date_modefied' => now(),
-                    'status'        => 0
-                ]);
-
-                DB::table('utxvj_pm_submission_messages')->insert([
-                    'email_id'         => $newTemplate->email_id,
-                    'concept_id'       => $concept->concept_id,
-                    'submission_id'    => null,
-                    'sender_role_id'   => 0,
-                    'receiver_role_id' => $newTemplate->to_role ?? 3,
-                    'status'           => 0,
-                    'created_at'       => now(),
-                    'updated_at'       => now(),
-                ]);
-            }
-
-            // ---------- 2. Submission_Received (to proponent) ----------
-            $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
-            if ($receivedTemplate && $proponentEmail) {
-                $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
-                $body = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
-
-                Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
-                    $message->to($proponentEmail)
-                            ->subject($subject)
-                            ->html($body);
-                });
-
-                DB::table('utxvj_pm_messages')->insert([
-                    'sender_id'     => $concept->user_id,
-                    'from'          => $proponentEmail,
-                    'to'            => $proponentEmail,
-                    'subject'       => $subject,
-                    'body'          => $body,
-                    'date_created'  => now(),
-                    'date_modefied' => now(),
-                    'status'        => 0
-                ]);
-
-                DB::table('utxvj_pm_submission_messages')->insert([
-                    'email_id'         => $receivedTemplate->email_id,
-                    'concept_id'       => $concept->concept_id,
-                    'submission_id'    => null,
-                    'sender_role_id'   => 0,
-                    'receiver_role_id' => $receivedTemplate->to_role ?? 2,
-                    'status'           => 0,
-                    'created_at'       => now(),
-                    'updated_at'       => now(),
-                ]);
-            }
-
-            // Save 2 statuses: 2 = New Proposal, 3 = Received
-            $this->saveSubmissionStatus(new Request([
-                'concept_id' => $concept->concept_id,
-                'status_id' => 2,
-                'remarks' => 'New Proposal Submitted',
-                'agency_status_name' => 'New submitted proposal',
-                'agency_status_type' => 1,
-                'user_id' => $concept->user_id,
-            ]), 'concept');
-
-            $this->saveSubmissionStatus(new Request([
-                'concept_id' => $concept->concept_id,
-                'status_id' => 3,
-                'remarks' => 'Received Concept Proposal',
-                'agency_status_name' => 'Received proposal',
-                'agency_status_type' => 1,
-                'user_id' => 0,
-            ]), 'concept');
-
-
-            return response()->json(['success' => true]);
-        }
-
-
-
-
-
         return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
 
@@ -917,7 +946,7 @@ class ConceptSubmissionsController extends Controller
     {
         $data = $request->all();
         $componentId = $data['concept_id'] ?? null;
-
+    
         try {
             if ($componentId) {
                 $component = $this->updateComponentProject($data);
@@ -981,6 +1010,8 @@ class ConceptSubmissionsController extends Controller
             'program_type' => $validated['program_type'] ?? null,
             'overall_summary' => $validated['overall_summary'] ?? null,
             'current_status' => 3,
+            'date_submitted' => now(),
+            'created_at' => now(),
         ]);
 
         $component->proposal_code = $this->generateProposalCode(
@@ -1061,29 +1092,37 @@ class ConceptSubmissionsController extends Controller
                 ]);
             }
         }
-
+        $component->date_submitted = now();
+        $component->save();
         return $component;
     }
 
     public function statusCounts()
     {
-        $userId = auth()->id();
+        $userId  = auth()->id();
+        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
         $statuses = Statuses::withCount([
-            'submissionStatuses as count' => function ($query) use ($userId) {
-                $query->whereHas('conceptProposal', function ($q) use ($userId) {
-                    $q->where('user_id', $userId)
-                    ->orWhereIn('reference_id', function ($sub) use ($userId) {
-                        $sub->select('concept_id')
-                            ->from('utxvj_pm_submissions_conceptproposal')
-                            ->where('user_id', $userId);
-                    });
+            'submissionStatuses as count' => function ($query) use ($userId, $isAdmin) {
+                $query->whereHas('conceptProposal', function ($q) use ($userId, $isAdmin) {
+                    if (!$isAdmin) {
+                        $q->where(function ($inner) use ($userId) {
+                            $inner->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+                                ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
+                                    $sub->select('concept_id')
+                                        ->from('utxvj_pm_submissions_conceptproposal')
+                                        ->where('user_id', $userId);
+                                });
+                        });
+                    }
                 });
             }
         ])->get();
 
         return response()->json($statuses);
     }
+
 
 
     public function status($statusSlug): Response
@@ -1093,8 +1132,9 @@ class ConceptSubmissionsController extends Controller
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
         $isRegularUser = collect($roleIds)->contains(2);
 
-       if ($statusSlug === 'under-evaluation') {
-            $underEvalStatusIds = [4, 36, 37, 38, 40, 43, 45, 47, 49];
+        // Special case: Under Evaluation
+        if ($statusSlug === 'under-evaluation') {
+            $underEvalStatusIds   = [4, 36, 37, 38, 40, 43, 45, 47, 49];
             $allowedProposalTypes = [2, 4, 6];
 
             $proposals = ConceptProposal::with([
@@ -1116,12 +1156,6 @@ class ConceptSubmissionsController extends Controller
                 })
                 ->whereIn('current_status', $underEvalStatusIds)
                 ->whereIn('proposal_type', $allowedProposalTypes)
-                ->where(function ($q) use ($userId) {
-                    $q->whereNull('reference_id') // programs
-                    ->orWhereHas('program', function ($q2) use ($userId) {
-                        $q2->where('user_id', $userId); // only include component projects if same leader
-                    });
-                })
                 ->get();
 
             return Inertia::render('Submissions/ConceptStatusList', [
@@ -1132,7 +1166,6 @@ class ConceptSubmissionsController extends Controller
             ]);
         }
 
-
         // Lookup status by title (slug-friendly)
         $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($statusSlug)])->first();
 
@@ -1141,38 +1174,35 @@ class ConceptSubmissionsController extends Controller
         }
 
         $proposals = ConceptProposal::with([
-        'program.user.userData',
-        'cooperatingAgency',
-        'callProposal',
-        'status',
-        'user.userData',
-        ])
-        ->leftJoin('utxvj_pm_submissions_conceptproposal as parent', 'utxvj_pm_submissions_conceptproposal.reference_id', '=', 'parent.concept_id')
-        ->where('utxvj_pm_submissions_conceptproposal.current_status', $status->status_id)
-        ->when(!$isAdmin, function ($query) use ($userId) {
-            $query->where(function ($q) use ($userId) {
-                $q->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
-                ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
-                    $sub->select('concept_id')
-                        ->from('utxvj_pm_submissions_conceptproposal')
-                        ->where('user_id', $userId);
+                'program.user.userData',
+                'cooperatingAgency',
+                'callProposal',
+                'status',
+                'user.userData',
+            ])
+            ->leftJoin('utxvj_pm_submissions_conceptproposal as parent', 'utxvj_pm_submissions_conceptproposal.reference_id', '=', 'parent.concept_id')
+            ->where('utxvj_pm_submissions_conceptproposal.current_status', $status->status_id)
+            ->when(!$isAdmin, function ($query) use ($userId) {
+                $query->where(function ($q) use ($userId) {
+                    $q->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+                    ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
+                        $sub->select('concept_id')
+                            ->from('utxvj_pm_submissions_conceptproposal')
+                            ->where('user_id', $userId);
+                    });
                 });
-            });
-        })
-        ->where(function ($q) {
-            $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id') // programs
-            ->orWhereColumn('utxvj_pm_submissions_conceptproposal.user_id', 'parent.user_id'); // components only if same program leader
-        })
-        ->select('utxvj_pm_submissions_conceptproposal.*') // important: avoid column conflicts
-        ->get();
+            })
+            ->select('utxvj_pm_submissions_conceptproposal.*')
+            ->get();
 
         return Inertia::render('Submissions/ConceptStatusList', [
             'statusLabel' => $status->title,
-            'proposals' => $proposals,
-            'roleId' => $roleIds,
-            'statusId' => $status->status_id,
+            'proposals'   => $proposals,
+            'roleId'      => $roleIds,
+            'statusId'    => $status->status_id,
         ]);
     }
+
 
 
 
@@ -1231,6 +1261,7 @@ class ConceptSubmissionsController extends Controller
             ->get()
             ->map(function ($proj) {
                 return [
+                    'proposal_type' => $proj->proposal_type,
                     'concept_id' => $proj->concept_id,
                     'title' => $proj->public_title,
                     'leader' => $proj->user?->userData ? implode(' ', array_filter([
@@ -1617,6 +1648,7 @@ class ConceptSubmissionsController extends Controller
         ])
         ->where('current_status', 53)
         ->where('user_id', $userId)
+        ->whereNull('submission_id')
         ->get();
 
         if ($concepts->isEmpty()) {
@@ -1648,6 +1680,7 @@ class ConceptSubmissionsController extends Controller
         $componentsByParent = $componentProjects->groupBy('reference_id')->map(function ($list) use ($budgetTotals) {
             return $list->map(function ($proj) use ($budgetTotals) {
                 return [
+                    'proposal_type' => $proj->proposal_type,
                     'concept_id'  => $proj->concept_id,
                     'title'       => $proj->public_title,
                     'leader'      => $proj->user?->userData ? implode(' ', array_filter([
@@ -1711,6 +1744,13 @@ class ConceptSubmissionsController extends Controller
         })->values();
 
         return response()->json($payload);
+    }
+
+    public function checkSubmission($id) {
+        $submission = Submissions::where('concept_id', $id)->first();
+        return response()->json([
+            'submission_id' => $submission?->submission_id,
+        ]);
     }
 
 

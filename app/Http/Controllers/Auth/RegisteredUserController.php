@@ -58,7 +58,7 @@
                 'designation' => 'nullable|string|max:255',
                 'employment_status' => 'nullable|string|max:100',
                 'area_assignment_ids' => 'nullable|string|max:255',
-                'image' => 'required|image|mimes:jpeg,jpg,png|max:2048',
+                'image' => 'required|image|mimes:jpeg,jpg,png|max:10240',
                 'nrcp_member' => 'nullable|boolean',
                 'recaptcha_token' => 'required',
         

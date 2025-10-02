@@ -714,7 +714,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
           <h2 class="text-center font-bold text-lg uppercase">PROJECT CONCEPT PROPOSAL</h2>
           <p class="italic text-center mb-4">(To be accomplished by the researcher)</p>
           <p><br />Dear Proponent:<br /><br />
-            hank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments in research and development. We wish you all the best.<br /><br />
+            hank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments. We wish you all the best.<br /><br />
             Sincerely,<br /><strong>DOST</strong></p>
         </div>
               <!-- I. Concept Proposal Summary -->
