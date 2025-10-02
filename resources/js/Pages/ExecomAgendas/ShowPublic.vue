@@ -299,7 +299,7 @@
                                     <div
                                         :class="headerClass(section.color)"
                                         :style="headerStyle(section.color)"
-                                        class="px-4 py-2 font-semibold tracking-wide flex items-center justify-between section-head"
+                                        class="p-6 font-semibold tracking-wide flex items-center justify-between section-head"
                                     >
                                         <span></span>
                                         <span
