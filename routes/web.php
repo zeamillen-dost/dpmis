@@ -61,6 +61,7 @@ use App\Http\Controllers\Libraries\{
 use App\Http\Controllers\Libraries\LocationController;
 use App\Http\Controllers\ExecomAgendaController;
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AgendaController as ControllersAgendaController;
 use App\Http\Controllers\APILogController;
 use App\Models\Titles;
 use App\Http\Controllers\fetchProponentRoles;
@@ -438,3 +439,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+
+Route::middleware(['auth', 'verified'])
+    ->post('/agenda/{slug?}', [AgendaController::class, 'store'])
+    ->name('agenda.store');

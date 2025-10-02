@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgendaController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\CSFController;
 use App\Http\Controllers\Libraries\SupplementariesController;
 use App\Http\Controllers\ForwardProposalController;
+use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
 use App\Http\Controllers\TokenAuthController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
@@ -191,4 +193,9 @@ Route::post('/council/apisubmit', [CouncilAPIController::class, 'apisubmit']);
 //     ->middleware(['auth:sanctum', 'ability:dpmis:write', 'throttle:60,1']);
 
 
+Route::get('/agenda/{slug?}', [LibrariesAgendaController::class, 'show']);
 
+
+// // Protected: only signed-in users who pass the Gate can save
+// Route::post('/agenda/{slug?}', [AgendaController::class, 'store'])
+//     ->middleware(['auth', 'can:edit-agenda']);

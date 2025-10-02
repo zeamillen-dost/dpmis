@@ -7,6 +7,8 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use GuzzleHttp\Client;
+use Illuminate\Support\Facades\Gate;   // ⬅️ add this
+
 // ⬇️ add these:
 use Laravel\Passport\Passport;
 use Carbon\CarbonInterval;
@@ -36,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
         Inertia::share([
             'auth' => fn () => [
                 'user' => Auth::user(),
+            'can'  => fn () => [
+            // will be true only if the signed-in user passes the Gate
+            'editAgenda' => Auth::check() ? Gate::allows('edit-agenda') : false,
+        ],
             ],
         ]);
 
