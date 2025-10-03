@@ -1,4 +1,4 @@
-@extends('mail.layouts.app')
+@extends('mail.app')
 
 @section('content')
   <p style="font-size:16px;">Dear <strong>{{ $user->name }}</strong>,</p>
