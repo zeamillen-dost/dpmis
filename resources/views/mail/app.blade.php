@@ -13,7 +13,7 @@
           <!-- Header -->
           <tr>
             <td align="center" style="background-color:#003366; padding:20px;">
-              <img src="{{ url('images/banner-email.png') }}" alt="DOST Banner" width="550">
+              <img src="{{ asset('images/banner-email.png') }}" alt="DOST Banner" width="550">
             </td>
           </tr>
 
