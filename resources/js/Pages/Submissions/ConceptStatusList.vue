@@ -249,13 +249,13 @@ const selectCouncil = async (council) => {
           </td>
 
           <td class="px-4 py-2">
-  <template v-if="proposal.isComponent && proposal.parentProgram">
-    {{ proposal.parentProgram.proposal_code }}
-  </template>
-  <template v-else>
-    {{ proposal.proposal_code }}
-  </template>
-</td>
+            <template v-if="proposal.isComponent && proposal.parentProgram">
+              {{ proposal.parentProgram.proposal_code }}
+            </template>
+            <template v-else>
+              {{ proposal.proposal_code }}
+            </template>
+          </td>
 
           <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">

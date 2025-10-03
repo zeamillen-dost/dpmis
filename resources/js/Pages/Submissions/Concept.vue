@@ -17,7 +17,8 @@ const props = defineProps({
   auth: Object,
   impersonator_id: [String, Number, null],
   concept: Object,
-  estimatedBudgets: Array
+  estimatedBudgets: Array,
+  componentProjects: Array
 });
 
 const page = usePage();
@@ -428,6 +429,8 @@ async function goToMainStep(step) {
       if (!selectedPillar.value) missing.push("DOST Pillar");
       if (!selectedThemes.value) missing.push("Thematic Area");
       if (!proposalSummary.value.trim()) missing.push("Project Summary");
+      if (!selectedProjectType.value) missing.push("Type of Project");
+      if (!selectedProgram.value) missing.push("R&D Program");
     }
 
     if (missing.length) {
@@ -805,7 +808,8 @@ const selectedCallProposal = ref(null);
 const selectedProposalType = ref('');
 const selectedProposalClassification = ref('');
 const callProposalId = computed(() => selectedCallProposal.value || null);
-const componentProjects = ref(page.props.componentProjects || []);
+const componentProjects = ref(props.componentProjects || [])
+
 
 const callProposals = ref([]);
 onMounted(async () => {

@@ -27,7 +27,9 @@ const menus = ref([
         { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
         { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/admin/proposals/view?type=endorsed', icon: 'folder-open', color: 'bg-green-100' },
         { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' }
+        { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
+        { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
+        { name: "Not Endorsed by the Councils", link: '/admin/proposals/view?type=not-endorsed-by-the-council', icon: 'folder-open', color: 'bg-red-100' },
         ]
     },
     {
@@ -87,9 +89,6 @@ const getCountForLink = (link) => {
   const type = match[1].replace(/-/g, '_');
   return counts[type] ?? null;
 };
-
-
-console.log(' counts available:', counts)
 
 </script>
 

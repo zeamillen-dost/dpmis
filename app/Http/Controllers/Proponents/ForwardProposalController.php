@@ -200,7 +200,7 @@ class ForwardProposalController extends Controller
     //             'error'   => json_decode($body, true) ?? $body,
     //         ], 422);
 
-    //     } catch (\Throwable $e) {
+    //     } catch (\Throwable $e) {$data = $req->validate([
     //         Log::error('Council forward error', ['message' => $e->getMessage()]);
     //         return response()->json([
     //             'ok'      => false,
@@ -215,13 +215,15 @@ class ForwardProposalController extends Controller
     {
         $data = $req->validate([
             'council'    => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
-            'concept_id' => 'required|integer',
+            'concept_ids' => 'required|array|min:1',
+            'concept_ids.*' => 'integer',
             'remarks'    => 'nullable|string',
             'debug'      => 'nullable|boolean',
         ]);
 
+        foreach ($data['concept_ids'] as $conceptId) {
         $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
-            ->where('concept_id', $data['concept_id'])
+            ->where('concept_id', $conceptId)
             ->first();
 
         if (!$proposal) {
@@ -236,16 +238,7 @@ class ForwardProposalController extends Controller
         ] : null;
 
         // === ENUM maps (same as before) ===
-        $proposalTypeMap = [
-            1 => 'R&D Program',
-            2 => 'R&D Project',
-            3 => 'Non R&D Program',
-            4 => 'Non R&D Project',
-            5 => 'Start-up R&D Program',
-            6 => 'Start-up Non R&D Program',
-            7 => 'Technicom'
-        ];
-        $classificationMap = [1 => 'New Proposal', 2 => 'Resubmitted Proposal', 3 => 'Directed Proposal'];
+
         $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
         $programAreaMap = [
             1 => 'Agriculture',
@@ -253,6 +246,14 @@ class ForwardProposalController extends Controller
             3 => 'Industry, Energy and Emerging Technology',
             4 => 'Disaster Risk Reduction and Climate Change Adaptation',
         ];
+
+        $typeOfProjectMap = [
+            1 => 'Research and Development',
+            2 => 'R&D Results Utilization',
+            3 => 'Innovative Human Resource Development',
+            4 => 'Provision of Quality S&T Service'
+        ];
+
 
         // Call Proposal
         $call = CallProposals::find($proposal->call_proposal_id);
@@ -337,8 +338,12 @@ class ForwardProposalController extends Controller
                 'user' => $userInfo,
 
                 // enums
-                'proposal_type'           => $proposalTypeMap[$proposal->proposal_type] ?? $proposal->proposal_type,
-                'proposal_classification' => $classificationMap[$proposal->proposal_classification] ?? $proposal->proposal_classification,
+                'type_of_project' => [
+                    'id'    => $proposal->type_of_project,
+                    'label' => $typeOfProjectMap[$proposal->type_of_project] ?? null,
+                ],
+                'proposal_type'           => $proposal->proposal_type,
+                'proposal_classification' => $proposal->proposal_classification,
                 'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
                 'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
             ],
@@ -362,7 +367,7 @@ class ForwardProposalController extends Controller
         $token = $this->tokens->getAccessToken($api);
 
         DB::table('utxvj_pm_submissions_conceptproposal')
-            ->where('concept_id', $data['concept_id'])
+             ->where('concept_id', $conceptId)
             ->update(['current_status' => 40]);
         
         $currentStatus = $proposal->current_status ?? null;
@@ -391,7 +396,7 @@ class ForwardProposalController extends Controller
             'date_actual'     => Carbon::now(),
         ]);
 
-        $this->notifyForwardedToCouncil($proposal->concept_id, $data['council']);
+        $this->notifyForwardedToCouncil($conceptId, $data['council']);
 
 
         if ($req->boolean('debug')) {
@@ -401,7 +406,7 @@ class ForwardProposalController extends Controller
                 'payload' => $payload,
             ]);
         }
-
+    }
         return response()->json([
             'ok'      => true,
             'message' => "Forwarded successfully (simulated).",

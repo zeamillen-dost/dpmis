@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Notifications\CustomResetPassword;
+
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -129,5 +131,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function logs(): HasMany
     {
         return $this->hasMany(Logs::class, 'user_id', 'user_id');
+    }
+
+    public function sendPasswordResetNotification($token)
+    {
+        $this->notify(new CustomResetPassword($token));
     }
 }

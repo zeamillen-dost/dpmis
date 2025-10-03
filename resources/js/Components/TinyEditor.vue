@@ -6,6 +6,10 @@ const props = defineProps({
   modelValue: {
     type: String,
     default: '',
+  },
+  showImage: {
+    type: Boolean,
+    default: false, // default is no image support
   }
 })
 
@@ -42,20 +46,21 @@ const emit = defineEmits(['update:modelValue']);
         resize: true,
         elementpath: true,
         menubar: 'edit insert view format table tools',
-        plugins: [
-            'advlist', 'anchor', 'autolink', 'charmap', 'code', 'codesample', 'fullscreen',
-            'image', 'insertdatetime', 'link', 'lists', 'media', 'nonbreaking',
-            'preview', 'searchreplace', 'table', 'visualblocks',
-            'visualchars', 'wordcount', 'emoticons', 'directionality'
+       plugins: [
+          'advlist anchor autolink charmap code codesample fullscreen',
+          ...(showImage ? ['image'] : []),
+          'insertdatetime link lists media nonbreaking preview',
+          'searchreplace table visualblocks visualchars wordcount emoticons directionality'
         ].join(' '),
         toolbar: [
-            'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify |',
-            'styleselect | formatselect fontselect fontsizeselect | searchreplace |',
-            'bullist numlist | outdent indent | undo redo |',
-            'link unlink anchor image | code | forecolor backcolor | fullscreen | table |',
-            'subscript superscript | charmap emoticons media hr ltr rtl |',
-            'cut copy paste pastetext | visualchars visualblocks nonbreaking blockquote template |',
-            'print preview codesample insertdatetime removeformat'
+          'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify |',
+          'styleselect | formatselect fontselect fontsizeselect | searchreplace |',
+          'bullist numlist | outdent indent | undo redo |',
+          ...(showImage ? ['link unlink anchor image'] : ['link unlink anchor']),
+          '| code | forecolor backcolor | fullscreen | table |',
+          'subscript superscript | charmap emoticons media hr ltr rtl |',
+          'cut copy paste pastetext | visualchars visualblocks nonbreaking blockquote template |',
+          'print preview codesample insertdatetime removeformat'
         ].join(' '),
         file_picker_callback: (cb, value, meta) => {
             if (meta.filetype === 'image') {

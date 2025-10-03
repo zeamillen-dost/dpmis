@@ -20,60 +20,64 @@ class DashboardController extends Controller
 {
 
        public function index(Request $request): Response
-    {
-        $user = Auth::user()->load('roles');
+        {
+            $user = Auth::user()->load('roles');
 
-        // If Admin/Staff → show AdminDashboard + counts
-        if ($user->hasRole('Administrator') ||
-            $user->hasRole('SPD Records Staff') ||
-            $user->hasRole('Division Chief') ||
-            $user->hasRole('Project Monitoring Staff')) {
+            // If Admin/Staff → show AdminDashboard + counts
+            if ($user->hasRole('Administrator') ||
+                $user->hasRole('SPD Records Staff') ||
+                $user->hasRole('Division Chief') ||
+                $user->hasRole('Project Monitoring Staff')) {
 
-            $counts = [
-                'nrcp_2027' => DB::table('utxvj_pm_submissions')
-                    ->where('call_proposal_id', 362)->where('proposal_type', '!=', 1)->count(),
-                'pcaard_2027' => DB::table('utxvj_pm_submissions')
-                    ->where('call_proposal_id', 363)->where('proposal_type', '!=', 1)->count(),
-                'pchrd_2027' => DB::table('utxvj_pm_submissions')
-                    ->where('call_proposal_id', 364)->where('proposal_type', '!=', 1)->count(),
-                'pcieerd_2027' => DB::table('utxvj_pm_submissions')
-                    ->where('call_proposal_id', 365)->where('proposal_type', '!=', 1)->count(),
-                'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')
-                    ->where('current_status', 3)->count(),
-                'new_fullblown_received' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', 3)->whereNull('program_id')->where('agency_id', 0)->count(),
-                'new_received_council' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', 3)->whereNull('program_id')->where('agency_id', '!=', 0)->count(),
-                'council_cfp' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', 3)->whereNull('program_id')->where('agency_id', '<>', 0)->count(),
-                'technicom' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', 3)->whereNull('program_id')->where('agency_id', 4471)->count(),
-                'endorsed' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', 38)->whereNotNull('agency_id')->count(),
-                'forwarded' => DB::table('utxvj_pm_submissions')
-                    ->whereIn('current_status', [4, 30])->whereNull('program_id')->count(),
-                'all' => DB::table('utxvj_pm_submissions')
-                    ->where('current_status', '>', 1)->count(),
-            ];
+                $counts = [
+                    'nrcp_2027' => DB::table('utxvj_pm_submissions')
+                        ->where('call_proposal_id', 362)->where('proposal_type', '!=', 1)->count(),
+                    'pcaard_2027' => DB::table('utxvj_pm_submissions')
+                        ->where('call_proposal_id', 363)->where('proposal_type', '!=', 1)->count(),
+                    'pchrd_2027' => DB::table('utxvj_pm_submissions')
+                        ->where('call_proposal_id', 364)->where('proposal_type', '!=', 1)->count(),
+                    'pcieerd_2027' => DB::table('utxvj_pm_submissions')
+                        ->where('call_proposal_id', 365)->where('proposal_type', '!=', 1)->count(),
+                    'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')
+                        ->where('current_status', 3)->count(),
+                    'new_fullblown_received' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', 3)->whereNull('program_id')->where('agency_id', 0)->count(),
+                    'new_received_council' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', 3)->whereNull('program_id')->where('agency_id', '!=', 0)->count(),
+                    'council_cfp' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', 3)->whereNull('program_id')->where('agency_id', '<>', 0)->count(),
+                    'technicom' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', 3)->whereNull('program_id')->where('agency_id', 4471)->count(),
+                    'endorsed' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', 38)->whereNotNull('agency_id')->count(),
+                    'forwarded' => DB::table('utxvj_pm_submissions')
+                        ->whereIn('current_status', [4, 30])->whereNull('program_id')->count(),
+                    'endorsed_by_the_council' => DB::table('utxvj_pm_submissions_conceptproposal')
+                        ->whereIn('current_status', [53])->where('program_id')->count(),
+                    'not_endorsed_by_the_council' => DB::table('utxvj_pm_submissions_conceptproposal')
+                        ->whereIn('current_status', [54])->where('program_id')->count(),
+                    'all' => DB::table('utxvj_pm_submissions')
+                        ->where('current_status', '>', 1)->count(),
+                ];
 
-            return Inertia::render('Dashboards/AdminDashboard', [
-                'user'   => $user,
-                'counts' => $counts,
-            ]);
-        }
+                return Inertia::render('Dashboards/AdminDashboard', [
+                    'user'   => $user,
+                    'counts' => $counts,
+                ]);
+            }
 
-        // If Proponent → show ProponentDashboard
-        if ($user->hasRole('Proponent')) {
-            return Inertia::render('Dashboards/ProponentDashboard', [
+            // If Proponent → show ProponentDashboard
+            if ($user->hasRole('Proponent')) {
+                return Inertia::render('Dashboards/ProponentDashboard', [
+                    'user' => $user,
+                ]);
+            }
+
+            // Fallback for unknown roles
+            return Inertia::render('Errors/Unauthorized', [
                 'user' => $user,
             ]);
         }
-
-        // Fallback for unknown roles
-        return Inertia::render('Errors/Unauthorized', [
-            'user' => $user,
-        ]);
-    }
 
 
 

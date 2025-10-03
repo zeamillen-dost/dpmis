@@ -65,6 +65,7 @@ use App\Http\Controllers\APILogController;
 use App\Models\Titles;
 use App\Http\Controllers\fetchProponentRoles;
 use App\Http\Controllers\CallProposalsController;
+use App\Http\Controllers\PasswordResetLinkController;
 
 
 
@@ -407,6 +408,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/ajax/concept-status/{statusId}', [ConceptSubmissionsController::class, 'statusPaginated'])
     ->middleware(['auth']) // ensure user must be logged in
     ->name('ajax.concept.status');
+
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+    ->middleware('guest')
+    ->name('password.email');
+
 
 
 

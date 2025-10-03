@@ -22,6 +22,7 @@ const sdg = computed(() => libraries.value.sdg || [])
 const socioeconomic = computed(() => libraries.value.socioeconomic || [])
 const portfolio = computed(() => libraries.value.portfolio || [])
 
+
 const emit = defineEmits(['next','prev'])
 const formRef = ref(null)
 
@@ -341,9 +342,18 @@ watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
 async function handleNext() {
   isSubmitted.value = true
 
-  const isInvalidResearchType = !selectedResearchType.value || selectedResearchType.value.id === 0
-  const isInvalidHNRDA = !selectedHnrda.value
-  const isInvalidHNRDAItem = !selectedHnrdaItem.value
+  // validate only fields shown for RD/Non-RD
+  let isInvalidResearchType = false
+  let isInvalidHNRDA = false
+  let isInvalidHNRDAItem = false
+
+  if (isRDOrNonRDProposal.value) {
+    isInvalidResearchType = !selectedResearchType.value || selectedResearchType.value.id === 0
+    isInvalidHNRDA = !selectedHnrda.value
+    isInvalidHNRDAItem = !selectedHnrdaItem.value
+  }
+
+  // these are always required
   const isInvalidSDG = !selectedSdg.value || selectedSdg.value.length === 0
   const isInvalidSocioE = !selectedsocioE.value || selectedsocioE.value.length === 0
   const isInvalidPortfolio = !selectedPortfolio.value
@@ -375,6 +385,7 @@ async function handleNext() {
     emit('next')
   }
 }
+
 
 function handlePrev() { emit('prev') }
 
@@ -435,6 +446,9 @@ const proposalType = computed(() => {
   const fromStep2b  = localData.value?.proposal_type
   return Number(fromConcept ?? fromStep2b ?? 0)
 })
+
+const isRDOrNonRDProposal = computed(() => proposalType.value === 1 || proposalType.value === 2)
+
 
 // Clears the paired value when the *_enabled checkbox is turned OFF
 const toggleSixPs = (enabledKey, valueKey, type = 'text') => {
@@ -696,66 +710,67 @@ function scrollToFirstError() {
       <!-- (4) R&D PROGRAM / Proposal Classification -->
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          R&D PROGRAM / Proposal Classification
+          {{ isRDOrNonRDProposal ? 'R&D PROGRAM / Proposal Classification' : 'Proposal Classification' }}
         </div>
         <div class="p-6 space-y-4">
-
-          <!-- Type of Research -->
-          <div>
-            <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
-            <div class="w-full mt-2">
-              <Multiselect
-                v-model="selectedResearchType"
-                :options="researchTypeList"
-                :multiple="false"
-                placeholder="Select Research Type"
-                track-by="id"
-                label="label"
-                :class="['border rounded', isSubmitted && !selectedResearchType ? 'border-red-500' : 'border-gray-500']"
-              />
-              <p v-if="isSubmitted && !selectedResearchType" class="text-red-500 text-sm mt-1">This field is required.</p>
-            </div>
-          </div>
-
-          <!-- R&D Priority Area and Program (HNRDA) -->
-          <label class="block font-bold text-left">R&D Priority Area and Program</label>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-            <!-- HNRDA -->
+          <template v-if="isRDOrNonRDProposal">
+            <!-- Type of Research -->
             <div>
-              <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
               <div class="w-full mt-2">
                 <Multiselect
-                  v-model="selectedHnrda"
-                  :options="hnrda"
+                  v-model="selectedResearchType"
+                  :options="researchTypeList"
                   :multiple="false"
-                  placeholder="Select HNRDA"
-                  track-by="hnrda_id"
-                  label="title"
-                  :class="['border rounded', isSubmitted && !selectedHnrda ? 'border-red-500' : 'border-gray-500']"
+                  placeholder="Select Research Type"
+                  track-by="id"
+                  label="label"
+                  :class="['border rounded', isSubmitted && !selectedResearchType ? 'border-red-500' : 'border-gray-500']"
                 />
-                <p v-if="isSubmitted && !selectedHnrda" class="text-red-500 text-sm mt-1">This field is required.</p>
+                <p v-if="isSubmitted && !selectedResearchType" class="text-red-500 text-sm mt-1">This field is required.</p>
               </div>
             </div>
 
-            <!-- HNRDA Item -->
-            <div>
-              <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
-              <div class="w-full mt-2">
-                <Multiselect
-                  v-model="selectedHnrdaItem"
-                  :options="filteredHnrdaItems"
-                  :multiple="false"
-                  :disabled="!selectedHnrda"
-                  placeholder="Select HNRDA Item"
-                  track-by="hnrda_item_id"
-                  label="title"
-                  :class="['border rounded', isSubmitted && !selectedHnrdaItem ? 'border-red-500' : 'border-gray-500']"
-                />
-                <p v-if="isSubmitted && !selectedHnrdaItem" class="text-red-500 text-sm mt-1">This field is required.</p>
+            <!-- R&D Priority Area and Program (HNRDA) -->
+            <label class="block font-bold text-left">R&D Priority Area and Program</label>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+              <!-- HNRDA -->
+              <div>
+                <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedHnrda"
+                    :options="hnrda"
+                    :multiple="false"
+                    placeholder="Select HNRDA"
+                    track-by="hnrda_id"
+                    label="title"
+                    :class="['border rounded', isSubmitted && !selectedHnrda ? 'border-red-500' : 'border-gray-500']"
+                  />
+                  <p v-if="isSubmitted && !selectedHnrda" class="text-red-500 text-sm mt-1">This field is required.</p>
+                </div>
+              </div>
+
+              <!-- HNRDA Item -->
+              <div>
+                <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedHnrdaItem"
+                    :options="filteredHnrdaItems"
+                    :multiple="false"
+                    :disabled="!selectedHnrda"
+                    placeholder="Select HNRDA Item"
+                    track-by="hnrda_item_id"
+                    label="title"
+                    :class="['border rounded', isSubmitted && !selectedHnrdaItem ? 'border-red-500' : 'border-gray-500']"
+                  />
+                  <p v-if="isSubmitted && !selectedHnrdaItem" class="text-red-500 text-sm mt-1">This field is required.</p>
+                </div>
               </div>
             </div>
-          </div>
+          </template>
 
           <!-- SDG -->
           <div>
@@ -887,9 +902,9 @@ function scrollToFirstError() {
       <!-- (9) REVIEW OF LITERATURE -->
        <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF LITERATURE <span class="text-red-500">*</span></div>
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200" :showImage="true">REVIEW OF LITERATURE <span class="text-red-500">*</span></div>
           <div class="p-6">
-            <TinyEditor v-model="localData.literature" required/>
+            <TinyEditor v-model="localData.literature" :showImage="true" required/>
           </div>
         </div>
       </div>
@@ -898,7 +913,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.methodology" required/>
+          <TinyEditor v-model="localData.methodology" :showImage="true" required/>
         </div>
       </div>
 

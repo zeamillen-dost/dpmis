@@ -858,19 +858,19 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
                 :key="type">
                 <td class="border border-black p-2">{{ label }}</td>
                 <td class="border border-black text-center">
-  <input
-    type="checkbox"
-    disabled
-    :checked="concept.program_type == type && concept.program_id == 1"
-  />
-</td>
-<td class="border border-black text-center">
-  <input
-    type="checkbox"
-    disabled
-    :checked="concept.program_type == type && concept.program_id == 2"
-  />
-</td>
+                  <input
+                    type="checkbox"
+                    disabled
+                    :checked="concept.program_type == type && concept.program_id == 1"
+                  />
+                </td>
+                <td class="border border-black text-center">
+                  <input
+                    type="checkbox"
+                    disabled
+                    :checked="concept.program_type == type && concept.program_id == 2"
+                  />
+                </td>
 
               </tr>
                   </table>

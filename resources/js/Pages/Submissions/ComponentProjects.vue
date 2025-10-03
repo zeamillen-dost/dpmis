@@ -832,6 +832,34 @@
       resetForm(); // clear projectTitle, selectedUser, etc.
       showModal.value = true;
     };
+
+    const selectedProjectType = ref(null)
+const projectTypes = [
+  { id: 1, label: 'Research and Development' },
+  { id: 2, label: 'R&D Results Utilization' },
+  { id: 3, label: 'Innovative Human Resource Development' },
+  { id: 4, label: 'Provision of Quality S&T Service' }
+]
+const isProgramSelectionDisabled = computed(() =>
+  [3, 4].includes(Number(selectedProposalType.value))
+)
+const selectedProposalType = ref('');
+
+const selectedProjectTypeLabel = computed(() => {
+  if (!selectedProjectType.value) return '';
+  // If selectedProjectType is an integer → map to label
+  const typeMap = {
+    1: 'Research and Development',
+    2: 'R&D Results Utilization',
+    3: 'Innovative Human Resource Development',
+    4: 'Provision of Quality S&T Service'
+  };
+  return typeMap[selectedProjectType.value] || selectedProjectType.value;
+});
+
+const isRDOrNonRDProposal = computed(() => {
+  return [1, 2].includes(Number(props.selectedProposalType));
+});
 </script>
 
 
@@ -1148,60 +1176,138 @@
 
                         </div>
 
-
-                        <!-- R&D Program -->
-                          <div>
-                            <label class="block font-medium mb-1">R&D Program<span class="text-red-500">*</span></label>
-                            <table class="w-full border text-medium">
-                              <thead>
-                                <tr class="bg-gray-100">
-                                  <th class="border px-2 py-1 text-left">Program</th>
-                                  <th class="border px-2 py-1 text-center" >Basic</th>
-                                  <th class="border px-2 py-1 text-center">Applied</th>
-                                </tr>
-                              </thead>
-                                <tbody>
-                                  <tr>
-                                    <td class="border px-2 py-1">a) Agriculture, Aquatic and Natural Resources</td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Basic' }" v-model="selectedProgram" />
-                                    </td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Applied' }" v-model="selectedProgram" />
-                                    </td>
-                                  </tr>
-                                  <tr>
-                                    <td class="border px-2 py-1">b) Health</td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Health', type: 'Basic' }" v-model="selectedProgram" />
-                                    </td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Health', type: 'Applied' }" v-model="selectedProgram" />
-                                    </td>
-                                  </tr>
-                                  <tr>
-                                    <td class="border px-2 py-1">c) Industry, Energy and Emerging Technology</td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Basic' }" v-model="selectedProgram" />
-                                    </td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Applied' }" v-model="selectedProgram" />
-                                    </td>
-                                  </tr>
-                                  <tr>
-                                    <td class="border px-2 py-1">d) Disaster Risk Reduction and Climate Change Adaptation</td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Basic' }" v-model="selectedProgram" />
-                                    </td>
-                                    <td class="border px-2 py-1 text-center">
-                                      <input type="radio" :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Applied' }" v-model="selectedProgram" />
-                                    </td>
-                                  </tr>
-                                </tbody>
+                        <!-- STEP 3: Type of Project -->
+                        <div class="mb-6">
+                          <label class="block font-medium mb-1 text-gray-800">
+                            <span class="underline font-semibold">Type of Project</span>
+                            <span class="text-red-500">*</span>
+                          </label>
+                          <table class="w-full border text-sm">
+                            <tbody>
+                              <tr v-for="(type, index) in projectTypes" :key="index">
+                                <td class="border px-2 py-1">
+                                  <label class="flex items-center gap-2">
+                                    <input
+                                      type="radio"
+                                      :value="type.id"
+                                      v-model="selectedProjectType"
+                                      :disabled="(
+                                        [1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development'
+                                      ) || (
+                                        [3, 4].includes(Number(selectedProposalType)) && type.label === 'Research and Development'
+                                      )"
+                                    />
+                                    <span
+                                      :class="[
+                                        'font-xl',
+                                        ([1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development') ||
+                                        ([3, 4].includes(Number(selectedProposalType)) && type.label === 'Research and Development')
+                                          ? 'opacity-40 cursor-not-allowed'
+                                          : ''
+                                      ]"
+                                    >
+                                      {{ type.label }}
+                                    </span>
+                                  </label>
+                                </td>
+                                <td class="border px-2 py-1 text-blue-600 text-sm text-right pr-4">
+                                  <span v-if="type.note">{{ type.note }}</span>
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
 
 
-                            </table>
-                          </div>
+                        
+                        <!-- Step 4 R&D Program -->
+                        <div>
+                          <label class="block font-medium mb-1">
+                            R&D Program<span class="text-red-500">*</span>
+                          </label>
+                          <table class="w-full border text-medium">
+                            <thead>
+                              <tr class="bg-gray-100">
+                                <th class="border px-2 py-1 text-left">Program</th>
+                                <th class="border px-2 py-1 text-center">Basic</th>
+                                <th class="border px-2 py-1 text-center">Applied</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                                <td class="border px-2 py-1">a) Agriculture, Aquatic and Natural Resources</td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Basic' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Agriculture, Aquatic and Natural Resources', type: 'Applied' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                              </tr>
+
+                              <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                                <td class="border px-2 py-1">b) Health</td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Health', type: 'Basic' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Health', type: 'Applied' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                              </tr>
+
+                              <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                                <td class="border px-2 py-1">c) Industry, Energy and Emerging Technology</td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Basic' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Industry, Energy and Emerging Technology', type: 'Applied' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                              </tr>
+
+                              <tr :class="{ 'opacity-40 cursor-not-allowed': isProgramSelectionDisabled }">
+                                <td class="border px-2 py-1">d) Disaster Risk Reduction and Climate Change Adaptation</td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Basic' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                                <td class="border px-2 py-1 text-center">
+                                  <input type="radio"
+                                    :value="{ category: 'Disaster Risk Reduction and Climate Change Adaptation', type: 'Applied' }"
+                                    v-model="selectedProgram"
+                                    :disabled="isProgramSelectionDisabled"
+                                  />
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
 
                           <div class="flex flex-col md:flex-row gap-8 mb-4">
                             <!-- DOST Pillar Pursued -->
