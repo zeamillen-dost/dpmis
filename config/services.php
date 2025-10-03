@@ -21,6 +21,14 @@ return [
         'email'    => env('API_SERVICE_EMAIL'),
         'password' => env('API_SERVICE_PASSWORD'),
     ],
+    'passport' => [
+        'base_url'      => env('PASSPORT_BASE_URL', config('app.url')),
+        'client_id'     => env('PASSPORT_CLIENT_ID'),
+        'client_secret' => env('PASSPORT_CLIENT_SECRET'),
+        'scope'         => env('PASSPORT_SCOPE', 'dpmis:read dpmis:write'),
+    ],
+
+
 
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),

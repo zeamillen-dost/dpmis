@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\API;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class APITokenService
@@ -18,7 +19,7 @@ class APITokenService
             ->where('enabled', 1)
             ->where(function ($q) use ($code) {
                 $q->when(
-                    \Schema::hasColumn('api_endpoints', 'code'),
+                    Schema::hasColumn('api_endpoints', 'code'),
                     fn($qq) => $qq->where('code', strtoupper($code)),
                     fn($qq) => $qq->where('title', 'like', "%{$code}%")
                 );

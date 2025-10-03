@@ -19,6 +19,7 @@ use App\Http\Controllers\CSFController;
 use App\Http\Controllers\Libraries\SupplementariesController;
 use App\Http\Controllers\ForwardProposalController;
 use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
+use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TokenAuthController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
@@ -177,6 +178,17 @@ Route::prefix('v1')->middleware('auth:api')->group(function () { // ⬅️ Passp
 
     Route::get('dpmis/debug/project-payload/{submissionId}',  [CouncilAPIController::class, 'debugProjectPayload']);
     Route::get('dpmis/debug/program-payload/{submissionId}',  [CouncilAPIController::class, 'debugProgramPayload']);
+
+
+
+     // Add StatusesController endpoints:
+    Route::post('dpmis/statuses',                      [StatusController::class, 'store']);                  // create/upsert
+    Route::put('dpmis/statuses/{id}',                  [StatusController::class, 'update']);                 // update by PK id
+    Route::delete('dpmis/statuses/by-submission/{id}', [StatusController::class, 'destroy']);               // delete all for a submission
+
+    // (Optional) paginated list via StatusesController to avoid path clash:
+    Route::get('dpmis/statuses/paged',                 [StatusController::class, 'index']);                  // paginate
+    // ^ Postman: GET /api/v1/dpmis/statuses/paged?per_page=10
 });
 
 

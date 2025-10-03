@@ -796,21 +796,22 @@ class ConceptSubmissionsController extends Controller
     //         return response()->json(['success' => true, 'saved_files' => $saved]);
     //     }
 
-       if ($step == 4) {
+        if ($step == 4) {
             DB::beginTransaction();
 
             try {
                 $concept_id = $request->input('concept_id');
                 $concept = ConceptProposal::with('user')->findOrFail($concept_id);
 
+                // Do not touch created_at manually
                 $concept->current_status = 3;
                 $concept->date_submitted = now();
-                $concept->created_at = now();
+                // $concept->created_at = now(); // ❌ remove this line
                 $concept->save();
 
-                $proposal_code = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
-                $salutation = $concept->user->salutation ?? 'Mr./Ms.';
-                $surname = $concept->user->surname ?? 'Proponent';
+                $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+                $salutation     = $concept->user->salutation ?? 'Mr./Ms.';
+                $surname        = $concept->user->surname ?? ($concept->user->name ?? 'Proponent');
                 $proponentEmail = $concept->user->email ?? null;
 
                 $params = [
@@ -820,7 +821,7 @@ class ConceptSubmissionsController extends Controller
                     '{$title}'         => $concept->public_title,
                 ];
 
-                // Save 2 statuses: 2 = New Proposal, 3 = Received
+                // Status: 2 (New), then 3 (Received)
                 $this->saveSubmissionStatus(new Request([
                     'concept_id'         => $concept->concept_id,
                     'status_id'          => 2,
@@ -839,10 +840,10 @@ class ConceptSubmissionsController extends Controller
                     'user_id'            => 0,
                 ]), 'concept');
 
-                //  Commit DB first — no email sent yet
+                // Commit DB before sending emails
                 DB::commit();
 
-                // ---------- 1. Submission_New (to staff) ----------
+                // ---------- Submission_New (to staff) ----------
                 $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
                 if ($newTemplate) {
                     $toStaff = 'apleus@dost.gov.ph';
@@ -850,22 +851,21 @@ class ConceptSubmissionsController extends Controller
                     $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
                     Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
-                        $message->to($toStaff)
-                                ->subject($subject)
-                                ->html($body);
+                        $message->to($toStaff)->subject($subject)->html($body);
                     });
 
                     DB::table('utxvj_pm_messages')->insert([
                         'sender_id'     => $concept->user_id,
-                        'from'          => $proponentEmail,
+                        'from'          => $proponentEmail, // if this column name causes syntax issues, rename it in schema to from_email
                         'to'            => $toStaff,
                         'subject'       => $subject,
                         'body'          => $body,
                         'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0
+                        'date_modified' => now(),
+                        'status'        => 0,
                     ]);
 
+                    // ❌ REMOVE created_at/updated_at here (table doesn't have them)
                     DB::table('utxvj_pm_submission_messages')->insert([
                         'email_id'         => $newTemplate->email_id,
                         'concept_id'       => $concept->concept_id,
@@ -873,21 +873,17 @@ class ConceptSubmissionsController extends Controller
                         'sender_role_id'   => 0,
                         'receiver_role_id' => $newTemplate->to_role ?? 3,
                         'status'           => 0,
-                        'created_at'       => now(),
-                        'updated_at'       => now(),
                     ]);
                 }
 
-                // ---------- 2. Submission_Received (to proponent) ----------
+                // ---------- Submission_Received (to proponent) ----------
                 $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
                 if ($receivedTemplate && $proponentEmail) {
                     $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
                     $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
 
                     Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
-                        $message->to($proponentEmail)
-                                ->subject($subject)
-                                ->html($body);
+                        $message->to($proponentEmail)->subject($subject)->html($body);
                     });
 
                     DB::table('utxvj_pm_messages')->insert([
@@ -897,10 +893,11 @@ class ConceptSubmissionsController extends Controller
                         'subject'       => $subject,
                         'body'          => $body,
                         'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0
+                        'date_modified' => now(),
+                        'status'        => 0,
                     ]);
 
+                    // ❌ REMOVE created_at/updated_at here as well
                     DB::table('utxvj_pm_submission_messages')->insert([
                         'email_id'         => $receivedTemplate->email_id,
                         'concept_id'       => $concept->concept_id,
@@ -908,23 +905,21 @@ class ConceptSubmissionsController extends Controller
                         'sender_role_id'   => 0,
                         'receiver_role_id' => $receivedTemplate->to_role ?? 2,
                         'status'           => 0,
-                        'created_at'       => now(),
-                        'updated_at'       => now(),
                     ]);
                 }
 
                 return response()->json(['success' => true]);
 
             } catch (\Throwable $e) {
-                DB::rollBack(); //  rollback DB if error
-                \Log::error('Proposal submission failed: ' . $e->getMessage());
-
+                DB::rollBack();
+                \Log::error('Proposal submission failed: '.$e->getMessage(), ['file'=>$e->getFile(),'line'=>$e->getLine()]);
                 return response()->json([
                     'success' => false,
                     'message' => 'Something went wrong while submitting proposal.'
                 ], 500);
             }
         }
+
         return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
 
