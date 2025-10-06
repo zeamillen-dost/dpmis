@@ -1563,12 +1563,16 @@ class FullBlownSubmissionsController extends Controller
         $surname        = $submission->user->surname ?? 'Proponent';
         $proposal_code  = $submission->proposal_code ?? 'Submission-' . $submission->submission_id;
 
+        $proponentName = trim(($submission->user->first_name ?? '') . ' ' . ($submission->user->last_name ?? ''));
+
         $params = [
             '{$salutation}'    => $salutation,
             '{$name}'          => $surname,
             '{$proposal_code}' => $proposal_code,
             '{$title}'         => $submission->public_title,
+            '{$proponent}'     => $proponentName ?: 'N/A',
         ];
+
 
         /**
          * ------------------------------
@@ -1582,11 +1586,14 @@ class FullBlownSubmissionsController extends Controller
             $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
             // Send email to staff
-            Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
+            Mail::send('mail.app', [
+                'subject' => $subject,
+                'body' => $body, // from DB
+            ], function ($message) use ($toStaff, $subject) {
                 $message->to($toStaff)
-                        ->subject($subject)
-                        ->html($body);
+                        ->subject($subject);
             });
+
 
             // Save to messages table
             DB::table('utxvj_pm_messages')->insert([
@@ -1621,12 +1628,16 @@ class FullBlownSubmissionsController extends Controller
             $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
             $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
 
-            // Send email to proponent
-            Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+            // Send email to proponent (wrapped in DOST email layout)
+            Mail::send('mail.app', [
+                'subject' => $subject,
+                'body' => $body, // your message content from DB (already parsed with placeholders)
+            ], function ($message) use ($proponentEmail, $subject) {
                 $message->to($proponentEmail)
-                        ->subject($subject)
-                        ->html($body);
+                        ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                        ->subject($subject);
             });
+
 
             // Save to messages
             DB::table('utxvj_pm_messages')->insert([

@@ -597,10 +597,13 @@ class ForwardProposalController extends Controller
             $body    = str_replace(array_keys($params), array_values($params), $template->body);
 
             // --- Send Email ---
-            Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
+            Mail::send('mail.app', [
+                'subject' => $subject,
+                'body' => $body, // your message content from DB (already parsed with placeholders)
+            ], function ($message) use ($proponentEmail, $subject) {
                 $message->to($proponentEmail)
-                        ->subject($subject)
-                        ->html($body);
+                        ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                        ->subject($subject);
             });
 
             // --- Save to messages ---
@@ -623,6 +626,7 @@ class ForwardProposalController extends Controller
                 'receiver_role_id' => $template->to_role ?? 2, // proponent
                 'status'           => 0,
                 'created_at'       => now(),
+                
                 'updated_at'       => now(),
             ]);
         }

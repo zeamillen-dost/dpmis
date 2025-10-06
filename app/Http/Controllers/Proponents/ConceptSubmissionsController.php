@@ -813,12 +813,14 @@ class ConceptSubmissionsController extends Controller
                 $salutation     = $concept->user->salutation ?? 'Mr./Ms.';
                 $surname        = $concept->user->surname ?? ($concept->user->name ?? 'Proponent');
                 $proponentEmail = $concept->user->email ?? null;
+                $proponentName = trim(($submission->user->first_name ?? '') . ' ' . ($submission->user->last_name ?? ''));
 
                 $params = [
                     '{$salutation}'    => $salutation,
                     '{$name}'          => $surname,
                     '{$proposal_code}' => $proposal_code,
                     '{$title}'         => $concept->public_title,
+                    '{$proponent}'     => $proponentName ?: 'N/A',
                 ];
 
                 // Status: 2 (New), then 3 (Received)
@@ -850,8 +852,12 @@ class ConceptSubmissionsController extends Controller
                     $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
                     $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
-                    Mail::send([], [], function ($message) use ($toStaff, $subject, $body) {
-                        $message->to($toStaff)->subject($subject)->html($body);
+                    Mail::send('mail.app', [
+                        'subject' => $subject,
+                        'body' => $body, // from DB
+                    ], function ($message) use ($toStaff, $subject) {
+                        $message->to($toStaff)
+                                ->subject($subject);
                     });
 
                     DB::table('utxvj_pm_messages')->insert([
@@ -861,7 +867,7 @@ class ConceptSubmissionsController extends Controller
                         'subject'       => $subject,
                         'body'          => $body,
                         'date_created'  => now(),
-                        'date_modified' => now(),
+                        'date_modefied' => now(),
                         'status'        => 0,
                     ]);
 
@@ -882,8 +888,14 @@ class ConceptSubmissionsController extends Controller
                     $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
                     $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
 
-                    Mail::send([], [], function ($message) use ($proponentEmail, $subject, $body) {
-                        $message->to($proponentEmail)->subject($subject)->html($body);
+                                // Send email to proponent (wrapped in DOST email layout)
+                    Mail::send('mail.app', [
+                        'subject' => $subject,
+                        'body' => $body, // your message content from DB (already parsed with placeholders)
+                    ], function ($message) use ($proponentEmail, $subject) {
+                        $message->to($proponentEmail)
+                                ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                                ->subject($subject);
                     });
 
                     DB::table('utxvj_pm_messages')->insert([
@@ -893,7 +905,7 @@ class ConceptSubmissionsController extends Controller
                         'subject'       => $subject,
                         'body'          => $body,
                         'date_created'  => now(),
-                        'date_modified' => now(),
+                        'date_modefied' => now(),
                         'status'        => 0,
                     ]);
 
