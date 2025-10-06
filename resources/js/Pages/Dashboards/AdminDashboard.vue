@@ -6,6 +6,7 @@ import { ref } from 'vue';
 const page = usePage();
 // const isImpersonating = computed(() => !!page.props.impersonator_id);
 const counts = usePage().props.counts ?? {}
+const proponentCounts = page.props.proponent_counts ?? {} 
 
 
 const logoutAs = () => {
@@ -48,36 +49,36 @@ const menus = ref([
         ]
     },
     {
-        classification: 'Proponent',
+    classification: 'Proponent',
         icon: 'user',
         menus: [
             {
-                classification: 'Concept Proposals',
-                icon: 'lightbulb',
-                menus: [
-                    { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-red-200' },
-                    { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
-                    { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
-                    { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half', color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
-                    { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
-                    { name: 'Not Endorsed', link: '/concept/not-endorsed', icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept' },
-                ]
+            classification: 'Concept Proposals',
+            icon: 'lightbulb',
+            menus: [
+                { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-red-200' },
+                { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
+                { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
+                { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half', color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
+                { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
+                { name: 'Not Endorsed', link: '/concept/not-endorsed', icon: 'thumbs-down', color: 'bg-red-200', key: 'not_endorsed', section: 'concept' }, // fixed!
+            ]
             },
              {
-    classification: 'Full Blown Proposals',
-    icon: 'file-signature',
-    menus: [
-      { name: 'ADD NEW', link: '/submissions/create', icon: 'plus-circle', color: 'bg-blue-200' },
-      { name: 'Drafts', link: '/fullblown/status?type=drafts', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
-      { name: 'Received', link: '/fullblown/status?type=received', icon: 'check-circle', color: 'bg-blue-200', key: 'received', section: 'fullblown' },
-      { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
-      { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },
-      { name: 'Approved', link: '/fullblown/status?type=approved', icon: 'check-double', color: 'bg-blue-200', key: 'approved', section: 'fullblown' },
-      { name: 'Deferred', link: '/fullblown/status?type=deferred', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferred', section: 'fullblown' },
-      { name: 'Disapproved', link: '/fullblown/status?type=disapproved', icon: 'circle-xmark', color: 'bg-blue-200', key: 'disapproved', section: 'fullblown' },
-      { name: 'All Submissions', link: '/fullblown/status?type=all', icon: 'folder-open', color: 'bg-blue-200', key: 'all_submissions', section: 'fullblown'}
-    ]
-  }
+                classification: 'Full Blown Proposals',
+                icon: 'file-signature',
+                menus: [
+                { name: 'ADD NEW', link: '/submissions/create', icon: 'plus-circle', color: 'bg-blue-200' },
+                { name: 'Drafts', link: '/fullblown/status?type=drafts', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
+                { name: 'Received', link: '/fullblown/status?type=received', icon: 'check-circle', color: 'bg-blue-200', key: 'received', section: 'fullblown' },
+                { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
+                { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },
+                { name: 'Approved', link: '/fullblown/status?type=approved', icon: 'check-double', color: 'bg-blue-200', key: 'approved', section: 'fullblown' },
+                { name: 'Deferred', link: '/fullblown/status?type=deferred', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferred', section: 'fullblown' },
+                { name: 'Disapproved', link: '/fullblown/status?type=disapproved', icon: 'circle-xmark', color: 'bg-blue-200', key: 'disapproved', section: 'fullblown' },
+                { name: 'All Submissions', link: '/fullblown/status?type=all', icon: 'folder-open', color: 'bg-blue-200', key: 'all_submissions', section: 'fullblown'}
+                ]
+            }
         ]
     }
 ]);
@@ -89,6 +90,17 @@ const getCountForLink = (link) => {
   const type = match[1].replace(/-/g, '_');
   return counts[type] ?? null;
 };
+
+const getCount = (section, key) => {
+  if (proponentCounts[section] && proponentCounts[section][key]) {
+    return proponentCounts[section][key]
+  }
+  if (counts[section] && counts[section][key]) {
+    return counts[section][key]
+  }
+  return 0
+}
+
 
 </script>
 
@@ -130,10 +142,13 @@ const getCountForLink = (link) => {
                 class="relative w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer">
                 <font-awesome-icon :icon="item.icon" class="text-3xl mb-2 text-gray-700" />
                 <span class="font-semibold text-gray-900 text-md">{{ item.name }}</span>
-                <span v-if="getCountForLink(item.link) !== null && getCountForLink(item.link) > 0"
-                    class="absolute top-1 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">
-                    {{ getCountForLink(item.link) }}
+                <span
+                v-if="item.section && item.key && getCount(item.section, item.key) > 0"
+                class="absolute top-1 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full"
+                >
+                {{ getCount(item.section, item.key) }}
                 </span>
+
                 </a>
             </div>
             </div>

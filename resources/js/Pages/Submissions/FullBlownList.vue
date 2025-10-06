@@ -139,7 +139,7 @@ const statusLabel = computed(() => {
           </th>
           <!-- <th class="px-4 py-3">Site of Implementation</th> -->
           <th class="px-4 py-3" @click="toggleSort('project_leader')">
-            Project Leader
+            Proposal Leader
             <font-awesome-icon v-if="sortBy === 'project_leader'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
             <font-awesome-icon v-else icon="sort" />
           </th>
@@ -161,44 +161,156 @@ const statusLabel = computed(() => {
           <th class="px-4 py-3">Action</th>
         </tr>
       </thead>
-      <tbody>
-        <tr v-for="submission in submissionLists" :key="submission.submission_id" class="border-t">
-          <td class="px-4 py-2">{{ submission.submission_data?.proposal_code }}</td>
-          <td class="px-4 py-2">{{ submission.submission_data?.public_title }}</td>
-          <td class="px-4 py-2">{{ submission.program?.submission_data?.public_title }}</td>
-          <td class="px-4 py-2">
-            {{ submission.submission_data?.implementing_agency?.title }}
-            <span v-if="submission.submission_data?.implementing_agency?.region">
-              ({{ submission.submission_data?.implementing_agency?.region?.title }})
-            </span>
-          </td>
-          <td class="px-4 py-2">
-            {{ submission.project_lead?.first_name }}
-            {{ submission.project_lead?.middle_name }}
-            {{ submission.project_lead?.last_name }}
-          </td>
-          <td class="px-4 py-2">{{ submission.cfp?.title }}</td>
-          <td class="px-4 py-2">
-            {{ submission.submission_data?.date_submitted 
-                ? new Date(submission.submission_data.date_submitted)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace('T', ' ')
-                : '' }}
-          </td>
-          <td class="px-4 py-2">{{ submission.current_status?.title }}</td>
-          <td class="px-4 py-2">
-            <div v-if="submission.current_status?.status_id == 1" class="flex gap-2">
-              <Link :href="`/submissions/${submission.submission_id}/edit`" class="text-blue-500 hover:underline">Resume</Link>
-              <Link :href="`/submissions/${submission.submission_id}/delete`" class="text-red-500 hover:underline">Delete</Link>
-            </div>
-            <div v-else ="submission.current_status?.status_id > 1" class="flex gap-2">
-              <Link :href="`/submissions/${submission.submission_id}/view`" class="text-blue-500 hover:underline">View</Link>
-              <Link :href="`/submissions/${submission.submission_id}/delete`" class="text-red-500 hover:underline">Delete</Link>
-            </div>
-          </td>
-        </tr>
-      </tbody>
+<tbody>
+  <tr v-for="item in submissionLists" :key="item.data.submission_id" class="border-t">
+    <!-- Proposal Code -->
+    <td class="px-4 py-2">
+      <template v-if="item.type === 'component' && item.parent">
+        {{ item.parent.submission_data?.proposal_code ?? '-' }}
+      </template>
+      <template v-else>
+        {{ item.data.submission_data?.proposal_code ?? '-' }}
+      </template>
+    </td>
+
+    <!-- Project Title -->
+    <td class="px-4 py-2 text-blue-600 hover:underline">
+      <template v-if="item.type === 'component'">
+        <Link :href="`/submissions/${item.data.submission_id}/view`">
+          {{ item.data.submission_data?.public_title ?? '-' }}
+        </Link>
+      </template>
+      <template v-else>
+        <span v-if="[1,3,5].includes(item.data.proposal_type)">-</span>
+        <Link v-else :href="`/submissions/${item.data.submission_id}/view`">
+          {{ item.data.submission_data?.public_title ?? '-' }}
+        </Link>
+      </template>
+    </td>
+
+    <!-- Program Title -->
+    <td class="px-4 py-2 text-blue-600 hover:underline">
+      <template v-if="[1,3,5].includes(item.data.proposal_type)">
+        <Link :href="`/submissions/${item.data.submission_id}/view`">
+          {{ item.data.submission_data?.public_title ?? '-' }}
+        </Link>
+      </template>
+      <template v-else-if="item.type === 'component' && item.parent">
+        <Link :href="`/submissions/${item.parent.submission_id}/view`">
+          {{ item.parent.submission_data?.public_title ?? '-' }}
+        </Link>
+      </template>
+      <template v-else>
+        <span>-</span>
+      </template>
+    </td>
+
+    <!-- Implementing Agency -->
+    <td class="px-4 py-2">
+      {{ item.data.submission_data?.implementing_agency?.title ?? '-' }}
+      <span v-if="item.data.submission_data?.implementing_agency?.region?.title">
+        ({{ item.data.submission_data.implementing_agency.region.title }})
+      </span>
+    </td>
+
+    <!-- Proposal Leader -->
+    <td class="px-4 py-2 leading-tight whitespace-normal">
+      <!-- If it's a PROGRAM -->
+      <template v-if="[1, 3, 5].includes(item.data.proposal_type)">
+        <strong>Program Leader:</strong>
+        {{
+          item.data.user
+            ? (
+                item.data.user.name ||
+                `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                '-'
+              )
+            : '-'
+        }}
+      </template>
+
+      <!-- If it's a COMPONENT PROJECT with a parent program -->
+      <template v-else-if="item.type === 'component' && item.parent">
+        <div>
+          <strong>Program Leader:</strong>
+          {{
+            item.parent.user
+              ? (
+                  item.parent.user.name ||
+                  `${item.parent.user.first_name ?? ''} ${item.parent.user.last_name ?? ''}`.trim() ||
+                  '-'
+                )
+              : '-'
+          }}
+        </div>
+        <div>
+          <strong>Project Leader:</strong>
+          {{
+            item.data.user
+              ? (
+                  item.data.user.name ||
+                  `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                  '-'
+                )
+              : '-'
+          }}
+        </div>
+      </template>
+
+      <!-- If it's a STANDALONE PROJECT -->
+      <template v-else>
+        <strong>Project Leader:</strong>
+        {{
+          item.data.user
+            ? (
+                item.data.user.name ||
+                `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                '-'
+              )
+            : '-'
+        }}
+      </template>
+    </td>
+
+
+    <!-- Call for Proposal -->
+    <td class="px-4 py-2">{{ item.data.cfp?.title ?? '-' }}</td>
+
+    <!-- Date Submitted -->
+    <td class="px-4 py-2">
+      {{
+        item.data.submission_data?.date_submitted
+          ? new Date(item.data.submission_data.date_submitted)
+              .toISOString()
+              .slice(0,16)
+              .replace('T',' ')
+          : '-'
+      }}
+    </td>
+
+    <!-- Status -->
+    <td class="px-4 py-2">{{ item.data.current_status?.title ?? '-' }}</td>
+
+    <!-- Action -->
+    <td class="px-4 py-2">
+      <Link
+        :href="`/submissions/${item.data.submission_id}/${item.data.current_status?.status_id === 1 ? 'edit' : 'view'}`"
+        class="text-blue-600 hover:underline"
+      >
+        {{ item.data.current_status?.status_id === 1 ? 'Resume' : 'View' }}
+      </Link>
+      <Link
+        :href="`/submissions/${item.data.submission_id}/delete`"
+        class="text-red-500 hover:underline ml-2"
+      >
+        Delete
+      </Link>
+    </td>
+  </tr>
+</tbody>
+
+
+
 
 
     </table>

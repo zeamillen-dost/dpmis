@@ -2772,25 +2772,63 @@ public function editComponentSubmission($submissionId)
     {
         $type = $request->get('type', 'all');
         $statusIds = $this->getStatusGroup($type);
+        $userId = auth()->id();
 
-        $query = Submissions::query()
-            ->when(!empty($statusIds), fn ($q) => $q->whereIn('current_status', $statusIds))
-            ->where('user_id', auth()->id())
-            ->with([
-                'submissionData',                               //  corrected
-                'program.submissionData',                       //  corrected
-                'submissionData.implementingAgency.region',     //  use correct method names (camelCase)
-                'projectLead',                                  //  corrected from 'project_lead'
+        $submissions = Submissions::with([
+                'submissionData',
+                'program.submissionData',
+                'submissionData.implementingAgency.region',
                 'cfp',
-                'currentStatus'
+                'currentStatus',
+                'user'
             ])
+            ->when(!empty($statusIds), fn ($q) => $q->whereIn('current_status', $statusIds))
+            ->where('user_id', $userId)
             ->orderBy(
                 $request->get('sortBy', 'submission_id'),
                 $request->get('sortDir', 'desc')
-            );
+            )
+            ->get();
 
-        return response()->json($query->paginate($request->get('limit', 10)));
+        // group by reference
+        $grouped = [];
+        $programs = $submissions->whereIn('proposal_type', [1, 3, 5]);
+        $components = $submissions->whereNotIn('proposal_type', [1, 3, 5]);
+
+        foreach ($programs as $program) {
+            $grouped[] = [
+                'type' => 'program',
+                'data' => $program
+            ];
+            foreach ($components->where('reference_id', $program->submission_id) as $component) {
+                $grouped[] = [
+                    'type' => 'component',
+                    'parent' => $program,
+                    'data' => $component
+                ];
+            }
+        }
+
+        // add standalones or orphaned components
+        foreach ($components as $component) {
+            if (!$programs->where('submission_id', $component->reference_id)->count()) {
+                $grouped[] = [
+                    'type' => 'component-orphan',
+                    'data' => $component
+                ];
+            }
+        }
+
+        $paginated = collect($grouped)->forPage($request->get('page', 1), $request->get('limit', 10))->values();
+
+        return response()->json([
+            'data' => $paginated,
+            'total' => count($grouped),
+            'limit' => $request->get('limit', 10),
+            'page' => $request->get('page', 1)
+        ]);
     }
+
 
     private function getSubmissionDetails($id)
     {

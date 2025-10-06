@@ -441,135 +441,98 @@ class AdminUserController extends Controller
         return response()->json(['message' => 'Users deleted successfully.']);
     }
 
-   public function view(Request $request)
+    public function view(Request $request)
     {
         $type = $request->query('type');
+        $user = Auth::user();
+        $isProponent = $user->roles->contains('title', 'Proponent');
 
+        // ✅ Base query for fullblown proposals
         $query = DB::table('utxvj_pm_submissions as sub')
             ->select(
                 'sub.submission_id',
+                'sub.reference_id',
+                'sub.proposal_type',
                 'stat.title as current_status_title',
                 'cp.title as call_proposal_title',
                 'sd.proposal_code',
                 'sd.public_title as project_title',
                 'refsd.public_title as program_title',
                 'agen.title as implementing_agency_title',
-                'u.name as submitter_name',
+                'u.name as submitter_name',          // project leader
+                'program_user.name as program_leader_name', // program leader
                 'sd.date_submitted'
-
             )
             ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
             ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'sub.reference_id')
+            ->leftJoin('users as program_user', 'program_user.id', '=', 'refsd.user_id')
             ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
             ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status');
 
+        // 🧩 Apply condition based on "type"
         switch ($type) {
             case 'nrcp-2027':
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 362);
                 break;
+
             case 'pcaard-2027':
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 363);
                 break;
+
             case 'pchrd-2027':
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 364);
                 break;
+
             case 'pcieerd-2027':
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 365);
                 break;
+
             case 'new-fullblown-received':
                 $query->where('sub.current_status', 3)
                     ->whereNull('sub.program_id')
                     ->where('sub.agency_id', 0);
                 break;
+
             case 'endorsed-by-the-council':
-               $query = DB::table('utxvj_pm_submissions_conceptproposal as concept')
-                ->select(
-                    'concept.concept_id',
-                    'concept.proposal_code',
-                    'concept.proposal_type',
-                    'concept.public_title as project_title',
-                    'concept.date_submitted',
-                    'stat.title as current_status_title',
-                    'cp.title as call_proposal_title',
-                    'u.name as submitter_name',
-                    'agen.title as implementing_agency_title'
-                )
-                ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'concept.call_proposal_id')
-                ->leftJoin('users as u', 'u.id', '=', 'concept.user_id')
-                ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'concept.current_status')
-                ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'concept.cooperating_agency_id')
-                ->where('concept.current_status', 53)
-                ->orderByDesc('concept.concept_id');
-                break;
             case 'not-endorsed-by-the-council':
-                $query = DB::table('utxvj_pm_submissions_conceptproposal as concept')
-                ->select(
-                    'concept.concept_id',
-                    'concept.proposal_code',
-                    'concept.proposal_type',
-                    'concept.public_title as project_title',
-                    'concept.date_submitted',
-                    'stat.title as current_status_title',
-                    'cp.title as call_proposal_title',
-                    'u.name as submitter_name',
-                    'agen.title as implementing_agency_title'
-                )
-                ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'concept.call_proposal_id')
-                ->leftJoin('users as u', 'u.id', '=', 'concept.user_id')
-                ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'concept.current_status')
-                ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'concept.cooperating_agency_id')
-                ->where('concept.current_status', 54)
-                ->orderByDesc('concept.concept_id');
+            case 'new-concept-received':
+                // ✅ Replace with concept query block
+                $query = $this->buildConceptQuery($type, $isProponent);
                 break;
-           case 'new-concept-received':
-            $query = DB::table('utxvj_pm_submissions_conceptproposal as concept')
-                ->select(
-                    'concept.concept_id',
-                    'concept.proposal_code',
-                    'concept.proposal_type',
-                    'concept.public_title as project_title',
-                    'concept.date_submitted',
-                    'stat.title as current_status_title',
-                    'cp.title as call_proposal_title',
-                    'u.name as submitter_name',
-                    'agen.title as implementing_agency_title'
-                )
-                ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'concept.call_proposal_id')
-                ->leftJoin('users as u', 'u.id', '=', 'concept.user_id')
-                ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'concept.current_status')
-                ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'concept.cooperating_agency_id')
-                ->where('concept.current_status', 3)
-                ->orderByDesc('concept.concept_id');
-            break;
+
             case 'council-cfp':
                 $query->where('sub.current_status', 3)
                     ->whereNull('sub.program_id')
                     ->where('sub.agency_id', '<>', 0);
                 break;
+
             case 'technicom':
                 $query->where('sub.current_status', 3)
                     ->whereNull('sub.program_id')
                     ->where('sub.agency_id', 4471);
                 break;
+
             case 'endorsed':
                 $query->where('sub.current_status', 38)
                     ->where('sub.agency_id', '<>', 0)
                     ->whereIn('sub.proposal_type', [1, 2, 3, 4, 5, 6, 7]);
                 break;
+
             case 'forwarded':
                 $query->whereIn('sub.current_status', [4, 30])
                     ->whereNull('sub.program_id');
                 break;
+
             case 'all':
             default:
                 $query->where('sub.current_status', '>', 1)
@@ -577,19 +540,89 @@ class AdminUserController extends Controller
                 break;
         }
 
+        // ✅ If the logged-in user is a Proponent, limit to their proposals
+        if ($isProponent) {
+            if (str_contains($type, 'concept')) {
+                // applies to concept-related views
+                $query->where('concept.user_id', $user->id);
+            } else {
+                // applies to submission-related views
+                $query->where('sub.user_id', $user->id);
+            }
+        }
+
+        // 🔹 Execute query
         $submissions = $query->paginate($request->input('perPage', 10));
 
-        // Check if request wants JSON (from Axios)
         if ($request->wantsJson()) {
             return response()->json($submissions);
         }
 
-        // Else, render the Inertia page
         return Inertia::render('User/AdminView', [
             'type' => $type,
-            'submissions' => $submissions
+            'submissions' => $submissions,
         ]);
     }
+
+    private function buildConceptQuery($type, $isProponent)
+    {
+        $userId = Auth::id();
+
+        // Base: Programs and Components
+        $concepts = DB::table('utxvj_pm_submissions_conceptproposal as c')
+            ->select(
+                'c.concept_id',
+                'c.reference_id',
+                'c.proposal_code',
+                'c.public_title',
+                'c.proposal_type',
+                'c.date_submitted',
+                'u.name as project_leader',
+                'puser.name as program_leader',
+                'cp.title as call_proposal_title',
+                'stat.title as current_status_title',
+                'a.title as implementing_agency'
+            )
+            ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
+            ->leftJoin('utxvj_pm_submissions_conceptproposal as p', 'p.concept_id', '=', 'c.reference_id')
+            ->leftJoin('users as puser', 'puser.id', '=', 'p.user_id')
+            ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'c.cooperating_agency_id')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status')
+            ->orderBy('c.reference_id')
+            ->orderBy('c.concept_id');
+
+        // Filter by type
+        if ($type === 'endorsed-by-the-council') {
+            $concepts->where('c.current_status', 53);
+        } elseif ($type === 'not-endorsed-by-the-council') {
+            $concepts->where('c.current_status', 54);
+        } elseif ($type === 'new-concept-received') {
+            $concepts->where('c.current_status', 3);
+        }
+
+        // Only logged-in user’s proposals if Proponent
+        if ($isProponent) {
+            $concepts->where('c.user_id', $userId)
+                    ->orWhereIn('c.reference_id', function($q) use ($userId) {
+                        $q->select('concept_id')
+                        ->from('utxvj_pm_submissions_conceptproposal')
+                        ->where('user_id', $userId);
+                    });
+        }
+
+        $results = $concepts->get();
+
+        // Group components under their parent programs
+        $grouped = $results->groupBy(function ($item) {
+            return $item->reference_id ?? $item->concept_id;
+        });
+
+        return $grouped->values();
+    }
+
+
+
 
 
     private function getSubmissionDetails($id)

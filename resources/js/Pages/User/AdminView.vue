@@ -179,7 +179,7 @@ const forward = async () => {
 
     <div v-if="isLoading" class="text-gray-500">Loading submissions...</div>
 
-    <table class="min-w-full bg-white shadow rounded" v-else>
+    <table class="min-w-full bg-white shadow rounded">
       <thead>
         <tr class="bg-blue-200 text-left text-lg uppercase text-black-600">
           <th class="px-4 py-3">
@@ -189,43 +189,119 @@ const forward = async () => {
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('public_title')">Project Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('program_title')">Program Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('implementing_agency')">Implementing Agency</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_leader')">Project Leader</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_leader')">Proposal Leader</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('cfp')">Call for Proposal</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('date_submitted')">Date Submitted</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('current_status')">Current Status</th>
           <th class="px-4 py-3">Action</th>
         </tr>
       </thead>
+
       <tbody>
-        <tr v-for="submission in submissionLists" :key="submission.submission_id">
+        <tr
+          v-for="submission in submissionLists"
+          :key="submission.submission_id"
+          class="border-t"
+        >
+          <!-- Checkbox -->
           <td class="px-4 py-2">
-            <input type="checkbox" v-model="selectedIds" :value="submission.concept_id" />
+            <input type="checkbox" v-model="selectedIds" :value="submission.submission_id" />
           </td>
-          <td class="px-4 py-2 text-lg">{{ submission.proposal_code }}</td>
-          <td class="px-4 py-2 text-lg">
-            <span v-if="[1,3,5].includes(submission.proposal_type)">—</span>
-            <span v-else>{{ submission.project_title }}</span>
+
+          <!-- Proposal Code -->
+          <td class="px-4 py-2 text-lg">{{ submission.proposal_code ?? '-' }}</td>
+
+          <!-- Project Title -->
+          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+            <template v-if="[2,4,6].includes(submission.proposal_type)">
+              <Link :href="`/submissions/${submission.submission_id}/view`">
+                {{ submission.project_title ?? '-' }}
+              </Link>
+            </template>
+            <span v-else>-</span>
           </td>
-          <td class="px-4 py-2 text-lg">
-            <span v-if="[1,3,5].includes(submission.proposal_type)">{{ submission.project_title }}</span>
-            <span v-else>—</span>
+
+          <!-- Program Title -->
+          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+            <!-- For Program -->
+            <template v-if="[1,3,5].includes(submission.proposal_type)">
+              <Link :href="`/submissions/${submission.submission_id}/view`">
+                {{ submission.project_title ?? '-' }}
+              </Link>
+            </template>
+
+            <!-- For Component Project -->
+            <template v-else-if="submission.program_title">
+              <Link :href="`/submissions/${submission.reference_id}/view`">
+                {{ submission.program_title }}
+              </Link>
+            </template>
+
+            <!-- Otherwise -->
+            <span v-else>-</span>
           </td>
-          <td class="px-4 py-2 text-lg">{{ submission.implementing_agency_title }}</td>
-          <td class="px-4 py-2 text-lg">{{ submission.submitter_name }}</td>
-          <td class="px-4 py-2 text-lg">{{ submission.call_proposal_title }}</td>
-          <td class="px-4 py-2 text-lg">{{ submission.date_submitted }}</td>
-          <td class="px-4 py-2 text-lg">{{ submission.current_status_title }}</td>
+
+          <!-- Implementing Agency -->
           <td class="px-4 py-2 text-lg">
-            <Link :href="submission.submission_id 
-              ? `/admin/submissions/${submission.submission_id}/view` 
-              : `/concept/${submission.concept_id}/view`"
-              class="text-blue-600 hover:underline">
+            {{ submission.implementing_agency_title ?? '-' }}
+          </td>
+
+          <!-- Proposal Leader -->
+          <td class="px-4 py-2 leading-tight whitespace-normal text-lg">
+            <!-- If Program -->
+            <template v-if="[1,3,5].includes(submission.proposal_type)">
+              <strong>Program Leader:</strong>
+              {{ submission.submitter_name ?? '-' }}
+            </template>
+
+            <!-- If Component Project -->
+            <template v-else-if="[2,4,6].includes(submission.proposal_type)">
+              <div>
+                <strong>Program Leader:</strong>
+                {{ submission.program_leader_name ?? '-' }}
+              </div>
+              <div>
+                <strong>Project Leader:</strong>
+                {{ submission.submitter_name ?? '-' }}
+              </div>
+            </template>
+
+            <!-- Otherwise (Standalone) -->
+            <template v-else>
+              <strong>Project Leader:</strong>
+              {{ submission.submitter_name ?? '-' }}
+            </template>
+          </td>
+
+          <!-- Call for Proposal -->
+          <td class="px-4 py-2 text-lg">
+            {{ submission.call_proposal_title ?? '-' }}
+          </td>
+
+          <!-- Date Submitted -->
+          <td class="px-4 py-2 text-lg">
+            {{ submission.date_submitted ?? '-' }}
+          </td>
+
+          <!-- Current Status -->
+          <td class="px-4 py-2 text-lg">
+            {{ submission.current_status_title ?? '-' }}
+          </td>
+
+          <!-- Action -->
+          <td class="px-4 py-2 text-lg">
+            <Link
+              :href="`/submissions/${submission.submission_id}/view`"
+              class="text-blue-600 hover:underline"
+            >
               View
             </Link>
           </td>
         </tr>
       </tbody>
     </table>
+
+
 
     <!-- Pagination -->
     <div class="mt-4 flex justify-between items-center text-lg text-red-600">

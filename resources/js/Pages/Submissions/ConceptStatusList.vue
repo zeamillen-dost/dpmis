@@ -274,9 +274,9 @@ const selectCouncil = async (council) => {
 
             <!-- If it's a component project with a parent program -->
             <Link v-else-if="proposal.isComponent && proposal.parentProgram"
-      :href="route('concept.view', proposal.parentProgram.concept_id)">
-  {{ proposal.parentProgram.public_title }}
-</Link>
+                :href="route('concept.view', proposal.parentProgram.concept_id)">
+            {{ proposal.parentProgram.public_title }}
+          </Link>
 
             <!-- Otherwise -->
             <span v-else>-</span>
@@ -300,7 +300,7 @@ const selectCouncil = async (council) => {
                   ? proposal.parentProgram.user.user_data.first_name + ' ' + proposal.parentProgram.user.user_data.last_name
                   : '-' }}
               </div>
-              <div>
+              <div>d
                 <strong>Project Leader:</strong>
                 {{ proposal.user?.user_data
                   ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
