@@ -166,12 +166,15 @@ const forward = async () => {
     const tokenInfo = await getCouncilToken(selectedCouncil.value)
     console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
 
-    const { data } = await axios.post('/forward-proposal', {
+    // ✅ Send as concept_ids array, not concept_id
+    const payload = {
       council: selectedCouncil.value,
-      concept_id: currentConceptId.value,
+      concept_ids: [currentConceptId.value], // 👈 changed here
       remarks: forwardRemarks.value,
       debug: true,
-    })
+    }
+
+    const { data } = await axios.post('/forward-proposal', payload)
 
     if (data?.debug) {
       console.log('DEBUG forward:', JSON.stringify(data, null, 2))
@@ -190,6 +193,7 @@ const forward = async () => {
     showCouncilModal.value = false
   }
 }
+
 
 const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
   </script>
@@ -416,8 +420,40 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
                   <span v-else>Base Station: —<br />Other implementation site(s): —</span>
                 </td>
               </tr>
+              <tr class="border border-black align-top">
+                <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
+                <td class="p-2">
+                  <ul class="space-y-1">
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
+                        Research and Development
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
+                        R&D Results Utilization
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
+                        Innovative Human Resource Development
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
+                        Provision of Quality S&T Service
+                      </label>
+                    </li>
+                  </ul>
+                </td>
+              </tr>
+
               <tr>
-                <td class="font-bold border border-black p-2" rowspan="5">3. R&D Program</td>
+                <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
                 <td class="border border-black text-center font-bold p-2"> </td>    
                 <th class="border border-black text-center p-2">Basic</th>
                 <th class="border border-black text-center p-2">Applied</th>
@@ -462,18 +498,18 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
             <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
                 <!-- DOST Pillars Pursued -->
                 <div>
-                <h3 class="font-bold mb-1">4. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
-                <ul>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" /> Human Wellbeing</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('sust4ainability')" /> Sustainability</label></li>
-                </ul>
+                  <h3 class="font-bold mb-1">5. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
+                  <ul>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" /> Human Wellbeing</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
+                  </ul>
                 </div>
 
                 <!-- DOST Thematic Areas -->
                 <div>
-                <h3 class="font-bold mb-1">5. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
+                <h3 class="font-bold mb-1">6. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
                 <ul>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('1')" /> Learning, Education, and Culture</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('2')" /> Health and Wellbeing</label></li>
@@ -491,7 +527,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
 
             <!-- Project Summary -->
             <div class="mt-4">
-                <h3 class="font-bold text-sm mb-1">(6) Project Summary</h3>
+                <h3 class="font-bold text-sm mb-1">(7) Project Summary</h3>
                 <p class="italic text-xs mb-2">
                 (Please briefly describe your proposed research project... max of 1,500 words.)
                 </p>
@@ -500,7 +536,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
           </div>
                   <!-- Submitted By (Only in Export) -->
           <div v-if="isExporting" class="mt-8">
-            <h3 class="font-bold text-sm mb-1">(7) SUBMITTED BY (Project Leader)</h3>
+            <h3 class="font-bold text-sm mb-1">(8) SUBMITTED BY (Project Leader)</h3>
             <table class="table-auto w-full border border-black text-sm">
               <tr class="border border-black">
                 <td class="border border-black p-2 w-1/4">Signature</td>
@@ -841,8 +877,39 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
                   <span v-else>Base Station: —<br />Other implementation site(s): —</span>
                 </td>
               </tr>
+              <tr class="border border-black align-top">
+                <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
+                <td class="p-2">
+                  <ul class="space-y-1">
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
+                        Research and Development
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
+                        R&D Results Utilization
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
+                        Innovative Human Resource Development
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
+                        Provision of Quality S&T Service
+                      </label>
+                    </li>
+                  </ul>
+                </td>
+              </tr>
               <tr>
-                <td class="font-bold border border-black p-2" rowspan="5">3. R&D Program</td>
+                <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
                 <td class="border border-black text-center font-bold p-2"> </td>    
                 <th class="border border-black text-center p-2">Basic</th>
                 <th class="border border-black text-center p-2">Applied</th>
@@ -878,18 +945,18 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
             <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
                 <!-- DOST Pillars Pursued -->
                 <div>
-                <h3 class="font-bold mb-1">4. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
+                <h3 class="font-bold mb-1">5. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
                 <ul>
                     <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" /> Human Wellbeing</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('sust4ainability')" /> Sustainability</label></li>
+                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
                 </ul>
                 </div>
 
                 <!-- DOST Thematic Areas -->
                 <div>
-                <h3 class="font-bold mb-1">5. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
+                <h3 class="font-bold mb-1">6. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
                 <ul>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('1')" /> Learning, Education, and Culture</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('2')" /> Health and Wellbeing</label></li>
@@ -907,7 +974,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
 
             <!-- Project Summary -->
             <div class="mt-4">
-                <h3 class="font-bold text-sm mb-1">(6) Project Summary</h3>
+                <h3 class="font-bold text-sm mb-1">(7) Project Summary</h3>
                 <p class="italic text-xs mb-2">
                 (Please briefly describe your proposed research project... max of 1,500 words.)
                 </p>
@@ -916,7 +983,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
           </div>
                   <!-- Submitted By (Only in Export) -->
           <div v-if="isExporting" class="mt-8">
-            <h3 class="font-bold text-sm mb-1">(7) SUBMITTED BY (Project Leader)</h3>
+            <h3 class="font-bold text-sm mb-1">(8) SUBMITTED BY (Project Leader)</h3>
             <table class="table-auto w-full border border-black text-sm">
               <tr class="border border-black">
                 <td class="border border-black p-2 w-1/4">Signature</td>

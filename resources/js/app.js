@@ -51,6 +51,25 @@ createInertiaApp({
       .use(pinia)
       .use(ZiggyVue)
       .mount(el)
+
+       //  Auto logout after 4 hours of inactivity
+    const logoutAfter = 4 * 60 * 60 * 1000; // 4 hours
+    let inactivityTimeout;
+
+    const resetInactivityTimer = () => {
+      clearTimeout(inactivityTimeout)
+      inactivityTimeout = setTimeout(async () => {
+        alert('You have been logged out due to 4 hours of inactivity.')
+        await axios.post('/logout')
+        window.location.href = '/' // redirect to login or homepage
+      }, logoutAfter)
+    }
+
+    ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'].forEach(event => {
+      window.addEventListener(event, resetInactivityTimer)
+    })
+
+    resetInactivityTimer()
   },
   progress: {
       color: '#4B5563',

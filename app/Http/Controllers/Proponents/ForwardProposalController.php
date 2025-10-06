@@ -31,81 +31,6 @@ use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 
 class ForwardProposalController extends Controller
 {
-
-    // public function store(Request $req)
-    // {
-    //     $data = $req->validate([
-    //         'council'      => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
-    //         'proposal_id'  => 'required|integer',
-    //         // optionally anything else you want to pass
-    //     ]);
-
-    //     // TODO: fetch your local proposal & map to the council’s expected schema
-    //     // Example (replace with your actual fields):
-    //     $proposal = \DB::table('utxvj_pm_submissions_conceptproposal')
-    //         ->where('concept_id', $data['proposal_id'])
-    //         ->first();
-
-    //     if (!$proposal) {
-    //         return response()->json(['message' => 'Proposal not found'], 404);
-    //     }
-
-    //     // Build payload. Map your fields to what councils expect.
-    //     // Put your full mapping here.
-    //     $payload = [
-    //         'title' => $proposal->public_title,
-    //         'summary' => $proposal->descriptive_summary,
-    //         'amount' => (float)($proposal->estimated_amount ?? 0),
-    //         'start_date' => $proposal->target_start_date,
-    //         'end_date'   => $proposal->target_completion_date,
-    //         // … add leader profile, agencies, LIB, sites, etc.
-    //     ];
-
-    //     try {
-    //         $result = $this->forwarder->forwardProposal(
-    //             $data['council'],
-    //             $payload,
-    //             function (array $pl, $api) {
-    //                 // Example: NRCP might need a tiny rename or special field:
-    //                 if (str_contains(strtoupper($api->title), 'NRCP')) {
-    //                     $pl['project_title'] = $pl['title'];
-    //                     unset($pl['title']);
-    //                 }
-    //                 return $pl;
-    //             }
-    //         );
-
-    //         // You can log and/or save the external tracking id if returned
-    //         Log::info('Forwarded proposal', [
-    //             'council' => $data['council'],
-    //             'proposal_id' => $data['proposal_id'],
-    //             'result' => $result
-    //         ]);
-
-    //         return response()->json([
-    //             'ok' => true,
-    //             'message' => "Forwarded to {$data['council']} successfully.",
-    //             'result' => $result,
-    //         ]);
-
-    //     } catch (\GuzzleHttp\Exception\ClientException $e) {
-    //         $body = (string) $e->getResponse()->getBody();
-    //         Log::warning('Council forward client error', ['message' => $e->getMessage(), 'body' => $body]);
-    //         return response()->json([
-    //             'ok' => false,
-    //             'message' => "Council API rejected the request.",
-    //             'error' => json_decode($body, true) ?? $body,
-    //         ], 422);
-
-    //     } catch (\Throwable $e) {
-    //         Log::error('Council forward error', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
-    //         return response()->json([
-    //             'ok' => false,
-    //             'message' => 'Unexpected error forwarding to council.',
-    //         ], 500);
-    //     }
-    // }
-
      public function __construct(
         private CouncilForwarder $forwarder,
         private APITokenService $tokens   // <-- now available as $this->tokens
@@ -484,17 +409,6 @@ class ForwardProposalController extends Controller
                 's.country_id', 'c.title as country',
             ]);
 
-        // Files
-        $files = DB::table('utxvj_pm_submissions_concept_files')
-            ->where('concept_id', $proposal->concept_id)
-            ->get()
-            ->map(fn($f) => [
-                'id'          => $f->concept_file_id,
-                'title'       => $f->title,
-                'type'        => $f->type,
-                'uploaded_at' => $f->date_uploaded,
-            ]);
-
         // Budget
         $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
             ->where('concept_id', $proposal->concept_id)
@@ -532,7 +446,6 @@ class ForwardProposalController extends Controller
             'priority_areas'      => $pareas,
             'cooperating_agency'  => $cooperatingAgency,
             'sites'               => $sites,
-            'files'               => $files,
             'estimated_budgetary' => ['rows' => $budgetRows],
         ];
 

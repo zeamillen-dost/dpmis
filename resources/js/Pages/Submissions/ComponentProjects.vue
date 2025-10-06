@@ -1328,6 +1328,9 @@ const isRDOrNonRDProposal = computed(() => {
                                 <label class="flex items-center gap-2">
                                   <input type="radio" value="4" v-model="selectedPillar" /> Sustainability
                                 </label>
+                                <label class="flex items-center gap-2">
+                                  <input type="radio" value="5" v-model="selectedPillar" /> Governance
+                                </label>
                               </div>
                             </div>
 
@@ -1380,9 +1383,11 @@ const isRDOrNonRDProposal = computed(() => {
                                     <input type="radio" v-model="selectedThemes" value="8" />
                                     Energy and Utilities System
                                   </label>
+                                </template>
+                                <template v-else-if="selectedPillar === '5'">
                                   <label class="flex items-center gap-2">
                                     <input type="radio" v-model="selectedThemes" value="9" />
-                                    STI Governance
+                                      Governance
                                   </label>
                                 </template>
                               </div>
