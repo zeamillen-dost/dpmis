@@ -34,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+
+
+  	  config([
+        'passport.password.enabled'  => true,
+        'passport.password.provider' => 'users',
+    ]);
         Vite::prefetch(concurrency: 3);
         Inertia::share([
             'auth' => fn () => [
