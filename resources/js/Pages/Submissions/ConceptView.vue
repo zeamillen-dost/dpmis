@@ -166,7 +166,7 @@ const forward = async () => {
     const tokenInfo = await getCouncilToken(selectedCouncil.value)
     console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
 
-    // ✅ Send as concept_ids array, not concept_id
+    //  Send as concept_ids array, not concept_id
     const payload = {
       council: selectedCouncil.value,
       concept_ids: [currentConceptId.value], // 👈 changed here
@@ -215,10 +215,32 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">PROGRAM TITLE</td>
         <td class="px-4 py-2">
-          <template v-if="[1, 3, 5].includes(concept.proposal_type)">{{ concept.public_title || '-None-' }}</template>
-          <template v-else>{{ concept.program?.public_title || '-None-' }}</template>
+          <!-- For Program -->
+          <template v-if="[1, 3, 5].includes(concept.proposal_type)">
+            {{ concept.public_title || '-None-' }}
+          </template>
+
+          <!-- For Component Project -->
+          <template v-else>
+            <template v-if="concept.program">
+              {{ concept.program.public_title }}
+              <template v-if="concept.program.proposal_code">
+                <Link
+                  :href="`/concept/${concept.program.concept_id}/view`"
+                  class="text-blue-600 hover:underline ml-1"
+                >
+                  ({{ concept.program.proposal_code }})
+                </Link>
+              </template>
+            </template>
+            <template v-else>
+              -None-
+            </template>
+          </template>
         </td>
       </tr>
+
+
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">PROPOSAL CODE</td>
         <td class="px-4 py-2">{{ concept.proposal_code || '—' }}</td>

@@ -214,7 +214,7 @@ const forward = async () => {
           <!-- Proposal Code -->
           <td class="px-4 py-2 text-lg">{{ submission.proposal_code ?? '-' }}</td>
 
-        <!-- 🧩 PROJECT TITLE -->
+        <!--  PROJECT TITLE -->
         <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
           <template v-if="[2, 4, 6].includes(submission.proposal_type)">
             <Link
@@ -228,7 +228,7 @@ const forward = async () => {
           <span v-else>-</span>
         </td>
 
-        <!-- 🧩 PROGRAM TITLE -->
+        <!--  PROGRAM TITLE -->
         <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
           <!-- For Program -->
           <template v-if="[1, 3, 5].includes(submission.proposal_type)">

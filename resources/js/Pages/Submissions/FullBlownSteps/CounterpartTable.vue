@@ -168,7 +168,7 @@ async function submitCpModal () {
       )
     }
 
-    // ✅ normalize and rebuild step3
+    //  normalize and rebuild step3
     const updatedLibs = proposalFormStore.normalizeLibRows(res.data.lib)
 
     // Replace with fresh array (triggers reactivity in Vue)

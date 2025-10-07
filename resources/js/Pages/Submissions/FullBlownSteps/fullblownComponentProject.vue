@@ -481,7 +481,7 @@ async function handleNext() {
     console.log('[DEBUG handleNext] componentConcept:', JSON.parse(JSON.stringify(componentConcept.value)))
     console.log('[DEBUG handleNext] localData:', JSON.parse(JSON.stringify(localData.value)))
 
-    // ✅ Step 1: Hydrate concept_id & submission_id from props
+    //  Step 1: Hydrate concept_id & submission_id from props
     if (!localData.value.concept_id && props.conceptId) {
       localData.value.concept_id = props.conceptId
       console.warn('[handleNext] Injected missing concept_id from props:', props.conceptId)
@@ -492,14 +492,14 @@ async function handleNext() {
       console.warn('[handleNext] Injected missing submission_id from props:', props.submissionId)
     }
 
-    // ✅ Step 2: FORCE save the correct values to store before calling saveComponentProject
+    //  Step 2: FORCE save the correct values to store before calling saveComponentProject
     proposalFormStore.updateStep('component', {
       ...localData.value,
       concept_id: localData.value.concept_id,
       submission_id: localData.value.submission_id,
     })
 
-    // ✅ Step 3: Save component
+    //  Step 3: Save component
     const savedComponent = await proposalFormStore.saveComponentProject()
 
     const submissionId = savedComponent?.submission_id
@@ -511,21 +511,21 @@ async function handleNext() {
       return
     }
 
-    // ✅ Step 4: Ensure componentConcept is populated for use in parent
+    //  Step 4: Ensure componentConcept is populated for use in parent
     componentConcept.value = {
       ...(componentConcept.value || {}),
       concept_id: localData.value.concept_id,
       submission_id: submissionId,
     }
 
-    // ✅ Step 5: Generate LIB rows
+    //  Step 5: Generate LIB rows
     await generateLibYears(submissionId, startDate, endDate)
 
-    // ✅ Step 6: Persist to store
+    //  Step 6: Persist to store
     await proposalFormStore.saveStep(2, 'component')
     await nextTick()
 
-    // ✅ Show alert and only switch tab after user confirms
+    //  Show alert and only switch tab after user confirms
     Swal.fire({
       icon: 'success',
       title: 'Details Saved',
@@ -721,7 +721,7 @@ onMounted(async () => {
   try {
     // 1) If props.submission is directly passed
     if (props.submission && props.submission.submission_id) {
-      console.log('[S2B] ✅ Hydrating from props.submission')
+      console.log('[S2B]  Hydrating from props.submission')
       await hydrateFromSubmission(props.submission)
       return
     }
@@ -729,7 +729,7 @@ onMounted(async () => {
     // 2) If submissionId is passed (Edit mode)
     if (props.submissionId) {
       const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
-      console.log('[S2B] ✅ heyHydrating from submissionId via API:', data)
+      console.log('[S2B]  heyHydrating from submissionId via API:', data)
       await hydrateFromSubmission(data)
       return
     }
@@ -742,7 +742,7 @@ onMounted(async () => {
 
       if (submissionId) {
         const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
-        console.log('[S2B] ✅ Hydrating from concept → submission:', submissionId)
+        console.log('[S2B]  Hydrating from concept → submission:', submissionId)
         await hydrateFromSubmission(data)
       } else {
         const { data } = await axios.get(`/components/${props.conceptId}`)

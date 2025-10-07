@@ -515,7 +515,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
 
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
-        console.log(`✅ Step ${step} saved`, res.data)
+        console.log(` Step ${step} saved`, res.data)
         return res.data
       } catch (err) {
         console.error(`❌ Error saving step ${step}`, err.response?.data || err.message)
@@ -611,7 +611,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
         this.formData?.submissionId ||
         null
 
-      // ✅ Now safe to log
+      //  Now safe to log
       console.log('[💾 saveComponentProject] Using:', {
         concept_id: conceptId,
         submission_id: componentSubmissionId,

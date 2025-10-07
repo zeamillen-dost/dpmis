@@ -127,7 +127,7 @@ class StatusController extends Controller
     //                     ->exists();
 
     //                 if (!$blocked) {
-    //                     // ✅ Write the COUNCIL code to current_status (so you'll see 11, not 52)
+    //                     //  Write the COUNCIL code to current_status (so you'll see 11, not 52)
     //                     DB::table('utxvj_pm_submissions')
     //                         ->where('submission_id', $submissionId)
     //                         ->update([
@@ -281,7 +281,7 @@ class StatusController extends Controller
                 }
             });
 
-            // ✅ success — simple flag only
+            //  success — simple flag only
             return response()->json(['status' => 'ok'], 200);
 
         } catch (\Throwable $e) {
