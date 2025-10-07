@@ -29,7 +29,7 @@ class VerifyEmailController extends Controller
             event(new Verified($user));
         }
 
-        // ✅ Always update params after verification
+        //  Always update params after verification
         $params = json_decode($user->params, true) ?? [];
         $params['activate'] = 0;
         $user->params = json_encode($params, JSON_UNESCAPED_SLASHES);
@@ -41,10 +41,10 @@ class VerifyEmailController extends Controller
 
         
 
-        // ✅ Always logout to prevent auto-login
+        //  Always logout to prevent auto-login
         Auth::logout();
 
-        // ✅ Redirect to login with flash data
+        //  Redirect to login with flash data
         return redirect()->route('login')->with([
             'blocked' => $user->block == 1,
             'email'   => $user->email,

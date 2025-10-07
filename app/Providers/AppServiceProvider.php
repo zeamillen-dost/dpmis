@@ -54,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
 
 
         
-        // ✅ Define scopes shown / enforced by Passport
+        //  Define scopes shown / enforced by Passport
         Passport::tokensCan([
             'dpmis:read'  => 'Read DPMIS resources',
             'dpmis:write' => 'Write DPMIS resources',

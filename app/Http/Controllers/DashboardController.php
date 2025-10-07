@@ -24,9 +24,9 @@ public function index(Request $request): Response
     $user = Auth::user()->load('roles');
     $roleNames = $user->roles->pluck('title')->toArray();
 
-    \Log::info('✅ DashboardController@index HIT', ['roles' => $roleNames]);
+    \Log::info(' DashboardController@index HIT', ['roles' => $roleNames]);
 
-    // ✅ Always compute counts (admin + proponent both if applicable)
+    //  Always compute counts (admin + proponent both if applicable)
     $adminCounts = null;
     $proponentCounts = null;
 
@@ -114,7 +114,7 @@ public function index(Request $request): Response
         \Log::info('🧮 Admin Dashboard Counts', $adminCounts);
     }
 
-    // 🧩 Choose which dashboard to render:
+    //  Choose which dashboard to render:
     if ($adminCounts && $proponentCounts) {
         // Combined view — both dashboards
         return Inertia::render('Dashboards/AdminDashboard', [

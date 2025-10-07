@@ -267,7 +267,7 @@ async function loadSavedStep2bIfAny() {
     const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/step2b`)
 
     if (hasAnyStep2bData(data)) {
-      // ✅ merge program_equipments into store
+      //  merge program_equipments into store
       proposalFormStore.updateStep('step2b', {
         ...data,
         program_equipments: Array.isArray(data.program_equipments) ? data.program_equipments : []

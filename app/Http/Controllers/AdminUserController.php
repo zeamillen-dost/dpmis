@@ -445,9 +445,20 @@ class AdminUserController extends Controller
     {
         $type = $request->query('type');
         $user = Auth::user();
-        $isProponent = $user->roles->contains('title', 'Proponent');
 
-        // ✅ Base query for fullblown proposals
+        \Log::info(' ADMIN VIEW triggered', [
+            'type' => $type,
+            'user_id' => $user->id,
+            'role' => $user->roles->pluck('title'),
+        ]);
+
+        //  Role checks
+        $roleIds = $user->roles->pluck('role_id')->toArray();
+        $isAdmin = in_array(1, $roleIds);             // Administrator
+        $isSPDRecordsStaff = in_array(3, $roleIds);   // SPD Records Staff (adjust if needed)
+        $isProponent = in_array(2, $roleIds);         // Proponent
+
+        //  Base query for fullblown proposals
         $query = DB::table('utxvj_pm_submissions as sub')
             ->select(
                 'sub.submission_id',
@@ -464,16 +475,18 @@ class AdminUserController extends Controller
                 'sd.date_submitted'
             )
             ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
-            ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'sub.reference_id')
-            ->leftJoin('users as program_user', 'program_user.id', '=', 'refsd.user_id')
+            ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'sub.reference_id')
+            ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'refsub.submission_id')
+            ->leftJoin('users as program_user', 'program_user.id', '=', 'refsub.user_id')
             ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
             ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status');
 
-        // 🧩 Apply condition based on "type"
+        //  Apply condition based on "type"
         switch ($type) {
             case 'nrcp-2027':
+                \Log::info('📦 Fetching NRCP-2027');
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 362);
@@ -492,6 +505,7 @@ class AdminUserController extends Controller
                 break;
 
             case 'pcieerd-2027':
+                \Log::info('📦 Fetching PCIEERD-2027');
                 $query->where('sub.current_status', '>', 1)
                     ->whereIn('sub.proposal_type', [2, 4, 6])
                     ->where('sub.call_proposal_id', 365);
@@ -506,7 +520,7 @@ class AdminUserController extends Controller
             case 'endorsed-by-the-council':
             case 'not-endorsed-by-the-council':
             case 'new-concept-received':
-                // ✅ Replace with concept query block
+                //  Replace with concept query block
                 $query = $this->buildConceptQuery($type, $isProponent);
                 break;
 
@@ -540,19 +554,39 @@ class AdminUserController extends Controller
                 break;
         }
 
-        // ✅ If the logged-in user is a Proponent, limit to their proposals
-        if ($isProponent) {
+        //  Apply role-based access control
+        // Allow Admins and SPD Records Staff to see all submissions
+        // Only Proponents are limited to their own
+        if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
             if (str_contains($type, 'concept')) {
-                // Applies to concept-related views (correct alias: c)
-                $query->where('c.user_id', $user->id);
+                $query->where(function ($q) use ($user) {
+                    $q->where('c.user_id', $user->id)
+                    ->orWhereIn('c.reference_id', function ($sub) use ($user) {
+                        $sub->select('concept_id')
+                            ->from('utxvj_pm_submissions_conceptproposal')
+                            ->where('user_id', $user->id);
+                    });
+                });
             } else {
-                // Applies to submission-related views
                 $query->where('sub.user_id', $user->id);
             }
         }
 
+        \Log::info(' Role-based filter applied', [
+            'user_id' => $user->id,
+            'roles' => $roleIds,
+            'isAdmin' => $isAdmin,
+            'isSPDRecordsStaff' => $isSPDRecordsStaff,
+            'isProponent' => $isProponent,
+            'type' => $type,
+        ]);
 
-        // 🔹 Execute query
+        \Log::info(' SQL Preview', [
+            'sql' => $query->toSql(),
+            'bindings' => $query->getBindings()
+        ]);
+
+        //  Execute query
         $submissions = $query->paginate($request->input('perPage', 10));
 
         if ($request->wantsJson()) {
@@ -565,11 +599,12 @@ class AdminUserController extends Controller
         ]);
     }
 
+
     private function buildConceptQuery($type, $isProponent)
     {
         $userId = Auth::id();
 
-        // 🧩 Base query: still a Query Builder (no get() yet!)
+        //  Base query: still a Query Builder (no get() yet!)
         $query = DB::table('utxvj_pm_submissions_conceptproposal as c')
             ->select(
                 'c.concept_id',
@@ -592,7 +627,7 @@ class AdminUserController extends Controller
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status');
 
-        // 🧩 Filter by type
+        //  Filter by type
         if ($type === 'endorsed-by-the-council') {
             $query->where('c.current_status', 53);
         } elseif ($type === 'not-endorsed-by-the-council') {
@@ -601,7 +636,7 @@ class AdminUserController extends Controller
             $query->where('c.current_status', 3);
         }
 
-        // 🧩 Restrict to logged-in proponent’s items
+        //  Restrict to logged-in proponent’s items
         if ($isProponent) {
             $query->where(function($q) use ($userId) {
                 $q->where('c.user_id', $userId)
@@ -613,7 +648,7 @@ class AdminUserController extends Controller
             });
         }
 
-        // ✅ Return builder (NOT ->get())
+        //  Return builder (NOT ->get())
         return $query->orderByDesc('c.reference_id')->orderByDesc('c.concept_id');
     }
 
