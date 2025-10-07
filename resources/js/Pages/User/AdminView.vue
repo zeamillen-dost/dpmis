@@ -96,11 +96,14 @@ const openCouncilModal = (concept_id) => {
 
 function toggleSelectAll() {
   if (selectAll.value) {
-    selectedIds.value = submissionLists.value.map((p) => p.concept_id)
+    selectedIds.value = submissionLists.value.map(
+      (p) => p.submission_id ?? p.concept_id
+    )
   } else {
     selectedIds.value = []
   }
 }
+
 
 
 async function getCouncilToken(code) {
@@ -205,41 +208,54 @@ const forward = async () => {
         >
           <!-- Checkbox -->
           <td class="px-4 py-2">
-            <input type="checkbox" v-model="selectedIds" :value="submission.submission_id" />
+            <input type="checkbox" v-model="selectedIds" :value="submission.submission_id ?? submission.concept_id" />
           </td>
 
           <!-- Proposal Code -->
           <td class="px-4 py-2 text-lg">{{ submission.proposal_code ?? '-' }}</td>
 
-          <!-- Project Title -->
-          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <template v-if="[2,4,6].includes(submission.proposal_type)">
-              <Link :href="`/submissions/${submission.submission_id}/view`">
-                {{ submission.project_title ?? '-' }}
-              </Link>
-            </template>
-            <span v-else>-</span>
-          </td>
+        <!-- 🧩 PROJECT TITLE -->
+        <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+          <template v-if="[2, 4, 6].includes(submission.proposal_type)">
+            <Link
+              :href="submission.submission_id
+                ? `/submissions/${submission.submission_id}/view`
+                : `/concept/${submission.concept_id}/view`"
+            >
+              {{ submission.project_title ?? '-' }}
+            </Link>
+          </template>
+          <span v-else>-</span>
+        </td>
 
-          <!-- Program Title -->
-          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <!-- For Program -->
-            <template v-if="[1,3,5].includes(submission.proposal_type)">
-              <Link :href="`/submissions/${submission.submission_id}/view`">
-                {{ submission.project_title ?? '-' }}
-              </Link>
-            </template>
+        <!-- 🧩 PROGRAM TITLE -->
+        <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+          <!-- For Program -->
+          <template v-if="[1, 3, 5].includes(submission.proposal_type)">
+            <Link
+              :href="submission.submission_id
+                ? `/submissions/${submission.submission_id}/view`
+                : `/concept/${submission.concept_id}/view`"
+            >
+              {{ submission.project_title ?? '-' }}
+            </Link>
+          </template>
 
-            <!-- For Component Project -->
-            <template v-else-if="submission.program_title">
-              <Link :href="`/submissions/${submission.reference_id}/view`">
-                {{ submission.program_title }}
-              </Link>
-            </template>
+          <!-- For Component Project -->
+          <template v-else-if="submission.program_title">
+            <Link
+              :href="submission.reference_id
+                ? `/submissions/${submission.reference_id}/view`
+                : `/concept/${submission.reference_id}/view`"
+            >
+              {{ submission.program_title }}
+            </Link>
+          </template>
 
-            <!-- Otherwise -->
-            <span v-else>-</span>
-          </td>
+          <!-- Otherwise -->
+          <span v-else>-</span>
+        </td>
+
 
           <!-- Implementing Agency -->
           <td class="px-4 py-2 text-lg">
@@ -287,15 +303,12 @@ const forward = async () => {
           <td class="px-4 py-2 text-lg">
             {{ submission.current_status_title ?? '-' }}
           </td>
-
           <!-- Action -->
           <td class="px-4 py-2 text-lg">
-            <Link
-              :href="`/submissions/${submission.submission_id}/view`"
-              class="text-blue-600 hover:underline"
-            >
-              View
-            </Link>
+           <Link :href="submission.submission_id ? `/submissions/${submission.submission_id}/view` : `/concept/${submission.concept_id}/view`" class="text-blue-600 hover:underline">
+            View
+          </Link>
+
           </td>
         </tr>
       </tbody>

@@ -3177,6 +3177,7 @@ public function editComponentSubmission($submissionId)
 
     public function viewDetails($id)
     {
+
         $submission = $this->getSubmissionDetails($id);
 
         if (!$submission) {
