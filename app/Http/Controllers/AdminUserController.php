@@ -543,13 +543,14 @@ class AdminUserController extends Controller
         // ✅ If the logged-in user is a Proponent, limit to their proposals
         if ($isProponent) {
             if (str_contains($type, 'concept')) {
-                // applies to concept-related views
-                $query->where('concept.user_id', $user->id);
+                // Applies to concept-related views (correct alias: c)
+                $query->where('c.user_id', $user->id);
             } else {
-                // applies to submission-related views
+                // Applies to submission-related views
                 $query->where('sub.user_id', $user->id);
             }
         }
+
 
         // 🔹 Execute query
         $submissions = $query->paginate($request->input('perPage', 10));
@@ -568,58 +569,54 @@ class AdminUserController extends Controller
     {
         $userId = Auth::id();
 
-        // Base: Programs and Components
-        $concepts = DB::table('utxvj_pm_submissions_conceptproposal as c')
+        // 🧩 Base query: still a Query Builder (no get() yet!)
+        $query = DB::table('utxvj_pm_submissions_conceptproposal as c')
             ->select(
                 'c.concept_id',
                 'c.reference_id',
                 'c.proposal_code',
-                'c.public_title',
+                'c.public_title as project_title',
                 'c.proposal_type',
                 'c.date_submitted',
-                'u.name as project_leader',
-                'puser.name as program_leader',
+                'u.name as submitter_name',
+                'puser.name as program_leader_name',
                 'cp.title as call_proposal_title',
                 'stat.title as current_status_title',
-                'a.title as implementing_agency'
+                'a.title as implementing_agency_title',
+                'p.public_title as program_title'
             )
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
             ->leftJoin('utxvj_pm_submissions_conceptproposal as p', 'p.concept_id', '=', 'c.reference_id')
             ->leftJoin('users as puser', 'puser.id', '=', 'p.user_id')
             ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'c.cooperating_agency_id')
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
-            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status')
-            ->orderBy('c.reference_id')
-            ->orderBy('c.concept_id');
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status');
 
-        // Filter by type
+        // 🧩 Filter by type
         if ($type === 'endorsed-by-the-council') {
-            $concepts->where('c.current_status', 53);
+            $query->where('c.current_status', 53);
         } elseif ($type === 'not-endorsed-by-the-council') {
-            $concepts->where('c.current_status', 54);
+            $query->where('c.current_status', 54);
         } elseif ($type === 'new-concept-received') {
-            $concepts->where('c.current_status', 3);
+            $query->where('c.current_status', 3);
         }
 
-        // Only logged-in user’s proposals if Proponent
+        // 🧩 Restrict to logged-in proponent’s items
         if ($isProponent) {
-            $concepts->where('c.user_id', $userId)
-                    ->orWhereIn('c.reference_id', function($q) use ($userId) {
-                        $q->select('concept_id')
+            $query->where(function($q) use ($userId) {
+                $q->where('c.user_id', $userId)
+                ->orWhereIn('c.reference_id', function($sub) use ($userId) {
+                    $sub->select('concept_id')
                         ->from('utxvj_pm_submissions_conceptproposal')
                         ->where('user_id', $userId);
-                    });
+                });
+            });
         }
 
-        $results = $concepts->get();
-
-        // Group components under their parent programs
-        $grouped = $results->groupBy(function ($item) {
-            return $item->reference_id ?? $item->concept_id;
-        });
-
-        return $grouped->values();
+        // ✅ Return builder (NOT ->get())
+        return $query->orderByDesc('c.reference_id')->orderByDesc('c.concept_id');
     }
+
 
 
 
