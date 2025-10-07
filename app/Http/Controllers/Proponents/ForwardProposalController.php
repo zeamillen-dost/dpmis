@@ -549,7 +549,7 @@ class ForwardProposalController extends Controller
             'grant_type'    => 'client_credentials',
             'client_id'     => config('services.passport.client_id'),
             'client_secret' => config('services.passport.client_secret'),
-            'scope'         => config('services.passport.scope', 'dpmis:read dpmis:write'),
+            'scope'         => config('services.passport.scope', 'dpmis:write'),
         ];
 
         // Build an INTERNAL request to /oauth/token (no network)
