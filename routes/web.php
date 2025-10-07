@@ -410,9 +410,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     ->middleware(['auth']) // ensure user must be logged in
     ->name('ajax.concept.status');
 
-    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
-    ->middleware('guest')
-    ->name('password.email');
+    // Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+    // ->middleware('guest')
+    // ->name('password.email');
 
 
 
