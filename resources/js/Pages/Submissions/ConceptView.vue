@@ -1241,50 +1241,50 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       </div>
     </div><br /><br />
   </div>
-<!-- Council Modal -->
-<div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-  <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
-    <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
-    <ul class="space-y-3 mb-4">
-      <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
+  <!-- Council Modal -->
+  <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+      <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
+      <ul class="space-y-3 mb-4">
+        <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
+          <button
+            @click="selectedCouncil = council"
+            :class="[
+              'w-full text-left px-4 py-2 border rounded',
+              selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
+            ]"
+          >
+            {{ council }}
+          </button>
+        </li>
+      </ul>
+
+      <!-- Remarks only if council selected -->
+      <div v-if="selectedCouncil" class="mb-4">
+        <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+        <textarea
+          id="forwardRemarks"
+          v-model="forwardRemarks"
+          class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
+          rows="3"
+          placeholder="Enter remarks for forwarding..."
+        ></textarea>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex justify-between items-center mt-4">
+        <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
         <button
-          @click="selectedCouncil = council"
-          :class="[
-            'w-full text-left px-4 py-2 border rounded',
-            selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
-          ]"
+          v-if="selectedCouncil"
+          @click="forward"
+          class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
+          :disabled="loading"
         >
-          {{ council }}
+          {{ loading ? 'Submitting...' : 'Submit' }}
         </button>
-      </li>
-    </ul>
-
-    <!-- Remarks only if council selected -->
-    <div v-if="selectedCouncil" class="mb-4">
-      <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
-      <textarea
-        id="forwardRemarks"
-        v-model="forwardRemarks"
-        class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
-        rows="3"
-        placeholder="Enter remarks for forwarding..."
-      ></textarea>
-    </div>
-
-    <!-- Actions -->
-    <div class="flex justify-between items-center mt-4">
-      <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
-      <button
-        v-if="selectedCouncil"
-        @click="forward"
-        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
-        :disabled="loading"
-      >
-        {{ loading ? 'Submitting...' : 'Submit' }}
-      </button>
+      </div>
     </div>
   </div>
-</div>
 
 </template>
 

@@ -24,27 +24,26 @@ function clearConceptDrivenFields() {
 }
 
 function syncSelectedConceptToStep1() {
-  const concept = proposalFormStore.selectedConcept
+  const wrapper = proposalFormStore.selectedConcept
+  const concept = wrapper?.concept // <- unwrap
+
   if (!concept) return
 
-  // 👇 Only override if no values are yet set
-  if (!localData.value.concept_proposal) {
-    proposalFormStore.updateStep('step1', {
-      ...proposalFormStore.formData.step1,
-      concept_proposal: concept.concept_id,
-      call_proposal_id: concept.call_proposal_id,
-      proposal_type: concept.proposal_type,
-      proposal_classification: concept.proposal_classification,
-    })
-  }
+  proposalFormStore.updateStep('step1', {
+    ...proposalFormStore.formData.step1,
+    concept_proposal: concept.concept_id || '',
+    call_proposal_id: concept.call_proposal_id || '',
+    proposal_type: concept.proposal_type || '',
+    proposal_classification: concept.proposal_classification || '',
+  })
 }
+
 
 
 
 onMounted(async () => {
   try {
     await proposalFormStore.fetchEndorsedConcepts()
-
     // DO NOT auto-select anything.
     // If we're reopening a saved draft and a concept is already chosen, hydrate the fields.
     if (localData.value.concept_proposal) {
@@ -95,6 +94,18 @@ async function handleNext() {
 
 
 const filteredConceptOptions = computed(() => endorsedConceptOptions.value)
+watch(
+  () => localData.value.concept_proposal,
+  (id) => {
+    if (id) {
+      proposalFormStore.chooseConceptById(id)
+      syncSelectedConceptToStep1()
+    } else {
+      proposalFormStore.selectedConcept = null
+      clearConceptDrivenFields()
+    }
+  }
+)
 
 </script>
 
