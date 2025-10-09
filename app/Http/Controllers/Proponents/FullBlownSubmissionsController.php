@@ -990,7 +990,7 @@ class FullBlownSubmissionsController extends Controller
 //                 ], 400);
 //             }
 
-//             //  Safe to create new
+//             // ✅ Safe to create new
 //             $submission = new Submissions();
 //             $submission->concept_id    = $conceptId;
 //             $submission->reference_id  = $programSubmissionId;
@@ -1291,7 +1291,7 @@ class FullBlownSubmissionsController extends Controller
         }
     }
 
-    //  Only log if $submission is found
+    // ✅ Only log if $submission is found
     if ($submission) {
         \Log::info('[SUBMISSION UPDATE]', [
             'submission_id' => $submission->submission_id,
@@ -1326,7 +1326,7 @@ class FullBlownSubmissionsController extends Controller
                 ], 400);
             }
 
-            //  Safe to create new submission
+            // ✅ Safe to create new submission
             $submission = new Submissions();
             $submission->concept_id    = $conceptId;
             $submission->reference_id  = $programSubmissionId;

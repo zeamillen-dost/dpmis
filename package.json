@@ -25,6 +25,7 @@
         "@fortawesome/vue-fontawesome": "^3.0.8",
         "@heroicons/vue": "^2.2.0",
         "@tinymce/tinymce-vue": "^6.1.0",
+        "gojs": "^3.1.0",
         "html2pdf.js": "^0.10.3",
         "moment": "^2.30.1",
         "pinia": "^3.0.3",

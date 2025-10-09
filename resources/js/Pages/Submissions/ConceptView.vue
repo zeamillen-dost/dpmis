@@ -117,6 +117,10 @@ function setActiveTile(tile) {
   if (tile === 'budget') {
     document.getElementById('budget-section')?.scrollIntoView({ behavior: 'smooth' })
   }
+
+  if (tile === 'status') {
+    document.getElementById('status')?.scrollIntoView({ behavior: 'smooth' })
+  }
 }
 
 const showCouncilModal = ref(false)
@@ -310,6 +314,10 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
     <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition',activeTile === 'actions' ? 'bg-blue-100 font-bold' : '']" @click="setActiveTile('actions')">
       <font-awesome-icon icon="thumbtack" class="mr-1 text-xs" />
       Actions
+    </div>
+    <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition',activeTile === 'status' ? 'bg-blue-100 font-bold' : '']" @click="setActiveTile('status')">
+      <font-awesome-icon icon="thumbtack" class="mr-1 text-xs" />
+      Status
     </div>
   </div>
 
@@ -692,6 +700,77 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       </div>
     </div>
     <div v-if="activeTile === 'budget'" class="max-w-6xl mx-auto mt-6 p-6 bg-white border rounded shadow space-y-6 text-sm">
+      <section>
+        <h2 class="font-semibold text-blue-900 text-lg mb-2 uppercase">Budget Overview</h2>
+
+        <!-- Program Type: Show Component Projects Budget -->
+        <div v-if="[1, 3, 5].includes(concept.proposal_type)">
+          <h3 class="font-semibold text-md mb-2">Estimated Budget per Component Project</h3>
+
+              <table class="min-w-full border text-sm mt-4">
+                <thead>
+                  <tr class="bg-blue-100">
+                    <th class="p-2 w-1/2 text-left">Title of Component Projects</th>
+                    <th class="p-2 text-left">Estimated Amount to be Requested</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(proj, index) in componentProjects" :key="index">
+                    <td class="border p-2 italic">
+                      Project {{ index + 1 }}:
+                      <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
+                        {{ proj.title }}
+                      </Link>
+                    </td>
+                    <td class="border p-2 text-right">₱{{ Number(proj.amount).toLocaleString() }}</td>
+                  </tr>
+                  <tr v-if="componentProjects?.length === 0">
+                    <td colspan="3" class="border border-black p-2 text-center text-gray-500 italic">
+                      No component projects available.
+                    </td>
+                  </tr>
+                </tbody>
+                <tr class="font-semibold bg-gray-100">
+                  <td class="border px-4 py-2 text-right">Total:</td>
+                  <td class="border px-4 py-2 text-left text-blue-800">
+                    {{ totalComponentBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}
+                  </td>
+                </tr>
+              </table>
+
+        </div>
+
+        <!-- Project Type: Show Yearly Breakdown -->
+        <div v-else>
+          <div v-if="Array.isArray(estimatedBudgetary) && estimatedBudgetary.length" class="overflow-x-auto">
+            <table class="min-w-full border text-sm mt-4">
+              <thead class="bg-blue-100">
+                <tr>
+                  <th class="border px-4 py-2 text-left">Year</th>
+                  <th class="border px-4 py-2 text-left">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(entry, index) in estimatedBudgetary" :key="index">
+                  <td class="border px-4 py-2">Year {{ index + 1 }}</td>
+                  <td class="border px-4 py-2">
+                    ₱{{ parseFloat(entry.eb_amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                  </td>
+                </tr>
+                <tr class="font-semibold bg-gray-100">
+                  <td class="border px-4 py-2 text-right">Total:</td>
+                  <td class="border px-4 py-2 text-left text-blue-800">
+                    {{ totalEstimatedBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="text-gray-600">No estimated budgetary data available.</div>
+        </div>
+      </section>
+    </div>
+    <div v-if="activeTile === 'status'" class="max-w-6xl mx-auto mt-6 p-6 bg-white border rounded shadow space-y-6 text-sm">
       <section>
         <h2 class="font-semibold text-blue-900 text-lg mb-2 uppercase">Budget Overview</h2>
 
