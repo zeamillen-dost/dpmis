@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Models\Transitions;
+use App\Models\Submissions;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,4 +54,29 @@ class ActionController extends Controller
 
         return response()->json(['html' => $html]);
     }
+
+    public function availableActions($submission_id)
+    {
+        // Get current status of this submission
+        $submission = Submissions::findOrFail($submission_id);
+        $currentStatus = $submission->current_status;
+
+        // Fetch all transitions starting from this status
+        $actions = Transitions::where('from_status_id', $currentStatus)->get();
+
+        // Optional: join to status table for readable names
+        $actions = Transitions::where('from_status_id', $currentStatus)
+            ->leftJoin('pm_statuses as from_status', 'from_status.status_id', '=', 'z_ajtechs_transitions.from_status_id')
+            ->leftJoin('pm_statuses as to_status', 'to_status.status_id', '=', 'z_ajtechs_transitions.to_status_id')
+            ->select([
+                'z_ajtechs_transitions.*',
+                'from_status.status_name as from_name',
+                'to_status.status_name as to_name'
+            ])
+            ->get();
+
+        return response()->json($actions);
+    }
 }
+
+

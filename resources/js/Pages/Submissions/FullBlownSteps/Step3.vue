@@ -77,12 +77,37 @@ async function fetchProgramRowsViaReference() {
 }
 
 onMounted(async () => {
+  Swal.fire({
+    title: 'Generating Line-Item Budget data',
+    text: 'Please wait while we load your proposal information.',
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    didOpen: () => {
+      Swal.showLoading()
+    }
+  })
+
   isLoadingStep3.value = true
-  if (isProgram.value) {
-    await fetchProgramRowsViaReference()
+
+  try {
+    if (isProgram.value) {
+      await fetchProgramRowsViaReference()
+    }
+  } catch (err) {
+    console.error('Step3 init error:', err)
+    Swal.fire({
+      icon: 'error',
+      title: 'Failed to load',
+      text: 'Something went wrong while loading data.',
+    })
+    return
+  } finally {
+    isLoadingStep3.value = false
+    Swal.close()
   }
-  isLoadingStep3.value = false
 })
+
 
 watch(isProgram, async (now) => {
   if (now) {
@@ -95,6 +120,15 @@ watch(isProgram, async (now) => {
 watch(() => proposalFormStore.submissionId,
   async (newVal) => {
     if (newVal && !isProgram.value) {
+      Swal.fire({
+        title: 'Loading Step 3',
+        text: 'Generating your Line-Item Budget entries...',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading()
+      })
+
       isLoadingStep3.value = true
       try {
         const { data } = await axios.get(`/submissions/${newVal}/step3`)
@@ -102,13 +136,20 @@ watch(() => proposalFormStore.submissionId,
         proposalFormStore.implementingAgencies = data.implementing_agencies
       } catch (err) {
         console.error('Failed to load Step 3 data:', err)
+        Swal.fire({
+          icon: 'error',
+          title: 'Error loading LIB',
+          text: 'Please try again later.',
+        })
       } finally {
         isLoadingStep3.value = false
+        Swal.close()
       }
     }
   },
   { immediate: true }
 )
+
 
 const showEditModal = ref(false)
 const isEditingComponent = ref(false)

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, reactive } from 'vue';
+import { ref, computed, watch, reactive,onMounted  } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 import Exportbutton from '@/Components/ExportButton.vue';
@@ -14,7 +14,6 @@ import ORSView from '@/Pages/Submissions/ORSView.vue'
 
 
 const props = defineProps({
-  availableActions: Array,
   projectProposalStaff: Array
 })
 
@@ -464,7 +463,16 @@ const updateStatus = async () => {
 }
 
 
+const availableActions = ref([])
 
+onMounted(async () => {
+  try {
+    const response = await axios.get(`/api/actions/${submission.value.submission_id}`)
+    availableActions.value = response.data
+  } catch (error) {
+    console.error('Failed to load available actions:', error)
+  }
+})
 </script>
 
 <template>
