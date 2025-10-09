@@ -8,6 +8,7 @@ import TinyEditor from '@/Components/TinyEditor.vue'
 import SendEmailModal from './SendEmailModal.vue';
 import Modal from '@/Components/Modal.vue'
 import Swal from 'sweetalert2';
+import ORSView from '@/Pages/Submissions/ORSView.vue'
 
 
 
@@ -55,6 +56,8 @@ const hnrdaItems = ref([]);
 const sdgs = ref([]);
 const grantTypes = ref([]);
 const agencies = ref([]);
+const dynamicFieldsHtml = ref('')
+
 
 // Now assign values from props
 pillars.value        = page.props.pillars || []
@@ -112,19 +115,20 @@ function exportToPDF() {
   html2pdf().from(element).save('proposal.pdf');
 }
 
-watch(selectedAction, (newVal) => {
-  const action = props.availableActions.find(
-    a => a.transition_id === newVal && a.title.includes('Project Proposal Staff')
-  );
+watch(selectedAction, async (newVal) => {
+  if (!newVal) {
+    dynamicFieldsHtml.value = ''
+    return
+  }
 
-  if (action) {
-    showStaffDropdown.value = true
-    projectProposalStaffList.value = props.projectProposalStaff
-  } else {
-    showStaffDropdown.value = false
-    projectProposalStaffList.value = []
+  try {
+    const { data } = await axios.get(`/api/action/get-status-form?status_id=${newVal}`)
+    dynamicFieldsHtml.value = data.html
+  } catch (err) {
+    console.error('❌ Failed to load dynamic status form:', err)
   }
 })
+
 
 
 
@@ -589,6 +593,8 @@ const updateStatus = async () => {
                 </div>
                 </div>
 
+                <!-- Dynamic Action Form (Joomla: #definedfields) -->
+                <div id="definedfields" v-html="dynamicFieldsHtml" class="mt-4 space-y-3 border-t pt-4"></div>
 
                 <!-- Date Picker -->
                 <div>
@@ -617,7 +623,7 @@ const updateStatus = async () => {
                 <!-- Buttons -->
                 <div class="flex justify-end gap-4 mt-4">
                 <ForwardProposalButton  v-if="canForwardToCouncil" @click="showCouncilModal = true">
-                    FORWARD TO COUNCIL
+                    Save
                 </ForwardProposalButton>
                 </div>
 
@@ -1082,8 +1088,9 @@ const updateStatus = async () => {
 
         </Modal>
         <div v-if="activeTab === 'ORS/DV' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
-          ORS
+          <ORSView :submissionId="submissionId" />
         </div>
+
 
 
 

@@ -8,6 +8,7 @@ import Multiselect from 'vue-multiselect'
 import 'vue-multiselect/dist/vue-multiselect.css'
 import AddnewButton from '@/Components/AddnewButton.vue'
 import { useProposalFormStore } from '@/stores/proposalFormStore'
+import Swal from 'sweetalert2'
 
 const proposalFormStore = useProposalFormStore()
 const { libraries, selectedConcept } = storeToRefs(proposalFormStore)

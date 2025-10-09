@@ -21,6 +21,8 @@ use App\Http\Controllers\ForwardProposalController;
 use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TokenAuthController;
+use App\Http\Controllers\BudgetAllocationController;
+use App\Http\Controllers\ActionController;
 
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
@@ -238,3 +240,17 @@ Route::get('/agenda/{slug?}', [LibrariesAgendaController::class, 'show']);
 // // Protected: only signed-in users who pass the Gate can save
 // Route::post('/agenda/{slug?}', [AgendaController::class, 'store'])
 //     ->middleware(['auth', 'can:edit-agenda']);
+
+Route::prefix('budget')->controller(BudgetAllocationController::class)->group(function () {
+    Route::post('/project-years', 'projectYearsBudget');
+    Route::post('/lib-items', 'libProjectYear');
+    Route::post('/agency-details', 'agencyDetails');
+    Route::post('/obligate', 'obligate');
+    Route::post('/obligations', 'obligationList');
+    Route::post('/obligation-details', 'obligationDetails');
+    Route::post('/release', 'budgetRelease');
+    Route::get('/export-ors', 'exportORS');
+    Route::get('/export-dv', 'exportDV');
+});
+
+Route::get('/action/get-status-form', [ActionController::class, 'getStatusForm']);

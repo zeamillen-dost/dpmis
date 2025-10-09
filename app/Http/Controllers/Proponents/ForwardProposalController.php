@@ -475,27 +475,27 @@ class ForwardProposalController extends Controller
                 'estimated_budgetary' => ['rows' => $budgetRows],
             ];
 
-            // === TOKEN ===
-            try {
-                $token = $this->getPassportTokenInternal();
-            } catch (\Throwable $e) {
-                return response()->json([
-                    'ok'      => false,
-                    'message' => 'Failed to obtain OAuth token.',
-                    'error'   => $e->getMessage(),
-                ], 500);
-            }
+            // // === TOKEN ===
+            // try {
+            //     $token = $this->getPassportTokenInternal();
+            // } catch (\Throwable $e) {
+            //     return response()->json([
+            //         'ok'      => false,
+            //         'message' => 'Failed to obtain OAuth token.',
+            //         'error'   => $e->getMessage(),
+            //     ], 500);
+            // }
 
-            // Debug Mode — show payloads but don’t modify DB
-            if ($req->boolean('debug')) {
-                $results[] = [
-                    'concept_id' => $proposal->concept_id,
-                    'status' => 'debug',
-                    'payload' => $payload,
-                    'token_sample' => substr($token, 0, 20) . '…',
-                ];
-                continue;
-            }
+            // // Debug Mode — show payloads but don’t modify DB
+            // if ($req->boolean('debug')) {
+            //     $results[] = [
+            //         'concept_id' => $proposal->concept_id,
+            //         'status' => 'debug',
+            //         'payload' => $payload,
+            //         'token_sample' => substr($token, 0, 20) . '…',
+            //     ];
+            //     continue;
+            // }
 
             // === Side-effects for real forward ===
             DB::table('utxvj_pm_submissions_conceptproposal')
@@ -543,48 +543,48 @@ class ForwardProposalController extends Controller
         ]);
     }
 
-    protected function getPassportTokenInternal(): string
-    {
-        $form = [
-            'grant_type'    => 'client_credentials',
-            'client_id'     => config('services.passport.client_id'),
-            'client_secret' => config('services.passport.client_secret'),
-            'scope'         => config('services.passport.scope', 'dpmis:write'),
-        ];
+    // protected function getPassportTokenInternal(): string
+    // {
+    //     $form = [
+    //         'grant_type'    => 'client_credentials',
+    //         'client_id'     => config('services.passport.client_id'),
+    //         'client_secret' => config('services.passport.client_secret'),
+    //         'scope'         => config('services.passport.scope', 'dpmis:write'),
+    //     ];
 
-        // Build an INTERNAL request to /oauth/token (no network)
-        $symReq = SymfonyRequest::create(
-            '/oauth/token',
-            'POST',
-            $form,
-            [], // cookies
-            [], // files
-            ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded']
-        );
+    //     // Build an INTERNAL request to /oauth/token (no network)
+    //     $symReq = SymfonyRequest::create(
+    //         '/oauth/token',
+    //         'POST',
+    //         $form,
+    //         [], // cookies
+    //         [], // files
+    //         ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded']
+    //     );
 
-        /** @var \Illuminate\Contracts\Http\Kernel $kernel */
-        $kernel   = app()->make(\Illuminate\Contracts\Http\Kernel::class);
-        $illReq   = HttpRequest::createFromBase($symReq);
-        $response = $kernel->handle($illReq);
+    //     /** @var \Illuminate\Contracts\Http\Kernel $kernel */
+    //     $kernel   = app()->make(\Illuminate\Contracts\Http\Kernel::class);
+    //     $illReq   = HttpRequest::createFromBase($symReq);
+    //     $response = $kernel->handle($illReq);
 
-        $status = $response->getStatusCode();
-        $body   = $response->getContent();
+    //     $status = $response->getStatusCode();
+    //     $body   = $response->getContent();
 
-        // Always terminate for sub-requests too
-        $kernel->terminate($illReq, $response);
+    //     // Always terminate for sub-requests too
+    //     $kernel->terminate($illReq, $response);
 
-        if ($status < 200 || $status >= 300) {
-            throw new \RuntimeException("OAuth token request failed: HTTP {$status} " . substr($body ?? '', 0, 300));
-        }
+    //     if ($status < 200 || $status >= 300) {
+    //         throw new \RuntimeException("OAuth token request failed: HTTP {$status} " . substr($body ?? '', 0, 300));
+    //     }
 
-        $json  = json_decode($body ?? '{}', true);
-        $token = $json['access_token'] ?? null;
-        if (!$token) {
-            throw new \RuntimeException('OAuth token response missing access_token.');
-    }
+    //     $json  = json_decode($body ?? '{}', true);
+    //     $token = $json['access_token'] ?? null;
+    //     if (!$token) {
+    //         throw new \RuntimeException('OAuth token response missing access_token.');
+    // }
 
-    return $token;
-    }
+    // return $token;
+    // }
     protected function notifyForwardedToCouncil($conceptId, $councilName)
     {
         $concept = ConceptProposal::with('user.userData')->findOrFail($conceptId);
