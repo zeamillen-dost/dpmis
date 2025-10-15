@@ -1,6 +1,6 @@
 <script setup>
-  import { ref, computed, onMounted, watch, nextTick} from 'vue';
-  import { Head } from '@inertiajs/vue3';
+  import { ref, computed, onMounted, watch, nextTick, watchEffect } from 'vue';
+  import { Head, usePage, router } from '@inertiajs/vue3';
   import Multiselect from 'vue-multiselect';
   import 'vue-multiselect/dist/vue-multiselect.min.css';
   import axios from 'axios';
@@ -16,9 +16,11 @@ const props = defineProps({
   componentProjects: Array,
   goToMainStep: Function,
   concept: { type: Object, default: () => ({}) },
-  programId: { type: [Number, String, null], default: null }
+  programId: { type: [Number, String, null], default: null },
 });
 
+
+const isReadyToShowProjects = ref(false)
 console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, props.selectedProposalType)
     const allUsers = ref(props.allUsers || []);
 
@@ -235,19 +237,16 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
         if (!validateComponentForm()) return;
       try {
         const conceptId = currentEditConceptId.value ?? null;
-
+console.log('[🧪 conceptId]', conceptId);
             // 🧩 Add this block BEFORE building the payload
-        const parentConceptId =
-          props.programId ||
-          props.concept?.concept_id ||
-          route().params.id ||
-          null;
-        
+        const parentConceptId = props.programId || props.concept?.concept_id || Number(route().params.id) || null;
+        console.log('[🧪 parentConceptId]', parentConceptId);
+
         const programData = selectedProgram.value || {};
 
         const payload = {
           concept_id: conceptId,
-            reference_id: parentConceptId,
+          reference_id: parentConceptId,
           submission_id: props.userInfo.submission_id || null,
           user_id: form.value.selectedUserId || form.value.selectedUser?.id || props.userInfo.id,
           call_proposal_id: props.callProposalId,
@@ -882,16 +881,8 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
       { immediate: true }
     );
 
-  onMounted(async () => {
-    const parentConceptId = props.programId || props.concept?.concept_id;
-    if (!parentConceptId) {
-      console.warn('[SKIPPED] Parent concept_id not yet ready — refreshComponentProjects delayed.');
-      return;
-    }
-    await refreshComponentProjects();
-  });
   async function refreshComponentProjects() {
-    const parentConceptId = props.programId || props.concept?.concept_id;
+    const parentConceptId = props.programId || props.concept?.concept_id || route().params.id || null;
     if (!parentConceptId) return;
     try {
       const { data } = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
@@ -903,9 +894,44 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
     }
   }
 
-    onMounted(async () => {
-      await refreshComponentProjects();
-    });
+  
+watchEffect(() => {
+  const parentConceptId = props.programId || props.concept?.concept_id || route().params.id || null;
+
+  if (parentConceptId) {
+    isReadyToShowProjects.value = true; // ✅ Always show UI immediately
+    if (componentProjects.value.length === 0) {
+      console.log('[Step3] concept_id ready → fetching component projects...');
+      refreshComponentProjects();
+    }
+  }
+});
+
+
+
+  // // ✅ Unified and safe loading logic
+  // onMounted(async () => {
+  //   // Immediate fetch if concept/program is already available
+  //   const parentConceptId = props.programId || props.concept?.concept_id || route().params.id || null;
+  //   if (parentConceptId) {
+  //     console.log('[Step3] onMounted → fetching component projects for', parentConceptId);
+  //     await refreshComponentProjects();
+  //   }
+  // });
+
+  // // 🔄 Reactive watcher: when concept_id or programId becomes available later (e.g. after Step 2)
+  // watch(
+  //   () => [props.concept?.concept_id, props.programId],
+  //   async ([conceptId, programId], [oldConceptId, oldProgramId]) => {
+  //     const parentConceptId = programId || conceptId;
+  //     if (parentConceptId && parentConceptId !== (oldProgramId || oldConceptId)) {
+  //       console.log('[Step3] concept/program became ready → refreshing list', parentConceptId);
+  //       await refreshComponentProjects();
+  //     }
+  //   },
+  //   { immediate: false }
+  // );
+
 
     const isEditingComponent = ref(false);
     const currentEditConceptId = ref(null);
@@ -977,7 +1003,7 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
                       </strong>
           </div><br>
 
-          <template v-if="componentProjects.length">
+          <template v-if="isReadyToShowProjects">
             <table class="w-full text-sm border mt-4">
               <thead class="bg-blue-100 text-left">
                 <tr>
