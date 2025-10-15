@@ -24,69 +24,71 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
             'blocked' => session('blocked', false),
-            'email' => session('email'), 
+            'email' => session('email'),
         ]);
     }
 
     /**
      * Handle an incoming authentication request.
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'username' => 'required',
             'password' => 'required',
         ]);
-    
+
         $user = User::where('username', $request->username)->first();
-    
+
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return back()->withErrors([
                 'username' => 'The provided credentials do not match our records.',
             ]);
         }
-    
-        // If not verified, don't log in, just send back email
+
+        // If not verified
         if (! $user->hasVerifiedEmail()) {
             return Inertia::render('Auth/Login', [
                 'canResetPassword' => Route::has('password.request'),
                 'emailVerified' => false,
-                'email' => $user->email, //  Include email
+                'email' => $user->email,
             ]);
         }
-        
+
+        // If blocked
         if ($user->block == 1) {
-            Auth::logout(); // ensure they are logged out
-        
+            Auth::logout();
+
             return redirect()->route('login')->with([
                 'blocked' => true,
                 'email' => $user->email,
             ]);
         }
-        
-        
-    
-        // Verified → proceed with login
-        Auth::login($user, $request->filled('remember'));
+
+        // ✅ Verified & allowed — log in properly
+        Auth::login($user, $request->boolean('remember'));
+
+        // Regenerate both session ID and CSRF token for safety
         $request->session()->regenerate();
-    
+        $request->session()->regenerateToken();
+
         return redirect()->intended(route('dashboard'));
     }
-    
 
     /**
-     * Destroy an authenticated session.
+     * Log out the user and invalidate the session.
      */
     public function destroy(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
-
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect('/')
+            ->withCookie(cookie()->forget('XSRF-TOKEN'))
+            ->withCookie(cookie()->forget('laravel_session'));
     }
 
-    
+
 }

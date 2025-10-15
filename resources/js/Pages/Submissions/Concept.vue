@@ -131,6 +131,8 @@ const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500);
 // --- Hydrate Step 2 from concept ---
 async function hydrateStep2(c) {
   if (!c) return;
+console.log('🧩 Project Type from backend:', c.project_type);
+console.log('[Hydrate] Concept Payload:', c);
 
   selectedCallProposal.value = c.call_proposal_id;
   selectedProposalType.value = String(c.proposal_type);
@@ -150,6 +152,7 @@ async function hydrateStep2(c) {
     projectEndDate.value     = toDateInput(c.target_completion_date);
     estimatedBudget.value    = c.estimated_budgetary || 0;
     descriptiveSummary.value = c.descriptive_summary || '';
+   selectedProjectType.value = c.type_of_project  || null;
   }
 
   if (!leader.value) leader.value = {};
@@ -914,33 +917,44 @@ const selectedThemeLabel = computed(() => {
 });
 
 const getCountryName = (id) =>
-  countries.value.find(c => c.country_id === id)?.title || `ID ${id}`;
+  id
+    ? countries.value.find(c => c.country_id === id)?.title || `Unknown`
+    : '';
 const getRegionName = (id) =>
-  regions.value.find(r => r.region_id === id)?.title || `ID ${id}`;
+  id
+    ? regions.value.find(r => r.region_id === id)?.title || `Unknown`
+    : '';
 const getProvinceName = (id) => {
+  if (!id) return '';
   for (const site of sitesOfImplementation.value) {
     const match = site.provinces?.find(p => p.province_id === id);
     if (match) return match.title;
   }
-  return `ID ${id}`;
+  return 'Unknown';
 };
 const getMunicipalityName = (id) => {
+  if (!id) return '';
   for (const site of sitesOfImplementation.value) {
     const match = site.municipalities?.find(m => m.municipality_id === id);
     if (match) return match.title;
   }
-  return `ID ${id}`;
+  return 'Unknown';
 };
 const getBarangayName = (id) => {
+  if (!id) return '';
   for (const site of sitesOfImplementation.value) {
     const match = site.barangays?.find(b => b.barangay_id === id);
     if (match) return match.title;
   }
-  return `ID ${id}`;
+  return 'Unknown';
 };
 
+
 function toTitleCase(str) {
-  return str.toLowerCase().replace(/\b\w/g, char => char.toUpperCase());
+  if (!str) return ''; // handles null, undefined, empty string
+  return String(str)
+    .toLowerCase()
+    .replace(/\b\w/g, char => char.toUpperCase());
 }
 function formatCurrency(value) {
   if (!value) return '₱0.00';
@@ -1232,6 +1246,21 @@ const selectedProjectTypeLabel = computed(() => {
   };
   return typeMap[selectedProjectType.value] || selectedProjectType.value;
 });
+
+async function onCountryChange(site) {
+  site.region = site.province = site.municipality = site.barangay = '';
+  site.regions = site.provinces = site.municipalities = site.barangays = [];
+
+  // Clear all foreign text fields when switching to PH or another country
+  site.foreign_region = site.foreign_province = site.foreign_municipality = site.foreign_barangay = site.foreign_district = '';
+
+  // Only fetch Philippine regions if PH selected
+  if (site.country === 177) {
+    const { data } = await axios.get(`/api/locations/regions/${site.country}`);
+    site.regions = data;
+  }
+}
+
 
 </script>
 
@@ -1591,87 +1620,96 @@ const selectedProjectTypeLabel = computed(() => {
                   <div v-for="(site, index) in sitesOfImplementation" :key="index" class="mb-4 border p-4 rounded-md">
                           <template v-if="site">
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-
                               <!-- Country -->
                               <div>
                                 <label class="text-medium font-medium text-gray-700">
                                   Country <span class="text-red-500">*</span>
                                 </label>
-                                <select v-model="site.country" class="w-full border rounded p-2">
+                                <select
+                                  v-model.number="site.country"
+                                  @change="onCountryChange(site)"
+                                  class="w-full border rounded p-2"
+                                >
                                   <option value="">Select Country</option>
-                                  <option v-for="country in countries" :key="country.country_id" :value="country.country_id">
+                                  <option
+                                    v-for="country in countries"
+                                    :key="country.country_id"
+                                    :value="country.country_id"
+                                  >
                                     {{ country.title }}
                                   </option>
                                 </select>
                               </div>
 
-                              <!-- IF Philippines -->
-                              <template v-if="site.country == 177">
-                                <!-- Region -->
-                                <div>
-                                  <label>Region <span class="text-red-500">*</span></label>
-                                  <select v-model="site.region" @change="onRegionChange(site)" class="w-full border rounded p-2">
-                                    <option value="">Select Region</option>
-                                    <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
-                                      {{ region.title }}
-                                    </option>
-                                  </select>
-                                </div>
+                              <!-- Region -->
+                              <div>
+                                <label>Region <span class="text-red-500">*</span></label>
+                                <select
+                                  v-model="site.region"
+                                  @change="onRegionChange(site)"
+                                  class="w-full border rounded p-2"
+                                  :disabled="site.country !== 177"
+                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                >
+                                  <option value="">Select Region</option>
+                                  <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
+                                    {{ region.title }}
+                                  </option>
+                                </select>
+                              </div>
 
-                                <!-- Province -->
-                                <div>
-                                  <label>Province <span class="text-red-500">*</span></label>
-                                  <select v-model="site.province" @change="onProvinceChange(site)" class="w-full border rounded p-2">
-                                    <option value="">Select Province</option>
-                                    <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
-                                      {{ province.title }}
-                                    </option>
-                                  </select>
-                                </div>
+                              <!-- Province -->
+                              <div>
+                                <label>Province <span class="text-red-500">*</span></label>
+                                <select
+                                  v-model="site.province"
+                                  @change="onProvinceChange(site)"
+                                  class="w-full border rounded p-2"
+                                  :disabled="site.country !== 177"
+                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                >
+                                  <option value="">Select Province</option>
+                                  <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
+                                    {{ province.title }}
+                                  </option>
+                                </select>
+                              </div>
 
-                                <!-- Municipality -->
-                                <div>
-                                  <label>Municipality <span class="text-red-500">*</span></label>
-                                  <select v-model="site.municipality" @change="onMunicipalityChange(site)" class="w-full border rounded p-2">
-                                    <option value="">Select Municipality</option>
-                                    <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
-                                      {{ muni.title }}
-                                    </option>
-                                  </select>
-                                </div>
+                              <!-- Municipality -->
+                              <div>
+                                <label>Municipality <span class="text-red-500">*</span></label>
+                                <select
+                                  v-model="site.municipality"
+                                  @change="onMunicipalityChange(site)"
+                                  class="w-full border rounded p-2"
+                                  :disabled="site.country !== 177"
+                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                >
+                                  <option value="">Select Municipality</option>
+                                  <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
+                                    {{ muni.title }}
+                                  </option>
+                                </select>
+                              </div>
 
-                                <!-- Barangay -->
-                                <div>
-                                  <label>Barangay <span class="text-red-500">*</span></label>
-                                  <select v-model="site.barangay" class="w-full border rounded p-2">
-                                    <option value="">Select Barangay</option>
-                                    <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
-                                      {{ b.title }}
-                                    </option>
-                                  </select>
-                                </div>
-                              </template>
+                              <!-- Barangay -->
+                              <div>
+                                <label>Barangay <span class="text-red-500">*</span></label>
+                                <select
+                                  v-model="site.barangay"
+                                  class="w-full border rounded p-2"
+                                  :disabled="site.country !== 177"
+                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                >
+                                  <option value="">Select Barangay</option>
+                                  <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+                                    {{ b.title }}
+                                  </option>
+                                </select>
+                              </div>
 
-                              <!-- ELSE: non-Philippines -->
-                              <template v-else>
-                                <div>
-                                  <label>Region <span class="text-red-500">*</span></label>
-                                  <input v-model="site.foreign_region" type="text" class="w-full border rounded p-2" placeholder="Enter Region" />
-                                </div>
-                                <div>
-                                  <label>Province <span class="text-red-500">*</span></label>
-                                  <input v-model="site.foreign_province" type="text" class="w-full border rounded p-2" placeholder="Enter Province" />
-                                </div>
-                                <div>
-                                  <label>Municipality <span class="text-red-500">*</span></label>
-                                  <input v-model="site.foreign_municipality" type="text" class="w-full border rounded p-2" placeholder="Enter Municipality" />
-                                </div>
-                                <div>
-                                  <label>Barangay <span class="text-red-500">*</span></label>
-                                  <input v-model="site.foreign_barangay" type="text" class="w-full border rounded p-2" placeholder="Enter District" />
-                                </div>
-                              </template>
                             </div>
+
                           </template>
                   </div>
 
@@ -1957,7 +1995,7 @@ const selectedProjectTypeLabel = computed(() => {
 
           <!-- Step 3: Program – Show ComponentProjects.vue -->
           <div v-if="mainStep === 3 && isProgramType">
-            <ComponentProjects :user-info="userInfo" :all-users="allUsers" :call-proposal-id="callProposalId"  :selected-proposal-type="selectedProposalType" :component-projects="componentProjects"  @goToNextStep="goToMainStep(4)" />
+            <ComponentProjects :user-info="userInfo" :all-users="allUsers" :call-proposal-id="callProposalId"    :selected-proposal-type="Number(selectedProposalType)" :component-projects="componentProjects"  :concept="concept"   @goToNextStep="goToMainStep(4)" />
           </div>
 
           <!-- Step 3: LIB -->
@@ -2069,30 +2107,76 @@ const selectedProjectTypeLabel = computed(() => {
                   <div><span class="text-lg font-bold">Cooperating Agency:</span> <span class="text-lg">{{ cooperatingAgencyName }}</span></div>
                   <div><span class="text-lg font-bold">Role / Responsibility:</span> <span class="text-lg">{{ form.agency_role_description }}</span></div>
 
-                  <div v-if="sitesOfImplementation.length">
-                    <div v-for="(site, index) in sitesOfImplementation" :key="index" class="col-span-full">
-                      <span class="text-lg font-bold">({{ index + 1 }}) Site of Implementation: </span>
-                      <span class="text-lg">
-                        <template v-if="site.country == 177">
-                          {{ toTitleCase(getBarangayName(site.barangay)) }},
-                          {{ toTitleCase(getMunicipalityName(site.municipality)) }},
-                          {{ toTitleCase(getProvinceName(site.province)) }},
-                          {{ toTitleCase(getRegionName(site.region)) }},
-                          {{ toTitleCase(getCountryName(site.country)) }}
-                        </template>
-                        <template v-else>
-                          {{ toTitleCase(site.foreign_barangay) }},
-                          {{ toTitleCase(site.foreign_municipality) }},
-                          {{ toTitleCase(site.foreign_province) }},
-                          {{ toTitleCase(site.foreign_region) }},
-                          {{ toTitleCase(getCountryName(site.country)) }}
-                        </template>
-                      </span>
-                    </div>
+                  <div class="mt-2 text-lg" >
+                    <strong>Site(s) of Implementation:</strong>
+                    <table class="table-auto border w-full mt-1">
+                      <thead class="bg-blue-100">
+                        <tr>
+                          <th class="border px-2 py-1">Site #</th>
+                          <th class="border px-2 py-1">Barangay</th>
+                          <th class="border px-2 py-1">Municipality</th>
+                          <th class="border px-2 py-1">Province</th>
+                          <th class="border px-2 py-1">Region</th>
+                          <th class="border px-2 py-1">Country</th>
+                        </tr>
+                      </thead>
+
+                      <tbody v-if="sitesOfImplementation.length">
+                        <tr v-for="(site, index) in sitesOfImplementation" :key="index">
+                          <td class="border px-2 py-1 text-center font-semibold">
+                            Site {{ index + 1 }}
+                          </td>
+
+                          <!-- If Philippine site -->
+                          <template v-if="site.country == 177">
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getBarangayName(site.barangay)) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getMunicipalityName(site.municipality)) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getProvinceName(site.province)) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getRegionName(site.region)) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getCountryName(site.country)) }}
+                            </td>
+                          </template>
+
+                          <!-- If foreign site -->
+                          <template v-else>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(site.foreign_barangay) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(site.foreign_municipality) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(site.foreign_province) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(site.foreign_region) }}
+                            </td>
+                            <td class="border px-2 py-1">
+                              {{ toTitleCase(getCountryName(site.country)) }}
+                            </td>
+                          </template>
+                        </tr>
+                      </tbody>
+
+                      <tbody v-else>
+                        <tr>
+                          <td class="border px-2 py-2 text-center text-gray-500 italic" colspan="6">
+                            No sites provided.
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-                  <span v-else class="text-gray-500 italic">
-                    No sites of implementation defined.
-                  </span>
+
                   
                   <div v-if="!isProgramType">
                     <span class="text-lg font-bold">Type of Project: </span>

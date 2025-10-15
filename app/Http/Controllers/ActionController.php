@@ -57,26 +57,32 @@ class ActionController extends Controller
 
     public function availableActions($submission_id)
     {
-        // Get current status of this submission
+        // 1️⃣ Get current status of this submission
         $submission = Submissions::findOrFail($submission_id);
         $currentStatus = $submission->current_status;
 
-        // Fetch all transitions starting from this status
-        $actions = Transitions::where('from_status_id', $currentStatus)->get();
-
-        // Optional: join to status table for readable names
-        $actions = Transitions::where('from_status_id', $currentStatus)
-            ->leftJoin('pm_statuses as from_status', 'from_status.status_id', '=', 'z_ajtechs_transitions.from_status_id')
-            ->leftJoin('pm_statuses as to_status', 'to_status.status_id', '=', 'z_ajtechs_transitions.to_status_id')
+        // 2️⃣ Fetch all transitions where outgoing_status_id = current_status
+        $actions = DB::table('utxvj_z_ajtechs_transitions as t')
+            ->leftJoin('utxvj_pm_statuses as from_status', 'from_status.status_id', '=', 't.outgoing_status_id')
+            ->leftJoin('utxvj_pm_statuses as to_status', 'to_status.status_id', '=', 't.connected_status_id') // ✅ FIXED HERE
             ->select([
-                'z_ajtechs_transitions.*',
-                'from_status.status_name as from_name',
-                'to_status.status_name as to_name'
+                't.transition_id',
+                't.title',
+                't.description',
+                't.role_id',
+                't.workflow_id',
+                't.form_id',
+                't.enabled',
+                'from_status.title as from_name',
+                'to_status.title as to_name'
             ])
+            ->where('t.outgoing_status_id', $currentStatus)
+            ->where('t.enabled', 1)
             ->get();
 
         return response()->json($actions);
     }
+
 }
 
 
