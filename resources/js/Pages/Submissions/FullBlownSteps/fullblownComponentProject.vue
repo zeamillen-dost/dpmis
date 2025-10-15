@@ -51,10 +51,13 @@ async function generateLibYears(submissionId, startDate, endDate) {
 
   const diffMonths =
     (end.getFullYear() - start.getFullYear()) * 12 +
-    (end.getMonth() - start.getMonth())
+    (end.getMonth() - start.getMonth()) +
+    (end.getDate() >= start.getDate() ? 0 : -1)
+
 
   //  FIX: Only add +1 year if it's more than 12 months
-  const totalYears = diffMonths > 12 ? Math.ceil(diffMonths / 12) : 1
+  const totalYears = Math.ceil((diffMonths + 1) / 12)
+
 
   const libRows = []
 
@@ -523,6 +526,8 @@ async function handleNext() {
 
     //  Step 6: Persist to store
     await proposalFormStore.saveStep(2, 'component')
+    syncImplementingAgenciesToStore()
+
     await nextTick()
 
     //  Show alert and only switch tab after user confirms
@@ -551,6 +556,36 @@ async function handleNext() {
     })
   }
 }
+
+function syncImplementingAgenciesToStore() {
+  const allAgencies = proposalFormStore.libraries.agencies || []
+
+  // Map: agency_id → full agency object
+  const agencyMap = Object.fromEntries(
+    allAgencies.map(a => [a.agency_id, a])
+  )
+
+  const impl = selectedImplementingAgency.value
+    ? [selectedImplementingAgency.value]
+    : []
+
+  const coimpl = Array.isArray(selectedCoImplementingAgency.value)
+    ? selectedCoImplementingAgency.value
+    : []
+
+  const all = [...impl, ...coimpl].map(a => {
+    const full = agencyMap[a.agency_id]
+    return {
+      agency_id: a.agency_id,
+      title: full?.title ?? a.title ?? '',
+      code: full?.code ?? a.code ?? '',
+    }
+  })
+
+  proposalFormStore.implementingAgencies = all
+  console.log('[SYNC] Implementing agencies sent to store:', all)
+}
+
 
 
 
@@ -712,12 +747,6 @@ async function hydrateFromConcept(concept) {
 
 
 onMounted(async () => {
-  console.log('[S2B] 🔍 Hydration Entry:')
-  console.log('➡ props.submissionId:', props.submissionId)
-  console.log('➡ props.conceptId:', props.conceptId)
-  console.log('➡ props.projectId:', props.projectId)
-  console.log('➡ props.submission:', props.submission)
-
   try {
     // 1) If props.submission is directly passed
     if (props.submission && props.submission.submission_id) {
@@ -731,6 +760,8 @@ onMounted(async () => {
       const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
       console.log('[S2B]  heyHydrating from submissionId via API:', data)
       await hydrateFromSubmission(data)
+      syncImplementingAgenciesToStore()
+
       return
     }
 
@@ -744,6 +775,8 @@ onMounted(async () => {
         const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
         console.log('[S2B]  Hydrating from concept → submission:', submissionId)
         await hydrateFromSubmission(data)
+        syncImplementingAgenciesToStore()
+
       } else {
         const { data } = await axios.get(`/components/${props.conceptId}`)
         console.log('[S2B] 🟡 Fallback to concept only:', data)

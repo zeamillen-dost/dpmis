@@ -550,9 +550,10 @@ export const useProposalFormStore = defineStore('proposalForm', {
     normalizeLibRows(libRows = []) {
       return libRows.map((row, i) => ({
         ...row,
-        cyear: `Year ${i + 1}`,   // force Year 1, Year 2, Year 3...
+        cyear: row.cyear || `Year ${i + 1}`,  // Use backend cyear if defined
       }))
     },
+
     async saveComponentProject() {
       const component = this.formData.component || {}
 
@@ -625,13 +626,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
         submission_id: componentSubmissionId,
         reference_id: referenceId,
         sites_of_implementation: sites,
-      }
-
-      console.log('[DEBUG] Saving component project with payload:', payload)
-      console.log('[STORE] concept_id:', conceptId)
-      console.log('[STORE] component:', component)
-
-      // Save via API
+      }      // Save via API
       const { data } = await axios.post('/component-project/save', payload)
 
       // Update submission_id in store
@@ -670,19 +665,25 @@ export const useProposalFormStore = defineStore('proposalForm', {
 
       // Update libMap
       if (data.lib_rows) {
-        if (!this.libMap) this.libMap = {}
-        if (!this.libMap[data.submission_id]) this.libMap[data.submission_id] = {}
-
         const normalized = this.normalizeLibRows(data.lib_rows)
-        normalized.forEach(row => {
-          this.libMap[data.submission_id][row.cyear] = row
-          this.formData.step3 = normalized
-        })
+
+        if (!this.libMap) this.libMap = {}
+
+        // Reset the libMap for this submission_id once (outside the loop)
+        this.libMap[data.submission_id] = {}
+
+        for (const row of normalized) {
+          const yearKey = row?.cyear || `Year ${Object.keys(this.libMap[data.submission_id]).length + 1}`
+          this.libMap[data.submission_id][yearKey] = row
+        }
+
+        this.formData.step3 = normalized
       }
 
       this.formData.component = { ...this.formData.component, ...data }
 
       return data
+
     }
 
   }
