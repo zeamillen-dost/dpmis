@@ -256,6 +256,8 @@ Route::prefix('budget')->controller(BudgetAllocationController::class)->group(fu
 
 Route::get('/action/get-status-form', [ActionController::class, 'getStatusForm']);
 Route::get('/actions/{submission_id}', [ActionController::class, 'availableActions']);
+Route::get('/concepts/{conceptId}/statuses', [ConceptSubmissionsController::class, 'getConceptStatusesApi']);
+
 
 
 
