@@ -32,34 +32,37 @@ const errors = ref({});
 const processing = ref(false);
 
 const submit = async () => {
-    processing.value = true;
-    errors.value = {};
+  processing.value = true
+  errors.value = {}
 
-    try {
-        // get CSRF token
-        await axios.get('/sanctum/csrf-cookie');
+  try {
+    // ✅ Always get a new CSRF cookie
+    await axios.get('/sanctum/csrf-cookie')
+    await axios.post('/login', {
+    username: username.value,
+    password: password.value,
+    remember: remember.value
+    })
 
-        // login
-        await axios.post('/login', {
-        username: username.value,
-        password: password.value,
-        remember: remember.value,
-        });
-
-        // redirect
-        window.location.href = '/dashboard';
-
-    } catch (error) {
-        if (error.response?.status === 422) {
-            errors.value = error.response.data.errors;
-        } else {
-            console.error('Login error:', error);
-        }
-    } finally {
-        processing.value = false;
-        password.value = '';
+    window.location.href = '/dashboard'
+  } catch (error) {
+    console.error('Login error:', error.response?.data || error)
+    if (error.response?.status === 419) {
+      // Force reload and new CSRF token
+        document.cookie.split(';').forEach(c => {
+            const eqPos = c.indexOf('=')
+            const name = eqPos > -1 ? c.substr(0, eqPos).trim() : c.trim()
+            if (name.startsWith('laravel_session') || name.startsWith('XSRF-TOKEN')) {
+                document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`
+            }
+        })
+      await axios.get('/sanctum/csrf-cookie')
     }
-};
+  } finally {
+    processing.value = false
+  }
+}
+
 </script>
 
 <template>

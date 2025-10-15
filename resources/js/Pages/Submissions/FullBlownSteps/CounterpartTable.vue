@@ -102,11 +102,33 @@ const sumAmount = (rows, pred = () => true) =>
   }
 
   // Pick the right text for the first column
-  function formatItemText(lib, code) {
-    if (code === 1) return lib.responsibilities || '-';          // PS
-    if (code === 2) return lib.mooe_specification || '-';        // MOOE
-    return lib.co_description || '-';                            // CO
+function formatItemText(lib, code) {
+  if (code === 1) { // 👷 Personnel Services
+    const title = lib.ps_item?.personal_service?.title ?? '[Unknown Position]';
+    const quantity = lib.ps_quantity ? `<strong>(${lib.ps_quantity}) - </strong>` : '';
+    const responsibilities = lib.responsibilities || '-';
+
+    return `${quantity} ${title}<br><span class="text-gray-600">– ${responsibilities}</span>`;
   }
+
+  if (code === 2) { // MOOE
+    const mooe = lib.mooe?.title || '';
+    const subcat = lib.mooe_subcat?.title || '';
+    const item = lib.mooe_item?.title || '';
+    const spec = lib.mooe_specification || '';
+    return `${mooe} → ${subcat} → ${item}<br>(${spec})`;
+  }
+
+  if (code === 3) { // CO
+    return lib.co_description || '';
+  }
+
+  return '[Unknown Item]';
+}
+
+
+
+
 
 
   // ---------- counterpart modal (unchanged) ----------
@@ -785,9 +807,7 @@ async function submitCpModal () {
 
                                 <!-- rows -->
                                 <tr v-for="lib in (sub.items || [])" :key="lib.lib_item_id">
-                                  <td class="border border-blue-200 p-2">
-                                    {{ formatItemText(lib, group.code) }}
-                                  </td>
+                                  <td class="border border-blue-200 p-2" v-html="formatItemText(lib, group.code)"></td>
 
                                   <!-- counterpart funds columns -->
                                   <template v-if="item.counter_part_funds?.length">
@@ -898,9 +918,7 @@ async function submitCpModal () {
                                 </tr>
 
                                 <tr v-for="lib in getSectionItems(sec, group)" :key="lib.lib_item_id">
-                                  <td class="border border-blue-200 p-2">
-                                    {{ formatItemText(lib, group.code) }}
-                                  </td>
+                                 <td class="border border-blue-200 p-2" v-html="formatItemText(lib, group.code)"></td>
 
                                   <!-- Counterpart columns -->
                                   <template v-if="item.counter_part_funds?.length">
@@ -1032,7 +1050,7 @@ async function submitCpModal () {
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
             <div class="col-span-9">
               <select v-model.number="psForm.agency_id" class="w-full border rounded px-2 py-1">
                 <option value="0" disabled>Select item</option>
@@ -1040,7 +1058,7 @@ async function submitCpModal () {
                   {{ a.title }} ({{ a.code }})
                 </option>
               </select>
-            </div>
+            </div> -->
 
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">PS type *</div>
             <div class="col-span-9">
@@ -1124,7 +1142,7 @@ async function submitCpModal () {
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
             <div class="col-span-9">
               <select v-model.number="mooeForm.agency_id" class="w-full border rounded px-2 py-1">
                 <option value="0" disabled>Select item</option>
@@ -1132,7 +1150,7 @@ async function submitCpModal () {
                   {{ a.title }} ({{ a.code }})
                 </option>
               </select>
-            </div>
+            </div> -->
 
             <!-- MOOE -->
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">MOOE *</div>
@@ -1218,7 +1236,7 @@ async function submitCpModal () {
               </select>
             </div>
 
-            <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
             <div class="col-span-9">
               <select v-model.number="coForm.agency_id" class="w-full border rounded px-2 py-1">
                 <option value="" selected="selected" disabled>Select Funding Agency</option>
@@ -1227,7 +1245,7 @@ async function submitCpModal () {
                   {{ a.title }} ({{ a.code }})
                 </option>
               </select>
-            </div>
+            </div> -->
 
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">Quantity *</div>
             <div class="col-span-9">

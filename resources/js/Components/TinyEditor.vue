@@ -1,93 +1,165 @@
 <script setup>
+// @ts-nocheck
 import Editor from '@tinymce/tinymce-vue'
-import { defineProps, defineEmits } from 'vue'
+import { defineProps, defineEmits, computed } from 'vue'
 
 const props = defineProps({
-  modelValue: {
-    type: String,
-    default: '',
-  },
-  showImage: {
-    type: Boolean,
-    default: false, // default is no image support
-  }
+  modelValue: String,
+  showImage: { type: Boolean, default: false },
+  submissionId: [Number, String]
 })
 
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits(['update:modelValue'])
+
+// --- helper: hide only the “Source” field
+function hideSourceField() {
+  const interval = setInterval(() => {
+    document.querySelectorAll('.tox-label').forEach(label => {
+      if (label.textContent.trim() === 'Source') {
+        const sourceField = label.closest('.tox-form__group')
+        if (sourceField) sourceField.style.display = 'none'
+        clearInterval(interval)
+      }
+    })
+  }, 200)
+}
+
+// --- upload to Laravel
+async function uploadImage(file, submissionId) {
+  const formData = new FormData()
+  formData.append('image', file)
+  if (submissionId) formData.append('submission_id', submissionId)
+
+  const token = document.querySelector('meta[name="csrf-token"]')?.content || ''
+
+  const res = await fetch('/editor-image-upload', {
+    method: 'POST',
+    headers: { 'X-CSRF-TOKEN': token },
+    body: formData
+  })
+  return res.json()
+}
+
+// --- handle manual picker
+function handleFilePicker(cb, submissionId) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = async () => {
+    const file = input.files[0]
+    try {
+      const data = await uploadImage(file, submissionId)
+      if (data.location) cb(data.location, { title: file.name })
+      else alert('Upload failed — no image URL returned.')
+    } catch (err) {
+      console.error('Image upload failed:', err)
+      alert('Image upload failed. Check console.')
+    }
+  }
+  input.click()
+}
+
+// --- build TinyMCE config outside template to avoid syntax confusion
+  const editorConfig = computed(() => ({
+    license_key: 'gpl',
+    height: 300,
+    branding: false,
+    automatic_uploads: true,
+    file_picker_types: 'image',
+    skin: 'oxide',
+    content_css: 'default',
+    entity_encoding: 'raw',
+    directionality: 'ltr',
+    relative_urls: true,
+    convert_urls: false,
+    remove_script_host: false,
+    resize: true,
+    elementpath: true,
+    menubar: 'edit insert view format table tools',
+
+    plugins: [
+      'advlist anchor autolink charmap code codesample fullscreen image link lists media nonbreaking preview searchreplace table visualblocks visualchars wordcount emoticons directionality'
+    ],
+
+    toolbar: [
+      'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify |',
+      'styleselect | formatselect fontselect fontsizeselect | searchreplace |',
+      'bullist numlist | outdent indent | undo redo | link unlink anchor image |',
+      'code forecolor backcolor fullscreen table subscript superscript charmap emoticons media hr ltr rtl |',
+      'cut copy paste pastetext visualchars visualblocks nonbreaking blockquote template print preview codesample insertdatetime removeformat'
+    ].join(' '),
+
+    // ✅ Direct image picker: no popup, no "General" tab, no "Dimensions"
+    file_picker_callback: (cb, value, meta) => {
+      if (meta.filetype === 'image') {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = 'image/*'
+        input.onchange = async () => {
+          const file = input.files[0]
+          try {
+            const data = await uploadImage(file, props.submissionId)
+            if (data.location) cb(data.location, { alt: file.name })
+            else alert('Upload failed — no image URL returned.')
+          } catch (err) {
+            console.error('Image upload failed:', err)
+            alert('Image upload failed. Check console.')
+          }
+        }
+        input.click()
+      }
+    },
+
+    // ✅ Direct insert on paste or drop
+    images_upload_handler: async (blobInfo, success, failure) => {
+      try {
+        const data = await uploadImage(blobInfo.blob(), props.submissionId)
+        if (data.location) success(data.location)
+        else failure('Upload failed — no image URL returned.')
+      } catch (err) {
+        console.error('Image upload failed:', err)
+        failure('Image upload failed. Check console.')
+      }
+    },
+
+    // 🧹 Optional: completely disable TinyMCE’s image dialog behavior
+    setup: (editor) => {
+      // disable opening the insert/edit image dialog
+      editor.ui.registry.addButton('image', {
+        icon: 'image',
+        tooltip: 'Insert image',
+        onAction: () => {
+          const input = document.createElement('input')
+          input.type = 'file'
+          input.accept = 'image/*'
+          input.onchange = async () => {
+            const file = input.files[0]
+            try {
+              const data = await uploadImage(file, props.submissionId)
+              if (data.location) {
+                editor.insertContent(`<img src="${data.location}" alt="${file.name}" />`)
+              } else {
+                alert('Upload failed — no image URL returned.')
+              }
+            } catch (err) {
+              console.error('Image upload failed:', err)
+              alert('Image upload failed. Check console.')
+            }
+          }
+          input.click()
+        }
+      })
+    }
+  }))
 </script>
 
-
 <template>
-    
   <div class="border border-black rounded-md overflow-hidden">
     <Editor
       :model-value="modelValue"
       @update:model-value="emit('update:modelValue', $event)"
       :tinymce-script-src="'/tinymce/tinymce.min.js'"
-      :init="{
-        license_key: 'gpl',
-        height: 300,
-        branding: false,
-        image_title: true,
-        automatic_uploads: true,
-        file_picker_types: 'image',
-        image_class_list: [],
-        image_dimensions: false,
-        image_caption: false,
-        image_description: false,
-        image_advtab: false,
-        skin: 'oxide',
-        content_css: 'default',
-        entity_encoding: 'raw',
-        directionality: 'ltr',
-        relative_urls: true,
-        convert_urls: false,
-        remove_script_host: false,
-        resize: true,
-        elementpath: true,
-        menubar: 'edit insert view format table tools',
-       plugins: [
-          'advlist anchor autolink charmap code codesample fullscreen',
-          ...(showImage ? ['image'] : []),
-          'insertdatetime link lists media nonbreaking preview',
-          'searchreplace table visualblocks visualchars wordcount emoticons directionality'
-        ].join(' '),
-        toolbar: [
-          'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify |',
-          'styleselect | formatselect fontselect fontsizeselect | searchreplace |',
-          'bullist numlist | outdent indent | undo redo |',
-          ...(showImage ? ['link unlink anchor image'] : ['link unlink anchor']),
-          '| code | forecolor backcolor | fullscreen | table |',
-          'subscript superscript | charmap emoticons media hr ltr rtl |',
-          'cut copy paste pastetext | visualchars visualblocks nonbreaking blockquote template |',
-          'print preview codesample insertdatetime removeformat'
-        ].join(' '),
-        file_picker_callback: (cb, value, meta) => {
-            if (meta.filetype === 'image') {
-                const input = document.createElement('input')
-                input.setAttribute('type', 'file')
-                input.setAttribute('accept', 'image/*')
-                input.onchange = function () {
-                    const file = this.files[0]
-                    const reader = new FileReader()
-                    reader.onload = function () {
-                    const id = 'blobid' + new Date().getTime()
-                    const blobCache = tinymce.activeEditor.editorUpload.blobCache
-                    const base64 = reader.result.split(',')[1]
-                    const blobInfo = blobCache.create(id, file, base64)
-                    blobCache.add(blobInfo)
-                    cb(blobInfo.blobUri(), { title: file.name })
-                    }
-                    reader.readAsDataURL(file)
-                }
-                input.click()
-            }
-        },
-        paste_data_images: false,
-        images_upload_handler: (blobInfo, success, failure) => {
-            success(blobInfo.blobUri()) // Replace with upload handler if needed
-        },
-      }"
+      :init="editorConfig"
     />
   </div>
 </template>

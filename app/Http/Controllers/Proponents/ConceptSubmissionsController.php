@@ -1479,6 +1479,7 @@ class ConceptSubmissionsController extends Controller
                 'c.program_type',
                 'c.overall_summary',
                 'c.user_id',
+                 'c.type_of_project', 
                 'u.name as full_name', // or 'u.full_name' or from user_data table
             ]);
 
@@ -1520,6 +1521,7 @@ class ConceptSubmissionsController extends Controller
                 'site_of_implementations' => $sites,
                 'user_id' => $r->user_id,
                 'full_name' => $r->full_name,
+                 'c.type_of_project', 
             ];
         }
 
@@ -1633,6 +1635,7 @@ class ConceptSubmissionsController extends Controller
             'country_id' => $concept->country_id,
             'site_of_implementations' => $sites,
             'estimated_budgetary' => $budget,
+            'project_type' => $concept->project_type
         ]);
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgendaController;
+use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
@@ -38,17 +39,17 @@ Route::get('/public-data', function () {
     ]);
 });
 
-Route::post('/login', function (Request $request) {
-    $user = User::where('username', $request->username)->first();
+// Route::post('/login', function (Request $request) {
+//     $user = User::where('username', $request->username)->first();
 
-    if (! $user || ! Hash::check($request->password, $user->password)) {
-        return response()->json(['message' => 'Invalid credentials'], 401);
-    }
+//     if (! $user || ! Hash::check($request->password, $user->password)) {
+//         return response()->json(['message' => 'Invalid credentials'], 401);
+//     }
 
-    return response()->json([
-        'token' => $user->createToken('API Token')->plainTextToken
-    ]);
-});
+//     return response()->json([
+//         'token' => $user->createToken('API Token')->plainTextToken
+//     ]);
+// });
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -255,4 +256,6 @@ Route::prefix('budget')->controller(BudgetAllocationController::class)->group(fu
 
 Route::get('/action/get-status-form', [ActionController::class, 'getStatusForm']);
 Route::get('/actions/{submission_id}', [ActionController::class, 'availableActions']);
+
+
 

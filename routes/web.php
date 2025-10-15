@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\CSFController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileImageController;
@@ -78,6 +79,20 @@ Route::get('/', function () {
         'phpVersion' => PHP_VERSION,
     ]);
 })->name('home');
+
+// Authentication routes
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])
+        ->name('login');
+
+    Route::post('/login', [AuthenticatedSessionController::class, 'store']);
+});
+
+// Logout route (must be under 'auth')
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
 
 Route::get('/track', function () {
     return Inertia::render('Track');
@@ -409,6 +424,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/ajax/concept-status/{statusId}', [ConceptSubmissionsController::class, 'statusPaginated'])
     ->middleware(['auth']) // ensure user must be logged in
     ->name('ajax.concept.status');
+
+    Route::post('/editor-image-upload', [FullBlownSubmissionsController::class, 'uploadImageTinyEditor']);
 
     // Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
     // ->middleware('guest')

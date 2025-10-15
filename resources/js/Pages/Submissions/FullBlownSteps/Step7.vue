@@ -389,6 +389,17 @@ async function fetchEquipments() {
   }
 }
 
+function getResearchType(value) {
+  if (!value) return '—';
+  switch (Number(value)) {
+    case 1:
+      return 'Basic Research';
+    case 2:
+      return 'Applied Research';
+    default:
+      return '—';
+  }
+}
 
 </script>
 
@@ -474,7 +485,7 @@ async function fetchEquipments() {
           </template>
 
 
-            <div><strong>Type of Research:</strong> {{ getGrantType(step2.research_type) }}</div>
+            <div><strong>Type of Research:</strong> {{ getResearchType(step2.research_type) }}</div>
             <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
             <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
             <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
@@ -507,36 +518,38 @@ async function fetchEquipments() {
             <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
             <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
           </template>
+          <template v-if="isProgram">
             <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
-            <div><strong> Summary of Equipment Relevant to the Program: </strong><div v-html="step2.discussion"></div></div><br />
-            <div class="mt-2">
-  <table class="table-auto border w-full text-xs mt-1">
-    <thead class="bg-blue-100">
-      <tr>
-        <th class="border px-2 py-1 text-center">Name of Equipment</th>
-        <th class="border px-2 py-1 text-center">Existing in Agency</th>
-        <th class="border px-2 py-1 text-center">Existing in Collaborating Agency</th>
-        <th class="border px-2 py-1 text-center">To Be Purchased</th>
-        <th class="border px-2 py-1 text-center">Justification</th>
-      </tr>
-    </thead>
-    <tbody v-if="equipmentList.length">
-      <tr v-for="eq in equipmentList" :key="eq.equipment_id">
-        <td class="border px-2 py-1">{{ eq.equipment_name }}</td>
-        <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment }}</td>
-        <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment_collaborating }}</td>
-        <td class="border px-2 py-1 text-center">{{ eq.num_to_purchased }}</td>
-        <td class="border px-2 py-1">{{ eq.justification }}</td>
-      </tr>
-    </tbody>
-    <tbody v-else>
-      <tr>
-        <td colspan="5" class="border px-2 py-2 text-center">No equipment data available.</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+            <div><strong> Summary of Equipment Relevant to the Program: </strong></div><br />
 
+            <div class="mt-2">
+              <table class="table-auto border w-full text-xs mt-1">
+                <thead class="bg-blue-100">
+                  <tr>
+                    <th class="border px-2 py-1 text-center">Name of Equipment</th>
+                    <th class="border px-2 py-1 text-center">Existing in Agency</th>
+                    <th class="border px-2 py-1 text-center">Existing in Collaborating Agency</th>
+                    <th class="border px-2 py-1 text-center">To Be Purchased</th>
+                    <th class="border px-2 py-1 text-center">Justification</th>
+                  </tr>
+                </thead>
+                <tbody v-if="equipmentList.length">
+                  <tr v-for="eq in equipmentList" :key="eq.equipment_id">
+                    <td class="border px-2 py-1">{{ eq.equipment_name }}</td>
+                    <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment }}</td>
+                    <td class="border px-2 py-1 text-center">{{ eq.num_existing_equipment_collaborating }}</td>
+                    <td class="border px-2 py-1 text-center">{{ eq.num_to_purchased }}</td>
+                    <td class="border px-2 py-1">{{ eq.justification }}</td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr>
+                    <td colspan="5" class="border px-2 py-2 text-center">No equipment data available.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
 
           </section>
 

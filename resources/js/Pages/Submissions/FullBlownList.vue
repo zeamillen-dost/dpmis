@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage  } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ref, watch, onMounted,computed } from 'vue';
 
@@ -15,6 +15,10 @@ const sortDir = ref('desc');
 const limit = ref(10);
 const page = ref(1);
 const isLoading = ref(false);
+const inertiaPage = usePage() // <- the current Inertia page object
+const isDraftPage = computed(() => inertiaPage.url.includes('type=drafts'))
+
+
 
 // Fetch table data
 const fetchSubmissions = async () => {
@@ -176,7 +180,7 @@ const statusLabel = computed(() => {
     <!-- Project Title -->
     <td class="px-4 py-2 text-blue-600 hover:underline">
       <template v-if="item.type === 'component'">
-        <Link :href="`/submissions/${item.data.submission_id}/view`">
+        <Link :href="`/submissions/${item.data.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
           {{ item.data.submission_data?.public_title ?? '-' }}
         </Link>
       </template>
@@ -191,12 +195,12 @@ const statusLabel = computed(() => {
     <!-- Program Title -->
     <td class="px-4 py-2 text-blue-600 hover:underline">
       <template v-if="[1,3,5].includes(item.data.proposal_type)">
-        <Link :href="`/submissions/${item.data.submission_id}/view`">
+        <Link :href="`/submissions/${item.data.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
           {{ item.data.submission_data?.public_title ?? '-' }}
         </Link>
       </template>
       <template v-else-if="item.type === 'component' && item.parent">
-        <Link :href="`/submissions/${item.parent.submission_id}/view`">
+        <Link :href="`/submissions/${item.parent.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
           {{ item.parent.submission_data?.public_title ?? '-' }}
         </Link>
       </template>

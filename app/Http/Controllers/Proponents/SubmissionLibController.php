@@ -83,7 +83,11 @@ class SubmissionLibController extends Controller
         $submissionLib = SubmissionLib::with(
             'submission',
             'counterPartFunds.agency',
-            'items.counterpartAgency'
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+                'items.mooeSubcat',
+                'items.mooeItem'
         )->where('submission_id', $validated['submission_id'])->get();
 
         return response()->json(['lib' => $submissionLib]);
@@ -106,7 +110,11 @@ class SubmissionLibController extends Controller
            $submissionLib = SubmissionLib::with(
             'submission',
             'counterPartFunds.agency',
-            'items.counterpartAgency'
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+                'items.mooeSubcat',
+                'items.mooeItem'
         )->where('submission_id', $validated['submission_id'])->get();
 
         return response()->json(['lib' => $submissionLib]);
@@ -188,7 +196,11 @@ class SubmissionLibController extends Controller
         $submissionLib = SubmissionLib::with(
             'submission',
             'counterPartFunds.agency',
-            'items.counterpartAgency'
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+                'items.mooeSubcat',
+                'items.mooeItem'
         )->where('submission_id', $lib->submission_id)->get();
 
         return response()->json([
@@ -265,7 +277,11 @@ class SubmissionLibController extends Controller
         $submissionLib = SubmissionLib::with(
             'submission',
             'counterPartFunds.agency',
-            'items.counterpartAgency'
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+                'items.mooeSubcat',
+                'items.mooeItem'
         )->where('submission_id', $lib->submission_id)->get();
 
         return response()->json([
@@ -280,7 +296,11 @@ class SubmissionLibController extends Controller
         $libs = SubmissionLib::with(
             'submission',
             'counterPartFunds.agency',
-            'items.counterpartAgency'
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+                'items.mooeSubcat',
+                'items.mooeItem'
         )
         ->where('submission_id', $submissionId)
         ->orderBy('cyear')

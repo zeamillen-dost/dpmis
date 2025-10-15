@@ -2,9 +2,15 @@
 
 namespace App\Models;
 
+
+use App\Models\Libraries\MOOE;
+use App\Models\Libraries\MOOEItems;
+use App\Models\Libraries\MOOESubcategories;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasOne};
 use App\Models\Libraries\Agencies;
+use App\Models\Libraries\PersonalService;
+use App\Models\Libraries\PersonalServiceItems;
 
 class SubmissionLibItems extends Model
 {
@@ -68,6 +74,44 @@ class SubmissionLibItems extends Model
         {
             return $this->belongsTo(Agencies::class, 'counterpart_dost', 'agency_id');
         }
+
+        public function psItem(): BelongsTo
+        {
+            return $this->belongsTo(PersonalServiceItems::class, 'ps_item_id', 'ps_item_id');
+        }
+
+        public function psService()
+        {
+            // Through the ps_item relation above
+            return $this->hasOneThrough(
+                PersonalService::class,       // final model
+                PersonalServiceItems::class,   // intermediate model
+                'ps_item_id',  // FK on items
+                'ps_id',       // FK on services
+                'ps_item_id',  // local key on lib_items
+                'ps_id'        // local key on items
+            );
+        }
+
+        // MOOE Main Category
+        public function mooe(): BelongsTo
+        {
+            return $this->belongsTo(MOOE::class, 'mooe_id', 'mooe_id');
+        }
+
+        // MOOE Subcategory
+        public function mooeSubcat(): BelongsTo
+        {
+            return $this->belongsTo(MOOESubcategories::class, 'mooe_subcat_id', 'mooe_subcat_id');
+        }
+
+
+        // MOOE Item
+        public function mooeItem(): BelongsTo
+        {
+            return $this->belongsTo(MOOEItems::class, 'mooe_item_id', 'mooe_item_id');
+        }
+
     }
 
 

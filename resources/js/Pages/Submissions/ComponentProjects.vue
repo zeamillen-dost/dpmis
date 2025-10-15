@@ -12,12 +12,15 @@
       userInfo: Object,
       allUsers: Array,
       callProposalId: Number,
-      selectedProposalType: Number,
+      selectedProposalType: {
+        type: Number,
+        required: true
+      },
       componentProjects: Array,
       goToMainStep: Function,
       concept: Object,
     });
-
+console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, props.selectedProposalType)
     const allUsers = ref(props.allUsers || []);
 
     const showSaveNextButton = computed(() => componentProjects.value.length >= 2);
@@ -83,7 +86,7 @@
     const selectedProvince = ref('');
     const selectedMunicipality = ref('');
     const selectedBarangay = ref('');
-    const componentProposalType = computed(() => proposalTypeMap[props.selectedProposalType] || null);
+    const componentProposalType = ref(Number(props.selectedProposalType || 0));
     const programAmount = ref(0);
 
     // Agencies and roles
@@ -174,8 +177,17 @@
     }
 
     async function saveProject() {
+      
       try {
         const conceptId = currentEditConceptId.value ?? null;
+
+            // 🧩 Add this block BEFORE building the payload
+        const parentConceptId =
+          props.concept?.concept_id ||
+          props.programId || // optional: in case you pass programId separately
+          route().params.id ||
+          null;
+
         const payload = {
           concept_id: conceptId,
           reference_id: props.concept?.concept_id || route().params.id,
@@ -210,7 +222,8 @@
           overall_summary: form.value.projectSummary,
           program_id: categoryMap[selectedProgram.value.category] || null,
           program_type: typeMap[selectedProgram.value.type] || null,
-          current_status: 1
+          current_status: 1,
+          type_of_project: selectedProjectType.value,
         };
         const postRes = await axios.post('/api/component-project/save', payload);
 
@@ -433,11 +446,23 @@
       // selectedProgram.value = { category: '', type: '' };
     }
 
-    function openCreateModal() {
+    const openCreateModal = () => {
       resetForCreate();
-      modalTab.value = 'details';  // ensure the first tab shows
+      modalTab.value = 'details';
       showModal.value = true;
+      isEditingComponent.value = false;
+      currentEditConceptId.value = null;
+
+      const numType = Number(props.selectedProposalType);
+      if ([1, 2].includes(numType)) {
+        selectedProjectType.value = 1; // force check R&D
+      } else {
+        selectedProjectType.value = null;
+      }
     }
+
+
+
 
 
     function normalizePillar(val) {
@@ -513,6 +538,7 @@
       form.value.phone = proj.phone || fallbackUser?.phone || '';
       form.value.email = proj.email || fallbackUser?.email || '';
       form.value.ongoingProjects = proj.ongoingProjects || fallbackUser?.ongoing_projects || [];
+      selectedProjectType.value = proj.type_of_project || null;
 
       if (!agencies.value?.length) {
         const agencyRes = await axios.get('/api/agencies');
@@ -781,6 +807,7 @@
         ? p.estimatedBudgetary
         : (Array.isArray(p.estimated_budgetary) ? p.estimated_budgetary : []),
       computedAmount: p.computedAmount ?? p.computed_amount ?? null,
+       type_of_project: p.type_of_project ?? null,
       ...p, // keep all other fields intact
     });
     watch(
@@ -826,40 +853,47 @@
       await axios.post('/api/component-project/update', payload);
     }
 
-    const openNewModal = () => {
-      isEditingComponent.value = false;
-      currentEditConceptId.value = null;
-      resetForm(); // clear projectTitle, selectedUser, etc.
-      showModal.value = true;
-    };
+  const selectedProjectType = ref(null);
 
-    const selectedProjectType = ref(null)
-const projectTypes = [
+
+  const projectTypes = [
   { id: 1, label: 'Research and Development' },
   { id: 2, label: 'R&D Results Utilization' },
   { id: 3, label: 'Innovative Human Resource Development' },
   { id: 4, label: 'Provision of Quality S&T Service' }
-]
-const isProgramSelectionDisabled = computed(() =>
-  [3, 4].includes(Number(selectedProposalType.value))
-)
-const selectedProposalType = ref('');
+  ];
 
-const selectedProjectTypeLabel = computed(() => {
+
+  const selectedProjectTypeLabel = computed(() => {
   if (!selectedProjectType.value) return '';
-  // If selectedProjectType is an integer → map to label
   const typeMap = {
-    1: 'Research and Development',
-    2: 'R&D Results Utilization',
-    3: 'Innovative Human Resource Development',
-    4: 'Provision of Quality S&T Service'
+  1: 'Research and Development',
+  2: 'R&D Results Utilization',
+  3: 'Innovative Human Resource Development',
+  4: 'Provision of Quality S&T Service'
   };
   return typeMap[selectedProjectType.value] || selectedProjectType.value;
-});
+  });
 
-const isRDOrNonRDProposal = computed(() => {
+
+  const isProgramSelectionDisabled = computed(() =>
+  [3, 4].includes(Number(props.selectedProposalType))
+  );
+
+
+  const isRDOrNonRDProposal = computed(() => {
   return [1, 2].includes(Number(props.selectedProposalType));
-});
+  });
+
+  watch(() => props.selectedProposalType, (newType) => {
+    const numType = Number(newType);
+    if ([1, 2].includes(numType)) {
+      selectedProjectType.value = 1; // force 'Research and Development'
+    } else if ([3, 4].includes(numType)) {
+      if (selectedProjectType.value === 1) selectedProjectType.value = null; // clear R&D if not allowed
+    }
+  });
+
 </script>
 
 
@@ -867,7 +901,7 @@ const isRDOrNonRDProposal = computed(() => {
       <div class="mb-4 border rounded shadow p-6">
           <div class="flex justify-between items-center mb-4">
           <h2 class="text-lg font-bold">Component Projects</h2>
-          <AddnewButton @click="showModal = true" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+          <AddnewButton @click="openCreateModal" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
             New Component Project
           </AddnewButton>
           </div>
@@ -1107,74 +1141,110 @@ const isRDOrNonRDProposal = computed(() => {
                                 <textarea rows="2" class="w-full border rounded p-2" placeholder="Include role/responsibility"v-model="form.agency_role_description"></textarea>
                             </div>
                           </div>
-                      <!-- Site of Implementation -->
-                      <div class="flex justify-between items-center mb-1">
-                          <label class=" font-medium">
-                              Site(s) of Implementation <span class="text-red-500">*</span>
-                          </label>
-                          <AddnewButton label="New Site(s) of Implementation" @click="addSite">
-                              Another Site of Implementation
-                          </AddnewButton>
-                      </div>
-                        <div v-for="(site, idx) in sitesOfImplementation" :key="idx" class="grid grid-cols-5 gap-1 mb-4">
-                          <!-- Country -->
-                          <select v-model="site.country"
-                                  @change="onCountryChange(site)"
-                                  class="border rounded px-3 py-2">
-                            <option :value="177">Philippines</option>
-                            <option v-for="c in countries" :key="c.country_id" :value="c.country_id">
-                              {{ c.title }}
-                            </option>
-                          </select>
-                          <!-- Region -->
-                          <template v-if="site.country == 177">
-                            <select v-model="site.region" @change="onRegionChange(site)" class="border rounded px-3 py-2">
-                              <option value="">Enter Region</option>
-                              <option v-for="r in regions" :key="r.region_id" :value="r.region_id">{{ r.title }}</option>
-                            </select>
-                          </template>
-                          <template v-else>
-                            <input v-model="site.foreign_region" placeholder="Enter Region" class="border rounded px-3 py-2" />
-                          </template>
+                                                            <!-- Site of Implementation -->
+                          <div class="flex justify-between items-center mb-1">
+                            <label class=" font-medium">
+                                Site(s) of Implementation <span class="text-red-500">*</span>
+                            </label>
+                            <AddnewButton label="New Site(s) of Implementation" @click="addSite">
+                                Another Site of Implementation
+                            </AddnewButton>
+                          </div>
+                          <div v-for="(site, index) in sitesOfImplementation" :key="index" class="mb-4 border p-4 rounded-md">
+                                  <template v-if="site">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                                      <!-- Country -->
+                                      <div>
+                                        <label class="text-medium font-medium text-gray-700">
+                                          Country <span class="text-red-500">*</span>
+                                        </label>
+                                        <select
+                                          v-model.number="site.country"
+                                          @change="onCountryChange(site)"
+                                          class="w-full border rounded p-2"
+                                        >
+                                          <option value="">Select Country</option>
+                                          <option
+                                            v-for="country in countries"
+                                            :key="country.country_id"
+                                            :value="country.country_id"
+                                          >
+                                            {{ country.title }}
+                                          </option>
+                                        </select>
+                                      </div>
 
+                                      <!-- Region -->
+                                      <div>
+                                        <label>Region <span class="text-red-500">*</span></label>
+                                        <select
+                                          v-model="site.region"
+                                          @change="onRegionChange(site)"
+                                          class="w-full border rounded p-2"
+                                          :disabled="site.country !== 177"
+                                          :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                        >
+                                          <option value="">Select Region</option>
+                                          <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
+                                            {{ region.title }}
+                                          </option>
+                                        </select>
+                                      </div>
 
-                          <template v-if="site.country == 177">
-                            <select v-model="site.province" @change="onProvinceChange(site)" :disabled="!site.region" class="border rounded px-3 py-2">
-                              <option value="">Enter Province</option>
-                              <option v-for="p in site.provinces" :key="p.province_id" :value="p.province_id">{{ p.title }}</option>
-                            </select>
-                          </template>
-                          <template v-else>
-                            <input v-model="site.foreign_province" placeholder="Enter Province" class="border rounded px-3 py-2" />
-                          </template>
+                                      <!-- Province -->
+                                      <div>
+                                        <label>Province <span class="text-red-500">*</span></label>
+                                        <select
+                                          v-model="site.province"
+                                          @change="onProvinceChange(site)"
+                                          class="w-full border rounded p-2"
+                                          :disabled="site.country !== 177"
+                                          :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                        >
+                                          <option value="">Select Province</option>
+                                          <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
+                                            {{ province.title }}
+                                          </option>
+                                        </select>
+                                      </div>
 
+                                      <!-- Municipality -->
+                                      <div>
+                                        <label>Municipality <span class="text-red-500">*</span></label>
+                                        <select
+                                          v-model="site.municipality"
+                                          @change="onMunicipalityChange(site)"
+                                          class="w-full border rounded p-2"
+                                          :disabled="site.country !== 177"
+                                          :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                        >
+                                          <option value="">Select Municipality</option>
+                                          <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
+                                            {{ muni.title }}
+                                          </option>
+                                        </select>
+                                      </div>
 
-                          <!-- Municipality -->
-                          <template v-if="site.country == 177">
-                            <select v-model="site.municipality" @change="onMunicipalityChange(site)" :disabled="!site.province" class="border rounded px-3 py-2">
-                              <option value="">Enter Municipality</option>
-                              <option v-for="m in site.municipalities" :key="m.municipality_id" :value="m.municipality_id">{{ m.title }}</option>
-                            </select>
-                          </template>
-                          <template v-else>
-                            <input v-model="site.foreign_municipality" placeholder="Enter Municipality" class="border rounded px-3 py-2" />
-                          </template>
+                                      <!-- Barangay -->
+                                      <div>
+                                        <label>Barangay <span class="text-red-500">*</span></label>
+                                        <select
+                                          v-model="site.barangay"
+                                          class="w-full border rounded p-2"
+                                          :disabled="site.country !== 177"
+                                          :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                                        >
+                                          <option value="">Select Barangay</option>
+                                          <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+                                            {{ b.title }}
+                                          </option>
+                                        </select>
+                                      </div>
 
+                                    </div>
 
-                          <!-- Barangay -->
-                          <template v-if="site.country == 177">
-                            <select v-model="site.barangay" :disabled="!site.municipality" class="border rounded px-3 py-2">
-                              <option value="">Select Barangay</option>
-                              <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">{{ b.title }}</option>
-                            </select>
-                          </template>
-                          <template v-else>
-                            <input v-model="site.foreign_barangay" placeholder="Enter District" class="border rounded px-3 py-2" />
-                          </template>
-
-
-
-                        </div>
+                                  </template>
+                          </div>
 
                         <!-- STEP 3: Type of Project -->
                         <div class="mb-6">
@@ -1182,6 +1252,7 @@ const isRDOrNonRDProposal = computed(() => {
                             <span class="underline font-semibold">Type of Project</span>
                             <span class="text-red-500">*</span>
                           </label>
+
                           <table class="w-full border text-sm">
                             <tbody>
                               <tr v-for="(type, index) in projectTypes" :key="index">
@@ -1198,7 +1269,7 @@ const isRDOrNonRDProposal = computed(() => {
                                       )"
                                     />
                                     <span
-                                      :class="[
+                                      :class="[ 
                                         'font-xl',
                                         ([1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development') ||
                                         ([3, 4].includes(Number(selectedProposalType)) && type.label === 'Research and Development')
@@ -1217,6 +1288,7 @@ const isRDOrNonRDProposal = computed(() => {
                             </tbody>
                           </table>
                         </div>
+
 
 
                         
