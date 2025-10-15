@@ -1,0 +1,460 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Carbon;
+
+class FakePartnerAndSubmissionsSeeder extends Seeder
+{
+    /** Apply per-table defaults for NOT NULL columns we know about. */
+    private function applyTableDefaults(string $table, array $row, Carbon $now): array
+    {
+        if ($table === 'utxvj_pm_submissions') {
+            $cols = Schema::getColumnListing($table);
+            $set = function(string $col, $val) use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+
+            $set('agency_id', 0);
+            $set('evaluating_agency', 0);
+            $set('pm_id', 0);
+            $set('voucher_code', '');
+            $set('draft_revision_id', 0);
+            // INT: 1=New proposal; 2=Resubmitted; 3=Directed
+            $set('proposal_classification', 1);
+            $set('reference_id', 0);
+        }
+
+        if ($table === 'utxvj_pm_submission_files') {
+            $cols = Schema::getColumnListing($table);
+            $set = function(string $col, $val) use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+
+            // Required in your schema
+            $set('title', 'document.pdf');
+            $set('upload_type', 'attachment');               // varchar, NOT NULL
+            $set('date_uploaded', $now->toDateTimeString()); // datetime, NOT NULL
+            $set('date_modified', $now->toDateTimeString()); // datetime, NOT NULL
+            $set('bytes', isset($row['size']) ? (int)$row['size'] : 0);
+
+            // Nice-to-haves if columns exist
+            $set('type', $row['mime'] ?? null);
+            $set('size', isset($row['bytes']) ? (int)$row['bytes'] : ($row['size'] ?? 0));
+            $set('title_orig', $row['title'] ?? 'document.pdf');
+        }
+
+        if ($table === 'utxvj_pm_submission_data') {
+            $cols = Schema::getColumnListing($table);
+            $S = function(string $col, $val='') use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+            $I = function(string $col, $val=0) use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+            $D = function(string $col, $val='0.000') use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+
+            foreach ([
+                'socioE_ids','portfolio_ids','scientific_title','methodology',
+                'objectives','specific_objectives','discussion','executive_summary',
+                'risks_assumptions','social_impact','economic_impact','scientific_framework',
+                'proposed_measure','marketing_commercial_viability','introduction',
+                'project_management','startup_background','results_rd_conducted',
+                'cl_ids','pdp_item_id'
+            ] as $c) { $S($c, ''); }
+
+            if (isset($row['public_title'])) $S('scientific_title', $row['public_title']);
+
+            foreach ([
+                'implementing_agency_id','region_id','province_id','municipality_id','barangay_id',
+                'first_project_id','duration','nuhra_id','classification_id','priority_id',
+                'dost_agenda_id','dost_agenda_item_id','president_agenda_id','president_agenda_item_id',
+                'prexc_id','dost_outcome_id','pdp_id','hnrda_id','hnrda_item_id','function_id',
+                'nonrd_id','revision_id'
+            ] as $i) { $I($i, 0); }
+
+            $I('program', 0);
+            $I('project_year', 1);
+
+            foreach (['sdg_ids'] as $c) { $S($c, ''); }
+
+            foreach ([
+                'approved_budget','approved_ps','approved_mooe','approved_co','approved_ic',
+                'approved_ic_ps','approved_ic_mooe','approved_ic_co','gad_score',
+                'estimated_cost','estimated_ps','estimated_mooe','estimated_co','estimated_ic'
+            ] as $n) { $D($n, '0.000'); }
+
+            foreach ([
+                'six_p_publication','six_p_patent','six_p_product','six_p_people',
+                'six_p_place','six_p_policy'
+            ] as $c) { $S($c, ''); }
+
+            foreach ([
+                'co_implementing_agency_ids','monitoring_agency_ids','evaluating_agency_ids',
+                'proponent_agency_ids'
+            ] as $c) { $S($c, ''); }
+
+            foreach (['region_ids','province_ids','municipality_ids','countries'] as $c) { $S($c, ''); }
+
+            $I('researcher_id', 0);
+        }
+
+        if ($table === 'utxvj_pm_submission_lib') {
+            // NEW: satisfy NOT NULL columns in your LIB table
+            $cols = Schema::getColumnListing($table);
+            $set = function(string $col, $val) use (&$row, $cols) {
+                if (in_array($col, $cols, true) && !array_key_exists($col, $row)) $row[$col] = $val;
+            };
+
+            // decimals
+            $set('current_funding', '0.00');
+            $set('saving',         '0.00');
+            $set('split_fund',     '0.00');
+            $set('within_ceiling', '0.00');
+            $set('above_ceiling',  '0.00');
+
+            // ints/text (status comment says: 0=Approved; 1=Returned; 2=Draft; 3=Submitted)
+            $set('status', 0);
+            $set('remarks', '');
+            $set('lib_revision_id', 0);
+            $set('draft_lib_revision_id', 0);
+        }
+
+        return $row;
+    }
+
+    /** Map a generic file row to whatever columns actually exist. */
+    private function normalizeFileRow(array $generic, string $table, Carbon $now): array
+    {
+        $cols = Schema::getColumnListing($table);
+        $row  = $generic;
+
+        if (in_array('title', $cols, true) && !isset($row['title'])) {
+            $row['title'] = $generic['filename'] ?? 'document.pdf';
+        }
+        if (in_array('type', $cols, true) && !isset($row['type']) && isset($generic['mime'])) {
+            $row['type'] = $generic['mime'];
+        }
+
+        $row = $this->applyTableDefaults($table, $row, $now);
+        return array_intersect_key($row, array_flip($cols));
+    }
+
+    /** Upsert only existing columns; attach timestamps if present. */
+    private function upsertFlexible(string $table, array $keys, array $values, Carbon $now): void
+    {
+        $cols = Schema::getColumnListing($table);
+
+        // Table-specific defaults first
+        $values = $this->applyTableDefaults($table, $values, $now);
+
+        // Auto timestamps if the table has them
+        if (in_array('created_at', $cols, true) && !array_key_exists('created_at', $values)) {
+            $values['created_at'] = $now;
+        }
+        if (in_array('updated_at', $cols, true) && !array_key_exists('updated_at', $values)) {
+            $values['updated_at'] = $now;
+        }
+
+        $keysFiltered   = array_intersect_key($keys, array_flip($cols));
+        $valuesFiltered = array_intersect_key($values, array_flip($cols));
+
+        DB::table($table)->updateOrInsert($keysFiltered, $valuesFiltered);
+    }
+
+    public function run(): void
+    {
+        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+
+        $now = Carbon::now();
+        $defaultUserId = DB::table('users')->value('id') ?? 1;
+
+        // ===== 1) API CONFIG =====
+        $apiTable = 'utxvj_pm_api';
+        $apiPayload = [
+            'agency_id'              => 0,
+            'title'                  => 'Fake Partner API',
+            'uri'                    => 'http://localhost/api',
+            'endpoint_token'         => '/fake/token',
+            'endpoint_programs'      => '/fake/programs',
+            'endpoint_projects'      => '/fake/projects',
+            'endpoint_file'          => '/fake/files',
+            'endpoint_lib'           => '/fake/lib/id',
+            'endpoint_statuses'      => '/fake/statuses',
+            'endpoint_reprogramming' => '/fake/reprogramming',
+            'endpoint_cashprogram'   => '/fake/cashprogram',
+            'endpoint_ors'           => '/fake/ors',
+            'endpoint_dv'            => '/fake/dv',
+            'endpoint_lddap'         => '/fake/lddap',
+            'client_id'              => 'dummy-client-id',
+            'client_secret'          => 'dummy-client-secret',
+            'email'                  => 'council@example.gov.ph',
+            'email_cc'               => 'ops@example.gov.ph',
+            'enabled'                => 1,
+        ];
+        $this->upsertFlexible($apiTable, ['title' => 'Fake Partner API'], $apiPayload, $now);
+        $apiId = DB::table($apiTable)->where('title', 'Fake Partner API')->value('api_id');
+
+        // IDs
+        $programSubmissionId = 1001;
+        $projectAId          = 1101;
+        $projectBId          = 1102;
+        $standaloneProjectId = 2001;
+
+        // ===== 2) PROGRAM submission =====
+        $this->upsertFlexible('utxvj_pm_submissions',
+            ['submission_id' => $programSubmissionId],
+            [
+                'submission_id'           => $programSubmissionId,
+                'user_id'                 => $defaultUserId,
+                'proposal_type'           => 1,
+                'call_proposal_id'        => 10,
+                'program_id'              => null,
+                'revision_id'             => 0,
+                'api_status'              => 0,
+            ],
+            $now
+        );
+
+        // ===== 3) PROGRAM extra data =====
+        $this->upsertFlexible('utxvj_pm_submission_data',
+            ['submission_id' => $programSubmissionId],
+            [
+                'submission_id'             => $programSubmissionId,
+                'proposal_code'             => 'PRG-001',
+                'public_title'              => 'Demo Program',
+                'researcher_id'             => 555,
+                'target_start_date'         => '2025-01-01',
+                'target_completion_date'    => '2025-12-31',
+                'rationale'                 => 'Program rationale...',
+                'objectives'                => 'General objective...',
+                'specific_objectives'       => 'Specific objectives...',
+                'methodology'               => 'Methodology...',
+                'discussion'                => 'Discussion...',
+                'executive_summary'         => 'Executive summary...',
+                'date_submitted'            => $now,
+                // Minimal required id lists
+                'socioE_ids'                => '',
+                'portfolio_ids'             => '',
+                'sdg_ids'                   => '',
+                'hnrda_id'                  => 0,
+                'hnrda_item_id'             => 0,
+                'prexc_id'                  => 0,
+                'dost_outcome_id'           => 0,
+                'pdp_id'                    => 0,
+                'pdp_item_id'               => '',
+                'function_id'               => 0,
+                'nonrd_id'                  => 0,
+                'revision_id'               => 0,
+                'risks_assumptions'         => '',
+                'social_impact'             => '',
+                'economic_impact'           => '',
+                'scientific_framework'      => '',
+                'proposed_measure'          => '',
+                'marketing_commercial_viability' => '',
+                'introduction'              => '',
+                'project_management'        => '',
+                'startup_background'        => '',
+                'results_rd_conducted'      => '',
+                'cl_ids'                    => '',
+            ],
+            $now
+        );
+
+        // ===== 4) PROGRAM file =====
+        $filesTable = 'utxvj_pm_submission_files';
+        $filesCols  = Schema::getColumnListing($filesTable);
+
+        $programFileRow = $this->normalizeFileRow([
+            'submission_id' => $programSubmissionId,
+            'filename'      => 'program-doc.pdf',
+            'mime'          => 'application/pdf',
+            'size'          => 123456,
+        ], $filesTable, $now);
+
+        $key = ['submission_id' => $programSubmissionId];
+        if (in_array('title', $filesCols, true)) $key['title'] = $programFileRow['title'];
+        $this->upsertFlexible($filesTable, $key, $programFileRow, $now);
+
+        // ===== 5) COMPONENT PROJECTS =====
+        foreach ([[$projectAId, 'PRJ-001A', 'Demo Project A', 556, 'projA-file.pdf', 223344],
+                  [$projectBId, 'PRJ-001B', 'Demo Project B', 557, 'projB-file.pdf', 334455]] as $cfg) {
+            [$sid, $code, $title, $researcher, $fname, $fsize] = $cfg;
+
+            $this->upsertFlexible('utxvj_pm_submissions',
+                ['submission_id' => $sid],
+                [
+                    'submission_id'           => $sid,
+                    'user_id'                 => $defaultUserId,
+                    'proposal_type'           => 2,
+                    'call_proposal_id'        => 10,
+                    'program_id'              => $programSubmissionId,
+                    'revision_id'             => 0,
+                    'api_status'              => 0,
+                ],
+                $now
+            );
+
+            $this->upsertFlexible('utxvj_pm_submission_data',
+                ['submission_id' => $sid],
+                [
+                    'submission_id'  => $sid,
+                    'proposal_code'  => $code,
+                    'public_title'   => $title,
+                    'researcher_id'  => $researcher,
+                    'date_submitted' => $now,
+                    // same required defaults
+                    'socioE_ids'     => '',
+                    'portfolio_ids'  => '',
+                    'sdg_ids'        => '',
+                    'hnrda_id'       => 0,
+                    'hnrda_item_id'  => 0,
+                    'prexc_id'       => 0,
+                    'dost_outcome_id'=> 0,
+                    'pdp_id'         => 0,
+                    'pdp_item_id'    => '',
+                    'function_id'    => 0,
+                    'nonrd_id'       => 0,
+                    'revision_id'    => 0,
+                    'methodology'    => '',
+                    'objectives'     => '',
+                    'specific_objectives' => '',
+                    'discussion'     => '',
+                    'executive_summary' => '',
+                    'risks_assumptions' => '',
+                    'social_impact'     => '',
+                    'economic_impact'   => '',
+                    'scientific_framework' => '',
+                    'proposed_measure'  => '',
+                    'marketing_commercial_viability' => '',
+                    'introduction'      => '',
+                    'project_management'=> '',
+                    'startup_background'=> '',
+                    'results_rd_conducted' => '',
+                    'cl_ids'            => '',
+                ],
+                $now
+            );
+
+            $fileRow = $this->normalizeFileRow([
+                'submission_id' => $sid,
+                'filename'      => $fname,
+                'mime'          => 'application/pdf',
+                'size'          => $fsize,
+            ], $filesTable, $now);
+
+            $key = ['submission_id' => $sid];
+            if (in_array('title', $filesCols, true)) $key['title'] = $fileRow['title'];
+            $this->upsertFlexible($filesTable, $key, $fileRow, $now);
+        }
+
+        // ===== 6) LIB rows (now with defaults) =====
+        $this->upsertFlexible('utxvj_pm_submission_lib', ['lib_id' => 5001],
+            ['lib_id' => 5001, 'submission_id' => $projectAId, 'cyear' => 2025], $now);
+        $this->upsertFlexible('utxvj_pm_submission_lib', ['lib_id' => 5002],
+            ['lib_id' => 5002, 'submission_id' => $projectAId, 'cyear' => 2026], $now);
+        $this->upsertFlexible('utxvj_pm_submission_lib', ['lib_id' => 5003],
+            ['lib_id' => 5003, 'submission_id' => $projectBId, 'cyear' => 2025], $now);
+
+        // ===== 7) STANDALONE PROJECT =====
+        $this->upsertFlexible('utxvj_pm_submissions',
+            ['submission_id' => $standaloneProjectId],
+            [
+                'submission_id'           => $standaloneProjectId,
+                'user_id'                 => $defaultUserId,
+                'proposal_type'           => 2,
+                'call_proposal_id'        => 11,
+                'program_id'              => null,
+                'revision_id'             => 0,
+                'api_status'              => 0,
+            ],
+            $now
+        );
+
+        $this->upsertFlexible('utxvj_pm_submission_data',
+            ['submission_id' => $standaloneProjectId],
+            [
+                'submission_id'  => $standaloneProjectId,
+                'proposal_code'  => 'PRJ-2001',
+                'public_title'   => 'Standalone Project',
+                'researcher_id'  => 600,
+                'date_submitted' => $now,
+                // same required defaults
+                'socioE_ids'     => '',
+                'portfolio_ids'  => '',
+                'sdg_ids'        => '',
+                'hnrda_id'       => 0,
+                'hnrda_item_id'  => 0,
+                'prexc_id'       => 0,
+                'dost_outcome_id'=> 0,
+                'pdp_id'         => 0,
+                'pdp_item_id'    => '',
+                'function_id'    => 0,
+                'nonrd_id'       => 0,
+                'revision_id'    => 0,
+                'methodology'    => '',
+                'objectives'     => '',
+                'specific_objectives' => '',
+                'discussion'     => '',
+                'executive_summary' => '',
+                'risks_assumptions' => '',
+                'social_impact'     => '',
+                'economic_impact'   => '',
+                'scientific_framework' => '',
+                'proposed_measure'  => '',
+                'marketing_commercial_viability' => '',
+                'introduction'      => '',
+                'project_management'=> '',
+                'startup_background'=> '',
+                'results_rd_conducted' => '',
+                'cl_ids'            => '',
+            ],
+            $now
+        );
+
+        $saRow = $this->normalizeFileRow([
+            'submission_id' => $standaloneProjectId,
+            'filename'      => 'standalone-file.pdf',
+            'mime'          => 'application/pdf',
+            'size'          => 445566,
+        ], $filesTable, $now);
+
+        $key = ['submission_id' => $standaloneProjectId];
+        if (in_array('title', $filesCols, true)) $key['title'] = $saRow['title'];
+        $this->upsertFlexible($filesTable, $key, $saRow, $now);
+
+        $this->upsertFlexible('utxvj_pm_submission_lib', ['lib_id' => 6001],
+            ['lib_id' => 6001, 'submission_id' => $standaloneProjectId, 'cyear' => 2025], $now);
+
+        // ===== 8) QUEUE =====
+        $this->upsertFlexible('utxvj_pm_api_submission_tmp_logs',
+            ['api_submission_log_id' => 8001],
+            [
+                'api_submission_log_id' => 8001,
+                'submission_id'         => $programSubmissionId,
+                'agency_id'             => 0,
+                'api_id'                => $apiId,
+                'sending'               => 0,
+            ],
+            $now
+        );
+        $this->upsertFlexible('utxvj_pm_api_submission_tmp_logs',
+            ['api_submission_log_id' => 8002],
+            [
+                'api_submission_log_id' => 8002,
+                'submission_id'         => $standaloneProjectId,
+                'agency_id'             => 1,
+                'api_id'                => $apiId,
+                'sending'               => 0,
+            ],
+            $now
+        );
+
+        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+    }
+}

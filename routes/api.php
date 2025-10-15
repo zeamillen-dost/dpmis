@@ -1,7 +1,8 @@
 <?php
 
+use App\Http\Controllers\ActionController;
 use App\Http\Controllers\AgendaController;
-use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
+use App\Http\Controllers\BudgetAllocationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
@@ -22,9 +23,7 @@ use App\Http\Controllers\ForwardProposalController;
 use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TokenAuthController;
-use App\Http\Controllers\BudgetAllocationController;
-use App\Http\Controllers\ActionController;
-
+use Illuminate\Support\Facades\Log;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
@@ -39,17 +38,17 @@ Route::get('/public-data', function () {
     ]);
 });
 
-// Route::post('/login', function (Request $request) {
-//     $user = User::where('username', $request->username)->first();
+Route::post('/login', function (Request $request) {
+    $user = User::where('username', $request->username)->first();
 
-//     if (! $user || ! Hash::check($request->password, $user->password)) {
-//         return response()->json(['message' => 'Invalid credentials'], 401);
-//     }
+    if (! $user || ! Hash::check($request->password, $user->password)) {
+        return response()->json(['message' => 'Invalid credentials'], 401);
+    }
 
-//     return response()->json([
-//         'token' => $user->createToken('API Token')->plainTextToken
-//     ]);
-// });
+    return response()->json([
+        'token' => $user->createToken('API Token')->plainTextToken
+    ]);
+});
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -172,7 +171,7 @@ Route::get('/concepts/{id}/submission-check', [ConceptSubmissionsController::cla
 
 // Route::post('v1/auth/token', [TokenAuthController::class, 'login']);
 
-// Route::prefix('v1')->middleware('auth:api')->group(function () { // ⬅️ Passport here
+// Route::prefix('v1')->middleware('auth:api')->group(function () { // ?? Passport here
 //     Route::post('auth/logout', [TokenAuthController::class, 'logout']);
 
 //     Route::match(['GET','POST'], 'dpmis/projects',  [CouncilAPIController::class, 'searchProjects']);
@@ -242,6 +241,93 @@ Route::get('/agenda/{slug?}', [LibrariesAgendaController::class, 'show']);
 // Route::post('/agenda/{slug?}', [AgendaController::class, 'store'])
 //     ->middleware(['auth', 'can:edit-agenda']);
 
+
+
+
+
+
+// Route::post('/fake/token', function () {
+//     return response()->json(['access_token' => 'FAKE_TOKEN', 'token_type' => 'Bearer', 'expires_in' => 3600]);
+// });
+
+// Route::post('/fake/programs', fn() => response()->json(['ok' => true], 200));
+// Route::post('/fake/projects', fn() => response()->json(['ok' => true], 200));
+// Route::post('/fake/files',    fn() => response()->json(['ok' => true], 200));
+
+// // Example LIB endpoint template: /api/fake/lib/{proposalCode}
+// Route::post('/fake/lib/{proposalCode}', function ($proposalCode) {
+//     // Optionally simulate per-proposal behavior
+//     return response()->json(['ok' => true, 'proposalCode' => $proposalCode], 200);
+// });
+
+
+
+
+// Route::post('/fake/token', function (Request $req) {
+//     Log::info('FAKE /token', [
+//         'headers' => $req->headers->all(),
+//         'json'    => $req->all(),
+//         'raw'     => $req->getContent(),
+//     ]);
+//     return response()->json([
+//         'access_token' => 'FAKE_TOKEN',
+//         'token_type'   => 'Bearer',
+//         'expires_in'   => 3600,
+//     ]);
+// });
+
+// Route::post('/fake/programs', function (Request $req) {
+//     Log::info('FAKE /programs', [
+//         'headers' => $req->headers->all(),
+//         'json'    => $req->all(),
+//         'raw'     => $req->getContent(),
+//     ]);
+//     return response()->json(['ok' => true], 200);
+// });
+
+// Route::post('/fake/projects', function (Request $req) {
+//     Log::info('FAKE /projects', [
+//         'headers' => $req->headers->all(),
+//         'json'    => $req->all(),
+//         'raw'     => $req->getContent(),
+//     ]);
+//     return response()->json(['ok' => true], 200);
+// });
+
+// Route::post('/fake/files', function (Request $req) {
+//     Log::info('FAKE /files', [
+//         'headers' => $req->headers->all(),
+//         'json'    => $req->all(),
+//         'raw'     => $req->getContent(),
+//     ]);
+//     return response()->json(['ok' => true], 200);
+// });
+
+// Route::post('/fake/lib/{proposalCode}', function (Request $req, $proposalCode) {
+//     Log::info('FAKE /lib/'.$proposalCode, [
+//         'headers'       => $req->headers->all(),
+//         'json'          => $req->all(),
+//         'raw'           => $req->getContent(),
+//         'proposal_code' => $proposalCode,
+//     ]);
+//     return response()->json(['ok' => true, 'proposalCode' => $proposalCode], 200);
+// });
+
+
+// // routes/api.php
+// Route::post('/apisubmit/ping', function () {
+//     Log::info('apisubmit PING hit', ['at' => now()->toDateTimeString()]);
+//     return response()->json(['ok' => true, 'now' => now()->toDateTimeString()]);
+// });
+
+
+
+
+// Route::get('/debug/program/{submissionId}', [CouncilAPIController::class, 'debugProgramPayload']);
+// Route::get('/debug/project/{submissionId}', [CouncilAPIController::class, 'debugProjectPayload']);
+
+
+
 Route::prefix('budget')->controller(BudgetAllocationController::class)->group(function () {
     Route::post('/project-years', 'projectYearsBudget');
     Route::post('/lib-items', 'libProjectYear');
@@ -257,7 +343,3 @@ Route::prefix('budget')->controller(BudgetAllocationController::class)->group(fu
 Route::get('/action/get-status-form', [ActionController::class, 'getStatusForm']);
 Route::get('/actions/{submission_id}', [ActionController::class, 'availableActions']);
 Route::get('/concepts/{conceptId}/statuses', [ConceptSubmissionsController::class, 'getConceptStatusesApi']);
-
-
-
-

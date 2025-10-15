@@ -223,40 +223,77 @@ class CouncilAPIController extends Controller
 
     public function listEquipment(Request $request)
     {
-        if (! $request->user()?->tokenCan('dpmis:read')) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
+        // Auth: rely on middleware 'client' + 'scope:dpmis:read' (no manual tokenCan)
 
         $validated = $request->validate([
-            'page'     => ['nullable','integer','min:1'],
-            'per_page' => ['nullable','integer','min:1','max:100'],
-            'sort_by'  => ['nullable','in:co_description,proposal_code,date_modified'],
-            'sort'     => ['nullable','in:asc,desc'],
-            'debug'    => ['nullable','boolean'],
+            'page'         => ['nullable','integer','min:1'],
+            'per_page'     => ['nullable','integer','min:1','max:100'],
+            'sort_by'      => ['nullable','in:co_description,proposal_code,date_modified'],
+            'sort'         => ['nullable','in:asc,desc'],
+            'debug'        => ['nullable','boolean'],
+
+            // NEW filters
+            'agency_id'    => ['nullable','integer','min:1'],
+            'agency_name'  => ['nullable','string','max:255'],
+            'agency_code'  => ['nullable','string','max:50'],
         ]);
 
-        $page     = (int)($validated['page'] ?? 1);
-        $perPage  = (int)($validated['per_page'] ?? 10);
-        $offset   = ($page - 1) * $perPage;
-        $sortBy   = $validated['sort_by'] ?? 'co_description';
-        $sortDir  = $validated['sort'] ?? 'asc';
-        $debug    = (bool)($validated['debug'] ?? false);
+        $page        = (int)($validated['page'] ?? 1);
+        $perPage     = (int)($validated['per_page'] ?? 10);
+        $offset      = ($page - 1) * max(1, $perPage);
+        $sortBy      = $validated['sort_by'] ?? 'co_description';
+        $sortDir     = $validated['sort'] ?? 'asc';
+        $debug       = (bool)($validated['debug'] ?? false);
 
+        // NEW filters
+        $agencyId    = $validated['agency_id']   ?? null;
+        $agencyName  = $validated['agency_name'] ?? null;
+        $agencyCode  = $validated['agency_code'] ?? null;
+
+        // Only allow these submission statuses
         $statusFilter = [50, 46];
 
-        // Count (distinct submission_id + co_description)
-        $totalRecords = (int) SubmissionLibItems::query()
+        /** -------------------------
+         * COUNT (with identical filters)
+         * ------------------------ */
+        $totalQ = \App\Models\SubmissionLibItems::query()
             ->from('utxvj_pm_submission_lib_items as lb')
             ->join('utxvj_pm_submission_lib as lib', 'lib.lib_id', '=', 'lb.lib_id')
             ->join('utxvj_pm_submissions as sub', 'sub.submission_id', '=', 'lib.submission_id')
+            ->leftJoin('utxvj_pm_agencies as age', 'age.agency_id', '=', 'lb.agency_id')
+            ->leftJoin('utxvj_pm_agencies as counter_age', 'counter_age.agency_id', '=', 'lb.counterpart_dost')
             ->where('lb.item', 3)
-            ->whereIn('sub.current_status', $statusFilter)
+            ->whereIn('sub.current_status', $statusFilter);
+
+        if ($agencyId) {
+            $totalQ->where(function ($q) use ($agencyId) {
+                $q->where('lb.agency_id', $agencyId)
+                ->orWhere('lb.counterpart_dost', $agencyId);
+            });
+        }
+        if ($agencyName) {
+            $like = '%'.trim($agencyName).'%';
+            $totalQ->where(function ($q) use ($like) {
+                $q->where('age.title', 'like', $like)
+                ->orWhere('counter_age.title', 'like', $like);
+            });
+        }
+        if ($agencyCode) {
+            $totalQ->where(function ($q) use ($agencyCode) {
+                $q->where('age.code', $agencyCode)
+                ->orWhere('counter_age.code', $agencyCode);
+            });
+        }
+
+        $totalRecords = (int) $totalQ
             ->selectRaw('COUNT(DISTINCT CONCAT(lib.submission_id, ":", COALESCE(lb.co_description,""))) as total')
             ->value('total');
 
         $totalPages = max(1, (int)ceil($totalRecords / max(1, $perPage)));
 
-        // Main page
+        /** -------------------------
+         * PAGE QUERY (same filters)
+         * ------------------------ */
         $selects = [
             'lb.co_description',
             'lb.co_quantity',
@@ -271,12 +308,13 @@ class CouncilAPIController extends Controller
             'proposal_code'  => 'data.proposal_code',
             'date_modified'  => 'sub.date_status_modified',
         ];
+        $sortCol = $sortMap[$sortBy] ?? 'lb.co_description';
+        $sortDir = strtolower($sortDir) === 'desc' ? 'desc' : 'asc';
 
-        $rows = SubmissionLibItems::query()
+        $rows = \App\Models\SubmissionLibItems::query()
             ->from('utxvj_pm_submission_lib_items as lb')
             ->with([
-                // keep 'agency' here only if you added the relation method
-                // 'agency:agency_id,title',
+                // 'agency:agency_id,title', // keep only if you have the relation
                 'counterpartAgency:agency_id,title',
                 'counterpartDost:agency_id,title',
                 'lib.submission:submission_id,current_status,date_status_modified,program_id,user_id',
@@ -288,21 +326,44 @@ class CouncilAPIController extends Controller
             ->leftJoin('utxvj_pm_submission_data as data', 'data.submission_id', '=', 'lib.submission_id')
             ->leftJoin('utxvj_pm_submissions as sub', 'sub.submission_id', '=', 'lib.submission_id')
             ->where('lb.item', 3)
-            ->whereIn('sub.current_status', $statusFilter)
-            ->distinct()
+            ->whereIn('sub.current_status', $statusFilter);
+
+        if ($agencyId) {
+            $rows->where(function ($q) use ($agencyId) {
+                $q->where('lb.agency_id', $agencyId)
+                ->orWhere('lb.counterpart_dost', $agencyId);
+            });
+        }
+        if ($agencyName) {
+            $like = '%'.trim($agencyName).'%';
+            $rows->where(function ($q) use ($like) {
+                $q->where('age.title', 'like', $like)
+                ->orWhere('counterpart_age.title', 'like', $like);
+            });
+        }
+        if ($agencyCode) {
+            $rows->where(function ($q) use ($agencyCode) {
+                $q->where('age.code', $agencyCode)
+                ->orWhere('counterpart_age.code', $agencyCode);
+            });
+        }
+
+        // Order with NULLS LAST emulation and a stable tiebreaker
+        $rows->distinct()
             ->select($selects)
-            ->orderBy($sortMap[$sortBy] ?? 'lb.co_description', $sortDir)
+            ->orderByRaw($sortCol.' IS NULL, '.$sortCol.' '.$sortDir)
+            ->orderBy('data.proposal_code', 'asc')
             ->offset($offset)
-            ->limit($perPage)
-            ->get();
+            ->limit($perPage);
+
+        $rows = $rows->get();
 
         $data = $rows->map(function ($r) use ($debug) {
             $item = [
                 'co_description'      => $r->co_description,
                 'co_quantity'         => isset($r->co_quantity) ? (int)$r->co_quantity : null,
                 'implementing_agency' => $r->implementing_agency
-                    // if you kept 'agency' in with(), uncomment next line:
-                    // ?? optional($r->agency)->title
+                    // ?? optional($r->agency)->title   // enable if you kept 'agency' relation
                     ?? optional($r->counterpartAgency)->title
                     ?? optional($r->counterpartDost)->title
                     ?? null,
@@ -330,10 +391,18 @@ class CouncilAPIController extends Controller
                 'has_next_page'     => $page < $totalPages,
                 'has_previous_page' => $page > 1,
             ],
+            // echo applied filters back (optional)
+            'filters' => [
+                'agency_id'   => $agencyId,
+                'agency_name' => $agencyName,
+                'agency_code' => $agencyCode,
+                'sort_by'     => $sortBy,
+                'sort'        => $sortDir,
+            ],
         ]);
     }
 
-
+    
 
     public function apisubmit()
     {
@@ -585,20 +654,37 @@ class CouncilAPIController extends Controller
 
 
 
+    // private function requestToken(API $api): ?string
+    // {
+    //     if (!$api->endpoint_token || !$api->client_id || !$api->client_secret) return null;
+
+    //     $resp = Http::asForm()->acceptJson()->post(rtrim($api->uri, '/') . $api->endpoint_token, [
+    //         'grant_type'    => 'client_credentials',
+    //         'client_id'     => $api->client_id,
+    //         'client_secret' => $api->client_secret,
+    //         'scope'         => 'dpmis:read dpmis:write',
+    //     ]);
+
+    //     return $resp->successful() ? $resp->json('access_token') : null;
+    // }
     private function requestToken(API $api): ?string
     {
-        if (!$api->endpoint_token || !$api->client_id || !$api->client_secret) return null;
-
-        $resp = Http::asForm()->acceptJson()->post(rtrim($api->uri, '/') . $api->endpoint_token, [
+        $url = rtrim($api->uri, '/') . $api->endpoint_token;
+        $payload = [
             'grant_type'    => 'client_credentials',
             'client_id'     => $api->client_id,
             'client_secret' => $api->client_secret,
             'scope'         => 'dpmis:read dpmis:write',
-        ]);
+        ];
 
-        return $resp->successful() ? $resp->json('access_token') : null;
+        Log::info('TOKEN ->', ['url' => $url, 'payload' => $payload]);
+
+        $resp = Http::asForm()->acceptJson()->post($url, $payload);
+
+        Log::info('TOKEN <-', ['status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
+        return $resp->successful() ? ($resp->json('access_token')) : null;
     }
-
    /** Delete a tmp log row (queue item) */
     private function deleteSubmissionLog(int $id): bool
     {
@@ -847,15 +933,119 @@ class CouncilAPIController extends Controller
      * Send payload to partner (Laravel HTTP client).
      * Logs success/failure to utxvj_pm_api_logs (via saveLog()).
      */
-    private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // {
+    //     // Accept array or pre-encoded JSON (keep back-compat with your Joomla code)
+    //     $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
+    //     if (!is_array($body)) $body = [];
+
+    //     try {
+    //         $req = Http::withToken($token)->acceptJson();
+
+    //         $resp = match (strtoupper($method)) {
+    //             'PUT'    => $req->put($endpoint, $body),
+    //             'PATCH'  => $req->patch($endpoint, $body),
+    //             'DELETE' => $req->delete($endpoint, $body),
+    //             default  => $req->post($endpoint, $body),
+    //         };
+
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         if (!$resp->successful()) {
+    //             $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
+    //             $this->saveLog([
+    //                 'api_id'        => $api->api_id,
+    //                 'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //                 'status'        => 0,
+    //                 'remarks'       => $remarks,
+    //             ]);
+    //             Log::warning('forwardData failed', ['endpoint' => $endpoint, 'status' => $resp->status(), 'ref' => $reference]);
+    //             return false;
+    //         }
+
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 1,
+    //             'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
+    //         ]);
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage();
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 0,
+    //             'remarks'       => $remarks,
+    //         ]);
+    //         Log::error('forwardData exception', ['endpoint' => $endpoint, 'ref' => $reference, 'err' => $e->getMessage()]);
+    //         return false;
+    //     }
+    // }
+
+
+    // private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // {
+    //     $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
+    //     if (!is_array($body)) $body = [];
+
+    //     Log::info('CALL ->', ['endpoint' => $endpoint, 'ref' => $reference, 'payload' => $body]);
+
+    //     try {
+    //         $req  = Http::withToken($token)->acceptJson();
+    //         $resp = match (strtoupper($method)) {
+    //             'PUT'    => $req->put($endpoint, $body),
+    //             'PATCH'  => $req->patch($endpoint, $body),
+    //             'DELETE' => $req->delete($endpoint, $body),
+    //             default  => $req->post($endpoint, $body),
+    //         };
+
+    //         Log::info('CALL <-', ['endpoint' => $endpoint, 'ref' => $reference, 'status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         if (!$resp->successful()) {
+    //             $this->saveLog([
+    //                 'api_id'        => $api->api_id,
+    //                 'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //                 'status'        => 0,
+    //                 'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}",
+    //             ]);
+    //             return false;
+    //         }
+
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 1,
+    //             'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
+    //         ]);
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         Log::error('CALL EX', ['endpoint' => $endpoint, 'ref' => $reference, 'error' => $e->getMessage()]);
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 0,
+    //             'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage(),
+    //         ]);
+    //         return false;
+    //     }
+    // }
+
+
+
+    private function forwardData(array|string $payload,string $token,string $endpoint,API $api,$reference = null,?int $submissionIdForLog = null,string $method = 'POST'): bool
     {
-        // Accept array or pre-encoded JSON (keep back-compat with your Joomla code)
         $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
         if (!is_array($body)) $body = [];
 
-        try {
-            $req = Http::withToken($token)->acceptJson();
+        Log::info('CALL ->', ['endpoint' => $endpoint, 'ref' => $reference, 'payload' => $body]);
 
+        try {
+            $req  = Http::withToken($token)->acceptJson();
             $resp = match (strtoupper($method)) {
                 'PUT'    => $req->put($endpoint, $body),
                 'PATCH'  => $req->patch($endpoint, $body),
@@ -863,40 +1053,39 @@ class CouncilAPIController extends Controller
                 default  => $req->post($endpoint, $body),
             };
 
+            Log::info('CALL <-', ['endpoint' => $endpoint, 'ref' => $reference, 'status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
             $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
-            if (!$resp->successful()) {
-                $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
-                $this->saveLog([
-                    'api_id'        => $api->api_id,
-                    'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                    'status'        => 0,
-                    'remarks'       => $remarks,
-                ]);
-                Log::warning('forwardData failed', ['endpoint' => $endpoint, 'status' => $resp->status(), 'ref' => $reference]);
-                return false;
-            }
+            $message = $resp->successful()
+                ? "Success ({$endpointName} Endpoint)"
+                : "Error ({$endpointName} Endpoint)";
+
+            $remarks = $resp->successful()
+                ? "{$message}: The data have been forwarded." . ($reference ? " Ref: {$reference}" : "")
+                : "{$message} reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
 
             $this->saveLog([
                 'api_id'        => $api->api_id,
-                'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                'status'        => 1,
-                'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
-            ]);
-            return true;
-
-        } catch (\Throwable $e) {
-            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
-            $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage();
-            $this->saveLog([
-                'api_id'        => $api->api_id,
-                'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                'status'        => 0,
+                'submission_id' => $submissionIdForLog, // <- always a real submission id
+                'status'        => $resp->successful() ? 1 : 0,
                 'remarks'       => $remarks,
             ]);
-            Log::error('forwardData exception', ['endpoint' => $endpoint, 'ref' => $reference, 'err' => $e->getMessage()]);
+
+            return $resp->successful();
+
+        } catch (\Throwable $e) {
+            Log::error('CALL EX', ['endpoint' => $endpoint, 'ref' => $reference, 'error' => $e->getMessage()]);
+            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+            $this->saveLog([
+                'api_id'        => $api->api_id,
+                'submission_id' => $submissionIdForLog, // <- always a real submission id
+                'status'        => 0,
+                'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: " . $e->getMessage(),
+            ]);
             return false;
         }
     }
+
 
 
     private function saveLIBLog(array $data): bool
