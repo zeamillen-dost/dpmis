@@ -167,7 +167,7 @@ const forward = async () => {
     <div class="mb-4 flex justify-between items-center gap-4">
       <div class="flex gap-2">
         <ForwardProposalButton @click="showCouncilModal = true">
-          FORWARD TO COUNCIL
+          FORWARD TO CdOUNCIL
         </ForwardProposalButton>
       </div>
       <div class="flex gap-4 w-full justify-end">
