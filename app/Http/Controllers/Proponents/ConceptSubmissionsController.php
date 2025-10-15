@@ -994,7 +994,17 @@ class ConceptSubmissionsController extends Controller
     public function createComponentProject(array $validated)
     {
 
-        \Log::info('Creating NEW Component:', ['data' => $validated]);
+        $parentType = $validated['proposal_type'] ?? null;
+        $derivedType = match((int)$parentType) {
+            1 => 2,   // R&D Program → R&D Project
+            3 => 4,   // Non-R&D Program → Non-R&D Project
+            5 => 6,   // Startup Program → Startup Project
+            7 => 7,   // Technicom stays the same
+            default => 2,
+        };
+
+        // overwrite incoming proposal_type with derived
+        $validated['proposal_type'] = $derivedType;
 
         $component = ConceptProposal::create([
             'reference_id' => $validated['reference_id'],
