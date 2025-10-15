@@ -8,18 +8,17 @@
   import AddnewButton from '@/Components/AddnewButton.vue';
   import Swal from 'sweetalert2';
 
-    const props = defineProps({
-      userInfo: Object,
-      allUsers: Array,
-      callProposalId: Number,
-      selectedProposalType: {
-        type: Number,
-        required: true
-      },
-      componentProjects: Array,
-      goToMainStep: Function,
-      concept: Object,
-    });
+const props = defineProps({
+  userInfo: Object,
+  allUsers: Array,
+  callProposalId: Number,
+  selectedProposalType: { type: Number, required: true },
+  componentProjects: Array,
+  goToMainStep: Function,
+  concept: { type: Object, default: () => ({}) },
+  programId: { type: [Number, String, null], default: null }
+});
+
 console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, props.selectedProposalType)
     const allUsers = ref(props.allUsers || []);
 
@@ -183,14 +182,14 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
 
             // 🧩 Add this block BEFORE building the payload
         const parentConceptId =
+          props.programId ||
           props.concept?.concept_id ||
-          props.programId || // optional: in case you pass programId separately
           route().params.id ||
           null;
 
         const payload = {
           concept_id: conceptId,
-          reference_id: props.concept?.concept_id || route().params.id,
+            reference_id: parentConceptId,
           submission_id: props.userInfo.submission_id || null,
           user_id: form.value.selectedUserId || form.value.selectedUser?.id || props.userInfo.id,
           call_proposal_id: props.callProposalId,
@@ -824,18 +823,26 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
       { immediate: true }
     );
 
-
-    async function refreshComponentProjects() {
-      try {
-        const parentConceptId = props.concept?.concept_id || route().params.id;
-        const { data } = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
-          params: { _: Date.now() } // cache-buster
-        });
-        componentProjects.value = (data.projects || []).map(normalizeProject);
-      } catch (e) {
-        console.error('Failed to refresh component projects:', e);
-      }
+  onMounted(async () => {
+    const parentConceptId = props.programId || props.concept?.concept_id;
+    if (!parentConceptId) {
+      console.warn('[SKIPPED] Parent concept_id not yet ready — refreshComponentProjects delayed.');
+      return;
     }
+    await refreshComponentProjects();
+  });
+  async function refreshComponentProjects() {
+    const parentConceptId = props.programId || props.concept?.concept_id;
+    if (!parentConceptId) return;
+    try {
+      const { data } = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
+        params: { _: Date.now() }
+      });
+      componentProjects.value = (data.projects || []).map(normalizeProject);
+    } catch (e) {
+      console.error('Failed to refresh component projects:', e);
+    }
+  }
 
     onMounted(async () => {
       await refreshComponentProjects();

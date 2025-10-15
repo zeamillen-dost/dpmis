@@ -1994,7 +1994,7 @@ async function onCountryChange(site) {
 
 
           <!-- Step 3: Program – Show ComponentProjects.vue -->
-          <div v-if="mainStep === 3 && isProgramType">
+          <div v-if="mainStep === 3 && isProgramType && concept && concept.concept_id">
             <ComponentProjects :user-info="userInfo" :all-users="allUsers" :call-proposal-id="callProposalId"    :selected-proposal-type="Number(selectedProposalType)" :component-projects="componentProjects"  :concept="concept"   @goToNextStep="goToMainStep(4)" />
           </div>
 
