@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Proponents;
+use Illuminate\Support\Str;
 
 use App\Http\Controllers\Controller;
 use App\Models\ConceptFile;
@@ -3307,7 +3308,9 @@ public function uploadImageTinyEditor(Request $request)
 
     $submissionId = $request->submission_id;
     $file = $request->file('image');
-    $filename = uniqid() . '.' . $file->getClientOriginalExtension();
+    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+    $extension = $file->getClientOriginalExtension();
+    $filename = Str::slug($originalName) . '-' . time() . '.' . $extension;
 
     // ✅ Save directly into /public/storage/submissions/{id}/editor
     $targetPath = public_path("storage/submissions/{$submissionId}/editor");
@@ -3322,9 +3325,6 @@ public function uploadImageTinyEditor(Request $request)
 
     // ✅ Generate public URL
     $url = asset("storage/submissions/{$submissionId}/editor/{$filename}");
-
-    \Log::info("[TinyMCE Upload] Saved: {$url}");
-
     return response()->json(['location' => $url], 200, [], JSON_UNESCAPED_SLASHES);
 }
 
