@@ -333,7 +333,7 @@ class CouncilAPIController extends Controller
         ]);
     }
 
-
+    
 
     public function apisubmit()
     {
