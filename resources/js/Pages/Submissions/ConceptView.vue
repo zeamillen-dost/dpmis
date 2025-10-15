@@ -20,6 +20,7 @@
   provinces: Array,
   municipalities: Array,
   barangays: Array,
+  impersonator_id: [Number, String, null],
 })
 
 const getStatuses = async (conceptId) => {
@@ -117,6 +118,10 @@ function setActiveTile(tile) {
   if (tile === 'budget') {
     document.getElementById('budget-section')?.scrollIntoView({ behavior: 'smooth' })
   }
+
+  if (tile === 'status') {
+    document.getElementById('status')?.scrollIntoView({ behavior: 'smooth' })
+  }
 }
 
 const showCouncilModal = ref(false)
@@ -193,9 +198,55 @@ const forward = async () => {
     showCouncilModal.value = false
   }
 }
-
-
 const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
+
+const statuses = ref([])
+
+async function fetchStatuses(conceptId) {
+  if (!conceptId) return
+  try {
+    const { data } = await axios.get(`/api/concepts/${conceptId}/statuses`)
+    statuses.value = data
+  } catch (err) {
+    console.error('❌ Failed to load statuses:', err)
+  }
+}
+
+watchEffect(() => {
+  if (concept.value?.concept_id) {
+    fetchStatuses(concept.value.concept_id)
+  }
+})
+
+const formatDateTime = (dateStr) => {
+  return new Date(dateStr).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const evaluationLabel = (level) => {
+  switch (level) {
+    case 1: return 'Project Manager'
+    case 2: return 'Technical Panel'
+    case 3: return 'PMT/Executive Director'
+    case 4: return 'Governing Council'
+    case 5: return 'DOST EXECOM'
+    default: return ''
+  }
+}
+
+const latestStatus = computed(() => {
+  if (!statuses?.value?.length) return null
+  return [...statuses.value].sort(
+    (a, b) => new Date(b.date_created) - new Date(a.date_created)
+  )[0]
+})
+
   </script>
 
 
@@ -278,10 +329,26 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
         <td class="font-semibold px-4 py-2">LAST UPDATE</td>
         <td class="px-4 py-2">{{ concept.updated_at || '—' }}</td>
       </tr>
-      <tr class="border-b bg-cyan-100">
+      <tr class="border-b">
         <td class="font-semibold px-4 py-2">CURRENT STATUS</td>
         <td class="px-4 py-2 text-black">
-          {{ concept.status?.title || '—' }}<span v-if="concept.status_updated_at">, since {{ concept.status_updated_at }}</span>
+          <span
+            v-if="latestStatus"
+            class="inline-block px-2 py-1 rounded text-black text-sm"
+            :style="{ backgroundColor: latestStatus.legend || '#999' }"
+          >
+            {{ latestStatus.status || concept.status?.title || '—' }}
+            <span v-if="latestStatus.date_created">
+              , since {{ formatDateTime(latestStatus.date_created) }}
+            </span>
+          </span>
+
+          <span v-else class="inline-block px-2 py-1 rounded bg-gray-200 text-black text-sm">
+            {{ concept.status?.title || '—' }}
+            <span v-if="concept.status_updated_at">
+              , since {{ formatDateTime(concept.status_updated_at) }}
+            </span>
+          </span>
         </td>
       </tr>
       <tr>
@@ -311,6 +378,10 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       <font-awesome-icon icon="thumbtack" class="mr-1 text-xs" />
       Actions
     </div>
+    <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition',activeTile === 'status' ? 'bg-blue-100 font-bold' : '']" @click="setActiveTile('status')">
+      <font-awesome-icon icon="thumbtack" class="mr-1 text-xs" />
+      Status
+    </div>
   </div>
 
   <!-- Export Button Aligned to Left -->
@@ -336,7 +407,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
               </tr>
               <tr class="border border-black">
                 <td class="font-bold border-r border-black p-2">
-                      4. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
+                      3. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
                 </td>
                 <td class="p-2" v-html="concept.descriptive_summary"></td>
               </tr>
@@ -606,7 +677,7 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
             </tr>
             <tr class="border border-black">
               <td class="font-bold border border-black p-2">
-                4. Principal Research Question to be Addressed by the Program
+                3. Principal Research Question to be Addressed by the Program
                 <span class="italic">(100 words only)</span>
               </td>
               <td class="border border-black p-2" v-html="concept.prqa_byProgram"></td>
@@ -761,6 +832,38 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
           <div v-else class="text-gray-600">No estimated budgetary data available.</div>
         </div>
       </section>
+    </div>
+    <div v-if="activeTile === 'status'" class="max-w-6xl mx-auto mt-6 p-6 bg-white border rounded shadow space-y-6 text-sm">
+          <h3 class="text-lg font-semibold text-gray-700 mb-4">Status</h3>
+          <table class="w-full text-sm text-left border">
+            <thead class="bg-blue-100">
+              <tr>
+                <th class="px-4 py-2">TRANSITION</th>
+                <th class="px-4 py-2">UPDATED BY</th>
+                <th class="px-4 py-2">DATE CREATED</th>
+                <th class="px-4 py-2">EVALUATION LEVEL</th>
+                <th class="px-4 py-2">REMARKS</th>
+                <th class="px-4 py-2">STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="status in statuses" :key="status.submission_status_id" class="border-t">
+                <td class="px-4 py-2">{{ status.transition_title || '-' }}</td>
+                <td class="px-4 py-2">{{ status.updated_by }}</td>
+                <td class="px-4 py-2">{{ formatDateTime(status.date_created) }}</td>
+                <td class="px-4 py-2">{{ evaluationLabel(status.evaluation_level) }}</td>
+                <td class="px-4 py-2 whitespace-pre-wrap" v-html="status.remarks" />
+                <td class="px-4 py-2">
+                  <span
+                    class="inline-block px-2 py-1 rounded text-black text-s"
+                    :style="{ backgroundColor: status.legend || '#999' }"
+                  >
+                    {{ status.status }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
     </div>
   <div v-show="false">
     <!-- Project (2, 4, 6, 7) -->
@@ -1162,50 +1265,50 @@ const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health":
       </div>
     </div><br /><br />
   </div>
-<!-- Council Modal -->
-<div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-  <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
-    <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
-    <ul class="space-y-3 mb-4">
-      <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
+  <!-- Council Modal -->
+  <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+      <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
+      <ul class="space-y-3 mb-4">
+        <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
+          <button
+            @click="selectedCouncil = council"
+            :class="[
+              'w-full text-left px-4 py-2 border rounded',
+              selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
+            ]"
+          >
+            {{ council }}
+          </button>
+        </li>
+      </ul>
+
+      <!-- Remarks only if council selected -->
+      <div v-if="selectedCouncil" class="mb-4">
+        <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+        <textarea
+          id="forwardRemarks"
+          v-model="forwardRemarks"
+          class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
+          rows="3"
+          placeholder="Enter remarks for forwarding..."
+        ></textarea>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex justify-between items-center mt-4">
+        <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
         <button
-          @click="selectedCouncil = council"
-          :class="[
-            'w-full text-left px-4 py-2 border rounded',
-            selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
-          ]"
+          v-if="selectedCouncil"
+          @click="forward"
+          class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
+          :disabled="loading"
         >
-          {{ council }}
+          {{ loading ? 'Submitting...' : 'Submit' }}
         </button>
-      </li>
-    </ul>
-
-    <!-- Remarks only if council selected -->
-    <div v-if="selectedCouncil" class="mb-4">
-      <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
-      <textarea
-        id="forwardRemarks"
-        v-model="forwardRemarks"
-        class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
-        rows="3"
-        placeholder="Enter remarks for forwarding..."
-      ></textarea>
-    </div>
-
-    <!-- Actions -->
-    <div class="flex justify-between items-center mt-4">
-      <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
-      <button
-        v-if="selectedCouncil"
-        @click="forward"
-        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
-        :disabled="loading"
-      >
-        {{ loading ? 'Submitting...' : 'Submit' }}
-      </button>
+      </div>
     </div>
   </div>
-</div>
 
 </template>
 

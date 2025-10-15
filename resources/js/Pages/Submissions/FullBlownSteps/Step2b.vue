@@ -8,9 +8,16 @@ import Multiselect from 'vue-multiselect'
 import 'vue-multiselect/dist/vue-multiselect.css'
 import AddnewButton from '@/Components/AddnewButton.vue'
 import { useProposalFormStore } from '@/stores/proposalFormStore'
+import Swal from 'sweetalert2'
 
 const proposalFormStore = useProposalFormStore()
 const { libraries, selectedConcept } = storeToRefs(proposalFormStore)
+const props = defineProps({
+  submissionId: {
+    type: [Number, String],
+    required: true
+  }
+})
 
 console.log('[S2B] selectedConcept:', selectedConcept)
 const agencies = computed(() => libraries.value.agencies || [])
@@ -141,11 +148,13 @@ const hasReal = (v) => v !== undefined && v !== null && String(v).trim() !== '' 
 async function onCountryChange(site) {
   site.region = site.province = site.municipality = site.barangay = ''
   site.regions = site.provinces = site.municipalities = site.barangays = []
+
   if (site.country === 177) {
     const { data } = await axios.get(`/api/locations/regions/${site.country}`)
     site.regions = data
   }
 }
+
 async function onRegionChange(site) {
   site.province = site.municipality = site.barangay = ''
   site.provinces = site.municipalities = site.barangays = []
@@ -341,7 +350,6 @@ watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
 /* ====== Actions ====== */
 async function handleNext() {
   isSubmitted.value = true
-
   // validate only fields shown for RD/Non-RD
   let isInvalidResearchType = false
   let isInvalidHNRDA = false
@@ -378,6 +386,11 @@ async function handleNext() {
   }
 
   if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
+
+  if (selectedConcept.value?.concept?.concept_id) {
+    localData.value.concept_id = selectedConcept.value.concept.concept_id
+  }
+
 
   window.sitesOfImplementation = sitesOfImplementation.value
   if (proposalFormStore.submissionId) {
@@ -495,6 +508,14 @@ function scrollToFirstError() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
+onMounted(() => {
+  if (!props.submissionId) {
+    console.warn('[Step2b] ❌ Missing submissionId prop!')
+  } else {
+    console.log('[Step2b] ✅ Received submissionId:', props.submissionId)
+  }
+})
+
 
 
 </script>
@@ -621,86 +642,93 @@ function scrollToFirstError() {
           <div v-for="(site, index) in sitesOfImplementation" :key="index" class="border rounded p-4">
             <template v-if="site">
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                <!-- Country -->
-                <div>
-                  <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
-                  <select
-                    v-model.number="site.country"
-                    @change="onCountryChange(site)"
-                    class="w-full border rounded p-2"
-                  >
-                    <option value="">Select Country</option>
-                    <option
-                      v-for="country in countries"
-                      :key="country.country_id"
-                      :value="Number(country.country_id)" 
-                    >
-                      {{ country.title }}
-                    </option>
-                  </select>
-                </div>
+  <!-- Country -->
+  <div>
+    <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
+    <select
+      v-model.number="site.country"
+      @change="onCountryChange(site)"
+      class="w-full border rounded p-2"
+    >
+      <option value="">Select Country</option>
+      <option
+        v-for="country in countries"
+        :key="country.country_id"
+        :value="Number(country.country_id)" 
+      >
+        {{ country.title }}
+      </option>
+    </select>
+  </div>
 
-                <!-- IF Philippines -->
-                <template v-if="site.country == 177">
-                  <!-- Region -->
-                  <div>
-                    <label>Region <span class="text-red-500">*</span></label>
-                    <select v-model="site.region" @change="onRegionChange(site)" class="w-full border rounded p-2">
-                      <option value="">Select Region</option>
-                      <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
-                        {{ region.title }}
-                      </option>
-                    </select>
-                  </div>
+  <!-- Region -->
+  <div>
+    <label>Region <span class="text-red-500">*</span></label>
+    <select
+      v-model="site.region"
+      @change="onRegionChange(site)"
+      class="w-full border rounded p-2"
+      :disabled="site.country !== 177"
+      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+    >
+      <option value="">Select Region</option>
+      <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
+        {{ region.title }}
+      </option>
+    </select>
+  </div>
 
-                  <!-- Province -->
-                  <div>
-                    <label>Province <span class="text-red-500">*</span></label>
-                    <select v-model="site.province" @change="onProvinceChange(site)" class="w-full border rounded p-2">
-                      <option value="">Select Province</option>
-                      <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">{{ province.title }}</option>
-                    </select>
-                  </div>
+  <!-- Province -->
+  <div>
+    <label>Province <span class="text-red-500">*</span></label>
+    <select
+      v-model="site.province"
+      @change="onProvinceChange(site)"
+      class="w-full border rounded p-2"
+      :disabled="site.country !== 177"
+      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+    >
+      <option value="">Select Province</option>
+      <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
+        {{ province.title }}
+      </option>
+    </select>
+  </div>
 
-                  <!-- Municipality -->
-                  <div>
-                    <label>Municipality <span class="text-red-500">*</span></label>
-                    <select v-model="site.municipality" @change="onMunicipalityChange(site)" class="w-full border rounded p-2">
-                      <option value="">Select Municipality</option>
-                      <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">{{ muni.title }}</option>
-                    </select>
-                  </div>
+  <!-- Municipality -->
+  <div>
+    <label>Municipality <span class="text-red-500">*</span></label>
+    <select
+      v-model="site.municipality"
+      @change="onMunicipalityChange(site)"
+      class="w-full border rounded p-2"
+      :disabled="site.country !== 177"
+      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+    >
+      <option value="">Select Municipality</option>
+      <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
+        {{ muni.title }}
+      </option>
+    </select>
+  </div>
 
-                  <!-- Barangay -->
-                  <div>
-                    <label>Barangay <span class="text-red-500">*</span></label>
-                    <select v-model="site.barangay" class="w-full border rounded p-2">
-                      <option value="">Select Barangay</option>
-                      <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">{{ b.title }}</option>
-                    </select>
-                  </div>
-                </template>
+  <!-- Barangay -->
+  <div>
+    <label>Barangay <span class="text-red-500">*</span></label>
+    <select
+      v-model="site.barangay"
+      class="w-full border rounded p-2"
+      :disabled="site.country !== 177"
+      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+    >
+      <option value="">Select Barangay</option>
+      <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+        {{ b.title }}
+      </option>
+    </select>
+  </div>
+</div>
 
-                <!-- ELSE: non-Philippines -->
-                <template v-else>
-                  <div>
-                    <label>Region <span class="text-red-500">*</span></label>
-                    <input v-model="site.foreign_region" type="text" class="w-full border rounded p-2" placeholder="Enter Region" />
-                  </div>
-                  <div>
-                    <label>Province <span class="text-red-500">*</span></label>
-                    <input v-model="site.foreign_province" type="text" class="w-full border rounded p-2" placeholder="Enter Province" />
-                  </div>
-                  <div>
-                    <label>Municipality <span class="text-red-500">*</span></label>
-                    <input v-model="site.foreign_municipality" type="text" class="w-full border rounded p-2" placeholder="Enter Municipality" />
-                  </div>
-                  <div>
-                    <label>Barangay <span class="text-red-500">*</span></label>
-                    <input v-model="site.foreign_barangay" type="text" class="w-full border rounded p-2" placeholder="Enter District" />
-                  </div>
-                </template>
-              </div>
             </template>
           </div>
         </div>
@@ -866,7 +894,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.executive_summary" class="border border-gray-300" required />
+          <TinyEditor v-model="localData.executive_summary" :submission-id="submissionId" class="border border-gray-300" required />
         </div>
       </div>
 
@@ -877,24 +905,24 @@ function scrollToFirstError() {
           <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
             <div>
               <label class="block font-bold text-left">INTRODUCTION : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.introduction" required/>
+              <TinyEditor v-model="localData.introduction" :submission-id="submissionId" required/>
             </div>
             <div>
               <label class="block font-bold text-left">SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.scientific_framework" required/>
+              <TinyEditor v-model="localData.scientific_framework" :submission-id="submissionId" required/>
             </div>
           </div>
             <div>
               <label class="block font-bold text-left">GENERAL OBJECTIVES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.objectives" required/>
+              <TinyEditor v-model="localData.objectives" :submission-id="submissionId" required/>
             </div>
             <div>
               <label class="block font-bold text-left">SPECIFIC OBJECTIVES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.specific_objectives" required/>
+              <TinyEditor v-model="localData.specific_objectives"  :submission-id="submissionId" required/>
             </div>
             <div>
               <label class="block font-bold text-left">RATIONALE / SIGNIFICANCE : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.rationale" required/>
+              <TinyEditor v-model="localData.rationale" :submission-id="submissionId" required/>
             </div>
           </div>
       </div>
@@ -904,7 +932,7 @@ function scrollToFirstError() {
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200" :showImage="true">REVIEW OF LITERATURE <span class="text-red-500">*</span></div>
           <div class="p-6">
-            <TinyEditor v-model="localData.literature" :showImage="true" required/>
+            <TinyEditor v-model="localData.literature" :showImage="true" :submission-id="submissionId" required/>
           </div>
         </div>
       </div>
@@ -913,7 +941,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.methodology" :showImage="true" required/>
+          <TinyEditor v-model="localData.methodology" :showImage="true" :submission-id="submissionId" required/>
         </div>
       </div>
 
@@ -924,15 +952,15 @@ function scrollToFirstError() {
           <div class="p-6 space-y-4">
             <div>
               <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.expected_outcome" required/>
+              <TinyEditor v-model="localData.expected_outcome" :submission-id="submissionId" required/>
             </div>
             <div>
               <label class="block font-bold text-left"> SOCIAL IMPACT : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.social_impact" required/>
+              <TinyEditor v-model="localData.social_impact" :submission-id="submissionId" required/>
             </div>
             <div>
               <label class="block font-bold text-left"> ECONOMIC IMPACT : <span class="text-red-500">*</span></label>
-              <TinyEditor v-model="localData.economic_impact" required/>
+              <TinyEditor v-model="localData.economic_impact"  :submission-id="submissionId" required/>
             </div>
           </div>
         </div>
@@ -1710,7 +1738,7 @@ function scrollToFirstError() {
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES <span class="text-red-500">*</span></div>
           <div class="p-6">
-            <TinyEditor v-model="localData.beneficiaries" />
+            <TinyEditor v-model="localData.beneficiaries" :submission-id="submissionId"/>
           </div>
         </div>
   
@@ -1718,7 +1746,7 @@ function scrollToFirstError() {
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN <span class="text-red-500">*</span></div>
           <div class="p-6">
-            <TinyEditor v-model="localData.sustainability" />
+            <TinyEditor v-model="localData.sustainability" :submission-id="submissionId"/>
           </div>
         </div>
       </div>
@@ -1741,7 +1769,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.limitations" />
+          <TinyEditor v-model="localData.limitations":submission-id="submissionId" />
         </div>
       </div>
 
@@ -1749,7 +1777,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.risks_assumptions" />
+          <TinyEditor v-model="localData.risks_assumptions" :submission-id="submissionId"/>
         </div>
       </div>
     </div>
@@ -1759,7 +1787,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.literature_cited" />
+          <TinyEditor v-model="localData.literature_cited" :submission-id="submissionId"/>
         </div>
       </div>
     </div>
@@ -1769,7 +1797,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY <span class="text-red-500">*</span></div>
         <div class="p-6">
-          <TinyEditor v-model="localData.marketing_commercial_viability" />
+          <TinyEditor v-model="localData.marketing_commercial_viability" :submission-id="submissionId"/>
         </div>
       </div>
     </div>
@@ -1779,7 +1807,7 @@ function scrollToFirstError() {
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
         <div class="p-6">
-          <TinyEditor v-model="localData.discussion" />
+          <TinyEditor v-model="localData.discussion" :submission-id="submissionId"/>
         </div>
       </div>
       <!-- SUMMARY OF EQUIPMENT -->
@@ -1788,7 +1816,7 @@ function scrollToFirstError() {
           <span>
             Summary of Equipment Relevant to the Program <span class="text-red-500">*</span>
           </span>
-          <AddnewButton @click="showEquipmentModal = true">+ New</AddnewButton>
+          <AddnewButton @click="showEquipmentModal = true"> New</AddnewButton>
         </div>
 
 

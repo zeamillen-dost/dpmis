@@ -525,14 +525,14 @@ class StatusController extends Controller
             'project_id'       => ['required','string','max:255'], // can be "123-456-789"
             'status_id'        => ['required','integer'],
             'status_name'      => ['required','string','max:255'],
-            'status_type'      => ['required','integer', Rule::in([1,2,3,4,5,6,7,8,9,10,11,12,13,15])],
+            'status_type'      => ['required','integer', Rule::in([1,2,3,4,5,6,7,8,9,10,11,12,13,15,53])],
             'remarks'          => ['nullable','string'],
             'date_created'     => ['nullable','date'],
             'created_by'       => ['nullable','string','max:255'],
             'evaluation_level' => ['nullable','integer'],
             'is_closed'        => ['nullable','integer','in:0,1'],
         ]);
-    }
+    }   
 
     private function normalizeSubmissionId(string $projectId): int
     {
@@ -559,6 +559,7 @@ class StatusController extends Controller
             $statusType === 12                              => 49, // Excluded from program
             $statusType === 13                              => 38, // Endorsed for DOST-GIA Funding
             $statusType === 15                              => 22, // Completed
+            $statusType === 53                              => 53, // Endorsed
             default                                         => 45, // safe default to Inprogress
         };
     }

@@ -18,19 +18,54 @@ const menus = ref([
         classification: 'Proposals',
         icon: 'lightbulb',
         menus: [
-        { name: 'NRCP-2027', link: '/admin/proposals/view?type=nrcp-2027', icon: 'folder-open', color: 'bg-yellow-200' },
-        { name: 'PCAARD-2027', link: '/admin/proposals/view?type=pcaard-2027', icon: 'folder-open', color: 'bg-yellow-200' },
-        { name: 'PCHRD-2027', link: '/admin/proposals/view?type=pchrd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
-        { name: 'PCIEERD-2027', link: '/admin/proposals/view?type=pcieerd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
-        { name: 'New Fullblown Received Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
-        { name: 'New Concept Received Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "Endorsed FOR DOST-GIA Funding (Council CFP)", link: '/admin/proposals/view?type=endorsed', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
-        { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
-        { name: "Not Endorsed by the Councils", link: '/admin/proposals/view?type=not-endorsed-by-the-council', icon: 'folder-open', color: 'bg-red-100' },
+
+                    // 🟦 GROUP 6 — NEW & RECEIVED
+            { divider: true, title: '🟢 NEW & RECEIVED PROPOSALS' },
+            { name: 'New Fullblown Received Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
+            { name: 'New Concept Received Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
+            { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
+            { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
+            { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
+            { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
+            { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
+            { name: "Not Endorsed by the Councils", link: '/admin/proposals/view?type=not-endorsed-by-the-council', icon: 'folder-open', color: 'bg-red-100' },
+
+            // 🟦 GROUP 2 — STATUS FLOW
+            { divider: true, title: '📊 PROJECT STATUS FLOW' },
+            { name: 'For Initial Review', link: '/admin/proposals/view?type=for-initial-review', icon: 'eye', color: 'bg-blue-100' },
+            { name: 'For Referral to Council', link: '/admin/proposals/view?type=for-referral-to-council', icon: 'share-square', color: 'bg-blue-100' },
+            { name: 'Referred to Council', link: '/admin/proposals/view?type=referred-to-council', icon: 'arrows-turn-to-dots', color: 'bg-blue-100' },
+            { name: 'Returned for Referral to Other Council', link: '/admin/proposals/view?type=returned-other-council', icon: 'reply', color: 'bg-blue-100' },
+            { name: 'In-Progress Evaluation by Project', link: '/admin/proposals/view?type=in-progress-evaluation', icon: 'hourglass-half', color: 'bg-indigo-200' },
+            { name: 'For Revision', link: '/admin/proposals/view?type=for-revision', icon: 'file-pen', color: 'bg-indigo-200' },
+
+            // 🟦 GROUP 3 — ENDORSEMENTS
+            { divider: true, title: '✅ ENDORSEMENTS' },
+            { name: 'Endorsed for DOST-GIA Funding (S4CP AND OTHERS)', link: '/admin/proposals/view?type=endorsed-s4cp', icon: 'thumbs-up', color: 'bg-blue-100' },
+            { name: 'Endorsed Proposals for Review of SPD–PH', link: '/admin/proposals/view?type=endorsed-spdph', icon: 'file-lines', color: 'bg-blue-100' },
+            { name: 'Endorsed FOR DOST-GIA Funding (Council CFP)', link: '/admin/proposals/view?type=endorsed-cfp', icon: 'folder-open', color: 'bg-green-100' },
+
+            // 🟦 GROUP 4 — COUNCIL YEAR CATEGORIES
+            { divider: true, title: '🏛️ COUNCIL-YEAR CATEGORIES' },
+            { name: 'NRCP-2027', link: '/admin/proposals/view?type=nrcp-2027', icon: 'folder-open', color: 'bg-yellow-200' },
+            { name: 'PCAARRD-2027', link: '/admin/proposals/view?type=pcaard-2027', icon: 'folder-open', color: 'bg-yellow-200' },
+            { name: 'PCHRD-2027', link: '/admin/proposals/view?type=pchrd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
+            { name: 'PCIEERD-2027', link: '/admin/proposals/view?type=pcieerd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
+
+            // 🟦 GROUP 5 — AGGREGATE SUMMARY
+            { divider: true, title: '📂 SUMMARY & AGGREGATES' },
+            { name: 'Submissions by Proponent', link: '/admin/proposals/view?type=submissions-by-proponent', icon: 'user', color: 'bg-orange-200' },
+            { name: 'Submissions by Project', link: '/admin/proposals/view?type=submissions-by-project', icon: 'diagram-project', color: 'bg-orange-200' },
+            { name: 'Advanced Search', link: '/admin/proposals/view?type=advanced-search', icon: 'search', color: 'bg-blue-100' },
+            ],
+
+    },
+    {
+        classification: 'Classifications',
+        icon: 'lightbulb',
+        menus: [
+        { name: 'DOST Pillars', link: '/admin/proposals/view?type=pillars', icon: 'layer-group', color: 'bg-blue-100' },
+        { name: 'Socioeconomic Agenda', link: '/admin/proposals/view?type=socioeconomic', icon: 'chart-line', color: 'bg-blue-100' },
         ]
     },
     {
@@ -156,15 +191,22 @@ const getCount = (section, key) => {
 
         <!-- Otherwise render normally -->
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            <a v-for="submenu in menu.menus" :key="submenu.name" :href="submenu.link" :class="submenu.color"
-            class="relative w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer">
-            <font-awesome-icon :icon="submenu.icon" class="text-3xl mb-2 text-gray-700" />
-            <span class="font-semibold text-gray-900 text-md">{{ submenu.name }}</span>
-            <span v-if="getCountForLink(submenu.link) !== null && getCountForLink(submenu.link) > 0"
-                class="absolute top-1 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">
-                {{ getCountForLink(submenu.link) }}
-            </span>
-            </a>
+            <template v-for="submenu in menu.menus" :key="submenu.name">
+                <div v-if="submenu.divider" class="col-span-full my-2 border-t border-gray-300 text-xs uppercase font-semibold text-gray-600 tracking-wide pt-2">
+                    {{ submenu.title }}
+                </div>
+                <a v-else :href="submenu.link" :class="submenu.color" class="relative w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer">
+                    <font-awesome-icon :icon="submenu.icon" class="text-3xl mb-2 text-gray-700" />
+                    <span class="font-semibold text-gray-900 text-md">{{ submenu.name }}</span>
+                    <span
+                    v-if="getCountForLink(submenu.link) !== null && getCountForLink(submenu.link) > 0"
+                    class="absolute top-1 right-2 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full"
+                    >
+                    {{ getCountForLink(submenu.link) }}
+                    </span>
+                </a>
+                </template>
+
         </div>
         </div>
 

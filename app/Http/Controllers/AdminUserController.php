@@ -272,7 +272,7 @@ class AdminUserController extends Controller
 
     public function sendCustomEmail(Request $request)
     {
-        \Log::info('Request:', $request->all());
+        // \Log::info('Request:', $request->all());
 
         $request->validate([
             'to' => 'required|email',
@@ -441,122 +441,370 @@ class AdminUserController extends Controller
         return response()->json(['message' => 'Users deleted successfully.']);
     }
 
+    // public function view(Request $request)
+    // {
+    //     $type = $request->query('type');
+    //     $user = Auth::user();
+
+    //     \Log::info(' ADMIN VIEW triggered', [
+    //         'type' => $type,
+    //         'user_id' => $user->id,
+    //         'role' => $user->roles->pluck('title'),
+    //     ]);
+
+    //     //  Role checks
+    //     $roleIds = $user->roles->pluck('role_id')->toArray();
+    //     $isAdmin = in_array(1, $roleIds);             // Administrator
+    //     $isSPDRecordsStaff = in_array(3, $roleIds);   // SPD Records Staff (adjust if needed)
+    //     $isProponent = in_array(2, $roleIds);         // Proponent
+
+    //     //  Base query for fullblown proposals
+    //     $query = DB::table('utxvj_pm_submissions as sub')
+    //         ->select(
+    //             'sub.submission_id',
+    //             'sub.reference_id',
+    //             'sub.proposal_type',
+    //             'stat.title as current_status_title',
+    //             'cp.title as call_proposal_title',
+    //             'sd.proposal_code',
+    //             'sd.public_title as project_title',
+    //             'refsd.public_title as program_title',
+    //             'agen.title as implementing_agency_title',
+    //             'u.name as submitter_name',          // project leader
+    //             'program_user.name as program_leader_name', // program leader
+    //             'sd.date_submitted'
+    //         )
+    //         ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
+    //         ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'sub.reference_id')
+    //         ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'refsub.submission_id')
+    //         ->leftJoin('users as program_user', 'program_user.id', '=', 'refsub.user_id')
+    //         ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
+    //         ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
+    //         ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
+    //         ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status');
+
+    //     //  Apply condition based on "type"
+    //     switch ($type) {
+    //         case 'nrcp-2027':
+    //             \Log::info('📦 Fetching NRCP-2027');
+    //             $query->where('sub.current_status', '>', 1)
+    //                 ->whereIn('sub.proposal_type', [2, 4, 6])
+    //                 ->where('sub.call_proposal_id', 362);
+    //             break;
+
+    //         case 'pcaard-2027':
+    //             $query->where('sub.current_status', '>', 1)
+    //                 ->whereIn('sub.proposal_type', [2, 4, 6])
+    //                 ->where('sub.call_proposal_id', 363);
+    //             break;
+
+    //         case 'pchrd-2027':
+    //             $query->where('sub.current_status', '>', 1)
+    //                 ->whereIn('sub.proposal_type', [2, 4, 6])
+    //                 ->where('sub.call_proposal_id', 364);
+    //             break;
+
+    //         case 'pcieerd-2027':
+    //             \Log::info('📦 Fetching PCIEERD-2027');
+    //             $query->where('sub.current_status', '>', 1)
+    //                 ->whereIn('sub.proposal_type', [2, 4, 6])
+    //                 ->where('sub.call_proposal_id', 365);
+    //             break;
+
+    //         case 'new-fullblown-received':
+    //             $query->where('sub.current_status', 3)
+    //                 ->whereNull('sub.program_id')
+    //                 ->where('sub.agency_id', 0);
+    //             break;
+
+    //         case 'endorsed-by-the-council':
+    //         case 'not-endorsed-by-the-council':
+    //         case 'new-concept-received':
+    //             //  Replace with concept query block
+    //             $query = $this->buildConceptQuery($type, $isProponent);
+    //             break;
+
+    //         case 'council-cfp':
+    //             $query->where('sub.current_status', 3)
+    //                 ->whereNull('sub.program_id')
+    //                 ->where('sub.agency_id', '<>', 0);
+    //             break;
+
+    //         case 'technicom':
+    //             $query->where('sub.current_status', 3)
+    //                 ->whereNull('sub.program_id')
+    //                 ->where('sub.agency_id', 4471);
+    //             break;
+
+    //         case 'endorsed':
+    //             $query->where('sub.current_status', 38)
+    //                 ->where('sub.agency_id', '<>', 0)
+    //                 ->whereIn('sub.proposal_type', [1, 2, 3, 4, 5, 6, 7]);
+    //             break;
+
+    //         case 'forwarded':
+    //             $query->whereIn('sub.current_status', [4, 30])
+    //                 ->whereNull('sub.program_id');
+    //             break;
+
+    //         case 'all':
+    //         default:
+    //             $query->where('sub.current_status', '>', 1)
+    //                 ->whereNull('sub.program_id');
+    //             break;
+    //     }
+
+    //     //  Apply role-based access control
+    //     // Allow Admins and SPD Records Staff to see all submissions
+    //     // Only Proponents are limited to their own
+    //     if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
+    //         if (str_contains($type, 'concept')) {
+    //             $query->where(function ($q) use ($user) {
+    //                 $q->where('c.user_id', $user->id)
+    //                 ->orWhereIn('c.reference_id', function ($sub) use ($user) {
+    //                     $sub->select('concept_id')
+    //                         ->from('utxvj_pm_submissions_conceptproposal')
+    //                         ->where('user_id', $user->id);
+    //                 });
+    //             });
+    //         } else {
+    //             $query->where('sub.user_id', $user->id);
+    //         }
+    //     }
+
+    //     \Log::info(' Role-based filter applied', [
+    //         'user_id' => $user->id,
+    //         'roles' => $roleIds,
+    //         'isAdmin' => $isAdmin,
+    //         'isSPDRecordsStaff' => $isSPDRecordsStaff,
+    //         'isProponent' => $isProponent,
+    //         'type' => $type,
+    //     ]);
+
+    //     \Log::info(' SQL Preview', [
+    //         'sql' => $query->toSql(),
+    //         'bindings' => $query->getBindings()
+    //     ]);
+
+    //     //  Execute query
+    //     $submissions = $query->paginate($request->input('perPage', 10));
+
+    //     if ($request->wantsJson()) {
+    //         return response()->json($submissions);
+    //     }
+
+    //     return Inertia::render('User/AdminView', [
+    //         'type' => $type,
+    //         'submissions' => $submissions,
+    //     ]);
+    // }
+
     public function view(Request $request)
     {
         $type = $request->query('type');
         $user = Auth::user();
 
-        \Log::info(' ADMIN VIEW triggered', [
-            'type' => $type,
-            'user_id' => $user->id,
-            'role' => $user->roles->pluck('title'),
-        ]);
+        // \Log::info('🧩 ADMIN VIEW triggered', [
+        //     'type' => $type,
+        //     'user_id' => $user->id,
+        //     'role' => $user->roles->pluck('title'),
+        // ]);
 
-        //  Role checks
+        // 🧩 Role checks
         $roleIds = $user->roles->pluck('role_id')->toArray();
-        $isAdmin = in_array(1, $roleIds);             // Administrator
-        $isSPDRecordsStaff = in_array(3, $roleIds);   // SPD Records Staff (adjust if needed)
-        $isProponent = in_array(2, $roleIds);         // Proponent
+        $isAdmin = in_array(1, $roleIds);
+        $isSPDRecordsStaff = in_array(3, $roleIds);
+        $isProponent = in_array(2, $roleIds);
 
-        //  Base query for fullblown proposals
-        $query = DB::table('utxvj_pm_submissions as sub')
+        // 🧩 Base query
+        $query = DB::table('utxvj_pm_submissions as a')
             ->select(
-                'sub.submission_id',
-                'sub.reference_id',
-                'sub.proposal_type',
+                'a.submission_id',
+                'a.reference_id',
+                'a.proposal_type',
                 'stat.title as current_status_title',
                 'cp.title as call_proposal_title',
                 'sd.proposal_code',
                 'sd.public_title as project_title',
                 'refsd.public_title as program_title',
                 'agen.title as implementing_agency_title',
-                'u.name as submitter_name',          // project leader
-                'program_user.name as program_leader_name', // program leader
+                'u.name as submitter_name',
+                'program_user.name as program_leader_name',
                 'sd.date_submitted'
             )
-            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
-            ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'sub.reference_id')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'a.submission_id')
+            ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'a.reference_id')
             ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'refsub.submission_id')
             ->leftJoin('users as program_user', 'program_user.id', '=', 'refsub.user_id')
             ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
-            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'sub.call_proposal_id')
-            ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
-            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status');
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
+            ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'a.current_status');
 
-        //  Apply condition based on "type"
+        // 🧩 Apply filter logic by type
         switch ($type) {
-            case 'nrcp-2027':
-                \Log::info('📦 Fetching NRCP-2027');
-                $query->where('sub.current_status', '>', 1)
-                    ->whereIn('sub.proposal_type', [2, 4, 6])
-                    ->where('sub.call_proposal_id', 362);
-                break;
-
-            case 'pcaard-2027':
-                $query->where('sub.current_status', '>', 1)
-                    ->whereIn('sub.proposal_type', [2, 4, 6])
-                    ->where('sub.call_proposal_id', 363);
-                break;
-
-            case 'pchrd-2027':
-                $query->where('sub.current_status', '>', 1)
-                    ->whereIn('sub.proposal_type', [2, 4, 6])
-                    ->where('sub.call_proposal_id', 364);
-                break;
-
-            case 'pcieerd-2027':
-                \Log::info('📦 Fetching PCIEERD-2027');
-                $query->where('sub.current_status', '>', 1)
-                    ->whereIn('sub.proposal_type', [2, 4, 6])
-                    ->where('sub.call_proposal_id', 365);
-                break;
-
+            // --- NEW & RECEIVED ---
             case 'new-fullblown-received':
-                $query->where('sub.current_status', 3)
-                    ->whereNull('sub.program_id')
-                    ->where('sub.agency_id', 0);
+                $query->where('a.current_status', 3)
+                    ->whereNull('a.program_id')
+                    ->where('a.agency_id', 0);
                 break;
 
-            case 'endorsed-by-the-council':
-            case 'not-endorsed-by-the-council':
             case 'new-concept-received':
-                //  Replace with concept query block
                 $query = $this->buildConceptQuery($type, $isProponent);
                 break;
 
             case 'council-cfp':
-                $query->where('sub.current_status', 3)
-                    ->whereNull('sub.program_id')
-                    ->where('sub.agency_id', '<>', 0);
+                $query->where('a.current_status', 3)
+                    ->whereNull('a.program_id')
+                    ->where('a.agency_id', '<>', 0);
                 break;
 
             case 'technicom':
-                $query->where('sub.current_status', 3)
-                    ->whereNull('sub.program_id')
-                    ->where('sub.agency_id', 4471);
+                $query->where('a.current_status', 3)
+                    ->whereNull('a.program_id')
+                    ->where('a.agency_id', 4471);
                 break;
 
-            case 'endorsed':
-                $query->where('sub.current_status', 38)
-                    ->where('sub.agency_id', '<>', 0)
-                    ->whereIn('sub.proposal_type', [1, 2, 3, 4, 5, 6, 7]);
+            // --- STATUS FLOW ---
+            case 'for-initial-review':
+                $query->whereIn('a.current_status', [4,5,6,7,9,10,11,30,33])
+                    ->whereNull('a.program_id');
                 break;
 
-            case 'forwarded':
-                $query->whereIn('sub.current_status', [4, 30])
-                    ->whereNull('sub.program_id');
+            case 'for-referral-to-council':
+                $query->where('a.current_status', 36)
+                    ->whereNull('a.program_id');
                 break;
 
-            case 'all':
+            case 'referred-to-council':
+                $query->whereIn('a.current_status', [37,45])
+                    ->where('cp.agency_id', 0)
+                    ->whereIn('a.proposal_type', [2,4,6]);
+                break;
+
+            case 'returned-other-council':
+                $query->where('a.current_status', 47)
+                    ->whereNull('a.program_id');
+                break;
+
+            case 'in-progress-evaluation':
+                $query->whereIn('a.current_status', [3,4,12,36,37,38,40,43,45,47,49])
+                    ->whereIn('a.proposal_type', [2,4,6]);
+                break;
+
+            case 'for-revision':
+                $query->where('a.user_id', $user->id)
+                    ->whereIn('a.current_status', [11,52])
+                    ->whereNull('a.program_id');
+                break;
+
+            // --- ENDORSEMENTS ---
+            case 'endorsed-cfp': // Council CFP
+                $query->where('a.current_status', 38)
+                    ->where('cp.agency_id', '<>', 0)
+                    ->whereIn('a.proposal_type', [2,4,6]);
+                break;
+
+            case 'endorsed-s4cp': // S4CP & others
+                $query->where('a.current_status', 38)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('cp.agency_id', 0);
+                break;
+
+            case 'endorsed-spdph':
+                $query->where('a.current_status', 38)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('cp.agency_id', '<>', 0);
+                break;
+
+            // --- COUNCIL-YEAR CATEGORIES ---
+            case 'nrcp-2027':
+                $query->where('a.current_status', '>', 1)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('a.call_proposal_id', 362);
+                break;
+
+            case 'pcaard-2027':
+                $query->where('a.current_status', '>', 1)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('a.call_proposal_id', 363);
+                break;
+
+            case 'pchrd-2027':
+                $query->where('a.current_status', '>', 1)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('a.call_proposal_id', 364);
+                break;
+
+            case 'pcieerd-2027':
+                $query->where('a.current_status', '>', 1)
+                    ->whereIn('a.proposal_type', [2,4,6])
+                    ->where('a.call_proposal_id', 365);
+                break;
+
+            // --- SUMMARY & AGGREGATES ---
+            case 'submissions-by-proponent':
+                $query->where('a.current_status', '>', 1)
+                    ->whereNull('a.program_id');
+                break;
+
+            case 'submissions-by-project':
+                $query->where('a.current_status', '>', 1)
+                    ->whereIn('a.proposal_type', [2,4,6,7]);
+                break;
+
+            case 'advanced-search':
+                // Placeholder for your custom join-heavy advanced search
+                $query->where('a.current_status', '>', 1);
+                break;
+
+            case 'pillars':
+                $query
+                    ->where(function ($q) {
+                        $q->whereIn('sd.pillars_id', ['1', '2', '3', '4'])
+                        ->orWhereIn('sd.pillars_id', [
+                            'Human Wellbeing Promoted',
+                            'Wealth Creation Fostered',
+                            'Wealth Protection Reinforced',
+                            'Sustainability Institutionalized'
+                        ]);
+                    })
+                    ->where('a.current_status', '>', 1);
+                break;
+
+            case 'socioeconomic':
+                $query
+                    ->where(function ($q) {
+                        $q->where('sd.socioE_ids', 'like', '%"1"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"2"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"3"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"4"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"5"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"6"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"7"%')
+                        ->orWhere('sd.socioE_ids', 'like', '%"8"%');
+                    })
+                    ->where('a.current_status', '>', 1);
+                break;
+
+
+
+            
+
+            // --- DEFAULT / ALL ---
+            case 'endorsed-by-the-council':
+            case 'not-endorsed-by-the-council':
+                $query = $this->buildConceptQuery($type, $isProponent);
+                break;
+
             default:
-                $query->where('sub.current_status', '>', 1)
-                    ->whereNull('sub.program_id');
+                $query->where('a.current_status', '>', 1)
+                    ->whereNull('a.program_id');
                 break;
         }
 
-        //  Apply role-based access control
-        // Allow Admins and SPD Records Staff to see all submissions
-        // Only Proponents are limited to their own
+        // 🧩 Role-based restriction for proponents
         if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
             if (str_contains($type, 'concept')) {
                 $query->where(function ($q) use ($user) {
@@ -568,25 +816,17 @@ class AdminUserController extends Controller
                     });
                 });
             } else {
-                $query->where('sub.user_id', $user->id);
+                $query->where('a.user_id', $user->id);
             }
         }
 
-        \Log::info(' Role-based filter applied', [
-            'user_id' => $user->id,
-            'roles' => $roleIds,
-            'isAdmin' => $isAdmin,
-            'isSPDRecordsStaff' => $isSPDRecordsStaff,
-            'isProponent' => $isProponent,
-            'type' => $type,
-        ]);
+        // 🧩 Debug logging
+        // \Log::info('🧩 SQL Preview', [
+        //     'sql' => $query->toSql(),
+        //     'bindings' => $query->getBindings(),
+        // ]);
 
-        \Log::info(' SQL Preview', [
-            'sql' => $query->toSql(),
-            'bindings' => $query->getBindings()
-        ]);
-
-        //  Execute query
+        // 🧩 Execute
         $submissions = $query->paginate($request->input('perPage', 10));
 
         if ($request->wantsJson()) {
@@ -598,6 +838,7 @@ class AdminUserController extends Controller
             'submissions' => $submissions,
         ]);
     }
+
 
 
     private function buildConceptQuery($type, $isProponent)

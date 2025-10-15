@@ -1,6 +1,6 @@
 
 <script setup>
-    import { ref, onMounted , watch} from 'vue'
+    import { ref, onMounted , watch, computed} from 'vue'
     import StepIntro from './FullBlownSteps/StepIntro.vue'
     import Step1 from './FullBlownSteps/Step1.vue'
     import Step2b from './FullBlownSteps/Step2b.vue'
@@ -40,6 +40,10 @@
 
 
     const proposalFormStore = useProposalFormStore()
+    const submissionId = ref(proposalFormStore.submissionId)
+    watch(() => proposalFormStore.submissionId, (newVal) => {
+    submissionId.value = newVal
+    })
     const { formData, currentStep } = storeToRefs(proposalFormStore)
 
     const steps = [
@@ -235,6 +239,16 @@ onMounted(async () => {
     }
 })
 
+const currentStepProps = computed(() => {
+  const baseProps = steps[currentStep.value].props || {}
+
+  return {
+    ...baseProps,
+    submissionId: submissionId.value,     // ✅ inject from pinia
+    onNext: () => proposalFormStore.goToStep(currentStep.value + 1),
+    onPrev: () => proposalFormStore.goToStep(currentStep.value - 1),
+  }
+})
 
 </script>
 
@@ -275,7 +289,10 @@ onMounted(async () => {
             v-model="formData[steps[currentStep].key]"
             @next="proposalFormStore.goToStep(currentStep + 1)"
             @prev="proposalFormStore.goToStep(currentStep - 1)"
-            v-bind="steps[currentStep].props"
+            v-bind="{
+                ...steps[currentStep].props,
+                submissionId: submissionId, // 👈 explicitly added
+            }"
         />
 
     </div>

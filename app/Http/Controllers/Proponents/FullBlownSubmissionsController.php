@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Proponents;
+use Illuminate\Support\Str;
 
 use App\Http\Controllers\Controller;
 use App\Models\ConceptFile;
@@ -276,7 +277,7 @@ class FullBlownSubmissionsController extends Controller
                 'socioE_ids' => '',
                 'portfolio_ids' => '',
                 'scientific_title' => '',
-                'description' => '',
+                // 'description' => '',
                 'methodology' => '',
                 'co_implementing_agency_ids' => '',
                 'monitoring_agency_ids' => '',
@@ -450,10 +451,16 @@ class FullBlownSubmissionsController extends Controller
 
     public function getStep2b($id)
     {
-        $submissionData = SubmissionData::with("submission","sixPs", "programEquipments")->where('submission_id', $id)->firstOrFail();
+        $submissionData = SubmissionData::with([
+            'submission',
+            'sixPs',
+            'programEquipments',
+              'submission.implementationSites',
+        ])->where('submission_id', $id)->firstOrFail();
 
         return response()->json($submissionData);
     }
+
 
     
 
@@ -585,13 +592,15 @@ class FullBlownSubmissionsController extends Controller
 
     private function saveStep2(Request $request, $id)
     {
+
         $validated = $request->validate([
+            'concept_id' => 'nullable|integer',
             'proposal_type' => 'nullable|integer',
             'revision_id' => 'nullable|integer',
             'proposal_code' => 'nullable|string|max:255',
             'public_title' => 'required|string|max:255',
             'scientific_title' => 'nullable|string|max:255',
-            'description' => 'nullable|string|max:255',
+            // 'description' => 'nullable|string|max:255',
             'implementing_agency_id' => 'nullable|integer',
             'co_implementing_agency_ids' => 'nullable|string',
             'cooperating_agencies' => 'nullable|string',
@@ -690,11 +699,13 @@ class FullBlownSubmissionsController extends Controller
                 'proposal_code' => $validated['proposal_code'] ?? "",
                 'public_title' => $validated['public_title'],
                 'scientific_title' => $validated['scientific_title'] ?? "",
-                'description' => $validated['description'],
+                // 'description' => $validated['description'],
                 'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
                 'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
                 'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
-                'research_type' => $validated['research_type'] ?? "",
+                'research_type' => isset($validated['research_type']) && $validated['research_type'] !== ''
+                ? (int)$validated['research_type']
+                : null,
                 'hnrda_id' => $validated['hnrda_id'] ?? null,
                 'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
                 'sdg_ids' => $validated['sdg_ids'] ?? "",
@@ -774,36 +785,75 @@ class FullBlownSubmissionsController extends Controller
             'last_modified' => now(),
         ]);
 
-        if (!empty($validated['sites_of_implementation']) && isset($validated['submission']['concept_id'])) {
-            foreach ($validated['sites_of_implementation'] as $site) {
-                $existingSite = SiteOfImplementation::where('concept_id', $validated['submission']['concept_id'])
-                    ->where('country_id', $site['country_id'] ?? null)
-                    ->where('region_id', $site['region_id'] ?? null)
-                    ->where('province_id', $site['province_id'] ?? null)
-                    ->where('municipality_id', $site['municipality_id'] ?? null)
-                    ->where('barangay_id', $site['barangay_id'] ?? null)
-                    ->first();
+        if (!empty($validated['sites_of_implementation'])) {
+            $submissionId = $id;
+            $conceptId = data_get($validated, 'submission.concept_id')
+                ?? data_get($validated, 'concept_id')
+                ?? null;
 
-                if ($existingSite) {
-                    if (!$existingSite->submission_id) {
-                        $existingSite->submission_id = $id;
-                        $existingSite->save();
-                    }
-                } else {
-                    SiteOfImplementation::create([
-                        'concept_id'           => $validated['submission']['concept_id'],
-                        'submission_id'        => $id,
-                        'country_id'           => $site['country_id'] ?? null,
-                        'region_id'            => $site['region_id'] ?? null,
-                        'province_id'          => $site['province_id'] ?? null,
-                        'municipality_id'      => $site['municipality_id'] ?? null,
-                        'barangay_id'          => $site['barangay_id'] ?? null,
-                        'foreign_region'       => $site['foreign_region'] ?? null,
-                        'foreign_province'     => $site['foreign_province'] ?? null,
-                        'foreign_municipality' => $site['foreign_municipality'] ?? null,
-                        'foreign_barangay'     => $site['foreign_barangay'] ?? null,
-                        'foreign_district'     => $site['foreign_district'] ?? null,
+            // 🧹 Delete any exact duplicates before processing
+            $validated['sites_of_implementation'] = collect($validated['sites_of_implementation'])
+                ->unique(function ($site) {
+                    return implode('-', [
+                        $site['country_id'] ?? '',
+                        $site['region_id'] ?? '',
+                        $site['province_id'] ?? '',
+                        $site['municipality_id'] ?? '',
+                        $site['barangay_id'] ?? '',
+                        $site['foreign_region'] ?? '',
+                        $site['foreign_province'] ?? '',
+                        $site['foreign_municipality'] ?? '',
+                        $site['foreign_barangay'] ?? '',
+                        $site['foreign_district'] ?? '',
                     ]);
+                })
+                ->values()
+                ->toArray();
+
+            if ($conceptId && $submissionId) {
+                // Existing concept sites (used as reference)
+                $conceptSites = SiteOfImplementation::where('concept_id', $conceptId)->get();
+
+                foreach ($conceptSites as $site) {
+                    if (!$site->submission_id || $site->submission_id != $submissionId) {
+                        $site->submission_id = $submissionId;
+                        $site->save();
+                    }
+                }
+
+                // 🧠 Insert only truly new sites
+                foreach ($validated['sites_of_implementation'] as $site) {
+                    $alreadyExists = SiteOfImplementation::where('submission_id', $submissionId)
+                        ->where(function ($query) use ($site) {
+                            $query->where('country_id', $site['country_id'] ?? null)
+                                ->where('region_id', $site['region_id'] ?? null)
+                                ->where('province_id', $site['province_id'] ?? null)
+                                ->where('municipality_id', $site['municipality_id'] ?? null)
+                                ->where('barangay_id', $site['barangay_id'] ?? null)
+                                ->where('foreign_region', $site['foreign_region'] ?? null)
+                                ->where('foreign_province', $site['foreign_province'] ?? null)
+                                ->where('foreign_municipality', $site['foreign_municipality'] ?? null)
+                                ->where('foreign_barangay', $site['foreign_barangay'] ?? null)
+                                ->where('foreign_district', $site['foreign_district'] ?? null);
+                        })
+                        ->exists();
+
+                    if (!$alreadyExists) {
+                        SiteOfImplementation::create([
+                            'concept_id'           => $conceptId,
+                            'submission_id'        => $submissionId,
+                            'country_id'           => $site['country_id'] ?? null,
+                            'region_id'            => $site['region_id'] ?? null,
+                            'province_id'          => $site['province_id'] ?? null,
+                            'municipality_id'      => $site['municipality_id'] ?? null,
+                            'barangay_id'          => $site['barangay_id'] ?? null,
+                            'foreign_region'       => $site['foreign_region'] ?? null,
+                            'foreign_province'     => $site['foreign_province'] ?? null,
+                            'foreign_municipality' => $site['foreign_municipality'] ?? null,
+                            'foreign_barangay'     => $site['foreign_barangay'] ?? null,
+                            'foreign_district'     => $site['foreign_district'] ?? null,
+                        ]);
+                    }
                 }
             }
         }
@@ -990,7 +1040,7 @@ class FullBlownSubmissionsController extends Controller
 //                 ], 400);
 //             }
 
-//             //  Safe to create new
+//             // ✅ Safe to create new
 //             $submission = new Submissions();
 //             $submission->concept_id    = $conceptId;
 //             $submission->reference_id  = $programSubmissionId;
@@ -1176,7 +1226,7 @@ class FullBlownSubmissionsController extends Controller
                 'concept_id' => 'required|integer',
                 'public_title' => 'required|string|max:255',
                 'scientific_title' => 'nullable|string|max:255',
-                'description' => 'nullable|string',
+                // 'description' => 'nullable|string',
                 'implementing_agency_id' => 'nullable|integer',
                 'co_implementing_agency_ids' => 'nullable|string',
                 'cooperating_agencies' => 'nullable|string',
@@ -1291,7 +1341,7 @@ class FullBlownSubmissionsController extends Controller
         }
     }
 
-    //  Only log if $submission is found
+    // ✅ Only log if $submission is found
     if ($submission) {
         \Log::info('[SUBMISSION UPDATE]', [
             'submission_id' => $submission->submission_id,
@@ -1326,7 +1376,7 @@ class FullBlownSubmissionsController extends Controller
                 ], 400);
             }
 
-            //  Safe to create new submission
+            // ✅ Safe to create new submission
             $submission = new Submissions();
             $submission->concept_id    = $conceptId;
             $submission->reference_id  = $programSubmissionId;
@@ -1361,7 +1411,7 @@ class FullBlownSubmissionsController extends Controller
                     'proposal_code' => $validated['proposal_code'] ?? "",
                     'public_title' => $validated['public_title'],
                     'scientific_title' => $validated['scientific_title'] ?? "",
-                    'description' => $validated['description'] ?? "",
+                    // 'description' => $validated['description'] ?? "",
                     'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
                     'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
                     'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
@@ -2273,8 +2323,14 @@ class FullBlownSubmissionsController extends Controller
 
     public function getSitesWithNames(Request $request, int $submission_id, int $concept_id)
     {
-        $exists = SiteOfImplementation::where('submission_id', $submission_id)
-            ->where('concept_id', $concept_id)
+        // Check if there are any sites tied to this concept or submission
+        $exists = SiteOfImplementation::where(function ($q) use ($submission_id, $concept_id) {
+                $q->where('concept_id', $concept_id)
+                ->orWhere(function ($subQ) use ($submission_id) {
+                    $subQ->whereNull('concept_id')
+                        ->where('submission_id', $submission_id);
+                });
+            })
             ->exists();
 
         if (!$exists) {
@@ -2284,6 +2340,9 @@ class FullBlownSubmissionsController extends Controller
             ], 404);
         }
 
+        // Fetch all sites:
+        // - concept-level (even if submission_id is null)
+        // - fullblown-level (concept_id is null, but submission_id matches)
         $sites = SiteOfImplementation::with([
                 'country',
                 'region',
@@ -2292,21 +2351,24 @@ class FullBlownSubmissionsController extends Controller
                 'municipality.province',
                 'barangay',
             ])
-            ->where('submission_id', $submission_id)
-            ->where('concept_id', $concept_id)
+            ->where(function ($q) use ($submission_id, $concept_id) {
+                $q->where('concept_id', $concept_id)
+                ->orWhere(function ($subQ) use ($submission_id) {
+                    $subQ->whereNull('concept_id')
+                        ->where('submission_id', $submission_id);
+                });
+            })
             ->orderBy('site_id')
             ->get()
             ->map(function ($site) {
                 $isPH = (int)($site->country_id ?? 0) === 177;
 
-                // Safe lookups using correct column: `title` (not `name`)
                 $countryName  = $site->country?->title;
                 $regionName   = $site->region?->title ?? $site->municipality?->region?->title;
                 $provinceName = $site->province?->title ?? $site->municipality?->province?->title;
                 $muniName     = $site->municipality?->title;
                 $brgyName     = $site->barangay?->title;
 
-                // Fallback lookups if relationships fail
                 if (!$countryName && $site->country_id) {
                     $countryName = Country::find($site->country_id)?->title;
                 }
@@ -2335,21 +2397,18 @@ class FullBlownSubmissionsController extends Controller
                     'municipality_id' => $site->municipality_id,
                     'barangay_id'     => $site->barangay_id,
 
-                    // Titles
                     'country_name'      => $countryName,
                     'region_name'       => $regionName,
                     'province_name'     => $provinceName,
                     'municipality_name' => $muniName,
                     'barangay_name'     => $brgyName,
 
-                    // Foreign text
                     'foreign_barangay'     => $site->foreign_barangay,
                     'foreign_municipality' => $site->foreign_municipality,
                     'foreign_district'     => $site->foreign_district,
                     'foreign_province'     => $site->foreign_province,
                     'foreign_region'       => $site->foreign_region,
 
-                    // Display logic
                     'disp_country'      => $isPH ? ($countryName ?: 'Philippines') : ($foreignCountry ?: '—'),
                     'disp_region'       => $isPH ? ($regionName ?: '—')       : ($site->foreign_region       ?: '—'),
                     'disp_province'     => $isPH ? ($provinceName ?: '—')     : ($site->foreign_province     ?: '—'),
@@ -2365,6 +2424,8 @@ class FullBlownSubmissionsController extends Controller
             'sites' => $sites,
         ]);
     }
+
+
 
     public function getLineItemBudget($submissionId)//for project libs
     {
@@ -3236,6 +3297,37 @@ public function editComponentSubmission($submissionId)
             'equipments' => $equipments,
         ]);
     }
+
+
+public function uploadImageTinyEditor(Request $request)
+{
+    $request->validate([
+        'image' => 'required|mimes:jpeg,jpg,png|max:5120',
+        'submission_id' => 'required|numeric'
+    ]);
+
+    $submissionId = $request->submission_id;
+    $file = $request->file('image');
+    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+    $extension = $file->getClientOriginalExtension();
+    $filename = Str::slug($originalName) . '-' . time() . '.' . $extension;
+
+    // ✅ Save directly into /public/storage/submissions/{id}/editor
+    $targetPath = public_path("storage/submissions/{$submissionId}/editor");
+
+    // Ensure folder exists
+    if (!file_exists($targetPath)) {
+        mkdir($targetPath, 0775, true);
+    }
+
+    // Move file
+    $file->move($targetPath, $filename);
+
+    // ✅ Generate public URL
+    $url = asset("storage/submissions/{$submissionId}/editor/{$filename}");
+    return response()->json(['location' => $url], 200, [], JSON_UNESCAPED_SLASHES);
+}
+
 
 
 

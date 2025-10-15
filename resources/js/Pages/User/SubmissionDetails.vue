@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, reactive } from 'vue';
+import { ref, computed, watch, reactive,onMounted  } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 import Exportbutton from '@/Components/ExportButton.vue';
@@ -8,12 +8,12 @@ import TinyEditor from '@/Components/TinyEditor.vue'
 import SendEmailModal from './SendEmailModal.vue';
 import Modal from '@/Components/Modal.vue'
 import Swal from 'sweetalert2';
+import ORSView from '@/Pages/Submissions/ORSView.vue'
 
 
 
 
 const props = defineProps({
-  availableActions: Array,
   projectProposalStaff: Array
 })
 
@@ -25,16 +25,6 @@ const files = computed(() => page.props.files || []);
 const messages = computed(() => page.props.messages || []);
 const projectTeamMembers = computed(() => page.props.projectTeamMembers || []);
 const statuses = computed(() => page.props.statuses || [])
-
-
-
-console.log('Submission Data:', submission)
-console.log('projectTeamMembers Data:', projectTeamMembers)
-console.log('messages Data:', messages)
-console.log('files Data:', files)
-console.log('budget_summary Data:', budget_summary)
-console.log('statuses Data:', statuses)
-
 
 const selectedAction = ref('')
 const actionDate = ref(new Date().toISOString().substr(0, 10)) // Default to today
@@ -55,6 +45,8 @@ const hnrdaItems = ref([]);
 const sdgs = ref([]);
 const grantTypes = ref([]);
 const agencies = ref([]);
+const dynamicFieldsHtml = ref('')
+
 
 // Now assign values from props
 pillars.value        = page.props.pillars || []
@@ -112,19 +104,20 @@ function exportToPDF() {
   html2pdf().from(element).save('proposal.pdf');
 }
 
-watch(selectedAction, (newVal) => {
-  const action = props.availableActions.find(
-    a => a.transition_id === newVal && a.title.includes('Project Proposal Staff')
-  );
+watch(selectedAction, async (newVal) => {
+  if (!newVal) {
+    dynamicFieldsHtml.value = ''
+    return
+  }
 
-  if (action) {
-    showStaffDropdown.value = true
-    projectProposalStaffList.value = props.projectProposalStaff
-  } else {
-    showStaffDropdown.value = false
-    projectProposalStaffList.value = []
+  try {
+    const { data } = await axios.get(`/api/action/get-status-form?status_id=${newVal}`)
+    dynamicFieldsHtml.value = data.html
+  } catch (err) {
+    console.error('❌ Failed to load dynamic status form:', err)
   }
 })
+
 
 
 
@@ -460,7 +453,16 @@ const updateStatus = async () => {
 }
 
 
+const availableActions = ref([])
 
+onMounted(async () => {
+  try {
+    const response = await axios.get(`/api/actions/${submission.value.submission_id}`)
+    availableActions.value = response.data
+  } catch (error) {
+    console.error('Failed to load available actions:', error)
+  }
+})
 </script>
 
 <template>
@@ -589,6 +591,8 @@ const updateStatus = async () => {
                 </div>
                 </div>
 
+                <!-- Dynamic Action Form (Joomla: #definedfields) -->
+                <div id="definedfields" v-html="dynamicFieldsHtml" class="mt-4 space-y-3 border-t pt-4"></div>
 
                 <!-- Date Picker -->
                 <div>
@@ -617,7 +621,7 @@ const updateStatus = async () => {
                 <!-- Buttons -->
                 <div class="flex justify-end gap-4 mt-4">
                 <ForwardProposalButton  v-if="canForwardToCouncil" @click="showCouncilModal = true">
-                    FORWARD TO COUNCIL
+                    Save
                 </ForwardProposalButton>
                 </div>
 
@@ -1082,8 +1086,9 @@ const updateStatus = async () => {
 
         </Modal>
         <div v-if="activeTab === 'ORS/DV' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
-          ORS
+          <ORSView :submissionId="submissionId" />
         </div>
+
 
 
 

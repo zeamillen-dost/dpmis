@@ -19,15 +19,23 @@ class CustomResetPassword extends Notification
         return ['mail'];
     }
 
-    public function toMail($notifiable)
+   public function toMail($notifiable)
     {
-        $url = url('/reset-password/'.$this->token.'?email='.urlencode($notifiable->email));
+        $resetUrl = url(route('password.reset', [
+            'token' => $this->token,
+            'email' => $notifiable->getEmailForPasswordReset(),
+        ], false));
+
+        $body = view('mail.reset-password', [
+            'user' => $notifiable,
+            'url' => $resetUrl,
+        ])->render();
 
         return (new MailMessage)
-            ->subject('DOST Project Management Information System - Reset Password')
-            ->view('mail.reset-password', [
-                'url'   => $url,
-                'user'  => $notifiable,
+            ->subject('Reset Password Notification')
+            ->view('mail.app', [ // This is your layout
+                'body' => $body,
+                'subject' => 'Reset Password Notification',
             ]);
     }
 

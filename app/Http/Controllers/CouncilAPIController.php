@@ -585,20 +585,37 @@ class CouncilAPIController extends Controller
 
 
 
+    // private function requestToken(API $api): ?string
+    // {
+    //     if (!$api->endpoint_token || !$api->client_id || !$api->client_secret) return null;
+
+    //     $resp = Http::asForm()->acceptJson()->post(rtrim($api->uri, '/') . $api->endpoint_token, [
+    //         'grant_type'    => 'client_credentials',
+    //         'client_id'     => $api->client_id,
+    //         'client_secret' => $api->client_secret,
+    //         'scope'         => 'dpmis:read dpmis:write',
+    //     ]);
+
+    //     return $resp->successful() ? $resp->json('access_token') : null;
+    // }
     private function requestToken(API $api): ?string
     {
-        if (!$api->endpoint_token || !$api->client_id || !$api->client_secret) return null;
-
-        $resp = Http::asForm()->acceptJson()->post(rtrim($api->uri, '/') . $api->endpoint_token, [
+        $url = rtrim($api->uri, '/') . $api->endpoint_token;
+        $payload = [
             'grant_type'    => 'client_credentials',
             'client_id'     => $api->client_id,
             'client_secret' => $api->client_secret,
             'scope'         => 'dpmis:read dpmis:write',
-        ]);
+        ];
 
-        return $resp->successful() ? $resp->json('access_token') : null;
+        Log::info('TOKEN ->', ['url' => $url, 'payload' => $payload]);
+
+        $resp = Http::asForm()->acceptJson()->post($url, $payload);
+
+        Log::info('TOKEN <-', ['status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
+        return $resp->successful() ? ($resp->json('access_token')) : null;
     }
-
    /** Delete a tmp log row (queue item) */
     private function deleteSubmissionLog(int $id): bool
     {
@@ -847,15 +864,119 @@ class CouncilAPIController extends Controller
      * Send payload to partner (Laravel HTTP client).
      * Logs success/failure to utxvj_pm_api_logs (via saveLog()).
      */
-    private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // {
+    //     // Accept array or pre-encoded JSON (keep back-compat with your Joomla code)
+    //     $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
+    //     if (!is_array($body)) $body = [];
+
+    //     try {
+    //         $req = Http::withToken($token)->acceptJson();
+
+    //         $resp = match (strtoupper($method)) {
+    //             'PUT'    => $req->put($endpoint, $body),
+    //             'PATCH'  => $req->patch($endpoint, $body),
+    //             'DELETE' => $req->delete($endpoint, $body),
+    //             default  => $req->post($endpoint, $body),
+    //         };
+
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         if (!$resp->successful()) {
+    //             $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
+    //             $this->saveLog([
+    //                 'api_id'        => $api->api_id,
+    //                 'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //                 'status'        => 0,
+    //                 'remarks'       => $remarks,
+    //             ]);
+    //             Log::warning('forwardData failed', ['endpoint' => $endpoint, 'status' => $resp->status(), 'ref' => $reference]);
+    //             return false;
+    //         }
+
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 1,
+    //             'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
+    //         ]);
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage();
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 0,
+    //             'remarks'       => $remarks,
+    //         ]);
+    //         Log::error('forwardData exception', ['endpoint' => $endpoint, 'ref' => $reference, 'err' => $e->getMessage()]);
+    //         return false;
+    //     }
+    // }
+
+
+    // private function forwardData(array|string $payload, string $token, string $endpoint, API $api, $reference = null, string $method = 'POST'): bool
+    // {
+    //     $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
+    //     if (!is_array($body)) $body = [];
+
+    //     Log::info('CALL ->', ['endpoint' => $endpoint, 'ref' => $reference, 'payload' => $body]);
+
+    //     try {
+    //         $req  = Http::withToken($token)->acceptJson();
+    //         $resp = match (strtoupper($method)) {
+    //             'PUT'    => $req->put($endpoint, $body),
+    //             'PATCH'  => $req->patch($endpoint, $body),
+    //             'DELETE' => $req->delete($endpoint, $body),
+    //             default  => $req->post($endpoint, $body),
+    //         };
+
+    //         Log::info('CALL <-', ['endpoint' => $endpoint, 'ref' => $reference, 'status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         if (!$resp->successful()) {
+    //             $this->saveLog([
+    //                 'api_id'        => $api->api_id,
+    //                 'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //                 'status'        => 0,
+    //                 'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}",
+    //             ]);
+    //             return false;
+    //         }
+
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 1,
+    //             'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
+    //         ]);
+    //         return true;
+
+    //     } catch (\Throwable $e) {
+    //         Log::error('CALL EX', ['endpoint' => $endpoint, 'ref' => $reference, 'error' => $e->getMessage()]);
+    //         $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+    //         $this->saveLog([
+    //             'api_id'        => $api->api_id,
+    //             'submission_id' => is_numeric($reference) ? (int)$reference : null,
+    //             'status'        => 0,
+    //             'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage(),
+    //         ]);
+    //         return false;
+    //     }
+    // }
+
+
+
+    private function forwardData(array|string $payload,string $token,string $endpoint,API $api,$reference = null,?int $submissionIdForLog = null,string $method = 'POST'): bool
     {
-        // Accept array or pre-encoded JSON (keep back-compat with your Joomla code)
         $body = is_array($payload) ? $payload : (is_string($payload) ? json_decode($payload, true) : []);
         if (!is_array($body)) $body = [];
 
-        try {
-            $req = Http::withToken($token)->acceptJson();
+        Log::info('CALL ->', ['endpoint' => $endpoint, 'ref' => $reference, 'payload' => $body]);
 
+        try {
+            $req  = Http::withToken($token)->acceptJson();
             $resp = match (strtoupper($method)) {
                 'PUT'    => $req->put($endpoint, $body),
                 'PATCH'  => $req->patch($endpoint, $body),
@@ -863,40 +984,39 @@ class CouncilAPIController extends Controller
                 default  => $req->post($endpoint, $body),
             };
 
+            Log::info('CALL <-', ['endpoint' => $endpoint, 'ref' => $reference, 'status' => $resp->status(), 'body' => $resp->json() ?? $resp->body()]);
+
             $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
-            if (!$resp->successful()) {
-                $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
-                $this->saveLog([
-                    'api_id'        => $api->api_id,
-                    'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                    'status'        => 0,
-                    'remarks'       => $remarks,
-                ]);
-                Log::warning('forwardData failed', ['endpoint' => $endpoint, 'status' => $resp->status(), 'ref' => $reference]);
-                return false;
-            }
+            $message = $resp->successful()
+                ? "Success ({$endpointName} Endpoint)"
+                : "Error ({$endpointName} Endpoint)";
+
+            $remarks = $resp->successful()
+                ? "{$message}: The data have been forwarded." . ($reference ? " Ref: {$reference}" : "")
+                : "{$message} reference id {$reference}: HTTP {$resp->status()} - {$resp->body()}";
 
             $this->saveLog([
                 'api_id'        => $api->api_id,
-                'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                'status'        => 1,
-                'remarks'       => "Success ({$endpointName} Endpoint): The data have been forwarded.",
-            ]);
-            return true;
-
-        } catch (\Throwable $e) {
-            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
-            $remarks = "Error ({$endpointName} Endpoint) reference id {$reference}: ".$e->getMessage();
-            $this->saveLog([
-                'api_id'        => $api->api_id,
-                'submission_id' => is_numeric($reference) ? (int)$reference : null,
-                'status'        => 0,
+                'submission_id' => $submissionIdForLog, // <- always a real submission id
+                'status'        => $resp->successful() ? 1 : 0,
                 'remarks'       => $remarks,
             ]);
-            Log::error('forwardData exception', ['endpoint' => $endpoint, 'ref' => $reference, 'err' => $e->getMessage()]);
+
+            return $resp->successful();
+
+        } catch (\Throwable $e) {
+            Log::error('CALL EX', ['endpoint' => $endpoint, 'ref' => $reference, 'error' => $e->getMessage()]);
+            $endpointName = strtoupper(basename(parse_url($endpoint, PHP_URL_PATH) ?? 'endpoint'));
+            $this->saveLog([
+                'api_id'        => $api->api_id,
+                'submission_id' => $submissionIdForLog, // <- always a real submission id
+                'status'        => 0,
+                'remarks'       => "Error ({$endpointName} Endpoint) reference id {$reference}: " . $e->getMessage(),
+            ]);
             return false;
         }
     }
+
 
 
     private function saveLIBLog(array $data): bool
