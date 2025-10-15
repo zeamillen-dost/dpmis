@@ -3309,23 +3309,25 @@ public function uploadImageTinyEditor(Request $request)
     $file = $request->file('image');
     $filename = uniqid() . '.' . $file->getClientOriginalExtension();
 
-    // ✅ CORRECT path relative to 'public' disk (no 'public/' prefix)
-    $path = "submissions/{$submissionId}/editor";
+    // ✅ Save directly into /public/storage/submissions/{id}/editor
+    $targetPath = public_path("storage/submissions/{$submissionId}/editor");
 
-    // ✅ Ensure directory exists in the 'public' disk root
-    Storage::disk('public')->makeDirectory($path);
+    // Ensure folder exists
+    if (!file_exists($targetPath)) {
+        mkdir($targetPath, 0775, true);
+    }
 
-    // ✅ Save file explicitly to the 'public' disk
-    Storage::disk('public')->putFileAs($path, $file, $filename);
+    // Move file
+    $file->move($targetPath, $filename);
 
-    // ✅ Build accessible URL
-    $url = asset("storage/{$path}/{$filename}");
+    // ✅ Generate public URL
+    $url = asset("storage/submissions/{$submissionId}/editor/{$filename}");
 
-    \Log::info("[TinyMCE Upload] Saved: {$path}/{$filename}");
-    \Log::info("[TinyMCE Upload] Full path: " . Storage::disk('public')->path("{$path}/{$filename}"));
+    \Log::info("[TinyMCE Upload] Saved: {$url}");
 
     return response()->json(['location' => $url], 200, [], JSON_UNESCAPED_SLASHES);
 }
+
 
 
 
