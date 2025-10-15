@@ -1763,6 +1763,41 @@ class ConceptSubmissionsController extends Controller
         ]);
     }
 
+    private function getConceptStatuses($conceptId)
+    {
+        return SubmissionStatuses::with(['user', 'status', 'transition'])
+            ->where('concept_id', $conceptId) // 👈 switched from submission_id
+            ->orderBy('date_created', 'asc')
+            ->get()
+            ->map(function ($status) {
+                return [
+                    'submission_status_id' => $status->submission_status_id,
+                    'transition_id'        => $status->transition_id,
+                    'transition_title'     => optional($status->transition)->title_past,
+                    'user_id'              => $status->user_id,
+                    'updated_by'           => optional($status->user)->name ?? 'System-Updated',
+                    'date_created'         => $status->date_created,
+                    'date_actual'          => $status->date_actual,
+                    'evaluation_level'     => $status->evaluation_level,
+                    'remarks'              => $status->remarks,
+                    'status'               => optional($status->status)->title,
+                    'legend'               => optional($status->status)->legend,
+                ];
+            });
+    }
+
+    public function getConceptStatusesApi($conceptId)
+    {
+        try {
+            $statuses = $this->getConceptStatuses($conceptId);
+            return response()->json($statuses);
+        } catch (\Throwable $e) {
+            \Log::error('Failed to get concept statuses', ['concept_id' => $conceptId, 'error' => $e->getMessage()]);
+            return response()->json(['error' => 'Unable to fetch statuses.'], 500);
+        }
+    }
+
+
 
 
 

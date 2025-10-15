@@ -26,16 +26,6 @@ const messages = computed(() => page.props.messages || []);
 const projectTeamMembers = computed(() => page.props.projectTeamMembers || []);
 const statuses = computed(() => page.props.statuses || [])
 
-
-
-console.log('Submission Data:', submission)
-console.log('projectTeamMembers Data:', projectTeamMembers)
-console.log('messages Data:', messages)
-console.log('files Data:', files)
-console.log('budget_summary Data:', budget_summary)
-console.log('statuses Data:', statuses)
-
-
 const selectedAction = ref('')
 const actionDate = ref(new Date().toISOString().substr(0, 10)) // Default to today
 const remarks = ref('')
