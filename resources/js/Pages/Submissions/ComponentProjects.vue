@@ -175,8 +175,64 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
       isModalOpen.value = false
     }
 
+    function validateComponentForm() {
+      const errors = [];
+
+      // Section I
+      if (!projectTitle.value.trim()) errors.push("Project Title is required.");
+      if (!projectStartDate.value) errors.push("Start Date is required.");
+      if (!projectEndDate.value) errors.push("End Date is required.");
+      if (!form.value.projectSummary || !form.value.projectSummary.trim()) errors.push("Principal Research Question is required.");
+
+      // Section II – Project Leader
+      if (!form.value.selectedUserId) errors.push("Project Leader must be selected.");
+      if (!form.value.department?.trim()) errors.push("Department is required.");
+      if (!form.value.phone?.trim()) errors.push("Phone Number is required.");
+      if (!form.value.email?.trim()) errors.push("Email is required.");
+
+      // Section III – Project Profile
+      if (!form.value.institution_id) errors.push("Cooperating Agency is required.");
+      if (!form.value.agency_role_description?.trim()) errors.push("Role/Responsibility is required.");
+
+      // Site(s) of Implementation
+      const firstSite = sitesOfImplementation.value[0];
+      if (!firstSite.country) errors.push("Country is required in Site(s) of Implementation.");
+      if (firstSite.country == 177) {
+        if (!firstSite.region) errors.push("Region is required for local sites.");
+        if (!firstSite.province) errors.push("Province is required for local sites.");
+        if (!firstSite.municipality) errors.push("Municipality is required for local sites.");
+        if (!firstSite.barangay) errors.push("Barangay is required for local sites.");
+      }
+
+      // Type of Project
+      if (!selectedProjectType.value) errors.push("Type of Project is required.");
+
+      // R&D Program
+      if ([1, 2].includes(Number(props.selectedProposalType))) {
+        if (!selectedProgram.value.category || !selectedProgram.value.type)
+          errors.push("R&D Program selection is required for R&D proposals.");
+      }
+
+      // Pillars / Thematic Areas
+      if (!selectedPillar.value) errors.push("DOST Pillar Pursued is required.");
+      if (!selectedThemes.value) errors.push("DOST Thematic Area is required.");
+
+      // Show errors if any
+      if (errors.length > 0) {
+        Swal.fire({
+          icon: "warning",
+          title: "Incomplete Fields",
+          html: `<ul class="text-left">${errors.map(e => `<li>• ${e}</li>`).join('')}</ul>`,
+        });
+        return false;
+      }
+      return true;
+    }
+
+
+
     async function saveProject() {
-      
+        if (!validateComponentForm()) return;
       try {
         const conceptId = currentEditConceptId.value ?? null;
 
@@ -186,6 +242,8 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
           props.concept?.concept_id ||
           route().params.id ||
           null;
+        
+        const programData = selectedProgram.value || {};
 
         const payload = {
           concept_id: conceptId,
@@ -219,8 +277,9 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
           pillars_id: selectedPillar.value,
           pareas_id: selectedThemes.value,
           overall_summary: form.value.projectSummary,
-          program_id: categoryMap[selectedProgram.value.category] || null,
-          program_type: typeMap[selectedProgram.value.type] || null,
+          program_id: categoryMap[programData.category] || null,
+          program_type: typeMap[programData.type] || null,
+
           current_status: 1,
           type_of_project: selectedProjectType.value,
         };
@@ -1474,7 +1533,7 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
                           </div>
                         </div>
                        <div class="mt-8 flex justify-end">
-                          <button @click="saveProject"class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"> Save Details and Next →</button>
+                          <button @click="saveProject"class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"  :disabled="isOverLimit"> Save Details and Next →</button>
                       </div>
                   </div>
               </div>
