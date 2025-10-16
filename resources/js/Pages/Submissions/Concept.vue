@@ -2003,6 +2003,7 @@ async function onCountryChange(site) {
               :component-projects="componentProjects"
               :concept="concept"
               :reference-id="concept?.concept_id"
+              :program-id="concept?.concept_id"
               @goToNextStep="goToMainStep(4)"
             />
           </div>

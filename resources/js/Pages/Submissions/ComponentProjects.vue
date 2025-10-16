@@ -239,8 +239,8 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
         const conceptId = currentEditConceptId.value ?? null;
 console.log('[🧪 conceptId]', conceptId);
             // 🧩 Add this block BEFORE building the payload
-        const parentConceptId = props.programId || props.concept?.concept_id || Number(route().params.id) || null;
-        console.log('[🧪 parentConceptId]', parentConceptId);
+        const parentConceptId = props.concept?.concept_id || props.programId || Number(route().params.id) || null;
+        console.log('[🧩 FIXED parentConceptId]', parentConceptId);
 
         const programData = selectedProgram.value || {};
 

@@ -504,6 +504,7 @@ async function handleNext() {
       ...localData.value,
       concept_id: localData.value.concept_id,
       submission_id: localData.value.submission_id,
+       reference_id: proposalFormStore.submissionId || props.programId || null
     })
 
     //  Step 3: Save component
