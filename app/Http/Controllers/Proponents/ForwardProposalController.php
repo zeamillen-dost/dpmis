@@ -55,6 +55,7 @@ class ForwardProposalController extends Controller
             $conceptIds = $data['concept_ids'];
         }
 
+        // 🧩 Validate presence
         if (empty($conceptIds)) {
             return response()->json([
                 'message' => 'The concept id field is required.',
@@ -62,9 +63,29 @@ class ForwardProposalController extends Controller
             ], 422);
         }
 
+        // 🧩 If any Program is included, also include its Component Projects
+        $allConceptIds = $conceptIds; // start with the originals
+        $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->whereIn('reference_id', $conceptIds)
+            ->pluck('concept_id')
+            ->toArray();
+
+        if (!empty($componentConceptIds)) {
+            $allConceptIds = array_unique(array_merge($conceptIds, $componentConceptIds));
+            Log::info('[ForwardProposal] Included component projects', [
+                'program_ids' => $conceptIds,
+                'components'  => $componentConceptIds,
+                'total'       => count($allConceptIds),
+            ]);
+        } else {
+            Log::info('[ForwardProposal] No components found for program(s)', [
+                'program_ids' => $conceptIds,
+            ]);
+        }
+
         $results = [];
 
-        foreach ($conceptIds as $conceptId) {
+        foreach ($allConceptIds as $conceptId) {
             $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
                 ->where('concept_id', $conceptId)
                 ->first();
