@@ -1,6 +1,6 @@
 <script setup>
-  import { ref, computed, onMounted, watch, nextTick, watchEffect } from 'vue';
-  import { Head, usePage, router } from '@inertiajs/vue3';
+  import { ref, computed, onMounted, watch, nextTick, watchEffect} from 'vue';
+  import { Head, router, usePage} from '@inertiajs/vue3';
   import Multiselect from 'vue-multiselect';
   import 'vue-multiselect/dist/vue-multiselect.min.css';
   import axios from 'axios';
@@ -17,7 +17,41 @@ const props = defineProps({
   goToMainStep: Function,
   concept: { type: Object, default: () => ({}) },
   programId: { type: [Number, String, null], default: null },
-});
+})
+
+const emit = defineEmits(['goToNextStep']);
+
+const page = usePage()
+const resolvedConceptId = ref(null)
+
+// ✅ Watch for changes in props or URL
+watchEffect(() => {
+  // 1️⃣ Highest priority — from props
+  if (props.programId && Number(props.programId)) {
+    resolvedConceptId.value = Number(props.programId)
+    return
+  }
+  if (props.concept?.concept_id && Number(props.concept.concept_id)) {
+    resolvedConceptId.value = Number(props.concept.concept_id)
+    return
+  }
+
+  // 2️⃣ Fallback — from URL (works even after reload)
+  const urlPath = window.location.pathname || page.url || ''
+  // This will match "/concept/add/128" or "/concept/add/128/"
+  const match = urlPath.match(/\/concept\/add\/(\d+)/)
+  if (match && match[1]) {
+    resolvedConceptId.value = Number(match[1])
+  }
+})
+
+// ✅ Debug after hydration
+onMounted(() => {
+  setTimeout(() => {
+    console.log('[✅ FINAL resolvedConceptId]', resolvedConceptId.value, 'from', window.location.pathname)
+  }, 200)
+})
+
 
 
 const isReadyToShowProjects = ref(false)
@@ -239,7 +273,7 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
         const conceptId = currentEditConceptId.value ?? null;
 console.log('[🧪 conceptId]', conceptId);
             // 🧩 Add this block BEFORE building the payload
-        const parentConceptId = props.concept?.concept_id || props.programId || Number(route().params.id) || null;
+        const parentConceptId = resolvedConceptId.value;
         console.log('[🧩 FIXED parentConceptId]', parentConceptId);
 
         const programData = selectedProgram.value || {};
@@ -287,13 +321,13 @@ console.log('[🧪 conceptId]', conceptId);
         if (postRes.data?.success) {
           savedConceptId.value = postRes.data.component_id || postRes.data.data?.concept_id;
 
-          const parentConceptId = props.concept?.concept_id || route().params.id;
+          const parentConceptId = resolvedConceptId.value;
           const refreshed = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
             params: { _: Date.now() }
           });
 
           componentProjects.value = (refreshed.data.projects || []).map(normalizeProject);
-
+          isReadyToShowProjects.value = true;
           await Swal.fire({
             icon: 'success',
             title: conceptId  ? 'Component Updated' : 'Component Saved',
@@ -711,9 +745,6 @@ console.log('[🧪 conceptId]', conceptId);
         libEntries.value = []
       }
     })
-
-    const emit = defineEmits(['goToNextStep']);
-
     const modalTab = ref('details')
     const isModalOpen = ref(false)
     const editingIndex = ref(null)
@@ -755,10 +786,16 @@ console.log('[🧪 conceptId]', conceptId);
         }
 
         // 2) also refetch the whole list to stay consistent
-        const parentConceptId = props.concept?.concept_id || route().params.id;
+        const parentConceptId = resolvedConceptId.value;
+        if (!parentConceptId) {
+          console.warn('[❌ Missing parentConceptId] Could not refresh component projects.');
+          return;
+        }
+
         const refreshed = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
           params: { _: Date.now() }
         });
+
         componentProjects.value = (refreshed.data.projects || []).map(normalizeProject);
 
         await Swal.fire({ icon: 'success', title: 'LIB Saved' });
@@ -881,31 +918,39 @@ console.log('[🧪 conceptId]', conceptId);
       { immediate: true }
     );
 
-  async function refreshComponentProjects() {
-    const parentConceptId = props.programId || props.concept?.concept_id || route().params.id || null;
-    if (!parentConceptId) return;
-    try {
-      const { data } = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
-        params: { _: Date.now() }
-      });
-      componentProjects.value = (data.projects || []).map(normalizeProject);
-    } catch (e) {
-      console.error('Failed to refresh component projects:', e);
+async function refreshComponentProjects() {
+  const parentConceptId = resolvedConceptId.value;
+  if (!parentConceptId) return;
+
+  try {
+    const { data } = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
+      params: { _: Date.now() }
+    });
+    componentProjects.value = (data.projects || []).map(normalizeProject);
+
+    // ✅ show the table once data exists
+    if (componentProjects.value.length > 0) {
+      isReadyToShowProjects.value = true;
     }
+
+    console.log('[♻️ refreshComponentProjects] Loaded', componentProjects.value.length, 'projects for', parentConceptId);
+  } catch (e) {
+    console.error('Failed to refresh component projects:', e);
   }
+}
 
   
 watchEffect(() => {
-  const parentConceptId = props.programId || props.concept?.concept_id || route().params.id || null;
-
+  const parentConceptId = resolvedConceptId.value;
   if (parentConceptId) {
-    isReadyToShowProjects.value = true; // ✅ Always show UI immediately
+    isReadyToShowProjects.value = true;
     if (componentProjects.value.length === 0) {
-      console.log('[Step3] concept_id ready → fetching component projects...');
+      console.log('[Step3] concept_id ready → fetching component projects for', parentConceptId);
       refreshComponentProjects();
     }
   }
 });
+
 
 
 
