@@ -73,21 +73,21 @@ class ForwardProposalController extends Controller
 
         if (!empty($componentConceptIds)) {
             $allConceptIds = array_values(array_unique(array_merge($programIds, $componentConceptIds)));
-            Log::info('[ForwardProposal] ✅ Found component projects', [
-                'program_ids'    => $programIds,
-                'component_ids'  => $componentConceptIds,
-                'merged'         => $allConceptIds,
-            ]);
+            // Log::info('[ForwardProposal] ✅ Found component projects', [
+            //     'program_ids'    => $programIds,
+            //     'component_ids'  => $componentConceptIds,
+            //     'merged'         => $allConceptIds,
+            // ]);
         } else {
             $allConceptIds = $programIds;
-            Log::warning('[ForwardProposal] ⚠️ No component projects found', [
-                'program_ids' => $programIds,
-            ]);
+            // Log::warning('[ForwardProposal] ⚠️ No component projects found', [
+            //     'program_ids' => $programIds,
+            // ]);
         }
 
 
         $results = [];
-Log::debug('[ForwardProposal] Final concept IDs to process', ['allConceptIds' => $allConceptIds]);
+// Log::debug('[ForwardProposal] Final concept IDs to process', ['allConceptIds' => $allConceptIds]);
 
         foreach ($allConceptIds as $conceptId) {
             $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
