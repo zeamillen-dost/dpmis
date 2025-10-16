@@ -27,10 +27,122 @@ class CouncilAPIController extends Controller
 {
   
 
-    
+
   
 
+    public function getUserData(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'per_page'      => 'sometimes|integer|min:1|max:500',
+                'updated_since' => 'sometimes|string',
+                'q'             => 'sometimes|string',
+                'email'         => 'sometimes|email',
+                'username'      => 'sometimes|string',
+                'mobile'        => 'sometimes|string',
+            ]);
 
+            $perPage      = $validated['per_page'] ?? 100;
+            $updatedSince = $validated['updated_since'] ?? null;
+            $q            = trim($validated['q'] ?? '');
+            $email        = $validated['email'] ?? null;
+            $username     = $validated['username'] ?? null;
+            $mobile       = $validated['mobile'] ?? null;
+
+            $users = User::query()
+                // include password so we can return the hash
+                ->select(['id','username','email','password','updated_at'])
+                ->with([
+                    // utxvj_pm_user_data (PK user_id, no updated_at)
+                    // ⬇️ ensure suffix_name is selected
+                    'userData:user_id,first_name,middle_name,last_name,suffix_name,gender,mobile,title_id',
+                    // utxvj_pm_user_titles has: title_id, title
+                    'userData.title:title_id,title',
+                ]);
+
+            if ($updatedSince) {
+                $ts = Carbon::parse($updatedSince);
+                $users->where('updated_at', '>=', $ts);
+            }
+
+            if ($email)    $users->where('email', $email);
+            if ($username) $users->where('username', $username);
+            if ($mobile)   $users->whereHas('userData', fn($q) => $q->where('mobile', $mobile));
+
+            if ($q !== '') {
+                $users->where(function ($w) use ($q) {
+                    $w->orWhere('email', 'like', "%{$q}%")
+                      ->orWhere('username', 'like', "%{$q}%")
+                      ->orWhereHas('userData', function ($qq) use ($q) {
+                          $qq->where('mobile', 'like', "%{$q}%")
+                             ->orWhereRaw("CONCAT_WS(' ', first_name, middle_name, last_name) LIKE ?", ["%{$q}%"]);
+                      });
+                });
+            }
+
+            $users->orderBy('updated_at','desc')->orderBy('id','desc');
+
+            $page = $users->paginate($perPage)->appends($request->query());
+
+            $page->getCollection()->transform(function ($u) {
+                $ud   = $u->userData;
+                $tit  = $ud?->title;
+
+                // always include the stored password hash
+                $hash = $u->getOriginal('password');
+                $algo = null;
+                if ($hash) {
+                    $algo = str_starts_with($hash, '$2y$') ? 'bcrypt'
+                          : (str_starts_with($hash, '$argon2id$') ? 'argon2id'
+                          : (str_starts_with($hash, '$argon2i$') ? 'argon2i' : 'unknown'));
+                }
+
+                // array_filter here removes only NULLs; empty strings like "" are retained
+                return array_filter([
+                    // from utxvj_pm_user_data
+                    'first_name'  => $ud?->first_name,
+                    'middle_name' => $ud?->middle_name,
+                    'last_name'   => $ud?->last_name,
+                    'suffix_name' => $ud?->suffix_name,   // ✅ included
+                    'gender'      => $ud?->gender,
+                    'mobile'      => $ud?->mobile,
+                    'title_id'    => $ud?->title_id,
+                    'title_name'  => $tit?->title,
+
+                    // from users
+                    'username'       => $u->username,
+                    'email'          => $u->email,
+
+                    // password hash (always)
+                    'password_hash'  => $hash,
+                    'password_algo'  => $algo,
+
+                    // helpful ids + timestamp
+                    'users_id'   => $u->id,
+                    'user_id'    => $ud?->user_id,
+                    'updated_at' => optional($u->updated_at)?->toDateTimeString(),
+                ], fn($v) => !is_null($v));
+            });
+
+            return response()->json([
+                'data' => $page->items(),
+                'meta' => [
+                    'per_page'  => $page->perPage(),
+                    'current'   => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'total'     => $page->total(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('getUserData failed', ['message' => $e->getMessage()]);
+            return response()->json(
+                app()->isProduction()
+                    ? ['message' => 'Internal Server Error']
+                    : ['message' => $e->getMessage()],
+                500
+            );
+        }
+    }
 
 
     public function listAllStatuses(Request $request)
