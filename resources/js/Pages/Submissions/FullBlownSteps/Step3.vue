@@ -77,16 +77,16 @@ async function fetchProgramRowsViaReference() {
 }
 
 onMounted(async () => {
-  Swal.fire({
-    title: 'Generating Line-Item Budget data',
-    text: 'Please wait while we load your proposal information.',
-    allowOutsideClick: false,
-    allowEscapeKey: false,
-    showConfirmButton: false,
-    didOpen: () => {
-      Swal.showLoading()
-    }
-  })
+  // Swal.fire({
+  //   title: 'Generating Line-Item Budget data',
+  //   text: 'Please wait while we load your proposal information.',
+  //   allowOutsideClick: false,
+  //   allowEscapeKey: false,
+  //   showConfirmButton: false,
+  //   didOpen: () => {
+  //     Swal.showLoading()
+  //   }
+  // })
 
   isLoadingStep3.value = true
 

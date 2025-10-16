@@ -409,7 +409,7 @@ function getResearchType(value) {
     <hr/>
       <div v-show="isLoadingStep7" class="flex flex-col justify-center items-center py-12">
         <img src="/loading.gif" alt="Loading..." class="h-28 w-28 mb-2" />
-        <span class="text-gray-600 text-sm">Loading proposal data...</span>
+        <span class="text-gray-600 text-sm">Generating your final data...</span>
       </div>
 
 

@@ -46,6 +46,12 @@ async function generateLibYears(submissionId, startDate, endDate) {
     ? submissionId.value
     : submissionId
 
+  // ✅ Do not regenerate if already populated
+  if (libMap.value[subId] && Object.keys(libMap.value[subId]).length > 0) {
+    console.warn(`[LIB] Skipping generateLibYears — already exists for submission ${subId}`)
+    return
+  }
+
   const start = new Date(startDate)
   const end = new Date(endDate)
 
@@ -54,11 +60,7 @@ async function generateLibYears(submissionId, startDate, endDate) {
     (end.getMonth() - start.getMonth()) +
     (end.getDate() >= start.getDate() ? 0 : -1)
 
-
-  //  FIX: Only add +1 year if it's more than 12 months
   const totalYears = Math.ceil((diffMonths + 1) / 12)
-
-
   const libRows = []
 
   for (let i = 1; i <= totalYears; i++) {
@@ -75,18 +77,17 @@ async function generateLibYears(submissionId, startDate, endDate) {
     })
   }
 
-  //  FIX: clear stale rows for this submissionId
   libMap.value[subId] = {}
 
   libRows.forEach((row, idx) => {
     libMap.value[subId][`Year ${idx + 1}`] = row
   })
 
-  console.log('[LIB]  Final libMap:', JSON.stringify(libMap.value, null, 2))
+  console.log('[LIB] Final libMap:', JSON.stringify(libMap.value, null, 2))
 
-  //  Overwrite step3 instead of merging
   proposalFormStore.updateStep('step3', [...libRows])
 }
+
 
 
 const activeLibRows = computed(() => {
@@ -113,12 +114,15 @@ watch(
     () => localData.value?.target_completion_date,
   ],
   ([sid, s, e]) => {
-    if (sid && s && e) {
-      generateLibYears(sid, s, e)   // will not pollute program libMap anymore
+    const hasExisting = Object.keys(libMap.value[sid] || {}).length > 0
+
+    if (sid && s && e && !hasExisting) {
+      generateLibYears(sid, s, e)   // ✅ only generate if nothing exists
     }
   },
   { immediate: true }
 )
+
 
 
 const libRows = ref([])
@@ -135,7 +139,7 @@ function switchTab(tab) {
       || proposalFormStore.componentSubmissionId 
       || null
 
-    if (startDate && endDate && newSubmissionId) {
+    if (startDate && endDate && newSubmissionId && !libMap.value[newSubmissionId]) {
       generateLibYears(newSubmissionId, startDate, endDate)
     } else {
       console.warn('⛔ Missing data for LIB generation (component context only):', { 
@@ -747,6 +751,7 @@ async function hydrateFromConcept(concept) {
 
 
 onMounted(async () => {
+  
   try {
     // 1) If props.submission is directly passed
     if (props.submission && props.submission.submission_id) {
@@ -826,15 +831,31 @@ onMounted(() => {
 })
 
 
-watch(() => activeTab.value, async (tab) => {
-  if (tab === 'lib' && finalSubmissionId.value) {
-    console.log('[LIB WATCHER] Fetching LIB rows for', finalSubmissionId.value)
-    const { data } = await axios.get(`/lib/by-submission/${finalSubmissionId.value}`)
-    const normalized = proposalFormStore.normalizeLibRows(data)
-    console.log('[LIB WATCHER] Normalized:', normalized)
-    proposalFormStore.updateStep('step3', normalized)
-  }
-}, { immediate: true })
+const isLoadingLib = ref(false)
+
+watch(
+  () => activeTab.value,
+  async (tab) => {
+    if (tab === 'lib' && finalSubmissionId.value) {
+      try {
+        isLoadingLib.value = true
+        console.log('[LIB WATCHER] Fetching LIB rows for', finalSubmissionId.value)
+
+        const { data } = await axios.get(`/lib/by-submission/${finalSubmissionId.value}`)
+        const normalized = proposalFormStore.normalizeLibRows(data)
+
+        console.log('[LIB WATCHER] Normalized:', normalized)
+        proposalFormStore.updateStep('step3', normalized)
+      } catch (error) {
+        console.error('[LIB WATCHER ERROR]', error)
+      } finally {
+        isLoadingLib.value = false
+      }
+    }
+  },
+  { immediate: true }
+)
+
 
 watch(proposalType, (v) => {
   console.log('[DEBUG] proposalType is:', v)
@@ -1066,68 +1087,73 @@ watch(proposalType, (v) => {
       <!-- (4) R&D PROGRAM / Proposal Classification -->
     
       <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-            Proposal Classification
-          </div>
-          <div v-if="isRDProject || isStartupProject">
-            <div class="p-6 space-y-4">
-              <!-- Type of Research -->
+        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          Proposal Classification
+        </div>
+
+        <div v-if="isRDProject || isStartupProject">
+          <div class="p-6 space-y-4">
+            <!-- Type of Research -->
+            <div>
+              <label class="font-bold text-left">
+                Type of Research: <span class="text-red-500">*</span>
+              </label>
+              <div class="w-full mt-2">
+                <Multiselect
+                  v-model="selectedResearchType"
+                  :options="researchTypeList"
+                  :multiple="false"
+                  placeholder="Select Research Type"
+                  track-by="id"
+                  label="label"
+                  class="border border-gray-500 rounded"
+                />
+              </div>
+            </div>
+
+            <!-- R&D Priority Area and Program (HNRDA) -->
+            <label class="block font-bold text-left">R&D Priority Area and Program</label>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- HNRDA Select -->
               <div>
-                <label class="font-bold text-left">Type of Research: <span class="text-red-500">*</span></label>
+                <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
                 <div class="w-full mt-2">
                   <Multiselect
-                    v-model="selectedResearchType"
-                    :options="researchTypeList"
+                    v-model="selectedHnrda"
+                    :options="hnrda"
                     :multiple="false"
-                    placeholder="Select Research Type"
-                    track-by="id"
-                    label="label"
+                    placeholder="Select HNRDA"
+                    track-by="hnrda_id"
+                    label="title"
                     class="border border-gray-500 rounded"
                   />
                 </div>
               </div>
 
-              <!-- R&D Priority Area and Program (HNRDA) -->
-              <label class="block font-bold text-left">R&D Priority Area and Program</label>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- HNRDA Select -->
-                <div>
-                  <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
-                  <div class="w-full mt-2">
-                    <Multiselect
-                      v-model="selectedHnrda"
-                      :options="hnrda"
-                      :multiple="false"
-                      placeholder="Select HNRDA"
-                      track-by="hnrda_id"
-                      label="title"
-                      class="border border-gray-500 rounded"
-                    />
-                  </div>
-                </div>
-
-                <!-- HNRDA Item Select -->
-                <div>
-                  <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
-                  <div class="w-full mt-2">
-                    <Multiselect
-                      v-model="selectedHnrdaItem"
-                      :options="filteredHnrdaItems"
-                      :multiple="false"
-                      :disabled="!selectedHnrda"
-                      placeholder="Select HNRDA Item"
-                      track-by="hnrda_item_id"
-                      label="title"
-                      class="border border-gray-500 rounded"
-                    />
-                  </div>
+              <!-- HNRDA Item Select -->
+              <div>
+                <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedHnrdaItem"
+                    :options="filteredHnrdaItems"
+                    :multiple="false"
+                    :disabled="!selectedHnrda"
+                    placeholder="Select HNRDA Item"
+                    track-by="hnrda_item_id"
+                    label="title"
+                    class="border border-gray-500 rounded"
+                  />
                 </div>
               </div>
             </div>
 
             <!-- Sustainable Development Goal (SDG) Addressed -->
             <div>
-              <label class="font-bold text-left">Sustainable Development Goal (SDG) Addressed: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">
+                Sustainable Development Goal (SDG) Addressed:
+                <span class="text-red-500">*</span>
+              </label>
               <div class="w-full mt-2">
                 <Multiselect
                   v-model="selectedSdg"
@@ -1141,9 +1167,11 @@ watch(proposalType, (v) => {
               </div>
             </div>
 
-            <!-- 8-Point Socio-Economic Agenda  -->
+            <!-- 8-Point Socio-Economic Agenda -->
             <div>
-              <label class="font-bold text-left">8-Point Socio-Economic Agenda: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">
+                8-Point Socio-Economic Agenda: <span class="text-red-500">*</span>
+              </label>
               <div class="w-full mt-2">
                 <Multiselect
                   v-model="selectedsocioE"
@@ -1159,21 +1187,25 @@ watch(proposalType, (v) => {
 
             <!-- DOST Portfolio -->
             <div>
-              <label class="font-bold text-left">DOST Portfolio: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">
+                DOST Portfolio: <span class="text-red-500">*</span>
+              </label>
               <div class="w-full mt-2">
                 <Multiselect
                   v-model="selectedPortfolio"
                   :options="portfolio"
                   :multiple="false"
-                  placeholder="Select 8-Point Socio-Economic Agenda"
+                  placeholder="Select DOST Portfolio"
                   track-by="portfolio_id"
                   label="title"
                   class="border border-gray-500 rounded"
                 />
               </div>
             </div>
+          </div>
         </div>
       </div>
+
 
       <!-- (5) DOST Pillars Pursued | (6) DOST Thematic Areas Covered -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2164,12 +2196,20 @@ watch(proposalType, (v) => {
         </button>
       </div>
     </form>
-        <!-- <div class="text-xs text-gray-500">
-          LIB Key: {{ libKey }} | submissionId: {{ finalSubmissionId }}
-        </div> -->
-<!-- <pre class="text-xs">{{ JSON.stringify(activeLibRows, null, 2) }}</pre> -->
-    <CounterpartTable :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId" @update:isBelowThreshold="isBelowThreshold = $event"/>
-
+  <div v-if="isLoadingLib" class="flex items-center justify-center py-8">
+    <svg  class="animate-spin h-6 w-6 text-blue-500 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle  class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path
+        class="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8v8z"
+      ></path>
+    </svg>
+    <span class="text-gray-600">Loading Line-Item Budget...</span>
+  </div>
+    <div v-else>
+      <CounterpartTable :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId"  :is-loading-lib="isLibLoading" @update:isBelowThreshold="isBelowThreshold "/>
+    </div>
     <!-- LIB Actions -->
     <div v-if="activeTab === 'lib'" class="flex justify-between pt-2">
       <!-- <button 
@@ -2186,6 +2226,5 @@ watch(proposalType, (v) => {
         Save & Close
       </button>
     </div>
-
   </div>
 </template>
