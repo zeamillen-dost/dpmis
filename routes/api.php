@@ -213,6 +213,7 @@ Route::prefix('v1')
         Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment']);
         Route::get('dpmis/statuses',                    [CouncilAPIController::class, 'listAllStatuses']);
         Route::get('dpmis/statuses/paged',              [StatusController::class, 'index']);
+        Route::get('/userData',[CouncilAPIController::class,'getUserData']);
     });
 
 // // Example if you want to allow either read OR write:
