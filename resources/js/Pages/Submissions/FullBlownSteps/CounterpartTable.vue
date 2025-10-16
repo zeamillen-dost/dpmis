@@ -17,7 +17,8 @@
       submissionId: {
         type: Number,
         default: null
-      }
+      },
+      isLoadingLib: { type: Boolean, default: false }, 
     })
 
     const effectiveSubmissionId = computed(() => props.submissionId || proposalFormStore.submissionId)
@@ -616,6 +617,15 @@
 <template>
   <div class="border border-gray-200 rounded-lg shadow-md bg-white">
     <!-- YEAR SUMMARY TABLE -->
+     <div v-if="props.isLoadingLib" class="text-center py-6 text-blue-600 text-sm">
+  <div class="flex justify-center items-center space-x-2">
+    <svg class="animate-spin h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+    </svg>
+    <span>Loading Line-Item Budget rows...</span>
+  </div>
+</div>
       <div class="border border-gray-200 rounded-lg shadow-md bg-white">
 
       <table class="w-full text-sm">
@@ -635,64 +645,64 @@
             <td colspan="6" class="text-center p-4 border-t">None</td>
           </tr>
 
- <template v-for="item in items" :key="item.lib_id">
-  <!-- MAIN YEAR ROW -->
-  <tr class="text-white bg-blue-700">
-    <td class="p-3 border border-blue-800 cursor-pointer"
-        @click="toggleDropdown(item.lib_id)">
-      <span class="text-base leading-none">
-        {{ isOpen(item.lib_id) ? '▲' : '▼' }}
-      </span>
-    </td>
-    <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
+  <template v-for="item in items" :key="item.lib_id">
+    <!-- MAIN YEAR ROW -->
+    <tr class="text-white bg-blue-700">
+      <td class="p-3 border border-blue-800 cursor-pointer"
+          @click="toggleDropdown(item.lib_id)">
+        <span class="text-base leading-none">
+          {{ isOpen(item.lib_id) ? '▲' : '▼' }}
+        </span>
+      </td>
+      <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
 
-    <!-- COUNTERPART TOTAL -->
-    <td class="p-3 border border-blue-800">
-      {{
-        (item.items || [])
-          .filter(i => i.counterpart_agency_id > 0)
-          .reduce((s, i) => s + parseFloat(i.counterpart_amount ?? i.amount ?? 0), 0)
-          .toLocaleString(undefined, { minimumFractionDigits: 2 })
-      }}
-    </td>
+      <!-- COUNTERPART TOTAL -->
+      <td class="p-3 border border-blue-800">
+        {{
+          (item.items || [])
+            .filter(i => i.counterpart_agency_id > 0)
+            .reduce((s, i) => s + parseFloat(i.counterpart_amount ?? i.amount ?? 0), 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-    <!-- DOST TOTAL -->
-    <td class="p-3 border border-blue-800">
-      {{
-        (item.items || [])
-          .filter(i => i.counterpart_agency_id === 0)
-          .reduce((s, i) => s + parseFloat(i.amount ?? 0), 0)
-          .toLocaleString(undefined, { minimumFractionDigits: 2 })
-      }}
-    </td>
+      <!-- DOST TOTAL -->
+      <td class="p-3 border border-blue-800">
+        {{
+          (item.items || [])
+            .filter(i => i.counterpart_agency_id === 0)
+            .reduce((s, i) => s + parseFloat(i.amount ?? 0), 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-    <!-- GRAND TOTAL -->
-    <td class="p-3 border border-blue-800 text-center font-semibold">
-      {{
-        (item.items || [])
-          .reduce((s, i) => {
-            return s + (i.counterpart_agency_id > 0 
-              ? parseFloat(i.counterpart_amount ?? i.amount ?? 0) 
-              : parseFloat(i.amount ?? 0))
-          }, 0)
-          .toLocaleString(undefined, { minimumFractionDigits: 2 })
-      }}
-    </td>
+      <!-- GRAND TOTAL -->
+      <td class="p-3 border border-blue-800 text-center font-semibold">
+        {{
+          (item.items || [])
+            .reduce((s, i) => {
+              return s + (i.counterpart_agency_id > 0 
+                ? parseFloat(i.counterpart_amount ?? i.amount ?? 0) 
+                : parseFloat(i.amount ?? 0))
+            }, 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-    <!-- ACTION -->
-    <td class="p-3 border border-blue-800">
-      <div class="flex gap-2 justify-center">
-        <!-- <button @click="$emit('edit', item)"
-                class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
-          <font-awesome-icon icon="pencil" />
-        </button> -->
-        <!-- <button @click="$emit('delete', item.id)"
-                class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
-          <font-awesome-icon icon="trash" />
-        </button> -->
-      </div>
-    </td>
-  </tr>
+      <!-- ACTION -->
+      <td class="p-3 border border-blue-800">
+        <div class="flex gap-2 justify-center">
+          <!-- <button @click="$emit('edit', item)"
+                  class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
+            <font-awesome-icon icon="pencil" />
+          </button> -->
+          <!-- <button @click="$emit('delete', item.id)"
+                  class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
+            <font-awesome-icon icon="trash" />
+          </button> -->
+        </div>
+      </td>
+    </tr>
 
             <!-- DROPDOWN CONTENT -->
             <tr v-if="isOpen(item.lib_id)">
