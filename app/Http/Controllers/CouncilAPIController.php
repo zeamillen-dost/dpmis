@@ -54,7 +54,6 @@ class CouncilAPIController extends Controller
                 ->select(['id','username','email','password','updated_at'])
                 ->with([
                     // utxvj_pm_user_data (PK user_id, no updated_at)
-                    // ⬇️ ensure suffix_name is selected
                     'userData:user_id,first_name,middle_name,last_name,suffix_name,gender,mobile,title_id',
                     // utxvj_pm_user_titles has: title_id, title
                     'userData.title:title_id,title',
@@ -97,14 +96,26 @@ class CouncilAPIController extends Controller
                           : (str_starts_with($hash, '$argon2i$') ? 'argon2i' : 'unknown'));
                 }
 
-                // array_filter here removes only NULLs; empty strings like "" are retained
+                // map gender: 0 => Female, 1 => Male; otherwise return as-is string if present
+                $genderRaw = $ud?->gender;
+                $gender = null;
+                if ($genderRaw === 0 || $genderRaw === '0') {
+                    $gender = 'Female';
+                } elseif ($genderRaw === 1 || $genderRaw === '1') {
+                    $gender = 'Male';
+                } elseif (is_string($genderRaw) && $genderRaw !== '') {
+                    // if DB already stores text like 'Male'/'Female'
+                    $gender = $genderRaw;
+                }
+
+                // array_filter removes only NULLs; empty strings like "" are retained
                 return array_filter([
                     // from utxvj_pm_user_data
                     'first_name'  => $ud?->first_name,
                     'middle_name' => $ud?->middle_name,
                     'last_name'   => $ud?->last_name,
-                    'suffix_name' => $ud?->suffix_name,   // ✅ included
-                    'gender'      => $ud?->gender,
+                    'suffix_name' => $ud?->suffix_name,
+                    'gender'      => $gender,
                     'mobile'      => $ud?->mobile,
                     'title_id'    => $ud?->title_id,
                     'title_name'  => $tit?->title,
