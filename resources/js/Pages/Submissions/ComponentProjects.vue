@@ -940,16 +940,21 @@ async function refreshComponentProjects() {
 }
 
   
-watchEffect(() => {
-  const parentConceptId = resolvedConceptId.value;
-  if (parentConceptId) {
-    isReadyToShowProjects.value = true;
-    if (componentProjects.value.length === 0) {
-      console.log('[Step3] concept_id ready → fetching component projects for', parentConceptId);
-      refreshComponentProjects();
+const hasFetchedOnce = ref(false)
+
+watch(
+  () => resolvedConceptId.value,
+  async (newId, oldId) => {
+    if (newId && !hasFetchedOnce.value) {
+      isReadyToShowProjects.value = true; // ✅ restored
+      console.log('[Step3] resolvedConceptId ready → fetching projects for', newId);
+      await refreshComponentProjects();
+      hasFetchedOnce.value = true;
     }
-  }
-});
+  },
+  { immediate: true }
+);
+
 
 
 
