@@ -104,50 +104,29 @@
     }
 
     // Pick the right text for the first column
-// Pick the right text for the first column
-function formatItemText(lib, code) {
-  const isIndirect = Number(lib.cost_type) === 1
-  const agencyId = lib.agency_id
-  const agencyLabel = (() => {
-    if (!isIndirect) return ''
+  function formatItemText(lib, code) {
+    if (code === 1) { // 👷 Personnel Services
+      const title = lib.ps_item?.personal_service?.title ?? '[Unknown Position]';
+      const quantity = lib.ps_quantity ? `<strong>(${lib.ps_quantity}) - </strong>` : '';
+      const responsibilities = lib.responsibilities || '-';
 
-    // special case for Monitoring Agency
-    if (agencyId === 0) {
-      return `<br><span class='text-blue-700 italic'>Monitoring Agency</span>`
+      return `${quantity} ${title}<br><span class="text-gray-600">– ${responsibilities}</span>`;
     }
 
-    // otherwise resolve normal agency name
-    const found = proposalFormStore.implementingAgencies?.find(a => a.agency_id === agencyId)
-    return found
-      ? `<br><span class='text-blue-700 italic'>${found.title} (${found.code})</span>`
-      : `<br><span class='text-blue-700 italic'>Agency ID ${agencyId}</span>`
-  })()
+    if (code === 2) { // MOOE
+      const mooe = lib.mooe?.title || '';
+      const subcat = lib.mooe_subcat?.title || '';
+      const item = lib.mooe_item?.title || '';
+      const spec = lib.mooe_specification || '';
+      return `${mooe} → ${subcat} → ${item}<br>(${spec})`;
+    }
 
+    if (code === 3) { // CO
+      return lib.co_description || '';
+    }
 
-  if (code === 1) { // 👷 Personnel Services
-    const title = lib.ps_item?.personal_service?.title ?? '[Unknown Position]'
-    const quantity = lib.ps_quantity ? `<strong>(${lib.ps_quantity}) - </strong>` : ''
-    const responsibilities = lib.responsibilities || '-'
-
-    return `${quantity} ${title}<br><span class="text-gray-600">– ${responsibilities}</span>${agencyLabel}`
+    return '[Unknown Item]';
   }
-
-  if (code === 2) { // MOOE
-    const mooe = lib.mooe?.title || ''
-    const subcat = lib.mooe_subcat?.title || ''
-    const item = lib.mooe_item?.title || ''
-    const spec = lib.mooe_specification || ''
-    return `${mooe} → ${subcat} → ${item}<br>(${spec})${agencyLabel}`
-  }
-
-  if (code === 3) { // CO
-    const desc = lib.co_description || ''
-    return `${desc}${agencyLabel}`
-  }
-
-  return '[Unknown Item]'
-}
-
 
 
 
@@ -638,16 +617,16 @@ function formatItemText(lib, code) {
 <template>
   <div class="border border-gray-200 rounded-lg shadow-md bg-white">
     <!-- YEAR SUMMARY TABLE -->
-    <div v-if="props.isLoadingLib" class="text-center py-6 text-blue-600 text-sm">
-      <div class="flex justify-center items-center space-x-2">
-        <svg class="animate-spin h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-        </svg>
-        <span>Loading Line-Item Budget rows...</span>
-      </div>
-    </div>
-    <div class="border border-gray-200 rounded-lg shadow-md bg-white">
+     <div v-if="props.isLoadingLib" class="text-center py-6 text-blue-600 text-sm">
+  <div class="flex justify-center items-center space-x-2">
+    <svg class="animate-spin h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+    </svg>
+    <span>Loading Line-Item Budget rows...</span>
+  </div>
+</div>
+      <div class="border border-gray-200 rounded-lg shadow-md bg-white">
 
       <table class="w-full text-sm">
         <thead>
@@ -666,64 +645,64 @@ function formatItemText(lib, code) {
             <td colspan="6" class="text-center p-4 border-t">None</td>
           </tr>
 
-          <template v-for="item in items" :key="item.lib_id">
-            <!-- MAIN YEAR ROW -->
-            <tr class="text-white bg-blue-700">
-              <td class="p-3 border border-blue-800 cursor-pointer"
-                  @click="toggleDropdown(item.lib_id)">
-                <span class="text-base leading-none">
-                  {{ isOpen(item.lib_id) ? '▲' : '▼' }}
-                </span>
-              </td>
-              <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
+  <template v-for="item in items" :key="item.lib_id">
+    <!-- MAIN YEAR ROW -->
+    <tr class="text-white bg-blue-700">
+      <td class="p-3 border border-blue-800 cursor-pointer"
+          @click="toggleDropdown(item.lib_id)">
+        <span class="text-base leading-none">
+          {{ isOpen(item.lib_id) ? '▲' : '▼' }}
+        </span>
+      </td>
+      <td class="p-3 border border-blue-800 font-semibold">{{ item.cyear }}</td> 
 
-              <!-- COUNTERPART TOTAL -->
-              <td class="p-3 border border-blue-800">
-                {{
-                  (item.items || [])
-                    .filter(i => i.counterpart_agency_id > 0)
-                    .reduce((s, i) => s + parseFloat(i.counterpart_amount ?? i.amount ?? 0), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+      <!-- COUNTERPART TOTAL -->
+      <td class="p-3 border border-blue-800">
+        {{
+          (item.items || [])
+            .filter(i => i.counterpart_agency_id > 0)
+            .reduce((s, i) => s + parseFloat(i.counterpart_amount ?? i.amount ?? 0), 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-              <!-- DOST TOTAL -->
-              <td class="p-3 border border-blue-800">
-                {{
-                  (item.items || [])
-                    .filter(i => i.counterpart_agency_id === 0)
-                    .reduce((s, i) => s + parseFloat(i.amount ?? 0), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+      <!-- DOST TOTAL -->
+      <td class="p-3 border border-blue-800">
+        {{
+          (item.items || [])
+            .filter(i => i.counterpart_agency_id === 0)
+            .reduce((s, i) => s + parseFloat(i.amount ?? 0), 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-              <!-- GRAND TOTAL -->
-              <td class="p-3 border border-blue-800 text-center font-semibold">
-                {{
-                  (item.items || [])
-                    .reduce((s, i) => {
-                      return s + (i.counterpart_agency_id > 0 
-                        ? parseFloat(i.counterpart_amount ?? i.amount ?? 0) 
-                        : parseFloat(i.amount ?? 0))
-                    }, 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })
-                }}
-              </td>
+      <!-- GRAND TOTAL -->
+      <td class="p-3 border border-blue-800 text-center font-semibold">
+        {{
+          (item.items || [])
+            .reduce((s, i) => {
+              return s + (i.counterpart_agency_id > 0 
+                ? parseFloat(i.counterpart_amount ?? i.amount ?? 0) 
+                : parseFloat(i.amount ?? 0))
+            }, 0)
+            .toLocaleString(undefined, { minimumFractionDigits: 2 })
+        }}
+      </td>
 
-              <!-- ACTION -->
-              <td class="p-3 border border-blue-800">
-                <div class="flex gap-2 justify-center">
-                  <!-- <button @click="$emit('edit', item)"
-                          class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
-                    <font-awesome-icon icon="pencil" />
-                  </button> -->
-                  <!-- <button @click="$emit('delete', item.id)"
-                          class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
-                    <font-awesome-icon icon="trash" />
-                  </button> -->
-                </div>
-              </td>
-            </tr>
+      <!-- ACTION -->
+      <td class="p-3 border border-blue-800">
+        <div class="flex gap-2 justify-center">
+          <!-- <button @click="$emit('edit', item)"
+                  class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600">
+            <font-awesome-icon icon="pencil" />
+          </button> -->
+          <!-- <button @click="$emit('delete', item.id)"
+                  class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
+            <font-awesome-icon icon="trash" />
+          </button> -->
+        </div>
+      </td>
+    </tr>
 
             <!-- DROPDOWN CONTENT -->
             <tr v-if="isOpen(item.lib_id)">
@@ -1081,18 +1060,15 @@ function formatItemText(lib, code) {
               </select>
             </div>
 
-            <template v-if="psForm.cost_type === 1">
-              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
-              <div class="col-span-9">
-                <select v-model.number="psForm.agency_id" class="w-full border rounded px-2 py-1">
-                  <option value="" disabled>Select item</option>
-                  <option value="0">Monitoring Agency</option>
-                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                    {{ a.title }} ({{ a.code }})
-                  </option>
-                </select>
-              </div>
-            </template>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <div class="col-span-9">
+              <select v-model.number="psForm.agency_id" class="w-full border rounded px-2 py-1">
+                <option value="0" disabled>Select item</option>
+                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                  {{ a.title }} ({{ a.code }})
+                </option>
+              </select>
+            </div> -->
 
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">PS type *</div>
             <div class="col-span-9">
@@ -1176,18 +1152,15 @@ function formatItemText(lib, code) {
               </select>
             </div>
 
-            <template v-if="mooeForm.cost_type === 1 ">
-              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
-              <div class="col-span-9">
-                <select v-model.number="mooeForm.agency_id" class="w-full border rounded px-2 py-1">
-                  <option value="" disabled>Select item</option>
-                  <option value="0">Monitoring Agency</option>
-                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                    {{ a.title }} ({{ a.code }})
-                  </option>
-                </select>
-              </div>
-            </template>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <div class="col-span-9">
+              <select v-model.number="mooeForm.agency_id" class="w-full border rounded px-2 py-1">
+                <option value="0" disabled>Select item</option>
+                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                  {{ a.title }} ({{ a.code }})
+                </option>
+              </select>
+            </div> -->
 
             <!-- MOOE -->
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">MOOE *</div>
@@ -1273,18 +1246,16 @@ function formatItemText(lib, code) {
               </select>
             </div>
 
-            <template v-if="mooeForm.cost_type === 1 ">
-              <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
-              <div class="col-span-9">
-                <select v-model.number="coForm.agency_id" class="w-full border rounded px-2 py-1">
-                  <option value="" selected="selected" disabled>Select Funding Agency</option>
-                  <option value="0">DOST</option>
-                  <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
-                    {{ a.title }} ({{ a.code }})
-                  </option>
-                </select>
-              </div>
-            </template>
+            <!-- <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
+            <div class="col-span-9">
+              <select v-model.number="coForm.agency_id" class="w-full border rounded px-2 py-1">
+                <option value="" selected="selected" disabled>Select Funding Agency</option>
+                <option value="0">DOST</option>
+                <option v-for="a in dostImplementingAgencies" :key="a.agency_id" :value="a.agency_id">
+                  {{ a.title }} ({{ a.code }})
+                </option>
+              </select>
+            </div> -->
 
             <div class="col-span-3 text-right pt-2 font-medium text-black-600">Quantity *</div>
             <div class="col-span-9">

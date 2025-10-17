@@ -556,7 +556,7 @@ function getResearchType(value) {
         <!-- STEP 3: Line Item Budget -->
         <section v-if="step3" class="text-lg space-y-1 mb-8">
           <h3 class="font-semibold text-blue-800" v-if="isProgram">
-            Step 3: Component Project & Line Item Budget Summary
+            Step 3: Component Project & Line Item Budget Susmmsary
           </h3>
           <h3 class="font-semibold text-blue-800" v-else>
             Step 3: Line Item Budget
@@ -576,17 +576,20 @@ function getResearchType(value) {
                   </tr>
                 </thead>
                 <tbody>
-  <tr v-for="row in lineItemBudget" :key="row.submission_id" class="border-t">
-    <td class="border px-2 py-1">{{ row.title || 'Untitled Project' }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.counterpart_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-  </tr>
-  <tr v-if="lineItemBudget.length === 0">
-    <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
-  </tr>
-</tbody>
-
+                  <tr
+                    v-for="row in lineItemBudget.filter(r => r.lib_total > 0)"
+                    :key="row.submission_id"
+                    class="border-t"
+                  >
+                    <td class="border px-2 py-1">{{ row.title || 'Untitled Project' }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.counterpart_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                  </tr>
+                  <tr v-if="lineItemBudget.filter(r => r.lib_total > 0).length === 0">
+                    <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
+                  </tr>
+                </tbody>
 
               </table>
 

@@ -370,118 +370,73 @@ const hasAnyStep2bData = d =>
   !!(d && typeof d === 'object' && (d.public_title || d.target_start_date || d.target_completion_date || d.pillars_id || d.pareas_id))
 
 
-// async function prefillFromConcept() {
-//   const c = componentConcept.value
-//   if (!c) return
+async function prefillFromConcept() {
+  const c = componentConcept.value
+  if (!c) return
 
-//   const current = localData.value
+  const current = localData.value
 
-//   proposalFormStore.updateStep('component', {
-//     public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
-//     target_start_date:      fmtDate(c.target_start_date),
-//     target_completion_date: fmtDate(c.target_completion_date),
+  proposalFormStore.updateStep('component', {
+    public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
+    target_start_date:      fmtDate(c.target_start_date),
+    target_completion_date: fmtDate(c.target_completion_date),
 
-//     implementing_agency_id: hasReal(current.implementing_agency_id) ? current.implementing_agency_id : null,
-//     cooperating_agencies:   hasReal(current.cooperating_agencies)
-//                               ? current.cooperating_agencies
-//                               : (c.cooperating_agency_id ? `"${c.cooperating_agency_id}"` : ''),
-//     pillars_id: hasReal(current.pillars_id) ? Number(current.pillars_id) : hasReal(c.pillars_id) ? Number(c.pillars_id) : null,
-//     pareas_id:  hasReal(current.pareas_id)  ? Number(current.pareas_id)  : Number(c.pareas_id ?? 0),
-//     executive_summary:      hasReal(current.executive_summary)
-//                               ? current.executive_summary
-//                               : (c.executive_summary || c.descriptive_summary || ''),
-//     proposal_type: Number(c.proposal_type), 
-//   })
+    implementing_agency_id: hasReal(current.implementing_agency_id) ? current.implementing_agency_id : null,
+    cooperating_agencies:   hasReal(current.cooperating_agencies)
+                              ? current.cooperating_agencies
+                              : (c.cooperating_agency_id ? `"${c.cooperating_agency_id}"` : ''),
+    pillars_id: hasReal(current.pillars_id) ? Number(current.pillars_id) : hasReal(c.pillars_id) ? Number(c.pillars_id) : null,
+    pareas_id:  hasReal(current.pareas_id)  ? Number(current.pareas_id)  : Number(c.pareas_id ?? 0),
+    executive_summary:      hasReal(current.executive_summary)
+                              ? current.executive_summary
+                              : (c.executive_summary || c.descriptive_summary || ''),
+    proposal_type: Number(c.proposal_type), 
+  })
 
-//   await hydrateSitesFromPayload(c)
-// }
-
-
-
-// async function loadSavedStep2bIfAny() {
-//   if (!proposalFormStore.submissionId || !props.projectId) return false
-//   try {
-//     const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/components/${props.projectId}/edit`)
-
-//     console.log('[DEBUG] Step2B Loaded for Project ID:', props.projectId)
-//     // console.log('[DEBUG] Received Step2b data:', JSON.stringify(data, null, 2))
-//     console.log('[DEBUG] Submission ID:', proposalFormStore.submissionId)
-
-//     if (hasAnyStep2bData(data)) {
-//       proposalFormStore.updateStep('component', data)
-
-//       if (Array.isArray(data.submission?.site_of_implementations)) {
-//         await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
-//       }
-
-//       return true
-//     }
-//   } catch (e) {
-//     console.warn('No saved component yet:', e)
-//   }
-//   return false
-// }
+  await hydrateSitesFromPayload(c)
+}
 
 
 
+async function loadSavedStep2bIfAny() {
+  if (!proposalFormStore.submissionId || !props.projectId) return false
+  try {
+    const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/components/${props.projectId}/edit`)
+
+    console.log('[DEBUG] Step2B Loaded for Project ID:', props.projectId)
+    // console.log('[DEBUG] Received Step2b data:', JSON.stringify(data, null, 2))
+    console.log('[DEBUG] Submission ID:', proposalFormStore.submissionId)
+
+    if (hasAnyStep2bData(data)) {
+      proposalFormStore.updateStep('component', data)
+
+      if (Array.isArray(data.submission?.site_of_implementations)) {
+        await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
+      }
+
+      return true
+    }
+  } catch (e) {
+    console.warn('No saved component yet:', e)
+  }
+  return false
+}
 
 
-// onMounted(async () => {
-//   try {
-//     const { data } = await axios.get('/api/locations/countries')
-//     countries.value = data
-//   } catch {}
 
-//   if (!props.submission) {
-//     await loadSavedStep2bIfAny() || await prefillFromConcept()
-//   }
 
-//    const s = localData.value.six_ps || {}
-
-//   if (s.pub_highimpact?.trim()) s.pub_highimpact_enabled = true
-//   if (s.pub_industry?.trim()) s.pub_industry_enabled = true
-//   if (Number(s.pub_isoscopus) > 0) s.pub_isoscopus_enabled = true
-//   if (Number(s.pat_volume) > 0) s.pat_volume_enabled = true
-//   if (Number(s.pat_success) > 0) s.pat_success_enabled = true
-//   if (Number(s.pat_globalPat) > 0) s.pat_globalPat_enabled = true
-//   if (Number(s.pat_um) > 0) s.pat_um_enabled = true
-//   if (Number(s.pat_citations) > 0) s.pat_citations_enabled = true
-//   if (Number(s.pat_percentCited) > 0) s.pat_percentCited_enabled = true
-//   if (Number(s.pat_umFiled) > 0) s.pat_umFiled_enabled = true
-//   if (Number(s.pat_umGranted) > 0) s.pat_umGranted_enabled = true
-//   if (Number(s.pat_ipFiled) > 0) s.pat_ipFiled_enabled = true
-//   if (Number(s.pat_granted) > 0) s.pat_granted_enabled = true
-//   if (s.prod_rdIdeation?.trim()) s.prod_rdIdeation_enabled = true
-//   if (s.prod_techReadiness?.trim()) s.prod_techReadiness_enabled = true
-//   if (Number(s.ppl_gradStudies) > 0) s.ppl_gradStudies_enabled = true
-//   if (Number(s.ppl_profDev) > 0) s.ppl_profDev_enabled = true
-//   if (Number(s.ppl_policies) > 0) s.ppl_policies_enabled = true
-//   if (Number(s.ppl_stMsmes) > 0) s.ppl_stMsmes_enabled = true
-//   if (Number(s.ppl_stiJobs) > 0) s.ppl_stiJobs_enabled = true
-//   if (Number(s.ppl_extension) > 0) s.ppl_extension_enabled = true
-//   if (Number(s.pp_projects) > 0) s.pp_projects_enabled = true
-//   if (Number(s.pp_incubatees) > 0) s.pp_incubatees_enabled = true
-//   if (Number(s.pp_investment) > 0) s.pp_investment_enabled = true
-//   if (Number(s.pp_pesoValue) > 0) s.pp_pesoValue_enabled = true
-//   if (Number(s.pp_privateS) > 0) s.pp_privateS_enabled = true
-//   if (Number(s.pp_industryCollab) > 0) s.pp_industryCollab_enabled = true
-//   if (Number(s.pp_commCollab) > 0) s.pp_commCollab_enabled = true
-//   if (Number(s.pp_grants) > 0) s.pp_grants_enabled = true
-//   if (Number(s.pp_umCommercialized) > 0) s.pp_umCommercialized_enabled = true
-//   if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true
-
-// })
 
 onMounted(async () => {
   try {
     const { data } = await axios.get('/api/locations/countries')
     countries.value = data
-  } catch (err) {
-    console.warn('[WARN] Failed to load countries:', err)
+  } catch {}
+
+  if (!props.submission) {
+    await loadSavedStep2bIfAny() || await prefillFromConcept()
   }
 
-  // ✅ Keep only local initialization for Six P's
-  const s = localData.value.six_ps || {}
+   const s = localData.value.six_ps || {}
 
   if (s.pub_highimpact?.trim()) s.pub_highimpact_enabled = true
   if (s.pub_industry?.trim()) s.pub_industry_enabled = true
@@ -514,8 +469,8 @@ onMounted(async () => {
   if (Number(s.pp_grants) > 0) s.pp_grants_enabled = true
   if (Number(s.pp_umCommercialized) > 0) s.pp_umCommercialized_enabled = true
   if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true
-})
 
+})
 
 // If the user changes concept after coming back from step1
 watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
@@ -796,48 +751,48 @@ async function hydrateFromConcept(concept) {
 }
 
 
-// onMounted(async () => {
+onMounted(async () => {
   
-//   try {
-//     // 1) If props.submission is directly passed
-//     if (props.submission && props.submission.submission_id) {
-//       console.log('[S2B]  Hydrating from props.submission')
-//       await hydrateFromSubmission(props.submission)
-//       return
-//     }
+  try {
+    // 1) If props.submission is directly passed
+    if (props.submission && props.submission.submission_id) {
+      console.log('[S2B]  Hydrating from props.submission')
+      await hydrateFromSubmission(props.submission)
+      return
+    }
 
-//     // 2) If submissionId is passed (Edit mode)
-//     if (props.submissionId) {
-//       const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
-//       console.log('[S2B]  heyHydrating from submissionId via API:', data)
-//       await hydrateFromSubmission(data)
-//       syncImplementingAgenciesToStore()
+    // 2) If submissionId is passed (Edit mode)
+    if (props.submissionId) {
+      const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
+      console.log('[S2B]  heyHydrating from submissionId via API:', data)
+      await hydrateFromSubmission(data)
+      syncImplementingAgenciesToStore()
 
-//       return
-//     }
+      return
+    }
 
-//     // 3) If conceptId is passed but no submission yet (New Mode)
-//     if (props.conceptId) {
-//       const { data: check } = await axios.get(`/api/concepts/${props.conceptId}/submission-check`)
-//       const submissionId = check?.submission_id ?? null
-//       console.log('[S2B] 🔍 Check result:', check)
+    // 3) If conceptId is passed but no submission yet (New Mode)
+    if (props.conceptId) {
+      const { data: check } = await axios.get(`/api/concepts/${props.conceptId}/submission-check`)
+      const submissionId = check?.submission_id ?? null
+      console.log('[S2B] 🔍 Check result:', check)
 
-//       if (submissionId) {
-//         const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
-//         console.log('[S2B]  Hydrating from concept → submission:', submissionId)
-//         await hydrateFromSubmission(data)
-//         syncImplementingAgenciesToStore()
+      if (submissionId) {
+        const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
+        console.log('[S2B]  Hydrating from concept → submission:', submissionId)
+        await hydrateFromSubmission(data)
+        syncImplementingAgenciesToStore()
 
-//       } else {
-//         const { data } = await axios.get(`/components/${props.conceptId}`)
-//         console.log('[S2B] 🟡 Fallback to concept only:', data)
-//         await hydrateFromConcept(data)
-//       }
-//     }
-//   } catch (err) {
-//     console.error('[S2B ❌ Error in onMounted hydration]', err)
-//   }
-// })
+      } else {
+        const { data } = await axios.get(`/components/${props.conceptId}`)
+        console.log('[S2B] 🟡 Fallback to concept only:', data)
+        await hydrateFromConcept(data)
+      }
+    }
+  } catch (err) {
+    console.error('[S2B ❌ Error in onMounted hydration]', err)
+  }
+})
 
 
 
@@ -906,159 +861,6 @@ watch(
 watch(proposalType, (v) => {
   console.log('[DEBUG] proposalType is:', v)
 })
-
-// ======================================================
-// 🚀 SINGLE HYDRATION ENTRY POINT (no flicker guaranteed)
-// ======================================================
-let hydrationInProgress = false
-
-watch(
-  () => [props.conceptId, props.submissionId],
-  async ([newConceptId, newSubmissionId]) => {
-    if (!newConceptId && !newSubmissionId) return
-    if (hydrationInProgress) return
-    hydrationInProgress = true
-
-    console.log('[HYDRATE] start →', { newConceptId, newSubmissionId })
-
-    try {
-        // 🧹 1️⃣ FULL RESET (clear residue completely)
-      proposalFormStore.componentSubmissionId = null
-      componentConcept.value = null
-      proposalFormStore.updateStep('component', {})
-
-      const blankComponent = {
-        concept_id: newConceptId || null,
-        submission_id: null,
-        reference_id: proposalFormStore.submissionId || props.programId || null,
-        public_title: '',
-        executive_summary: '',
-        introduction: '',
-        literature: '',
-        methodology: '',
-        scientific_framework: '',
-        objectives: '',
-        rationale: '',
-        specific_objectives: '',
-        expected_outcome: '',
-        social_impact: '',
-        economic_impact: '',
-        six_ps: (() => {
-          const sixps = {};
-          // Automatically generate prod_trl1 through prod_trl9
-          for (let n = 1; n <= 9; n++) {
-            sixps[`prod_trl${n}`] = '';
-          }
-          Object.assign(sixps, {
-          pub_isoscopus: '',
-          pub_highimpact: '',
-          pub_industry: '',
-          pat_volume: '',
-          pat_success: '',
-          pat_globalPat: '',
-          pat_um: '',
-          pat_citations: '',
-          pat_percentCited: '',
-          pat_umFiled: '',
-          pat_umGranted: '',
-          pat_ipFiled: '',
-          pat_granted: '',
-          prod_rdIdeation: '',
-          prod_investment: '',
-          prod_rdTechtransfer: '',
-          prod_rdExtension: '',
-          prod_integrated: '',
-          prod_canvasDev: '',
-          prod_rdCommercialized: '',
-          ppl_gradStudies: '',
-          ppl_profDev: '',
-          ppl_policies: '',
-          ppl_stMsmes: '',
-          ppl_stiJobs: '',
-          ppl_stStartups: '',
-          ppl_extension: '',
-          pp_projects: '',
-          pp_incubatees: '',
-          pp_investment: '',
-          pp_pesoValue: '',
-          pp_privateS: '',
-          pp_industryCollab: '',
-          pp_commCollab: '',
-          pp_grants: '',
-          pp_umCommercialized: '',
-          pol_policies: '',
-            });
-
-          return sixps;
-        })(),
-        beneficiaries: '',
-        sustainability: '',
-        gad_score: '',
-        limitations: '',
-        risks_assumptions: '',
-        literature_cited: '',
-        marketing_commercial_viability: '',
-        project_management: '',
-        expected_output: '',
-        workplan: '',
-        references: '',
-        target_start_date: '',
-        target_completion_date: '',
-        implementing_agency_id: null,
-        co_implementing_agency_ids: '',
-        cooperating_agencies: '',
-        pillars_id: null,
-        pareas_id: null,
-        research_type: null,
-        hnrda_id: null,
-        hnrda_item_id: null,
-        sdg_ids: '',
-        socioE_ids: '',
-        portfolio_ids: '',
-
-      }
-
-      // ✅ Reset store + reactive refs before hydration
-      proposalFormStore.updateStep('component', blankComponent)
-      componentConcept.value = null
-      sitesOfImplementation.value = [{
-        country: 177, region: '', province: '', municipality: '', barangay: '',
-        regions: [], provinces: [], municipalities: [], barangays: [],
-        foreign_region: '', foreign_province: '', foreign_municipality: '', foreign_barangay: '', foreign_district: ''
-}]
-        // 🔍 3️⃣ Now hydrate
-      if (newSubmissionId) {
-        console.log('[HYDRATE] by submissionId →', newSubmissionId)
-        const { data } = await axios.get(`/submissions/component-project/${newSubmissionId}/edit`)
-        await hydrateFromSubmission(data)
-        syncImplementingAgenciesToStore()
-      } else if (newConceptId) {
-        console.log('[HYDRATE] by conceptId →', newConceptId)
-        const { data: check } = await axios.get(`/api/concepts/${newConceptId}/submission-check`)
-        const submissionId = check?.submission_id ?? null
-        if (submissionId) {
-          const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
-          await hydrateFromSubmission(data)
-          syncImplementingAgenciesToStore()
-        } else {
-          const { data } = await axios.get(`/components/${newConceptId}`)
-          await hydrateFromConcept(data)
-        }
-      }
-
-      const d = proposalFormStore.formData.component
-      proposalFormStore.updateStep('component', {
-        target_start_date: fmtDate(d.target_start_date),
-        target_completion_date: fmtDate(d.target_completion_date),
-      })
-    } catch (err) {
-      console.error('[HYDRATE ❌ failed]', err)
-    } finally {
-      hydrationInProgress = false
-    }
-  },
-  { immediate: true }
-)
 
 </script>
 
@@ -1483,7 +1285,7 @@ watch(
         <div class="border rounded shadow-lg bg-white">
           <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF RELATED LITERATURE</div>
           <div class="p-6">
-            <TinyEditor :showImage="true" :submission-id="submissionId" v-model="localData.literature" />
+            <TinyEditor v-model="localData.literature" />
           </div>
         </div>
       </div><br />
@@ -1492,7 +1294,7 @@ watch(
       <div class="border rounded shadow-lg bg-white">
         <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY</div>
         <div class="p-6">
-          <TinyEditor :showImage="true" :submission-id="submissionId" v-model="localData.methodology" />
+          <TinyEditor v-model="localData.methodology" />
         </div>
       </div><br />
 
@@ -2374,12 +2176,12 @@ watch(
 
       <!-- Actions -->
       <div class="flex items-center justify-between pt-2" v-if="activeTab === 'details'">
-        <!-- <button 
+        <button 
           @click="goBackToStep3" 
           type="button" 
           class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700">
           ← Back to Step 2 Main Page
-        </button> -->
+        </button>
 
         <a href="/dashboard" 
           class="px-4 py-2 border rounded bg-white hover:bg-gray-50">
@@ -2410,7 +2212,7 @@ watch(
       <CounterpartTable :key="libKey" v-if="activeTab === 'lib'" :projectId="props.projectId" :submissionId="finalSubmissionId"  :is-loading-lib="isLibLoading" @update:isBelowThreshold="isBelowThreshold "/>
     </div>
     <!-- LIB Actions -->
-    <div v-if="activeTab === 'lib'" class="flex justify-center pt-4">
+    <div v-if="activeTab === 'lib'" class="flex justify-between pt-2">
       <!-- <button 
         class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"  
         @click="goBackToStep3">
@@ -2420,11 +2222,10 @@ watch(
       <!-- Save & Close (emits back to parent) -->
       <button 
         type="button" 
-        class="px-6 py-2 rounded bg-green-600 text-white hover:bg-green-700" 
+        class="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700" 
         @click="$emit('component-saved', localData)">
         Save & Close
       </button>
-
     </div>
   </div>
 </template>
