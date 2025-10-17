@@ -156,9 +156,12 @@ const isEditingComponent = ref(false)
 const selectedComponentConcept = ref(null)
 
 const editProject = (row, index) => {
-  // Update store so fullblownComponentProject.vue sees the values
+  // Reset component-related state
+  proposalFormStore.formData.component = {}     // clear previous
+  delete proposalFormStore.libMap.null          // avoid reactivity crash
+
+  // Set new values
   proposalFormStore.formData.component = {
-    ...(proposalFormStore.formData.component || {}),
     concept_id: row.concept_id,
     submission_id: row.submission_id,
   }
@@ -170,15 +173,9 @@ const editProject = (row, index) => {
     submission_id: row.submission_id,
   })
 
-  console.log('[📝 Edit Component]', {
-    index,
-    concept_id: row.concept_id,
-    submission_id: row.submission_id,
-    reference_id: proposalFormStore.formData?.main?.submission_id,
-  })
-
   showEditModal.value = true
 }
+
 
 
 
