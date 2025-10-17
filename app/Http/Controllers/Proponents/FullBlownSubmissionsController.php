@@ -2734,20 +2734,20 @@ class FullBlownSubmissionsController extends Controller
     ]);
     }
 
-    public function editComponentSubmission($submissionId)
-    {
-        $submission = Submissions::with(['submissionData', 'implementationSites'])
-            ->where('submission_id', $submissionId)
-            ->firstOrFail();
+public function editComponentSubmission($submissionId)
+{
+    $submission = Submissions::with(['submissionData', 'implementationSites'])
+        ->where('submission_id', $submissionId)
+        ->firstOrFail();
 
-        return response()->json([
-            'submission_id'        => $submission->submission_id,
-            'submission'           => $submission,
-            'concept_id'           => $submission->concept_id,
-            'submission_data'      => $submission->submissionData,
-            'implementation_sites' => $submission->implementationSites,
-        ]);
-    }
+    return response()->json([
+        'submission_id'        => $submission->submission_id,
+        'submission'           => $submission,
+        'concept_id'           => $submission->concept_id,
+        'submission_data'      => $submission->submissionData,
+        'implementation_sites' => $submission->implementationSites,
+    ]);
+}
 
 
 

@@ -21,15 +21,12 @@ const props = defineProps({
   submissionId: Number,    // 👈 match step3.vue
   isEditing: Boolean,  
 })
-const libraries = computed(() => proposalFormStore?.libraries ?? {})
-const selectedConcept = computed(() => proposalFormStore?.selectedConcept ?? null)
-const libMap = computed(() => proposalFormStore?.libMap ?? {})
+const { libraries, selectedConcept, libMap  } = storeToRefs(proposalFormStore)
 
 const localData = computed({
   get: () => proposalFormStore.formData.component,
-  set: (val) => proposalFormStore.updateStep('component', val)
+  set: (val) => proposalFormStore.updateStep('component', { concept_id: props.conceptId })
 })
-
 const libItems = computed({
   get: () => proposalFormStore.formData.step3,
   set: val => proposalFormStore.updateStep('step3', val)
