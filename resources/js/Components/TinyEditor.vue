@@ -60,75 +60,43 @@ function handleFilePicker(cb, submissionId) {
 }
 
 // --- build TinyMCE config outside template to avoid syntax confusion
-  const editorConfig = computed(() => ({
+const editorConfig = computed(() => {
+  const plugins = [
+    'advlist anchor autolink charmap code codesample fullscreen link lists media nonbreaking preview searchreplace table visualblocks visualchars wordcount emoticons directionality'
+  ]
+
+  // toolbar base
+  const toolbar =
+    'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | ' +
+    'styleselect | formatselect fontselect fontsizeselect | searchreplace | ' +
+    'bullist numlist | outdent indent | undo redo | link unlink anchor image | ' +
+    'code forecolor backcolor fullscreen table subscript superscript charmap emoticons media hr ltr rtl | ' +
+    'cut copy paste pastetext visualchars visualblocks nonbreaking blockquote template print preview codesample insertdatetime removeformat'
+
+  // if showImage disabled, remove the image plugin and button
+  const cleanToolbar = toolbar.replace('image |', '')
+  const enabledPlugins = props.showImage ? [...plugins, 'image'] : plugins
+
+  return {
     license_key: 'gpl',
     height: 300,
     branding: false,
-    automatic_uploads: true,
-    file_picker_types: 'image',
+    automatic_uploads: props.showImage,
+    file_picker_types: props.showImage ? 'image' : '',
     skin: 'oxide',
     content_css: 'default',
     entity_encoding: 'raw',
-    directionality: 'ltr',
     relative_urls: true,
     convert_urls: false,
-    remove_script_host: false,
     resize: true,
-    elementpath: true,
     menubar: 'edit insert view format table tools',
+    plugins: enabledPlugins,
+    toolbar: props.showImage ? toolbar : cleanToolbar,
 
-    plugins: [
-      'advlist anchor autolink charmap code codesample fullscreen image link lists media nonbreaking preview searchreplace table visualblocks visualchars wordcount emoticons directionality'
-    ],
-
-    toolbar: [
-      'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify |',
-      'styleselect | formatselect fontselect fontsizeselect | searchreplace |',
-      'bullist numlist | outdent indent | undo redo | link unlink anchor image |',
-      'code forecolor backcolor fullscreen table subscript superscript charmap emoticons media hr ltr rtl |',
-      'cut copy paste pastetext visualchars visualblocks nonbreaking blockquote template print preview codesample insertdatetime removeformat'
-    ].join(' '),
-
-    // ✅ Direct image picker: no popup, no "General" tab, no "Dimensions"
-    file_picker_callback: (cb, value, meta) => {
-      if (meta.filetype === 'image') {
-        const input = document.createElement('input')
-        input.type = 'file'
-        input.accept = 'image/*'
-        input.onchange = async () => {
-          const file = input.files[0]
-          try {
-            const data = await uploadImage(file, props.submissionId)
-            if (data.location) cb(data.location, { alt: file.name })
-            else alert('Upload failed — no image URL returned.')
-          } catch (err) {
-            console.error('Image upload failed:', err)
-            alert('Image upload failed. Check console.')
-          }
-        }
-        input.click()
-      }
-    },
-
-    // ✅ Direct insert on paste or drop
-    images_upload_handler: async (blobInfo, success, failure) => {
-      try {
-        const data = await uploadImage(blobInfo.blob(), props.submissionId)
-        if (data.location) success(data.location)
-        else failure('Upload failed — no image URL returned.')
-      } catch (err) {
-        console.error('Image upload failed:', err)
-        failure('Image upload failed. Check console.')
-      }
-    },
-
-    // 🧹 Optional: completely disable TinyMCE’s image dialog behavior
-    setup: (editor) => {
-      // disable opening the insert/edit image dialog
-      editor.ui.registry.addButton('image', {
-        icon: 'image',
-        tooltip: 'Insert image',
-        onAction: () => {
+    // only enable image handlers when allowed
+    ...(props.showImage && {
+      file_picker_callback: (cb, value, meta) => {
+        if (meta.filetype === 'image') {
           const input = document.createElement('input')
           input.type = 'file'
           input.accept = 'image/*'
@@ -137,7 +105,7 @@ function handleFilePicker(cb, submissionId) {
             try {
               const data = await uploadImage(file, props.submissionId)
               if (data.location) {
-                editor.insertContent(`<img src="${data.location}" alt="${file.name}" />`)
+                cb(data.location, { alt: file.name })
               } else {
                 alert('Upload failed — no image URL returned.')
               }
@@ -148,14 +116,56 @@ function handleFilePicker(cb, submissionId) {
           }
           input.click()
         }
-      })
-    }
-  }))
+      },
+
+      images_upload_handler: async (blobInfo, success, failure) => {
+        try {
+          const data = await uploadImage(blobInfo.blob(), props.submissionId)
+          if (data.location) success(data.location)
+          else failure('Upload failed — no image URL returned.')
+        } catch (err) {
+          console.error('Image upload failed:', err)
+          failure('Image upload failed. Check console.')
+        }
+      },
+
+      setup: (editor) => {
+        // overwrite image button to directly open file picker (no dialog)
+        editor.ui.registry.addButton('image', {
+          icon: 'image',
+          tooltip: 'Insert image',
+          onAction: () => {
+            const input = document.createElement('input')
+            input.type = 'file'
+            input.accept = 'image/*'
+            input.onchange = async () => {
+              const file = input.files[0]
+              try {
+                const data = await uploadImage(file, props.submissionId)
+                if (data.location) {
+                  editor.insertContent(`<img src="${data.location}" alt="${file.name}" />`)
+                } else {
+                  alert('Upload failed — no image URL returned.')
+                }
+              } catch (err) {
+                console.error('Image upload failed:', err)
+                alert('Image upload failed. Check console.')
+              }
+            }
+            input.click()
+          }
+        })
+      }
+    })
+  }
+})
+
 </script>
 
 <template>
   <div class="border border-black rounded-md overflow-hidden">
     <Editor
+     :key="showImage ? 'editor-with-image' : 'editor-no-image'"
       :model-value="modelValue"
       @update:model-value="emit('update:modelValue', $event)"
       :tinymce-script-src="'/tinymce/tinymce.min.js'"

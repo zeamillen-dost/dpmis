@@ -403,7 +403,7 @@ async function handleNext() {
 function handlePrev() { emit('prev') }
 
 /* Pillar → Areas filter */
-const pillarToAreasMap = { 1:[1,2], 2:[3,4,5], 3:[6,7], 4:[8,9] }
+const pillarToAreasMap = { 1:[1,2], 2:[3,4,5], 3:[6,7], 4:[8], 5:[9] }
 const filteredPriorityAreas = computed(() => {
   const pid = Number(localData.value.pillars_id)
   const selected = priorityAreas.value.find(pa => Number(pa.pareas_id) === Number(localData.value.pareas_id))
@@ -927,23 +927,28 @@ onMounted(() => {
           </div>
       </div>
 
-      <!-- (9) REVIEW OF LITERATURE -->
-       <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
-        <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200" :showImage="true">REVIEW OF LITERATURE <span class="text-red-500">*</span></div>
-          <div class="p-6">
-            <TinyEditor v-model="localData.literature" :showImage="true" :submission-id="submissionId" required/>
+      <!-- REVIEW OF LITERATURE -->
+        <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
+          <div class="border rounded shadow-lg bg-white">
+            <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+              REVIEW OF LITERATURE <span class="text-red-500">*</span>
+            </div>
+            <div class="p-6">
+              <TinyEditor v-model="localData.literature" :showImage="true" :submission-id="submissionId" required/>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- (10) METHODOLOGY -->
-      <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY <span class="text-red-500">*</span></div>
-        <div class="p-6">
-          <TinyEditor v-model="localData.methodology" :showImage="true" :submission-id="submissionId" required/>
+        <!-- METHODOLOGY -->
+        <div class="border rounded shadow-lg bg-white">
+          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+            METHODOLOGY <span class="text-red-500">*</span>
+          </div>
+          <div class="p-6">
+            <TinyEditor v-model="localData.methodology" :showImage="true" :submission-id="submissionId" required/>
+          </div>
         </div>
-      </div>
+
 
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
       <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
