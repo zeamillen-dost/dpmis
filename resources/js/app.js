@@ -62,7 +62,7 @@ createInertiaApp({
     clearTimeout(inactivityTimeout);
     inactivityTimeout = setTimeout(async () => {
       try {
-        alert('You have been logged out due to 5 minutes of inactivity.');
+        alert('You have been logged out due to 4 hours of inactivity.');
 
         // ✅ Try to logout on the server
         await axios.post('/logout', {}, {

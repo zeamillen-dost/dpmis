@@ -1669,6 +1669,7 @@ class ConceptSubmissionsController extends Controller
         ->where('current_status', 53)
         ->where('user_id', $userId)
         ->whereNull('submission_id')
+         ->whereNull('reference_id') // ✅ exclude component projects
         ->get();
 
         if ($concepts->isEmpty()) {

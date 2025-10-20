@@ -62,10 +62,27 @@ function handleFilePicker(cb, submissionId) {
 // --- build TinyMCE config outside template to avoid syntax confusion
 const editorConfig = computed(() => {
   const plugins = [
-    'advlist anchor autolink charmap code codesample fullscreen link lists media nonbreaking preview searchreplace table visualblocks visualchars wordcount emoticons directionality'
+    'advlist',
+    'anchor',
+    'autolink',
+    'charmap',
+    'code',
+    'codesample',
+    'fullscreen',
+    'link',
+    'lists',
+    'media',
+    'nonbreaking',
+    'preview',
+    'searchreplace',
+    'table',
+    'visualblocks',
+    'visualchars',
+    'wordcount',
+    'emoticons',
+    'directionality'
   ]
 
-  // toolbar base
   const toolbar =
     'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | ' +
     'styleselect | formatselect fontselect fontsizeselect | searchreplace | ' +
@@ -73,7 +90,6 @@ const editorConfig = computed(() => {
     'code forecolor backcolor fullscreen table subscript superscript charmap emoticons media hr ltr rtl | ' +
     'cut copy paste pastetext visualchars visualblocks nonbreaking blockquote template print preview codesample insertdatetime removeformat'
 
-  // if showImage disabled, remove the image plugin and button
   const cleanToolbar = toolbar.replace('image |', '')
   const enabledPlugins = props.showImage ? [...plugins, 'image'] : plugins
 
