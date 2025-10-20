@@ -195,6 +195,14 @@ async function handleComponentSaved(savedComponent) {
   selectedComponentConcept.value = null
   await fetchProgramRowsViaReference() //  this will refresh the table
 }
+const isBelowRequiredCounterpart = computed(() => {
+  const { totalCounterpart, totalDost } = grandTotals.value
+  if (totalDost === 0) return false // don’t block if no DOST fund yet
+  return totalCounterpart < (0.15 * totalDost)
+})
+watch(isBelowRequiredCounterpart, (val) => {
+  isBelowThreshold.value = val
+}, { immediate: true })
 
 </script>
 
@@ -264,6 +272,13 @@ async function handleComponentSaved(savedComponent) {
             <span class="font-bold text-xl mr-3">Total Proposed DOST Fund:</span>
             <span class="font-bold text-xl">{{ peso(grandTotals.totalDost) }}</span>
           </div>
+          <div v-if="isBelowRequiredCounterpart" 
+              class="bg-red-100 border-l-4 border-red-500 text-black-800 p-4 mt-4 text-sm">
+            ⚠️ The total Counterpart Fund must be at least 
+            <strong>15%</strong> of the total DOST Fund.
+            Please adjust the amounts before proceeding.
+          </div>
+
         </div>
 
         <div class="mt-6 flex justify-between">
@@ -271,9 +286,18 @@ async function handleComponentSaved(savedComponent) {
             ← Back
           </button>
           <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-          <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+          <button
+            type="submit"
+            @click="handleNext"
+            :disabled="isBelowRequiredCounterpart"
+            class="px-4 py-2 border rounded text-white"
+            :class="isBelowRequiredCounterpart 
+              ? 'bg-gray-400 cursor-not-allowed' 
+              : 'bg-blue-600 hover:bg-blue-700'"
+          >
             Next →
           </button>
+
         </div>
 
                 <!-- MODAL WRAPPER -->

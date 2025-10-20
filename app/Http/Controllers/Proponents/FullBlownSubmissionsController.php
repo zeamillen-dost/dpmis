@@ -140,7 +140,19 @@ class FullBlownSubmissionsController extends Controller
     }
 
     //Display
-    public function create(){
+    public function create(Request $request, $submissionId = null){
+
+        $step = $request->query('step', 1);
+        $submission = null;
+        if ($submissionId) {
+            $submission = Submissions::with([
+                'submissionData',
+                'conceptProposal.callProposal',
+                'conceptProposal.cooperatingAgency',
+                'conceptProposal.siteOfImplementations',
+            ])->find($submissionId);
+        }
+
         $hnrda = HNRDA::all();
         $hnrdaItems = HNRDAItems::all();
         $sdg = SDG::all();
@@ -210,7 +222,9 @@ class FullBlownSubmissionsController extends Controller
 
         // Pass the data to the Inertia view
         return Inertia::render('Submissions/FullBlown', [
-            'submission_id' => 0,
+            'submission_id' => $submissionId ?? 0,
+            'submission_progress'  => $step,   
+            'submission' => $submission,
             'hnrda' => $hnrda,
             'hnrdaItems' => $hnrdaItems,
             'sdg' => $sdg,
@@ -1415,14 +1429,14 @@ class FullBlownSubmissionsController extends Controller
                     'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
                     'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
                     'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
-                    'research_type' => $validated['research_type'] ?? "",
-                    'hnrda_id' => $validated['hnrda_id'] ?? null,
-                    'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
-                    'sdg_ids' => $validated['sdg_ids'] ?? "",
+                    'research_type' => $validated['research_type'] ?? 0,
+                    'hnrda_id' => $validated['hnrda_id'] ?? 0,
+                    'hnrda_item_id' => $validated['hnrda_item_id'] ?? 0,
+                    'sdg_ids' => $validated['sdg_ids'] ?? 0,
                     'pillars_id' => $validated['pillars_id'] ?? null,
                     'pareas_id' => $validated['pareas_id'] ?? null,
-                    'socioE_ids' => $validated['socioE_ids'] ?? "",
-                    'portfolio_ids' => $validated['portfolio_ids'] ?? "",
+                    'socioE_ids' => $validated['socioE_ids'] ?? 0,
+                    'portfolio_ids' => $validated['portfolio_ids'] ?? 0,
                     'executive_summary' => $validated['executive_summary'] ?? "",
                     'introduction' => $validated['introduction'] ?? "",
                     'rationale' => $validated['rationale'] ?? "",

@@ -274,7 +274,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submissions/file/{file}/download', [FullBlownSubmissionsController::class, 'downloadSupplementaryFile']);
     Route::delete('/submissions/file/{file}/delete', [FullBlownSubmissionsController::class, 'deleteSupplementaryFile']);
     // FullBlownSubmissions resource routes
+    // must be ABOVE the resource() call
+    Route::get('/submissions/create/{submission?}', [FullBlownSubmissionsController::class, 'create'])
+        ->where('submission', '[0-9]+')
+        ->name('submissions.create');
+
+    // THEN your resource call
     Route::resource('submissions', FullBlownSubmissionsController::class);
+
     Route::get('/submissions/{submission}/equipments', [FullBlownSubmissionsController::class, 'getEquipments']);
 
 

@@ -1,6 +1,8 @@
 
 <script setup>
-    import { ref, onMounted , watch, computed} from 'vue'
+    import { ref, onMounted , watch, computed, watchEffect} from 'vue'
+    import { router } from '@inertiajs/vue3'
+
     import StepIntro from './FullBlownSteps/StepIntro.vue'
     import Step1 from './FullBlownSteps/Step1.vue'
     import Step2b from './FullBlownSteps/Step2b.vue'
@@ -14,6 +16,15 @@
     import { useProposalFormStore } from '@/stores/proposalFormStore'
     import { storeToRefs } from 'pinia'
     import Swal from 'sweetalert2';
+
+    import { usePage } from '@inertiajs/vue3'
+
+const page = usePage()
+
+// Extract ?step= query from URL
+const urlParams = new URLSearchParams(window.location.search)
+const stepParam = Number(urlParams.get('step')) || 1
+
 
     const props = defineProps({
         submission_id: 0,
@@ -176,10 +187,36 @@
             mooeItems: props.mooeItems,
         })
     }
-    onMounted(() => {
+   onMounted(() => {
     proposalFormStore.submissionId = props.submission_id
     seedLibrariesFromProps()
+
+    // ✅ Load saved submission data if available
+    if (props.submission && props.submission.concept_proposal) {
+        const concept = props.submission.concept_proposal
+        proposalFormStore.updateStep('step1', {
+        concept_proposal: concept.concept_id,
+        call_for_proposal: concept.call_proposal_id,
+        proposal_type: concept.proposal_type,
+        proposal_classification: concept.proposal_classification,
+        })
+
+        // Hydrate selectedConcept for Step2b
+        proposalFormStore.selectedConcept = {
+        concept: concept,
+        userInfo: concept.user ?? {},
+        componentProjects: concept.component_projects ?? [],
+        estimatedBudgetary: concept.estimated_budgetary ?? [],
+        }
+    }
+
+    // 👇 Ensure correct step on reload
+    const urlParams = new URLSearchParams(window.location.search)
+    const stepParam = Number(urlParams.get('step')) || 1
+    proposalFormStore.currentStep = stepParam - 1
     })
+
+
 
     watch(
         () => [
@@ -250,6 +287,28 @@ const currentStepProps = computed(() => {
   }
 })
 
+watchEffect(() => {
+  const id = proposalFormStore.submissionId
+  const step = proposalFormStore.currentStep + 1
+
+  // Build URL
+  let newUrl = ''
+
+  if (id) {
+    newUrl = `/submissions/create/${id}?step=${step}`
+  } else {
+    newUrl = `/submissions/create?step=${step}`
+  }
+
+  // Prevent infinite loop: only replace when actually different
+  const current = window.location.pathname + window.location.search
+  if (current !== newUrl) {
+    console.log('[URL SYNC]', newUrl)
+    window.history.replaceState({}, '', newUrl)
+
+  }
+})
+
 </script>
 
 <template>
@@ -284,16 +343,18 @@ const currentStepProps = computed(() => {
         </div>
 
 
-        <component
-            :is="steps[currentStep].component"
-            v-model="formData[steps[currentStep].key]"
-            @next="proposalFormStore.goToStep(currentStep + 1)"
-            @prev="proposalFormStore.goToStep(currentStep - 1)"
-            v-bind="{
-                ...steps[currentStep].props,
-                submissionId: submissionId, // 👈 explicitly added
-            }"
-        />
+       <component
+  v-if="steps[currentStep] && steps[currentStep].component"
+  :is="steps[currentStep].component"
+  v-model="formData[steps[currentStep].key]"
+  @next="proposalFormStore.goToStep(currentStep + 1)"
+  @prev="proposalFormStore.goToStep(currentStep - 1)"
+  v-bind="{
+    ...steps[currentStep].props,
+    submissionId: submissionId,
+  }"
+/>
+
 
     </div>
 </template>
