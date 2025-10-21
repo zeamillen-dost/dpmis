@@ -347,57 +347,161 @@ onMounted(async () => {
 // If the user changes concept after coming back from step1
 watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
 
+function validateRequiredFields() {
+  const type = proposalType.value
+  const errors = []
+
+  // Always required
+  if (!localData.value.public_title) errors.push('Project/Program Title')
+  if (!localData.value.target_start_date) errors.push('Start Date')
+  if (!localData.value.target_completion_date) errors.push('End Date')
+  if (!selectedImplementingAgency.value) errors.push('Implementing Agency')
+  if (!selectedDostPillars.value) errors.push('DOST Pillar')
+  if (!selectedPriorityAreas.value) errors.push('Priority Area')
+  if (!localData.value.executive_summary) errors.push('Executive Summary')
+  if (!localData.value.objectives) errors.push('General Objectives')
+  if (!localData.value.specific_objectives) errors.push('Specific Objectives')
+  if (!localData.value.rationale) errors.push('Rationale / Significance')
+  if (!localData.value.gad_score) errors.push('GAD Score')
+    if (!localData.value.methodology) errors.push('Methodology')
+
+  // Shared (Program + Project)
+  if (!selectedSdg.value || selectedSdg.value.length === 0) errors.push('SDG Addressed')
+  if (!selectedsocioE.value || selectedsocioE.value.length === 0) errors.push('8-Point Socio-Economic Agenda')
+  if (!selectedPortfolio.value) errors.push('DOST Portfolio')
+
+  // Conditional per type
+  if (checkIsProgram(type)) {
+    if (!localData.value.program_equipments.length) errors.push('Summary of Equipment Relevant to the Program')
+  }
+
+  if (checkIsRDProject(type) || checkIsNonRDProject(type) || checkIsStartupProject(type)) {
+    if (!sitesOfImplementation.value.length) errors.push('Site(s) of Implementation')
+    else {
+      sitesOfImplementation.value.forEach((site, i) => {
+        if (!site.country) errors.push(`Country (Site #${i + 1})`)
+        if (site.country === 177) {
+          if (!site.region) errors.push(`Region (Site #${i + 1})`)
+          if (!site.province) errors.push(`Province (Site #${i + 1})`)
+          if (!site.municipality) errors.push(`Municipality (Site #${i + 1})`)
+          if (!site.barangay) errors.push(`Barangay (Site #${i + 1})`)
+        }
+      })
+    }
+    if (!localData.value.introduction) errors.push('Introduction')
+    if (!localData.value.scientific_framework) errors.push('Scientific Basis / Theoretical Framework')
+    if (!localData.value.expected_outcome) errors.push('Potential Outcomes')
+    if (!localData.value.social_impact) errors.push('Social Impact')
+    if (!localData.value.economic_impact) errors.push('Economic Impact')
+    if (!localData.value.beneficiaries) errors.push('Target Beneficiaries')
+    if (!localData.value.sustainability) errors.push('Sustainability Plan')
+    if (!localData.value.literature_cited) errors.push('Literature Cited')
+
+       // ✅ 6Ps validation: At least one field per main category
+    const sixPs = localData.value.six_ps || {}
+    const psGroups = {
+      Publications: [
+        'pub_isoscopus', 'pub_highimpact', 'pub_industry'
+      ],
+      Patents: [
+        'pat_volume', 'pat_success', 'pat_globalPat', 'pat_um', 'pat_citations',
+        'pat_percentCited', 'pat_umFiled', 'pat_umGranted', 'pat_ipFiled', 'pat_granted'
+      ],
+      'Products/Processes': [
+        'prod_rdIdeation', 'prod_trl1', 'prod_trl2', 'prod_trl3', 'prod_trl4', 'prod_trl5',
+        'prod_trl6', 'prod_trl7', 'prod_trl8', 'prod_trl9', 'prod_investment',
+        'prod_rdTechtransfer', 'prod_rdExtension', 'prod_integrated', 'prod_canvasDev', 'prod_rdCommercialized'
+      ],
+      'People Services': [
+        'ppl_gradStudies', 'ppl_profDev', 'ppl_policies', 'ppl_stMsmes',
+        'ppl_stiJobs', 'ppl_stStartups', 'ppl_extension'
+      ],
+      'Places/Partnerships': [
+        'pp_projects', 'pp_incubatees', 'pp_investment', 'pp_pesoValue',
+        'pp_privateS', 'pp_industryCollab', 'pp_commCollab', 'pp_grants', 'pp_umCommercialized'
+      ],
+      Policies: [
+        'pol_policies'
+      ]
+    }
+
+    // helper to check if a group has at least one active field
+    function hasAtLeastOneFilled(keys) {
+      return keys.some(key => {
+        const enabledKey = `${key}_enabled`
+        const isEnabled = sixPs[enabledKey]
+        const val = sixPs[key]
+        return isEnabled && val !== null && val !== undefined && val !== '' && val !== 0
+      })
+    }
+
+    // validate each category
+    Object.entries(psGroups).forEach(([category, keys]) => {
+      if (!hasAtLeastOneFilled(keys)) {
+        errors.push(`At least one entry in ${category}`)
+      }
+    })
+
+  }
+
+  if (checkIsRDProject(type) || checkIsStartupProject(type)) {
+    if (!localData.value.literature) errors.push('Review of Literature')
+    if (!localData.value.limitations) errors.push('Limitations of the Project')
+    if (!localData.value.risks_assumptions) errors.push('Risk Management Plan')
+  }
+
+  if (checkIsStartupProject(type)) {
+    if (!localData.value.marketing_commercial_viability) errors.push('Marketing and Commercial Viability')
+  }
+
+
+ 
+
+
+
+  return errors
+}
+
+
 /* ====== Actions ====== */
 async function handleNext() {
   isSubmitted.value = true
-  // validate only fields shown for RD/Non-RD
-  let isInvalidResearchType = false
-  let isInvalidHNRDA = false
-  let isInvalidHNRDAItem = false
+  const errors = validateRequiredFields()
 
-  if (isRDOrNonRDProposal.value) {
-    isInvalidResearchType = !selectedResearchType.value || selectedResearchType.value.id === 0
-    isInvalidHNRDA = !selectedHnrda.value
-    isInvalidHNRDAItem = !selectedHnrdaItem.value
-  }
-
-  // these are always required
-  const isInvalidSDG = !selectedSdg.value || selectedSdg.value.length === 0
-  const isInvalidSocioE = !selectedsocioE.value || selectedsocioE.value.length === 0
-  const isInvalidPortfolio = !selectedPortfolio.value
-
-  // 👇 Add this before save
-  if (
-    isInvalidResearchType || isInvalidHNRDA || isInvalidHNRDAItem ||
-    isInvalidSDG || isInvalidSocioE || isInvalidPortfolio
-  ) {
-    scrollToFirstError()
-
+  if (errors.length > 0) {
     Swal.fire({
       icon: 'error',
       title: 'Missing Required Fields',
-      text: 'Please complete all fields marked with * before proceeding.',
-      toast: true,
-      position: 'top-end',
-      timer: 3000,
-      showConfirmButton: false
+      html: `
+        <p class="text-left text-gray-700 mb-2">
+          Please complete the following required field(s):
+        </p>
+        <ul class="text-left text-red-600 list-disc ml-6">
+          ${errors.map(e => `<li>${e}</li>`).join('')}
+        </ul>
+      `,
+      width: 600,
+      confirmButtonText: 'OK'
     })
+    scrollToFirstError()
     return
   }
 
+  // Continue saving as before
   if (!formRef.value.checkValidity()) return formRef.value.reportValidity()
 
   if (selectedConcept.value?.concept?.concept_id) {
     localData.value.concept_id = selectedConcept.value.concept.concept_id
   }
 
-
   window.sitesOfImplementation = sitesOfImplementation.value
+
   if (proposalFormStore.submissionId) {
     await proposalFormStore.saveStep(2, 'step2b')
     emit('next')
   }
 }
+
 
 
 function handlePrev() { emit('prev') }
@@ -531,16 +635,16 @@ onMounted(() => {
     <form ref="formRef" @submit.prevent="handleNext" class="space-y-6">
       <!-- (1) PROJECT PROFILE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
           (1) PROJECT PROFILE
         </div>
         <div class="p-6 space-y-4">
           <!-- Project Title -->
           <div class="space-y-2">
-            <label class="block text-sm font-medium text-gray-700">
+            <label class="font-bold text-black-700">
               <span>
                 {{ checkIsProgram(proposalType) ? 'Program Title' : 'Project Title' }}
-              </span>
+              <span class="text-red-500">*</span></span>
             </label>
             <textarea v-model="localData.public_title" class="w-full border p-3 rounded" required></textarea>
           </div>
@@ -611,8 +715,8 @@ onMounted(() => {
 
       <!-- (2) COOPERATING AGENCY/IES -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          COOPERATING AGENCY/IES
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
+          COOPERATING AGENCY/IES <span class="text-red-500">*</span>
         </div>
         <div class="p-6">
           <div class="w-full">
@@ -632,7 +736,7 @@ onMounted(() => {
       <!-- Site of Implementation -->
       <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
         <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200 flex items-center justify-between">
           <span>Site(s) of Implementation <span class="text-red-500">*</span></span>
           <AddnewButton label="New Site(s) of Implementation" @click="addSite">
             Another Site of Implementation
@@ -642,92 +746,92 @@ onMounted(() => {
           <div v-for="(site, index) in sitesOfImplementation" :key="index" class="border rounded p-4">
             <template v-if="site">
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-  <!-- Country -->
-  <div>
-    <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
-    <select
-      v-model.number="site.country"
-      @change="onCountryChange(site)"
-      class="w-full border rounded p-2"
-    >
-      <option value="">Select Country</option>
-      <option
-        v-for="country in countries"
-        :key="country.country_id"
-        :value="Number(country.country_id)" 
-      >
-        {{ country.title }}
-      </option>
-    </select>
-  </div>
+              <!-- Country -->
+                <div>
+                  <label class="text-medium font-medium text-gray-700">Country <span class="text-red-500">*</span></label>
+                  <select
+                    v-model.number="site.country"
+                    @change="onCountryChange(site)"
+                    class="w-full border rounded p-2"
+                  >
+                    <option value="">Select Country</option>
+                    <option
+                      v-for="country in countries"
+                      :key="country.country_id"
+                      :value="Number(country.country_id)" 
+                    >
+                      {{ country.title }}
+                    </option>
+                  </select>
+                </div>
 
-  <!-- Region -->
-  <div>
-    <label>Region <span class="text-red-500">*</span></label>
-    <select
-      v-model="site.region"
-      @change="onRegionChange(site)"
-      class="w-full border rounded p-2"
-      :disabled="site.country !== 177"
-      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
-    >
-      <option value="">Select Region</option>
-      <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
-        {{ region.title }}
-      </option>
-    </select>
-  </div>
+                <!-- Region -->
+                <div>
+                  <label>Region <span class="text-red-500">*</span></label>
+                  <select
+                    v-model="site.region"
+                    @change="onRegionChange(site)"
+                    class="w-full border rounded p-2"
+                    :disabled="site.country !== 177"
+                    :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+                  >
+                    <option value="">Select Region</option>
+                    <option v-for="region in site.regions" :key="region.region_id" :value="region.region_id">
+                      {{ region.title }}
+                    </option>
+                  </select>
+                </div>
 
-  <!-- Province -->
-  <div>
-    <label>Province <span class="text-red-500">*</span></label>
-    <select
-      v-model="site.province"
-      @change="onProvinceChange(site)"
-      class="w-full border rounded p-2"
-      :disabled="site.country !== 177"
-      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
-    >
-      <option value="">Select Province</option>
-      <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
-        {{ province.title }}
-      </option>
-    </select>
-  </div>
+                <!-- Province -->
+                <div>
+                  <label>Province <span class="text-red-500">*</span></label>
+                  <select
+                    v-model="site.province"
+                    @change="onProvinceChange(site)"
+                    class="w-full border rounded p-2"
+                    :disabled="site.country !== 177"
+                    :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+                  >
+                    <option value="">Select Province</option>
+                    <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
+                      {{ province.title }}
+                    </option>
+                  </select>
+                </div>
 
-  <!-- Municipality -->
-  <div>
-    <label>Municipality <span class="text-red-500">*</span></label>
-    <select
-      v-model="site.municipality"
-      @change="onMunicipalityChange(site)"
-      class="w-full border rounded p-2"
-      :disabled="site.country !== 177"
-      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
-    >
-      <option value="">Select Municipality</option>
-      <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
-        {{ muni.title }}
-      </option>
-    </select>
-  </div>
+                <!-- Municipality -->
+                <div>
+                  <label>Municipality <span class="text-red-500">*</span></label>
+                  <select
+                    v-model="site.municipality"
+                    @change="onMunicipalityChange(site)"
+                    class="w-full border rounded p-2"
+                    :disabled="site.country !== 177"
+                    :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+                  >
+                    <option value="">Select Municipality</option>
+                    <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
+                      {{ muni.title }}
+                    </option>
+                  </select>
+                </div>
 
-  <!-- Barangay -->
-  <div>
-    <label>Barangay <span class="text-red-500">*</span></label>
-    <select
-      v-model="site.barangay"
-      class="w-full border rounded p-2"
-      :disabled="site.country !== 177"
-      :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
-    >
-      <option value="">Select Barangay</option>
-      <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
-        {{ b.title }}
-      </option>
-    </select>
-  </div>
-</div>
+                <!-- Barangay -->
+                <div>
+                  <label>Barangay <span class="text-red-500">*</span></label>
+                  <select
+                    v-model="site.barangay"
+                    class="w-full border rounded p-2"
+                    :disabled="site.country !== 177"
+                    :class="{ 'bg-gray-100 cursor-not-allowed text-gray-500': site.country !== 177 }"
+                  >
+                    <option value="">Select Barangay</option>
+                    <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+                      {{ b.title }}
+                    </option>
+                  </select>
+                </div>
+              </div>
 
             </template>
           </div>
@@ -737,8 +841,8 @@ onMounted(() => {
 
       <!-- (4) R&D PROGRAM / Proposal Classification -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          {{ isRDOrNonRDProposal ? 'R&D PROGRAM / Proposal Classification' : 'Proposal Classification' }}
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
+          {{ isRDOrNonRDProposal ? 'R&D PROGRAM / PROPOSAL CLASSIFICATION' : 'PROPOSAL CLASSIFICATION' }}
         </div>
         <div class="p-6 space-y-4">
           <template v-if="isRDOrNonRDProposal">
@@ -854,12 +958,11 @@ onMounted(() => {
         </div>
       </div>
 
-
       <!-- (5) DOST Pillars Pursued | (6) DOST Thematic Areas Covered -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- (5) DOST PillARS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS <span class="text-red-500">*</span></div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">DOST PILLARS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedDostPillars"
@@ -875,7 +978,7 @@ onMounted(() => {
 
         <!-- (6) PRIORITY AREAS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS <span class="text-red-500">*</span></div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">PRIORITY AREAS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedPriorityAreas"
@@ -892,7 +995,7 @@ onMounted(() => {
 
       <!-- (7) EXECUTIVE SUMMARY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">EXECUTIVE SUMMARY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.executive_summary" :submission-id="submissionId" class="border border-gray-300" required />
         </div>
@@ -900,7 +1003,7 @@ onMounted(() => {
 
       <!-- (8) INTRODUCTION -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">INTRODUCTION</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">INTRODUCTION</div>
         <div class="p-6 space-y-4">
           <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
             <div>
@@ -930,7 +1033,7 @@ onMounted(() => {
       <!-- REVIEW OF LITERATURE -->
         <div v-if="checkIsRDProject(proposalType)  || checkIsStartupProject(proposalType)">
           <div class="border rounded shadow-lg bg-white">
-            <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+            <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
               REVIEW OF LITERATURE <span class="text-red-500">*</span>
             </div>
             <div class="p-6">
@@ -941,7 +1044,7 @@ onMounted(() => {
 
         <!-- METHODOLOGY -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
             METHODOLOGY <span class="text-red-500">*</span>
           </div>
           <div class="p-6">
@@ -953,7 +1056,7 @@ onMounted(() => {
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
       <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS </div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS </div>
           <div class="p-6 space-y-4">
             <div>
               <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
@@ -972,7 +1075,7 @@ onMounted(() => {
 
         <!-- (12) EXPECTED OUTPUTS (6Ps) -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
             EXPECTED OUTPUTS (6Ps) <span class="text-red-500">*</span>
           </div>
 
@@ -1741,7 +1844,7 @@ onMounted(() => {
   
         <!-- (13) TARGET BENEFICIARIES -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES <span class="text-red-500">*</span></div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">TARGET BENEFICIARIES <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor v-model="localData.beneficiaries" :submission-id="submissionId"/>
           </div>
@@ -1749,7 +1852,7 @@ onMounted(() => {
   
         <!-- (14) SUSTAINABILITY PLAN -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN <span class="text-red-500">*</span></div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">SUSTAINABILITY PLAN <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor v-model="localData.sustainability" :submission-id="submissionId"/>
           </div>
@@ -1758,7 +1861,7 @@ onMounted(() => {
 
       <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE <span class="text-red-500">*</span></div>
         <div class="p-6 space-y-4">
           <AlertBox type="warning" margin="mb-2">
             <h2 class="text-lg font-semibold">Note: </h2>
@@ -1772,7 +1875,7 @@ onMounted(() => {
 
       <!-- (16) LIMITATIONS OF THE PROJECT -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.limitations":submission-id="submissionId" />
         </div>
@@ -1780,7 +1883,7 @@ onMounted(() => {
 
       <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.risks_assumptions" :submission-id="submissionId"/>
         </div>
@@ -1790,7 +1893,7 @@ onMounted(() => {
     <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType)">
       <!-- (18) LITERATURE CITED -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LITERATURE CITED <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.literature_cited" :submission-id="submissionId"/>
         </div>
@@ -1800,7 +1903,7 @@ onMounted(() => {
           <!-- (19) MARKETING -->
     <div v-if=" checkIsStartupProject(proposalType)">
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY <span class="text-red-500">*</span></div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.marketing_commercial_viability" :submission-id="submissionId"/>
         </div>
@@ -1810,16 +1913,16 @@ onMounted(() => {
               <!-- DISCUSSION  -->
     <div v-if=" checkIsProgram(proposalType)">
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">DISCUSSION ON THE RESULTS OF RELATED FOST-GIA FUNDED PROGRAMS/PROJECTS PREVIOUSLY HANDLED BY THE SAME PROGRAM LEADER (if any) </div>
         <div class="p-6">
           <TinyEditor v-model="localData.discussion" :submission-id="submissionId"/>
         </div>
       </div>
       <!-- SUMMARY OF EQUIPMENT -->
       <div class="border rounded shadow-lg bg-white mt-6">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200 flex items-center justify-between">
           <span>
-            Summary of Equipment Relevant to the Program <span class="text-red-500">*</span>
+            SUMMARY OF EQUIPMENT RELEVANT TO THE PROGRAM <span class="text-red-500">*</span>
           </span>
           <AddnewButton @click="showEquipmentModal = true"> New</AddnewButton>
         </div>

@@ -1087,15 +1087,14 @@ watch(
     <form v-if="activeTab === 'details'"  ref="formRef" @submit.prevent="handleNext" class="space-y-6">
       <!-- (1) PROJECT PROFILE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
           (1) PROJECT PROFILE
         </div>
         <div class="p-6 space-y-4">
           <!-- Project Title -->
           <div class="space-y-2">
-            <label class="block text-sm font-medium text-gray-700">
-              <span>Proposal Title
-              </span>
+            <label class="font-bold text-black-700">
+              <span>Proposal Title <span class="text-red-500">*</span></span>
             </label>
             <textarea v-model="localData.public_title" class="w-full border p-3 rounded" required></textarea>
           </div>
@@ -1166,7 +1165,7 @@ watch(
 
       <!-- (2) COOPERATING AGENCY/IES -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
           COOPERATING AGENCY/IES
         </div>
         <div class="p-6">
@@ -1187,7 +1186,7 @@ watch(
       <!-- Site of Implementation -->
       <div v-if="isRDProject || isNonRDProject || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200 flex items-center justify-between">
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200 flex items-center justify-between">
           <span>SITE(S) OF IMPLEMENTATION <span class="text-red-500">*</span></span>
           <AddnewButton label="New Site(s) of Implementation" @click="addSite">
             Another Site of Implementation
@@ -1286,121 +1285,120 @@ watch(
       <!-- (4) R&D PROGRAM / Proposal Classification -->
     
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-          Proposal Classification
-        </div>
-
         <div v-if="isRDProject || isStartupProject">
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
+            PROPOSAL CLASSIFICATION
+          </div>
           <div class="p-6 space-y-4">
-            <!-- Type of Research -->
-            <div>
-              <label class="font-bold text-left">
-                Type of Research: <span class="text-red-500">*</span>
-              </label>
-              <div class="w-full mt-2">
-                <Multiselect
-                  v-model="selectedResearchType"
-                  :options="researchTypeList"
-                  :multiple="false"
-                  placeholder="Select Research Type"
-                  track-by="id"
-                  label="label"
-                  class="border border-gray-500 rounded"
-                />
-              </div>
-            </div>
-
-            <!-- R&D Priority Area and Program (HNRDA) -->
-            <label class="block font-bold text-left">R&D Priority Area and Program</label>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <!-- HNRDA Select -->
+              <!-- Type of Research -->
               <div>
-                <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+                <label class="font-bold text-left">
+                  Type of Research: <span class="text-red-500">*</span>
+                </label>
                 <div class="w-full mt-2">
                   <Multiselect
-                    v-model="selectedHnrda"
-                    :options="hnrda"
+                    v-model="selectedResearchType"
+                    :options="researchTypeList"
                     :multiple="false"
-                    placeholder="Select HNRDA"
-                    track-by="hnrda_id"
+                    placeholder="Select Research Type"
+                    track-by="id"
+                    label="label"
+                    class="border border-gray-500 rounded"
+                  />
+                </div>
+              </div>
+
+              <!-- R&D Priority Area and Program (HNRDA) -->
+              <label class="block font-bold text-left">R&D Priority Area and Program</label>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- HNRDA Select -->
+                <div>
+                  <label class="font-bold text-left">HNRDA: <span class="text-red-500">*</span></label>
+                  <div class="w-full mt-2">
+                    <Multiselect
+                      v-model="selectedHnrda"
+                      :options="hnrda"
+                      :multiple="false"
+                      placeholder="Select HNRDA"
+                      track-by="hnrda_id"
+                      label="title"
+                      class="border border-gray-500 rounded"
+                    />
+                  </div>
+                </div>
+
+                <!-- HNRDA Item Select -->
+                <div>
+                  <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+                  <div class="w-full mt-2">
+                    <Multiselect
+                      v-model="selectedHnrdaItem"
+                      :options="filteredHnrdaItems"
+                      :multiple="false"
+                      :disabled="!selectedHnrda"
+                      placeholder="Select HNRDA Item"
+                      track-by="hnrda_item_id"
+                      label="title"
+                      class="border border-gray-500 rounded"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sustainable Development Goal (SDG) Addressed -->
+              <div>
+                <label class="font-bold text-left">
+                  Sustainable Development Goal (SDG) Addressed:
+                  <span class="text-red-500">*</span>
+                </label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedSdg"
+                    :options="sdg"
+                    :multiple="true"
+                    placeholder="Select SDG"
+                    track-by="sdg_id"
                     label="title"
                     class="border border-gray-500 rounded"
                   />
                 </div>
               </div>
 
-              <!-- HNRDA Item Select -->
+              <!-- 8-Point Socio-Economic Agenda -->
               <div>
-                <label class="font-bold text-left">HNRDA Item: <span class="text-red-500">*</span></label>
+                <label class="font-bold text-left">
+                  8-Point Socio-Economic Agenda: <span class="text-red-500">*</span>
+                </label>
                 <div class="w-full mt-2">
                   <Multiselect
-                    v-model="selectedHnrdaItem"
-                    :options="filteredHnrdaItems"
-                    :multiple="false"
-                    :disabled="!selectedHnrda"
-                    placeholder="Select HNRDA Item"
-                    track-by="hnrda_item_id"
+                    v-model="selectedsocioE"
+                    :options="socioeconomic"
+                    :multiple="true"
+                    placeholder="Select 8-Point Socio-Economic Agenda"
+                    track-by="socioE_id"
                     label="title"
                     class="border border-gray-500 rounded"
                   />
                 </div>
               </div>
-            </div>
 
-            <!-- Sustainable Development Goal (SDG) Addressed -->
-            <div>
-              <label class="font-bold text-left">
-                Sustainable Development Goal (SDG) Addressed:
-                <span class="text-red-500">*</span>
-              </label>
-              <div class="w-full mt-2">
-                <Multiselect
-                  v-model="selectedSdg"
-                  :options="sdg"
-                  :multiple="true"
-                  placeholder="Select SDG"
-                  track-by="sdg_id"
-                  label="title"
-                  class="border border-gray-500 rounded"
-                />
+              <!-- DOST Portfolio -->
+              <div>
+                <label class="font-bold text-left">
+                  DOST Portfolio: <span class="text-red-500">*</span>
+                </label>
+                <div class="w-full mt-2">
+                  <Multiselect
+                    v-model="selectedPortfolio"
+                    :options="portfolio"
+                    :multiple="false"
+                    placeholder="Select DOST Portfolio"
+                    track-by="portfolio_id"
+                    label="title"
+                    class="border border-gray-500 rounded"
+                  />
+                </div>
               </div>
-            </div>
-
-            <!-- 8-Point Socio-Economic Agenda -->
-            <div>
-              <label class="font-bold text-left">
-                8-Point Socio-Economic Agenda: <span class="text-red-500">*</span>
-              </label>
-              <div class="w-full mt-2">
-                <Multiselect
-                  v-model="selectedsocioE"
-                  :options="socioeconomic"
-                  :multiple="true"
-                  placeholder="Select 8-Point Socio-Economic Agenda"
-                  track-by="socioE_id"
-                  label="title"
-                  class="border border-gray-500 rounded"
-                />
-              </div>
-            </div>
-
-            <!-- DOST Portfolio -->
-            <div>
-              <label class="font-bold text-left">
-                DOST Portfolio: <span class="text-red-500">*</span>
-              </label>
-              <div class="w-full mt-2">
-                <Multiselect
-                  v-model="selectedPortfolio"
-                  :options="portfolio"
-                  :multiple="false"
-                  placeholder="Select DOST Portfolio"
-                  track-by="portfolio_id"
-                  label="title"
-                  class="border border-gray-500 rounded"
-                />
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -1410,7 +1408,7 @@ watch(
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- (5) DOST PillARS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">DOST PILLARS</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">DOST PILLARS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedDostPillars"
@@ -1426,7 +1424,7 @@ watch(
 
         <!-- (6) PRIORITY AREAS -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PRIORITY AREAS</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">PRIORITY AREAS <span class="text-red-500">*</span></div>
           <div class="p-6">
             <Multiselect
               v-model="selectedPriorityAreas"
@@ -1443,7 +1441,7 @@ watch(
 
       <!-- (7) EXECUTIVE SUMMARY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">EXECUTIVE SUMMARY</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">EXECUTIVE SUMMARY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.executive_summary"  class="border border-gray-300" />
         </div>
@@ -1451,7 +1449,7 @@ watch(
 
       <!-- (8) INTRODUCTION -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">INTRODUCTION</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">INTRODUCTION</div>
         <div class="p-6 space-y-4">
           <div v-if="isRDProject || isNonRDProject || isStartupProject">
             <div>
@@ -1481,7 +1479,7 @@ watch(
       <!-- (9) REVIEW OF LITERATURE -->
       <div v-if="isRDProject  || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">REVIEW OF RELATED LITERATURE</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">REVIEW OF RELATED LITERATURE <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor :showImage="true" :submission-id="submissionId" v-model="localData.literature" />
           </div>
@@ -1490,7 +1488,7 @@ watch(
 
       <!-- (10) METHODOLOGY -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">METHODOLOGY</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">METHODOLOGY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor :showImage="true" :submission-id="submissionId" v-model="localData.methodology" />
         </div>
@@ -1499,7 +1497,7 @@ watch(
       <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
       <div v-if="isRDProject || isNonRDProject || isStartupProject">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">POTENTIAL OUTCOMES & IMPACTS</div>
           <div class="p-6 space-y-4">
             <div>
               <label class="block font-bold text-left"> POTENTIAL OUTCOMES : <span class="text-red-500">*</span></label>
@@ -1519,8 +1517,8 @@ watch(
         <!-- (12) EXPECTED OUTPUTS (6Ps) -->
         <div v-if="isRDProject || isNonRDProject || isStartupProject">
           <div class="border rounded shadow-lg bg-white">
-            <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">
-              EXPECTED OUTPUTS (6Ps)
+            <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
+              EXPECTED OUTPUTS (6Ps) <span class="text-red-500">*</span>
             </div>
 
             <div class="p-6 space-y-6">
@@ -2288,7 +2286,7 @@ watch(
   
         <!-- (13) TARGET BENEFICIARIES -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">TARGET BENEFICIARIES</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">TARGET BENEFICIARIES <span class="text-red-500">*</span></div>
           <div class="p-6">
             <TinyEditor v-model="localData.beneficiaries" />
           </div>
@@ -2296,7 +2294,7 @@ watch(
   
         <!-- (14) SUSTAINABILITY PLAN -->
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">SUSTAINABILITY PLAN (if applicable)</div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">SUSTAINABILITY PLAN (if applicable)</div>
           <div class="p-6">
             <TinyEditor v-model="localData.sustainability" />
           </div>
@@ -2305,7 +2303,7 @@ watch(
 
       <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">GENDER AND DEVELOPMENT (GAD) SCORE <span class="text-red-500">*</span></div>
         <div class="p-6 space-y-4">
           <AlertBox type="warning" margin="mb-2">
             <h2 class="text-lg font-semibold">Note: </h2>
@@ -2319,7 +2317,7 @@ watch(
 
       <!-- (16) LIMITATIONS OF THE PROJECT -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LIMITATIONS OF THE PROJECT <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.limitations" />
         </div>
@@ -2327,7 +2325,7 @@ watch(
 
       <!-- (17) LIST OF RISKS AND ASSUMPTIONS RISK MANAGEMENT PLAN -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LIST OF RISKS AND ASSUMPTIONS <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.risks_assumptions" />
         </div>
@@ -2335,7 +2333,7 @@ watch(
 
       <!-- (18) LITERATURE CITED -->
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">LITERATURE CITED/REFERENCES</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">LITERATURE CITED/REFERENCES <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.literature_cited" />
         </div>
@@ -2345,7 +2343,7 @@ watch(
           <!-- (19) MARKETING -->
     <div v-if=" isStartupProject">
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">MARKETING AND COMMERCIAL VIABILITY <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.marketing_commercial_viability" />
         </div>
@@ -2355,7 +2353,7 @@ watch(
               <!-- (20) Project Management -->
     <div v-if=" isNonRDProject">
       <div class="border rounded shadow-lg bg-white">
-        <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">PROJECT MANAGEMENT (not to exceed one page)</div>
+        <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">PROJECT MANAGEMENT (not to exceed one page) <span class="text-red-500">*</span></div>
         <div class="p-6">
           <TinyEditor v-model="localData.project_management" />
         </div>
@@ -2365,7 +2363,7 @@ watch(
                 <!-- DISCUSSION  -->
       <div v-if="checkIsProgram(proposalType.value)">
         <div class="border rounded shadow-lg bg-white">
-          <div class="w-full px-6 py-3 bg-blue-100 font-semibold text-blue-900 border-b border-blue-200">Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any) </div>
+          <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">DISCUSSION ON THE RESULTS OF RELATED FOST-GIA FUNDED PROGRAMS/PROJECTS PREVIOUSLY HANDLED BY THE SAME PROGRAM LEADER (if any) </div>
           <div class="p-6">
             <TinyEditor v-model="localData.marketing_commercial_viability" />
           </div>

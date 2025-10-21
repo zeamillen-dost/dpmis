@@ -328,9 +328,19 @@ const selectCouncil = async (council) => {
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
           <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>
           <td class="px-4 py-2">
-            <Link :href="route(proposal.current_status === 1 ? 'concept.add' : 'concept.view', proposal.concept_id)"  class="text-blue-600 hover:underline">
-              {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
-            </Link>
+            <td class="px-4 py-2">
+              <Link
+                :href="
+                  proposal.current_status === 1
+                    ? route('concept.edit', proposal.concept_id) + '?step=' + (proposal.last_step || 1)
+                    : route('concept.view', proposal.concept_id)
+                "
+                class="text-blue-600 hover:underline"
+              >
+                {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
+              </Link>
+            </td>
+
           </td> 
         </tr>
       </tbody>

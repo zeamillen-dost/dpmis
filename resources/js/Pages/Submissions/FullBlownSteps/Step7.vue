@@ -6,6 +6,16 @@ import { storeToRefs } from 'pinia'
 import CSFModal from '@/Components/CSFModal.vue';
 import Swal from 'sweetalert2';
 
+const props = defineProps({
+  modelValue: {
+    type: Object,
+    default: () => ({})
+  },
+  submissionId: {
+    type: [String, Number],
+    default: null
+  }
+})
 
 const preloadGif = new Image()
 preloadGif.src = '/loading.gif'
@@ -120,7 +130,8 @@ async function loadSteps() {
     team.value = teamRes.data?.members || []
     files.value = filesRes.data?.files || []
 
-    // console.log('[Step 2 raw]', step2.value)
+        console.log('[DEBUG] Step 2 payload:', JSON.parse(JSON.stringify(step2.value)))
+
   } catch (e) {
     console.warn('Failed to load one or more steps:', e)
   }
@@ -146,6 +157,7 @@ async function loadLibraries() {
     grantTypes.value    = normalizeList(g.data)
     pillars.value       = normalizeList(p.data)
     priorityAreas.value = normalizeList(pa.data)
+    console.log('[LIB priorityAreas sample]', priorityAreas.value[0])
     socioeconomic.value = normalizeList(se.data)
     portfolios.value    = normalizeList(po.data)
     hnrdaItems.value    = normalizeList(hi.data)
@@ -275,7 +287,7 @@ function getTitlesByIds(ids, list, key = 'id', label = 'title') {
 const getAgencyTitle   = id  => getTitleById(id, agencies.value,      'agency_id', 'title')
 const getGrantType     = id  => getTitleById(id, grantTypes.value,    'research_grant_type_id', 'title')
 const getPillar        = id  => getTitleById(id, pillars.value,       'pillars_id', 'title')
-const getPriority      = id  => getTitleById(id, priorityAreas.value, 'pa_id', 'title')
+const getPriority = id => getTitleById(id, priorityAreas.value, 'pareas_id', 'title')
 const getSDGTitles     = ids => getTitlesByIds(ids, sdgs.value,       'sdg_id', 'title')
 function getSocioEconomicTitles(ids) {
   const arr = normalizeList(socioeconomic.value)
@@ -286,6 +298,13 @@ function getSocioEconomicTitles(ids) {
               : 'id')) || 'id'
   return getTitlesByIds(ids, arr, key, 'title')
 }
+const priorityAreaLabel = computed(() => {
+  if (!priorityAreas.value.length || !step2.value?.pareas_id) return 'N/A'
+  return getTitleById(step2.value.pareas_id, priorityAreas.value, 'pareas_id', 'title')
+})
+
+
+
 function getPortfolioTitles(ids) {
   const arr = normalizeList(portfolios.value)
   const key =
@@ -305,12 +324,11 @@ function getHNRDAItem(id) {
 const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
 
 /* ---------------- nav ---------------- */
-const handleNext = async () => {
+const handleNext = async () => { 
   try {
     await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
       step: 7
-    })
-
+    });
 
     Swal.fire({
       icon: 'success',
@@ -318,13 +336,33 @@ const handleNext = async () => {
       confirmButtonColor: '#3085d6',
       confirmButtonText: 'OK',
     }).then(() => {
-      showCSFModal.value = true
-    })
+      showCSFModal.value = true;
+    });
+
   } catch (error) {
-    console.error('[Step 7] Submission failed:', error)
-    Swal.fire('Error', 'Failed to submit proposal. Please try again.', 'error')
+    console.error('[Step 7] Submission failed:', error);
+
+    // ✅ If Laravel’s checkCallProposal() triggered
+    if (error.response?.data?.error) {
+      Swal.fire({
+        icon: 'error',
+        title: error.response.data.title || 'Call for Proposal Closed',
+        text: error.response.data.message || 'The selected Call for Proposal is already closed and can no longer accept submissions.',
+        confirmButtonColor: '#d33',
+      });
+      return;
+    }
+
+    // ✅ Fallback for any other server or network error
+    Swal.fire({
+      icon: 'error',
+      title: 'Error',
+      text: 'Failed to submit proposal. Please try again later.',
+      confirmButtonColor: '#d33',
+    });
   }
-}
+};
+
 
 const handlePrev = () => emit('prev')
 
@@ -400,6 +438,12 @@ function getResearchType(value) {
       return '—';
   }
 }
+// Filter only program-level LIB rows (exclude component projects)
+const filteredLineItemBudget = computed(() => {
+  return lineItemBudget.value.filter(row => row.reference_id); // ✅ only components
+});
+
+
 
 </script>
 
@@ -451,7 +495,7 @@ function getResearchType(value) {
             <div class="mt-2">
               <strong>Site(s) of Implementation:</strong>
               <table class="table-auto border w-full text-xs mt-1">
-                <thead class="bg-blue-100">
+                <thead class="bg-blue-300">
                   <tr>
                     <th class="border px-2 py-1">Site #</th>
                     <th class="border px-2 py-1">Barangay</th>
@@ -487,7 +531,7 @@ function getResearchType(value) {
 
             <div><strong>Type of Research:</strong> {{ getResearchType(step2.research_type) }}</div>
             <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
-            <div><strong>Priority Areas:</strong> {{ getPriority(step2.pareas_id) }}</div>
+            <div><strong>Priority Areas:</strong>{{ getPriority(step2.pareas_id) }}</div>
             <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
             <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
             <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
@@ -520,11 +564,11 @@ function getResearchType(value) {
           </template>
           <template v-if="isProgram">
             <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
-            <div><strong> Summary of Equipment Relevant to the Program: </strong></div><br />
+            <div><strong> Summary of Equipment Relevant to the Program: </strong></div>
 
             <div class="mt-2">
               <table class="table-auto border w-full text-xs mt-1">
-                <thead class="bg-blue-100">
+                <thead class="bg-blue-300">
                   <tr>
                     <th class="border px-2 py-1 text-center">Name of Equipment</th>
                     <th class="border px-2 py-1 text-center">Existing in Agency</th>
@@ -567,25 +611,25 @@ function getResearchType(value) {
           <template v-if="isProgram">
             <div class="mt-4">
               <table class="min-w-full border-collapse text-xs border">
-                <thead class="bg-blue-100">
+                <thead class="bg-blue-300">
                   <tr>
-                    <th class="border px-2 py-1 text-left">PROJECT TITLE</th>
-                    <th class="border px-2 py-1 text-right">COUNTERPART FUND</th>
-                    <th class="border px-2 py-1 text-right">DOST FUND</th>
-                    <th class="border px-2 py-1 text-right">TOTAL (LIB)</th>
+                    <th class="border px-2 py-1 text-left">Project Title</th>
+                    <th class="border px-2 py-1 text-right">Counterpart Fund</th>
+                    <th class="border px-2 py-1 text-right">DOST Fund</th>
+                    <th class="border px-2 py-1 text-right">Total (LIB)</th>
                   </tr>
                 </thead>
                 <tbody>
-  <tr v-for="row in lineItemBudget" :key="row.submission_id" class="border-t">
-    <td class="border px-2 py-1">{{ row.title || 'Untitled Project' }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.counterpart_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-    <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
-  </tr>
-  <tr v-if="lineItemBudget.length === 0">
-    <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
-  </tr>
-</tbody>
+                  <tr v-for="row in filteredLineItemBudget" :key="row.submission_id" class="border-t">
+                    <td class="border px-2 py-1">{{ row.title || 'Untitled Project' }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.counterpart_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                    <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
+                  </tr>
+                  <tr v-if="lineItemBudget.length === 0">
+                    <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
+                  </tr>
+                </tbody>
 
 
               </table>
@@ -604,7 +648,7 @@ function getResearchType(value) {
             <div class="mt-2">
               <strong>LIB Budget Summary (per Year):</strong>
               <table class="table-auto border w-full text-xs mt-1">
-                <thead class="bg-blue-100">
+                <thead class="bg-blue-300">
                   <tr>
                     <th class="border px-2 py-1">YEAR</th>
                     <th class="border px-2 py-1 text-right">COUNTERPART FUND</th>
@@ -640,7 +684,7 @@ function getResearchType(value) {
         <section v-if="team.length" class="text-sm space-y-2 mb-8">
           <h3 class="font-semibold text-blue-800 text-lg">Step 4: Team Members</h3>
           <table class="w-full text-left border text-sm">
-            <thead class="bg-blue-100 font-semibold">
+            <thead class="bg-blue-300 font-semibold">
               <tr>
                 <th class="p-2 border">Name</th>
                 <th class="p-2 border">Contact Details</th>
@@ -663,7 +707,7 @@ function getResearchType(value) {
           <h3 class="font-semibold text-blue-800 text-lg">Step 5: Supplementary Files</h3>
 
           <table class="w-full text-left border shadow text-sm">
-            <thead class="bg-blue-100 font-semibold">
+            <thead class="bg-blue-300 font-semibold">
               <tr>
                 <th class="p-2 border">TYPE</th>
                 <th class="p-2 border">FILE NAME</th>

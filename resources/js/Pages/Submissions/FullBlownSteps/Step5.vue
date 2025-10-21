@@ -263,13 +263,13 @@ async function deleteTeamMember(proponentId) {
     <!-- Team Members Table -->
     <div>
       <div class="flex justify-between items-center mb-2">
-        <span class="font-semibold text-blue-600">Added Team Members</span>
+        <span class="font-semibold text-blue-00">Added Team Members</span>
         <AddnewButton @click="showAddTeamModal = true">Add a New Project Team</AddnewButton>
       </div>
 
       <table class="w-full border shadow-md">
         <thead>
-          <tr class="bg-blue-100 text-gray-800 text-sm text-left">
+          <tr class="bg-blue-300 text-black-800 text-sm text-left">
             <th class="py-2 px-4">NAME</th>
             <th class="py-2 px-4">CONTACT DETAILS</th>
             <th class="py-2 px-4">EXPERTISE</th>

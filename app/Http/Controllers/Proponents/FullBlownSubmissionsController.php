@@ -1804,6 +1804,15 @@ class FullBlownSubmissionsController extends Controller
         //  Load submission WITH related user
         $submission = Submissions::with('user')->findOrFail($id);
 
+        if (!$this->checkCallProposal($id)) {
+            return response()->json([
+                'success' => false,
+                'error'   => true,
+                'title'   => 'Call for Proposal Closed',
+                'message' => 'The selected Call for Proposal is already closed and can no longer accept submissions.',
+            ], 400);
+        }
+
         // Update status
         $submission->current_status = 3;
         $submission->save();
@@ -1861,7 +1870,52 @@ class FullBlownSubmissionsController extends Controller
             'user_id'       => 0,
         ]));
 
+        if (!empty($submission->call_agency_id) && $submission->call_agency_id != 0) {
+            $this->saveAPISubmissionLog($submission->submission_id, $submission->call_agency_id);
+        }
+
         return response()->json(['success' => true]);
+    }
+
+    protected function saveAPISubmissionLog($submissionId, $agencyId)
+    {
+        try {
+            DB::table('pm_api_submission_tmp_logs')->insert([
+                'submission_id' => $submissionId,
+                'agency_id'     => $agencyId,
+                'created_at'    => now(),
+            ]);
+
+            Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Error saving API Submission Log for Submission ID {$submissionId}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    protected function checkCallProposal($id)
+    {
+        try {
+            $result = DB::table('utxvj_pm_submissions as s')
+                ->join('utxvj_pm_call_proposals as c', 'c.call_proposal_id', '=', 's.call_proposal_id')
+                ->where('c.enabled', 1)
+                ->where('c.end_date', '>=', Carbon::now())
+                ->where('s.submission_id', $id)
+                ->value('s.submission_id'); // Equivalent to loadResult()
+
+            // If record exists, return true (CFP open)
+            if ($result) {
+                return true;
+            }
+        } catch (\Exception $e) {
+            // Log error details (for debugging)
+            Log::error("Error checking Call for Proposal for submission {$id}: " . $e->getMessage());
+            return false;
+        }
+
+        // No valid CFP found (closed/disabled)
+        return false;
     }
 
     private function saveStep3(Request $request, $id){
@@ -2477,29 +2531,36 @@ class FullBlownSubmissionsController extends Controller
 
     public function getProgramLineItemBudget($submissionId)
     {
-        //  Step 1: Get all related submission_ids from utxvj_pm_submissions
-        $submissionIds = DB::table('utxvj_pm_submissions')
-            ->where('submission_id', $submissionId)
-            ->orWhere('reference_id', $submissionId)
-            ->pluck('submission_id');
+        // Step 1: Get all component project submission_ids under this program
+        $componentIds = DB::table('utxvj_pm_submissions')
+            ->where('reference_id', $submissionId)
+            ->pluck('submission_id')
+            ->toArray();
 
-        //  Step 2: Get all lib records for those submissions
+        if (empty($componentIds)) {
+            return response()->json([
+                'ok' => true,
+                'budget' => []
+            ]);
+        }
+
+        // Step 2: Get all LIBs belonging to those components
         $libs = DB::table('utxvj_pm_submission_lib')
-            ->whereIn('submission_id', $submissionIds)
+            ->whereIn('submission_id', $componentIds)
             ->get();
 
-        //  Step 3: Map lib_id to submission_id
+        // Step 3: Map lib_id → submission_id
         $libIdToSubmission = [];
         foreach ($libs as $lib) {
             $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
         }
 
-        //  Step 4: Get all lib items
+        // Step 4: Get all LIB items linked to those LIBs
         $libItems = DB::table('utxvj_pm_submission_lib_items')
             ->whereIn('lib_id', array_keys($libIdToSubmission))
             ->get();
 
-        //  Step 5: Group by submission_id (DOST, Counterpart, Total)
+        // Step 5: Group LIB items per submission_id (DOST, Counterpart, Total)
         $grouped = [];
         foreach ($libItems as $item) {
             $sid = $libIdToSubmission[$item->lib_id] ?? null;
@@ -2522,24 +2583,26 @@ class FullBlownSubmissionsController extends Controller
             $grouped[$sid]['total'] += $amount;
         }
 
-        //  Step 6: Get titles (and estimated budget if needed) from submission_data
+        // Step 6: Fetch component project titles
         $rows = DB::table('utxvj_pm_submission_data as sd')
-            ->select('sd.submission_id', 'sd.public_title')
-            ->whereIn('sd.submission_id', $submissionIds)
+            ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
+            ->select('sd.submission_id', 's.reference_id', 'sd.public_title')
+            ->whereIn('sd.submission_id', $componentIds)
             ->get();
 
-        //  Step 7: Combine totals with titles
+        // Step 7: Combine results
         $results = [];
         foreach ($rows as $row) {
             $sid = $row->submission_id;
             $lib = $grouped[$sid] ?? ['dost' => 0, 'counterpart' => 0, 'total' => 0];
 
             $results[] = [
-                'submission_id' => $sid,
-                'title' => $row->public_title,
-                'dost_total' => $lib['dost'],
+                'submission_id'     => $sid,
+                'reference_id'      => $row->reference_id,
+                'title'             => $row->public_title,
+                'dost_total'        => $lib['dost'],
                 'counterpart_total' => $lib['counterpart'],
-                'lib_total' => $lib['total'],
+                'lib_total'         => $lib['total'],
             ];
         }
 
@@ -2548,6 +2611,8 @@ class FullBlownSubmissionsController extends Controller
             'budget' => $results,
         ]);
     }
+
+
     public function getSupplementaryFiles(int $submission_id, int $concept_id)
     {
         $supplementaryTypes = Supplementaries::pluck('title', 'supplementary_id');
@@ -2591,66 +2656,77 @@ class FullBlownSubmissionsController extends Controller
         ]);
     }
 
-     public function getTeamMember(int $submission_id)
+    public function getTeamMember(int $submission_id)
     {
-        // Preload role title map: [role_id => title]
+        // 1️⃣ Preload role title map: [role_id => title]
         $roleTitles = ProponentRoles::pluck('title', 'role_id');
 
-        $members = [];
+        $members = collect();
 
-        // 1) Submitter (owner) of the submission
-        $submission = Submissions::select(['submission_id', 'user_id'])
-            ->findOrFail($submission_id);
+        // 2️⃣ Get all submission IDs (program + component projects)
+        $submissionIds = DB::table('utxvj_pm_submissions')
+            ->where('submission_id', $submission_id)
+            ->orWhere('reference_id', $submission_id)
+            ->pluck('submission_id')
+            ->toArray();
 
-        if ($submission->user_id) {
-            $owner = User::select(['id', 'name', 'email'])->find($submission->user_id);
+        // Loop through all (program + components)
+        foreach ($submissionIds as $sid) {
 
-            if ($owner) {
-                // user’s proponent role (if any)
-                $ownerRoleId = UserRoles::where('user_id', $owner->id)->value('role_id');
-                $ownerRole   = $ownerRoleId ? ($roleTitles[$ownerRoleId] ?? '—') : '—';
+            // (a) Submission owner
+            $submission = Submissions::select(['submission_id', 'user_id'])
+                ->find($sid);
 
-                $members[] = [
-                    'name'    => $owner->name,
-                    'contact' => $owner->email ?? '—',
-                    'role'    => $ownerRole,
-                    'source'  => 'submission_owner',
-                ];
+            if ($submission && $submission->user_id) {
+                $owner = User::select(['id', 'name', 'email'])->find($submission->user_id);
+
+                if ($owner) {
+                    $ownerRoleId = UserRoles::where('user_id', $owner->id)->value('role_id');
+                    $ownerRole   = $ownerRoleId ? ($roleTitles[$ownerRoleId] ?? '—') : '—';
+
+                    $members->push([
+                        'name'    => $owner->name,
+                        'contact' => $owner->email ?? '—',
+                        'role'    => $ownerRole,
+                        'source'  => 'submission_owner',
+                        'submission_id' => $sid,
+                    ]);
+                }
+            }
+
+            // (b) Additional proponents for this submission
+            $proponents = SubmissionProponents::where('submission_id', $sid)
+                ->get([
+                    'first_name', 'middle_name', 'last_name', 'suffix_name',
+                    'email', 'mobile', 'landline', 'role_id'
+                ]);
+
+            foreach ($proponents as $p) {
+                $middle = trim((string) $p->middle_name);
+                $name = trim(
+                    implode(' ', array_filter([
+                        $p->first_name,
+                        $middle ? mb_substr($middle, 0, 1) . '.' : null,
+                        $p->last_name,
+                        $p->suffix_name,
+                    ]))
+                );
+
+                $contact = $p->email
+                    ?: ($p->mobile ?: ($p->landline ?: '—'));
+
+                $members->push([
+                    'name'    => $name ?: '—',
+                    'contact' => $contact,
+                    'role'    => $p->role_id ? ($roleTitles[$p->role_id] ?? '—') : '—',
+                    'source'  => 'submission_proponents',
+                    'submission_id' => $sid,
+                ]);
             }
         }
 
-        // 2) Additional proponents on this submission
-        $proponents = SubmissionProponents::where('submission_id', $submission_id)
-            ->get([
-                'first_name', 'middle_name', 'last_name', 'suffix_name',
-                'email', 'mobile', 'landline', 'role_id'
-            ]);
-
-        foreach ($proponents as $p) {
-            // Build a nice full name
-            $middle = trim((string) $p->middle_name);
-            $name = trim(
-                implode(' ', array_filter([
-                    $p->first_name,
-                    $middle ? mb_substr($middle, 0, 1) . '.' : null,
-                    $p->last_name,
-                    $p->suffix_name,
-                ]))
-            );
-
-            $contact = $p->email
-                ?: ($p->mobile ?: ($p->landline ?: '—'));
-
-            $members[] = [
-                'name'    => $name ?: '—',
-                'contact' => $contact,
-                'role'    => $p->role_id ? ($roleTitles[$p->role_id] ?? '—') : '—',
-                'source'  => 'submission_proponents',
-            ];
-        }
-
-        // Optional: de-dupe by (name, contact) if needed
-        $members = collect($members)
+        // 3️⃣ De-dupe by (name + contact)
+        $members = $members
             ->unique(fn ($m) => mb_strtolower(($m['name'] ?? '') . '|' . ($m['contact'] ?? '')))
             ->values();
 
@@ -2660,6 +2736,7 @@ class FullBlownSubmissionsController extends Controller
             'members' => $members,
         ]);
     }
+
 
     public function components($conceptId)
     {
