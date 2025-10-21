@@ -1219,27 +1219,6 @@ private function getMessages($submissionId)
             });
     }
 
-    public function updateDateRemarks(Request $request)
-    {
-        $validated = $request->validate([
-            'id' => 'required|integer|exists:utxvj_pm_submission_statuses,submission_status_id',
-            'date_actual' => 'required|date',
-            'remarks' => 'nullable|string',
-        ]);
-
-        $status = SubmissionStatuses::find($validated['id']);
-        $status->date_actual = $validated['date_actual'];
-        $status->remarks = strip_tags($validated['remarks']);
-        $status->updated_at = now();
-        $status->save();
-
-        return response()->json(['success' => true]);
-    }
-
-
-
-
-
     public function viewDetails($id)
     {
         $submission = $this->getSubmissionDetails($id);

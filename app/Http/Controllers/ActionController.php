@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Models\SubmissionStatuses;
 use App\Models\Transitions;
 use App\Models\Submissions;
 
@@ -82,6 +83,56 @@ class ActionController extends Controller
 
         return response()->json($actions);
     }
+
+    public function saveAction(Request $request)
+    {
+        $validated = $request->validate([
+            'submission_id'  => 'required|integer|exists:utxvj_pm_submissions,submission_id',
+            'transition_id'  => 'required|integer|exists:utxvj_z_ajtechs_transitions,transition_id',
+            'date_actual'    => 'required|date',
+            'remarks'        => 'nullable|string',
+            'notify'         => 'boolean',
+        ]);
+
+        // 1️⃣ Load submission and transition
+        $submission = Submissions::find($validated['submission_id']);
+        $transition = DB::table('utxvj_z_ajtechs_transitions')->find($validated['transition_id']);
+
+        if (!$transition) {
+            return response()->json(['ok' => false, 'message' => 'Transition not found.'], 404);
+        }
+
+        // 2️⃣ Create new submission status entry
+        $status = new SubmissionStatuses();
+        $status->submission_id = $submission->submission_id;
+        $status->status_id = $transition->outgoing_status_id;  // corresponds to next workflow stage
+        $status->date_actual = $validated['date_actual'];
+        $status->remarks = strip_tags($validated['remarks'] ?? '');
+        $status->agency_status_name = $transition->title ?? 'Action performed';
+        $status->agency_status_type = 1;
+        $status->user_id = auth()->id() ?? 0;
+        $status->created_at = now();
+        $status->updated_at = now();
+        $status->save();
+
+        // 3️⃣ Update submission’s current_status
+        $submission->current_status = $transition->outgoing_status_id;
+        $submission->date_status_modified = now();
+        $submission->save();
+
+        // 4️⃣ Optional: Send notification if requested
+        if ($validated['notify'] ?? false) {
+            // 🔜 We'll wire this later — probably email or API forward
+            // $this->notifyUserOfTransition($submission, $transition);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Action saved and submission status updated.',
+            'submission_status_id' => $status->submission_status_id,
+        ]);
+    }
+
 
 }
 

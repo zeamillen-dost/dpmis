@@ -940,8 +940,8 @@ class ConceptSubmissionsController extends Controller
         $call = CallProposals::find($callProposalId);
         if (!$call) return null;
 
-        $month = date('m', strtotime($call->start_date));
-        $year = date('Y', strtotime($call->start_date));
+        $month = date('m');
+        $year = date('Y');
         $prefix = match ((int)$proposalType) {
             1 => 'A1', 2 => 'A2', 3 => 'B1', 4 => 'B2', 5 => 'C1', 6 => 'C2', 7 => 'D2',
             default => 'XX',
@@ -1656,6 +1656,11 @@ class ConceptSubmissionsController extends Controller
             return response()->json(['message' => 'Unauthenticated'], 401);
         }
 
+        // Get all concept_ids that already have a submission entry
+        $existingSubmissionConceptIds = DB::table('utxvj_pm_submissions')
+            ->whereNotNull('concept_id')
+            ->pluck('concept_id');
+
 
         // Get all endorsed concepts for the current user (status_id = 53)
         $concepts = ConceptProposal::with([
@@ -1668,8 +1673,9 @@ class ConceptSubmissionsController extends Controller
         ])
         ->where('current_status', 53)
         ->where('user_id', $userId)
-        ->whereNull('submission_id')
-         ->whereNull('reference_id') // ✅ exclude component projects
+         ->whereNull('submission_id')     // still exclude concepts with a linked submission_id
+        ->whereNull('reference_id')      // exclude component projects
+        ->whereNotIn('concept_id', $existingSubmissionConceptIds) // ✅ skip if concept already has submission
         ->get();
 
         if ($concepts->isEmpty()) {

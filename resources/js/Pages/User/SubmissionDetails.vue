@@ -46,6 +46,32 @@ const sdgs = ref([]);
 const grantTypes = ref([]);
 const agencies = ref([]);
 const dynamicFieldsHtml = ref('')
+const availableActions = ref([])
+
+onMounted(async () => {
+  try {
+    const currentSubmissionId = submission.value?.submission_id; // ✅ define here
+
+    if (!currentSubmissionId) {
+      console.warn('⚠️ No submission_id found in props.');
+      return;
+    }
+
+    const res = await axios.get(`/api/available-actions`, {
+      params: { submission_id: currentSubmissionId }
+    });
+
+    if (res.data.ok) {
+      availableActions.value = res.data.actions;
+      console.log('✅ Loaded actions:', availableActions.value);
+    } else {
+      console.warn('⚠️ Failed to load actions:', res.data.message);
+    }
+  } catch (err) {
+    console.error('❌ Error fetching actions:', err);
+  }
+});
+
 
 
 // Now assign values from props
@@ -104,19 +130,19 @@ function exportToPDF() {
   html2pdf().from(element).save('proposal.pdf');
 }
 
-watch(selectedAction, async (newVal) => {
-  if (!newVal) {
-    dynamicFieldsHtml.value = ''
-    return
-  }
+// watch(selectedAction, async (newVal) => {
+//   if (!newVal) {
+//     dynamicFieldsHtml.value = ''
+//     return
+//   }
 
-  try {
-    const { data } = await axios.get(`/api/action/get-status-form?status_id=${newVal}`)
-    dynamicFieldsHtml.value = data.html
-  } catch (err) {
-    console.error('❌ Failed to load dynamic status form:', err)
-  }
-})
+//   try {
+//     const { data } = await axios.get(`/api/action/get-status-form?status_id=${newVal}`)
+//     dynamicFieldsHtml.value = data.html
+//   } catch (err) {
+//     console.error('❌ Failed to load dynamic status form:', err)
+//   }
+// })
 
 
 
@@ -420,49 +446,30 @@ const openEditModal = (status) => {
 
 const updateStatus = async () => {
   try {
-    await axios.post('/admin/statuses/update-date-remarks', {
-      id: selectedStatusId.value,
-      date_actual: editForm.date_actual,
-      remarks: editForm.remarks,
+    await axios.post('/api/action/save', {
+      submission_id: submission.value.submission_id,
+      transition_id: selectedAction.value,
+      date_actual: date_actual.value,
+      remarks: remarks.value,
+      notify: notify.value,
     })
-
-    //  Update local array without re-fetch
-    const target = statuses.value.find(
-      s => s.submission_status_id === selectedStatusId.value
-    )
-    if (target) {
-      target.date_actual = editForm.date_actual
-      target.remarks = editForm.remarks
-    }
 
     Swal.fire({
       icon: 'success',
       title: 'Saved!',
-      text: 'Status was successfully updated.'
+      text: 'Status successfully recorded in submission statuses.'
     })
-
-    showEditModal.value = false
   } catch (e) {
     console.error(e)
     Swal.fire({
       icon: 'error',
       title: 'Failed!',
-      text: 'Could not update status.'
+      text: 'Could not save status.'
     })
   }
 }
 
 
-const availableActions = ref([])
-
-onMounted(async () => {
-  try {
-    const response = await axios.get(`/api/actions/${submission.value.submission_id}`)
-    availableActions.value = response.data
-  } catch (error) {
-    console.error('Failed to load available actions:', error)
-  }
-})
 </script>
 
 <template>

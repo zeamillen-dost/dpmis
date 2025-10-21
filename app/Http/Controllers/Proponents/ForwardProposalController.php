@@ -444,6 +444,82 @@ class ForwardProposalController extends Controller
 
     // return $token;
     // }
+
+    public function getAvailableActions(Request $request)
+    {
+        $user = $request->user()->load('roles');
+        $submissionId = $request->query('submission_id') ?? $request->input('submission_id');
+
+        // 1️⃣ Load the submission to get its current_status
+        $submission = Submissions::find($submissionId);
+        if (!$submission) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Submission not found.'
+            ]);
+        }
+
+        // 2️⃣ Gather all user role IDs (exclude Proponent)
+        $userRoleIds = $user->roles
+            ->pluck('role_id')
+            ->reject(fn($id) => $id == 2)
+            ->values()
+            ->toArray();
+
+        if (empty($userRoleIds)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'User has no assigned roles (Proponent excluded).'
+            ]);
+        }
+
+        // 3️⃣ Fetch transitions based on roles AND submission’s current status
+        $actions = DB::table('utxvj_z_ajtechs_transitions as t')
+            ->leftJoin('utxvj_pm_statuses as s', 's.status_id', '=', 't.outgoing_status_id')
+            ->select(
+                't.transition_id',
+                DB::raw("CONCAT(t.title, ' (', s.title, ')') AS title"),
+                't.role_id',
+                't.form_id',
+                't.email_id',
+                't.enabled',
+                't.connected_status_id',
+                't.outgoing_status_id',
+                's.title AS status_title'
+            )
+            ->where('t.enabled', 1)
+            ->where('t.connected_status_id', $submission->current_status) // ✅ fixed column name
+            ->where(function ($q) use ($userRoleIds) {
+                foreach ($userRoleIds as $rid) {
+                    $q->orWhereRaw("FIND_IN_SET(?, t.role_id)", [$rid]);
+                }
+            })
+            ->orderBy('t.transition_id')
+            ->get();
+
+        // 4️⃣ Role labels
+        $roleTitles = $user->roles->pluck('title', 'role_id');
+
+        // 5️⃣ Response
+        if ($actions->isEmpty()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'No available actions found for your current status and role(s).',
+                'roles' => $roleTitles,
+                'current_status' => $submission->current_status,
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'roles' => $roleTitles,
+            'current_status' => $submission->current_status,
+            'actions' => $actions,
+        ]);
+    }
+
+
+
 }
 
 
