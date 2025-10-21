@@ -18,6 +18,7 @@ use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\CouncilAPIController;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\CSFController;
+use App\Http\Controllers\FakePartnerController;
 use App\Http\Controllers\Libraries\SupplementariesController;
 use App\Http\Controllers\ForwardProposalController;
 use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
@@ -344,3 +345,14 @@ Route::prefix('budget')->controller(BudgetAllocationController::class)->group(fu
 Route::get('/action/get-status-form', [ActionController::class, 'getStatusForm']);
 Route::get('/actions/{submission_id}', [ActionController::class, 'availableActions']);
 Route::get('/concepts/{conceptId}/statuses', [ConceptSubmissionsController::class, 'getConceptStatusesApi']);
+
+
+
+
+
+
+Route::post('/fake-partner/oauth/token',       [FakePartnerController::class, 'token']);
+Route::post('/fake-partner/programs',          [FakePartnerController::class, 'programs']);
+Route::post('/fake-partner/projects',          [FakePartnerController::class, 'projects']);
+Route::post('/fake-partner/files',             [FakePartnerController::class, 'files']);
+Route::post('/fake-partner/lib/{proposalCode}',[FakePartnerController::class, 'lib']);
