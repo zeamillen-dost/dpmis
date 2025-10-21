@@ -204,6 +204,11 @@ watch(isBelowRequiredCounterpart, (val) => {
   isBelowThreshold.value = val
 }, { immediate: true })
 
+const allComponentsHaveData = computed(() => {
+  // Return true only if every component project has a submission_id
+  return programRows.value.every(row => !!row.submission_id);
+});
+
 </script>
 
 <template>
@@ -227,7 +232,7 @@ watch(isBelowRequiredCounterpart, (val) => {
         <div class="rounded shadow">
           <table class="min-w-full border-collapse">
             <thead>
-              <tr class="bg-blue-100">
+              <tr class="bg-blue-200">
                 <th class="text-left p-3 font-semibold">PROJECT TITLE</th>
                 <th class="text-right p-3 font-semibold">CONCEPT ESTIMATED BUDGETARY</th>
                 <th class="text-right p-3 font-semibold">COUNTERPART FUND</th>
@@ -286,17 +291,10 @@ watch(isBelowRequiredCounterpart, (val) => {
             ← Back
           </button>
           <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-          <button
-            type="submit"
-            @click="handleNext"
-            :disabled="isBelowRequiredCounterpart"
-            class="px-4 py-2 border rounded text-white"
-            :class="isBelowRequiredCounterpart 
-              ? 'bg-gray-400 cursor-not-allowed' 
-              : 'bg-blue-600 hover:bg-blue-700'"
-          >
+          <button type="submit"  @click="handleNext" :disabled="isBelowRequiredCounterpart || !allComponentsHaveData" class="px-4 py-2 border rounded text-white" :class="(isBelowRequiredCounterpart || !allComponentsHaveData) ? 'bg-gray-400 cursor-not-allowed': 'bg-blue-600 hover:bg-blue-700'">
             Next →
           </button>
+
 
         </div>
 

@@ -1273,7 +1273,7 @@ function formatItemText(lib, code) {
               </select>
             </div>
 
-            <template v-if="mooeForm.cost_type === 1 ">
+            <template v-if="coForm.cost_type === 1 ">
               <div class="col-span-3 text-right pt-2 font-medium text-black-600">Implementing/Monitoring Agency *</div>
               <div class="col-span-9">
                 <select v-model.number="coForm.agency_id" class="w-full border rounded px-2 py-1">
