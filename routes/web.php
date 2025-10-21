@@ -420,7 +420,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/agency/list-with-classification', [AgencyController::class, 'listWithClassification'])->name('agencies.listWithClassification');
     });
 
-    Route::post('/admin/statuses/update-date-remarks', [AdminUserController::class, 'updateDateRemarks']);
     Route::get('/csf/export', [CSFController::class, 'export'])->name('csf.export');
 
     Route::get('/csf/reports', function () {

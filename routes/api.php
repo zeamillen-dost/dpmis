@@ -20,7 +20,7 @@ use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 use App\Http\Controllers\CSFController;
 use App\Http\Controllers\FakePartnerController;
 use App\Http\Controllers\Libraries\SupplementariesController;
-use App\Http\Controllers\ForwardProposalController;
+use App\Http\Controllers\Proponents\ForwardProposalController;
 use App\Http\Controllers\Libraries\AgendaController as LibrariesAgendaController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TokenAuthController;
@@ -127,7 +127,8 @@ Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::cl
 
 // routes/api.php
 Route::get('/concepts/{id}/submission-check', [ConceptSubmissionsController::class, 'checkSubmission']);
-
+Route::get('/available-actions', [ForwardProposalController::class, 'getAvailableActions']);
+Route::post('/action/save', [ActionController::class, 'saveAction']);
 
 
 
@@ -237,6 +238,8 @@ Route::post('/council/apisubmit', [CouncilAPIController::class, 'apisubmit']);
 
 
 Route::get('/agenda/{slug?}', [LibrariesAgendaController::class, 'show']);
+
+
 
 
 // // Protected: only signed-in users who pass the Gate can save

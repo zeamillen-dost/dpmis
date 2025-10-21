@@ -1146,7 +1146,7 @@ watch(
 
             <!-- Co-Implementing Agencies -->
             <div>
-              <label class="font-bold text-left">Co-implementing Agencies: <span class="text-red-500">*</span></label>
+              <label class="font-bold text-left">Co-implementing Agencies: </label>
               <div class="w-full mt-2">
                 <Multiselect
                   v-model="selectedCoImplementingAgency"
