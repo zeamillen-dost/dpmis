@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, computed, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProposalFormStore } from '@/stores/proposalFormStore'
 import AddnewButton from '@/Components/AddnewButton.vue'
@@ -48,15 +48,13 @@ const teamMember = computed(() => {
   }
 })
 
+const ready = ref(false)
 // ----- Lifecycle -----
 onMounted(async () => {
   console.group('[S5] Initialization')
   const submissionId = proposalFormStore.submissionId
   const concept = conceptId.value
-  console.log('submissionId:', submissionId)
-  console.log('conceptId:', concept)
 
-  // 1️⃣ Fetch static libraries first
   try {
     const [titlesRes, rolesRes] = await Promise.all([
       axios.get('/api/titles'),
@@ -64,30 +62,26 @@ onMounted(async () => {
     ])
     titles.value = titlesRes.data
     proponentRoles.value = rolesRes.data
-  } catch (error) {
-    console.error('Failed to fetch titles/roles:', error)
+  } catch (e) {
+    console.error('Failed to fetch titles/roles:', e)
   }
 
-  // 2️⃣ Load concept FIRST (this fills selectedConcept)
+  // --- load concept first ---
   if (concept) {
     await proposalFormStore.fetchEndorsedConcepts()
-    proposalFormStore.chooseConceptById(concept)
-    console.log('[S5] selectedConcept after choose:', proposalFormStore.selectedConcept)
+    await proposalFormStore.chooseConceptById(concept)
+    await nextTick()
   }
 
-  // 3️⃣ Now that selectedConcept is ready, fetch team members
-  if (submissionId) {
-    await fetchTeamMembers(submissionId)
-  }
+  // --- then team members ---
+  if (submissionId) await fetchTeamMembers(submissionId)
 
-  // 4️⃣ Verify leader display
-  if (teamMember.value?.name) {
-    console.log('[S5] Program Leader:', teamMember.value)
-  } else {
-    console.warn('[S5] No leader found')
-  }
+  // now mark fully ready → this stops mid-render
+  ready.value = true
   console.groupEnd()
 })
+
+
 
 
 // ----- Watcher -----
@@ -247,6 +241,20 @@ function handleNext() {
 function handlePrev() {
   emit('prev')
 }
+
+const displayedMembers = computed(() => {
+  if (!teamMembers.value) return []
+  // sort: Program Leader always on top
+  const sorted = [...teamMembers.value].sort((a, b) => {
+    if (a.role_title === 'Program Leader' && b.role_title !== 'Program Leader') return -1
+    if (a.role_title !== 'Program Leader' && b.role_title === 'Program Leader') return 1
+    return 0
+  })
+  return sorted
+})
+
+
+
 </script>
 
 
@@ -273,30 +281,32 @@ function handlePrev() {
             <th class="py-2 px-4">ACTION</th>
           </tr>
         </thead>
-        <tbody>
-          <!-- Main Team Member -->
-          <tr v-if="teamMember" class="text-sm border-t">
-            <td class="py-2 px-4">{{ teamMember.name }}</td>
-            <td class="py-2 px-4">{{ teamMember.email }}</td>
-            <td class="py-2 px-4">{{ teamMember.expertise }}</td>
-            <td class="py-2 px-4">{{ teamMember.role }}</td>
-            <td class="py-2 px-4 italic text-gray-400"></td>
-          </tr>
+        <tbody v-if="ready">
+          <tr v-for="(member, idx) in displayedMembers" :key="member.proponent_id || `member-${idx}`" class="text-sm border-t">
+          <td class="py-2 px-4">
+            {{ member.name || `${member.last_name}, ${member.first_name} ${member.middle_name}` }}
+          </td>
+          <td class="py-2 px-4">{{ member.email }}</td>
+          <td class="py-2 px-4">{{ member.expertise }}</td>
+          <td class="py-2 px-4">{{ member.role_title }}</td>
 
-          <!-- Additional Team Members -->
-          <tr v-for="member in teamMembers" :key="member.proponent_id" class="text-sm border-t">
-            <td class="py-2 px-4">
-              {{ member.last_name }}, {{ member.first_name }} {{ member.middle_name }}
-            </td>
-            <td class="py-2 px-4">{{ member.email }}</td>
-            <td class="py-2 px-4">{{ member.expertise }}</td>
-            <td class="py-2 px-4">{{ member.role_title }}</td>
-            <td class="py-2 px-4 flex gap-2">
+          <!-- Disable edit/delete for Program Leader -->
+          <td class="py-2 px-4 flex gap-2">
+            <template v-if="member.role_title !== 'Program Leader'">
               <button @click="editTeamMember(member)" class="text-blue-600 hover:underline">Edit</button>
               <button @click="deleteTeamMember(member.proponent_id)" class="text-red-600 hover:underline">Delete</button>
-            </td>
-          </tr>
+            </template>
+            <template v-else>
+              <span class="italic text-gray-400">—</span>
+            </template>
+          </td>
+        </tr>
+
         </tbody>
+        <tbody v-else>
+          <tr><td colspan="5" class="text-center text-gray-400 py-4">Loading team members...</td></tr>
+        </tbody>
+
       </table>
     </div>
 

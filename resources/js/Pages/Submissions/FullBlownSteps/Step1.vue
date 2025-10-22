@@ -1,66 +1,67 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
-import axios from 'axios'
 import AlertBox from '@/Components/AlertBox.vue'
 import { useProposalFormStore } from '@/stores/proposalFormStore'
 
 const proposalFormStore = useProposalFormStore()
 const { libraries, endorsedConceptOptions } = storeToRefs(proposalFormStore)
-
 const emit = defineEmits(['next'])
+
 const cfpList = computed(() => libraries.value.cfp || [])
 const formRef = ref(null)
+const saving = ref(false)
+
 const localData = computed({
   get: () => proposalFormStore.formData.step1,
   set: (val) => proposalFormStore.updateStep('step1', val)
 })
-const saving = ref(false)
 
-// helper: clear fields that depend on a selected concept
 function clearConceptDrivenFields() {
   localData.value.proposal_type = ''
   localData.value.call_proposal_id = ''
+  localData.value.proposal_classification = ''
 }
 
 function syncSelectedConceptToStep1() {
   const wrapper = proposalFormStore.selectedConcept
-  const concept = wrapper?.concept // <- unwrap
-
+  const concept = wrapper?.concept
   if (!concept) return
 
   proposalFormStore.updateStep('step1', {
-    ...proposalFormStore.formData.step1,
-    concept_proposal: concept.concept_id || '',
-    call_proposal_id: concept.call_proposal_id || '',
-    proposal_type: concept.proposal_type || '',
-    proposal_classification: concept.proposal_classification || '',
+    concept_proposal: concept.concept_id ?? '',
+    call_proposal_id: concept.call_proposal_id ?? '',
+    proposal_type: concept.proposal_type ?? '',
+    proposal_classification: concept.proposal_classification ?? ''
   })
 }
 
-
-
-
+// 🔹 MAIN LOAD
 onMounted(async () => {
   try {
-    await proposalFormStore.fetchEndorsedConcepts()
-    // DO NOT auto-select anything.
-    // If we're reopening a saved draft and a concept is already chosen, hydrate the fields.
-    if (localData.value.concept_proposal) {
-      proposalFormStore.chooseConceptById(localData.value.concept_proposal)
+    await proposalFormStore.fetchEndorsedConcepts(proposalFormStore.submissionId)
+    await nextTick()
+
+    const conceptId = localData.value.concept_proposal
+    if (conceptId) {
+      console.log('[Step1] Restoring concept from saved data:', conceptId)
+      proposalFormStore.chooseConceptById(conceptId)
       syncSelectedConceptToStep1()
     } else {
-      // ensure blanks when nothing is chosen
-      clearConceptDrivenFields()
+      // Try auto-detect from endorsedConcepts
+      const first = proposalFormStore.endorsedConceptOptions[0]
+      if (first) {
+        console.log('[Step1] Auto-selecting first concept:', first)
+        proposalFormStore.selectedConcept = first.raw
+        syncSelectedConceptToStep1()
+      }
     }
   } catch (e) {
-    console.error('Failed to fetch endorsed concepts', e)
+    console.error('❌ Failed to fetch endorsed concepts', e)
   }
 })
 
-// When Concept Proposal changes:
-// - If user selects a concept → sync proposal_type & call_proposal_id from payload
-// - If user clears it → blank out dependent fields
+// 🔹 WATCH: Concept Proposal select
 watch(
   () => localData.value.concept_proposal,
   (id) => {
@@ -78,7 +79,6 @@ async function handleNext() {
   if (!formRef.value.checkValidity()) {
     return formRef.value.reportValidity()
   }
-
   saving.value = true
   try {
     if (!proposalFormStore.submissionId) {
@@ -92,22 +92,12 @@ async function handleNext() {
   }
 }
 
-
 const filteredConceptOptions = computed(() => endorsedConceptOptions.value)
-watch(
-  () => localData.value.concept_proposal,
-  (id) => {
-    if (id) {
-      proposalFormStore.chooseConceptById(id)
-      syncSelectedConceptToStep1()
-    } else {
-      proposalFormStore.selectedConcept = null
-      clearConceptDrivenFields()
-    }
-  }
-)
-
+watch(filteredConceptOptions, (opts) => {
+  console.log('[DEBUG] Concept options loaded:', opts)
+})
 </script>
+
 
 
 
@@ -143,21 +133,24 @@ watch(
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
                     <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
                      <select
-                        v-model="localData.concept_proposal"
-                        id="concept"
-                        name="concept"
-                        class="col-span-9 w-full border px-3 py-2"
-                        required
+                      v-model="localData.concept_proposal"
+                      id="concept"
+                      name="concept"
+                      class="col-span-9 w-full border px-3 py-2"
+                      :disabled="!!proposalFormStore.submissionId"
+                      required
+                    >
+                      <option value="">Select</option>
+                      <option
+                        v-for="opt in filteredConceptOptions"
+                        :key="opt.value"
+                        :value="opt.value"
                       >
-                        <option value="">Select</option>
-                        <option
-                          v-for="opt in filteredConceptOptions"
-                          :key="opt.value"
-                          :value="opt.value"
-                        >
-                          {{ opt.label }}
-                        </option>
-                      </select>
+                        {{ opt.label }}
+                      </option>
+                    </select>
+
+
 
                 </div>
                 <!-- Call for Proposal -->

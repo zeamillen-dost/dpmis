@@ -13,7 +13,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
     formData: {
       step1: {
         concept_proposal: '',
-        call_for_proposal: '',
+        call_proposal_id: '',
         proposal_type: '',
         proposal_classification: ''
       },
@@ -414,12 +414,17 @@ export const useProposalFormStore = defineStore('proposalForm', {
   }),
    getters: {
     endorsedConceptOptions(state) {
-      return state.endorsedConcepts.map(item => ({
-        value: item.concept.concept_id,
-        label: item.concept.public_title || `Concept #${item.concept.concept_id}`,
-        raw: item,
-      }))
-    },
+      return state.endorsedConcepts
+        .filter(item => item && item.concept)
+        .map(item => ({
+          value: item.concept.concept_id,
+          label:
+            item.concept.public_title ||
+            item.concept.proposal_code ||
+            `Concept #${item.concept.concept_id}`,
+          raw: item,
+        }))
+    }
   },
   actions: {
     setLibraries(libs) {
@@ -535,10 +540,15 @@ export const useProposalFormStore = defineStore('proposalForm', {
         throw err
       }
     },
-    async fetchEndorsedConcepts() {
-      const { data } = await axios.get('/api/concepts/endorsed/full')
-      this.endorsedConcepts = Array.isArray(data) ? data : []
+    async fetchEndorsedConcepts(submissionId = null) {
+      const url = submissionId
+        ? `/api/concepts/endorsed/full?submission_id=${submissionId}`
+        : '/api/concepts/endorsed/full'
+      const { data } = await axios.get(url)
+      // accept single object or array
+      this.endorsedConcepts = Array.isArray(data) ? data : [data]
     },
+
 
     chooseConceptById(conceptId) {
       const found = this.endorsedConceptOptions.find(

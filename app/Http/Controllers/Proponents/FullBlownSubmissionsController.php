@@ -2129,15 +2129,17 @@ class FullBlownSubmissionsController extends Controller
 
     public function listBySubmission($submission_id)
     {
-        // 1) Saved proponents for this submission
+        // 1️⃣ Get saved proponents for this submission
         $proponents = SubmissionProponents::join('utxvj_pm_proponent_roles as pr', 'utxvj_pm_submission_proponents.role_id', '=', 'pr.role_id')
             ->select('utxvj_pm_submission_proponents.*', 'pr.title as role_title')
             ->where('utxvj_pm_submission_proponents.submission_id', $submission_id)
             ->get();
 
-        $existingKeys = $proponents->map(fn($p) => strtolower(($p->email ?? '').'|'.($p->role_title ?? '')))->toArray();
+        $existingKeys = $proponents
+            ->map(fn($p) => strtolower(($p->email ?? '').'|'.($p->role_title ?? '')))
+            ->toArray();
 
-        // 2) Concept for this submission
+        // 2️⃣ Find related concept
         $concept = ConceptProposal::where('submission_id', $submission_id)->first();
         if (!$concept) {
             $fallbackConceptId = request()->query('concept_id');
@@ -2149,13 +2151,13 @@ class FullBlownSubmissionsController extends Controller
             return response()->json($proponents);
         }
 
-        // 3) Branch logic
+        // 3️⃣ Branch logic
         if ($concept->reference_id) {
-            //  Case A: COMPONENT → fetch only program leader
+            // 🧩 Case A: COMPONENT → include program leader
             $rows = DB::table('users as u')
                 ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
                 ->leftJoin('utxvj_pm_submissions_conceptproposal as cp', 'cp.user_id', '=', 'u.id')
-                ->where('cp.concept_id', $concept->reference_id) // fetch only program row
+                ->where('cp.concept_id', $concept->reference_id) // parent program concept
                 ->select([
                     'u.id as user_id',
                     'u.name',
@@ -2177,18 +2179,66 @@ class FullBlownSubmissionsController extends Controller
 
             foreach ($rows as $r) {
                 $extra = [
-                    'proponent_id'      => null,
-                    'submission_id'     => $submission_id,
-                    'first_name'        => $r->first_name ?? '',
-                    'middle_name'       => $r->middle_name ?? '',
-                    'last_name'         => $r->last_name ?? '',
-                    'suffix_name'       => $r->suffix_name ?? '',
-                    'email'             => $r->email ?? '',
-                    'expertise'         => $r->expertise ?? '',
-                    'landline'          => $r->landline ?? '',
-                    'mobile'            => $r->mobile ?? '',
-                    'institution_id'    => $r->institution_id ?? null,
-                    'role_title'        => 'Program Leader',
+                    'proponent_id'   => null,
+                    'submission_id'  => $submission_id,
+                    'first_name'     => $r->first_name ?? '',
+                    'middle_name'    => $r->middle_name ?? '',
+                    'last_name'      => $r->last_name ?? '',
+                    'suffix_name'    => $r->suffix_name ?? '',
+                    'email'          => $r->email ?? '',
+                    'expertise'      => $r->expertise ?? '',
+                    'landline'       => $r->landline ?? '',
+                    'mobile'         => $r->mobile ?? '',
+                    'institution_id' => $r->institution_id ?? null,
+                    'role_title'     => 'Program Leader',
+                ];
+
+                $key = strtolower(($extra['email'] ?? '').'|'.$extra['role_title']);
+                if (($extra['email'] ?? '') !== '' && !in_array($key, $existingKeys, true)) {
+                    $proponents->push($extra);
+                    $existingKeys[] = $key;
+                }
+            }
+        } else {
+            // 🧠 Case B: PROGRAM → include itself + component leaders
+            // 1) Include program leader (itself)
+            $self = DB::table('users as u')
+                ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
+                ->leftJoin('utxvj_pm_submissions_conceptproposal as cp', 'cp.user_id', '=', 'u.id')
+                ->where('cp.concept_id', $concept->concept_id) // current program itself
+                ->select([
+                    'u.id as user_id',
+                    'u.name',
+                    'u.email',
+                    'ud.first_name',
+                    'ud.middle_name',
+                    'ud.last_name',
+                    'ud.suffix_name',
+                    'ud.expertise',
+                    'ud.landline',
+                    'ud.mobile',
+                    'ud.institution_id',
+                    'cp.concept_id',
+                    'cp.reference_id',
+                    'cp.proposal_code',
+                    'cp.proposal_type',
+                ])
+                ->first();
+
+            if ($self) {
+                $extra = [
+                    'proponent_id'   => null,
+                    'submission_id'  => $submission_id,
+                    'first_name'     => $self->first_name ?? '',
+                    'middle_name'    => $self->middle_name ?? '',
+                    'last_name'      => $self->last_name ?? '',
+                    'suffix_name'    => $self->suffix_name ?? '',
+                    'email'          => $self->email ?? '',
+                    'expertise'      => $self->expertise ?? '',
+                    'landline'       => $self->landline ?? '',
+                    'mobile'         => $self->mobile ?? '',
+                    'institution_id' => $self->institution_id ?? null,
+                    'role_title'     => 'Program Leader',
                 ];
                 $key = strtolower(($extra['email'] ?? '').'|'.$extra['role_title']);
                 if (($extra['email'] ?? '') !== '' && !in_array($key, $existingKeys, true)) {
@@ -2197,12 +2247,11 @@ class FullBlownSubmissionsController extends Controller
                 }
             }
 
-        } else {
-            //  Case B: PROGRAM → fetch only component leaders (skip itself!)
+            // 2) Include component project leaders
             $rows = DB::table('users as u')
                 ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
                 ->leftJoin('utxvj_pm_submissions_conceptproposal as cp', 'cp.user_id', '=', 'u.id')
-                ->where('cp.reference_id', $concept->concept_id) // fetch only children
+                ->where('cp.reference_id', $concept->concept_id) // fetch children
                 ->select([
                     'u.id as user_id',
                     'u.name',
@@ -2224,19 +2273,20 @@ class FullBlownSubmissionsController extends Controller
 
             foreach ($rows as $r) {
                 $extra = [
-                    'proponent_id'      => null,
-                    'submission_id'     => $submission_id,
-                    'first_name'        => $r->first_name ?? '',
-                    'middle_name'       => $r->middle_name ?? '',
-                    'last_name'         => $r->last_name ?? '',
-                    'suffix_name'       => $r->suffix_name ?? '',
-                    'email'             => $r->email ?? '',
-                    'expertise'         => $r->expertise ?? '',
-                    'landline'          => $r->landline ?? '',
-                    'mobile'            => $r->mobile ?? '',
-                    'institution_id'    => $r->institution_id ?? null,
-                    'role_title'        => 'Project Leader',
+                    'proponent_id'   => null,
+                    'submission_id'  => $submission_id,
+                    'first_name'     => $r->first_name ?? '',
+                    'middle_name'    => $r->middle_name ?? '',
+                    'last_name'      => $r->last_name ?? '',
+                    'suffix_name'    => $r->suffix_name ?? '',
+                    'email'          => $r->email ?? '',
+                    'expertise'      => $r->expertise ?? '',
+                    'landline'       => $r->landline ?? '',
+                    'mobile'         => $r->mobile ?? '',
+                    'institution_id' => $r->institution_id ?? null,
+                    'role_title'     => 'Project Leader',
                 ];
+
                 $key = strtolower(($extra['email'] ?? '').'|'.$extra['role_title']);
                 if (($extra['email'] ?? '') !== '' && !in_array($key, $existingKeys, true)) {
                     $proponents->push($extra);
@@ -2247,6 +2297,7 @@ class FullBlownSubmissionsController extends Controller
 
         return response()->json($proponents);
     }
+
 
 
 
