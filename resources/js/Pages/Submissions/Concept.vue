@@ -385,6 +385,7 @@ async function goToMainStep(step) {
   }
 
   if (isProgramType.value && step === 4) {
+    await fetchComponentProjects();
     await nextTick(); // ensure reactivity has updated componentProjects
 
     if (!componentProjects.value || componentProjects.value.length < 2) {
