@@ -1649,18 +1649,29 @@ class ConceptSubmissionsController extends Controller
         ]);
     }
 
-    public function endorsedConceptsFull()
+    public function endorsedConceptsFull(Request $request)
     {
         $userId = auth()->id();
         if (!$userId) {
             return response()->json(['message' => 'Unauthenticated'], 401);
         }
 
+        $currentSubmission = null;
+        $allowedConceptId = null;
+
+        if ($request->has('submission_id')) {
+            $currentSubmission = Submissions::select('concept_id')->find($request->input('submission_id'));
+            $allowedConceptId = $currentSubmission?->concept_id;
+        }
+
         // Get all concept_ids that already have a submission entry
         $existingSubmissionConceptIds = DB::table('utxvj_pm_submissions')
             ->whereNotNull('concept_id')
-            ->pluck('concept_id');
-
+            ->pluck('concept_id')
+            ->filter(function ($id) use ($allowedConceptId) {
+                // Keep allowedConceptId (if editing), exclude others
+                return $id != $allowedConceptId;
+            });
 
         // Get all endorsed concepts for the current user (status_id = 53)
         $concepts = ConceptProposal::with([
@@ -1673,9 +1684,22 @@ class ConceptSubmissionsController extends Controller
         ])
         ->where('current_status', 53)
         ->where('user_id', $userId)
-         ->whereNull('submission_id')     // still exclude concepts with a linked submission_id
-        ->whereNull('reference_id')      // exclude component projects
-        ->whereNotIn('concept_id', $existingSubmissionConceptIds) // ✅ skip if concept already has submission
+        ->whereNull('reference_id') // exclude component projects
+        ->where(function ($query) use ($existingSubmissionConceptIds, $allowedConceptId) {
+            if ($allowedConceptId) {
+                // 🔥 Editing existing submission — include its linked concept
+                $query->where(function ($sub) use ($existingSubmissionConceptIds, $allowedConceptId) {
+                    $sub->whereNotIn('concept_id', $existingSubmissionConceptIds)
+                        ->orWhere('concept_id', $allowedConceptId);
+                });
+            } else {
+                // 🆕 Creating new submission — only unlinked ones
+                $query->whereNull('submission_id')
+                    ->whereNotIn('concept_id', $existingSubmissionConceptIds);
+            }
+        })
+
+
         ->get();
 
         if ($concepts->isEmpty()) {
