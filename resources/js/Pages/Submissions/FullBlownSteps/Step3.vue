@@ -66,47 +66,62 @@ const grandTotals = computed(() => {
   return { totalBudget: tBudget, totalCounterpart: tCounter, totalDost: tDost }
 })
 
+const isUpdatingProgramRows = ref(false)
+
 async function fetchProgramRowsViaReference() {
   const programConceptId = proposalFormStore.selectedConcept?.concept?.concept_id
   if (!programConceptId) {
     programRows.value = []
     return
   }
-  const { data } = await axios.get(`/concepts/${programConceptId}/components`)
-  programRows.value = data.rows ?? []
+
+  try {
+    isUpdatingProgramRows.value = true
+    const { data } = await axios.get(`/concepts/${programConceptId}/components`)
+    programRows.value = data.rows ?? []
+  } catch (err) {
+    console.error('[fetchProgramRowsViaReference] Error:', err)
+    Swal.fire({
+      icon: 'error',
+      title: 'Failed to refresh data',
+      text: 'Please try again later.',
+    })
+  } finally {
+    isUpdatingProgramRows.value = false
+  }
 }
 
-onMounted(async () => {
-  // Swal.fire({
-  //   title: 'Generating Line-Item Budget data',
-  //   text: 'Please wait while we load your proposal information.',
-  //   allowOutsideClick: false,
-  //   allowEscapeKey: false,
-  //   showConfirmButton: false,
-  //   didOpen: () => {
-  //     Swal.showLoading()
-  //   }
-  // })
 
-  isLoadingStep3.value = true
+onMounted(async () => {
+  console.time('[STEP3] init')
+  isLoadingStep3.value = true // show loader
 
   try {
     if (isProgram.value) {
+      // Program mode → fetch components by reference
       await fetchProgramRowsViaReference()
+    } else {
+      // Project mode → fetch LIB rows directly
+      const subId = proposalFormStore.submissionId
+      if (subId) {
+        const { data } = await axios.get(`/submissions/${subId}/step3`)
+        proposalFormStore.updateStep('step3', data.lib)
+        proposalFormStore.implementingAgencies = data.implementing_agencies
+      }
     }
   } catch (err) {
     console.error('Step3 init error:', err)
     Swal.fire({
       icon: 'error',
       title: 'Failed to load',
-      text: 'Something went wrong while loading data.',
+      text: 'Something went wrong while loading Line-Item Budget data.',
     })
-    return
   } finally {
-    isLoadingStep3.value = false
-    Swal.close()
+    isLoadingStep3.value = false // hide loader
+    console.timeEnd('[STEP3] init')
   }
 })
+
 
 
 watch(isProgram, async (now) => {
@@ -120,15 +135,6 @@ watch(isProgram, async (now) => {
 watch(() => proposalFormStore.submissionId,
   async (newVal) => {
     if (newVal && !isProgram.value) {
-      Swal.fire({
-        title: 'Loading Step 3',
-        text: 'Generating your Line-Item Budget entries...',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        showConfirmButton: false,
-        didOpen: () => Swal.showLoading()
-      })
-
       isLoadingStep3.value = true
       try {
         const { data } = await axios.get(`/submissions/${newVal}/step3`)
@@ -230,6 +236,16 @@ const allComponentsHaveData = computed(() => {
         </div>
 
         <div class="rounded shadow">
+          <!-- Updating overlay -->
+          <div
+            v-if="isUpdatingProgramRows"
+            class="absolute inset-0 flex flex-col items-center justify-center bg-white bg-opacity-80 z-10"
+          >
+            <img src="/loading.gif" alt="Updating..." class="w-12 h-12 mb-2" />
+            <p class="text-gray-700 font-medium">Updating component project data...</p>
+          </div>
+
+
           <table class="min-w-full border-collapse">
             <thead>
               <tr class="bg-blue-200">

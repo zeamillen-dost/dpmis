@@ -384,14 +384,20 @@ async function goToMainStep(step) {
     return;
   }
 
-  if (isProgramType.value && step === 4 && componentProjects.value.length < 2) {
-    await Swal.fire({
-      icon: 'warning',
-      title: 'Incomplete Requirement',
-      text: 'Please add at least two (2) component projects before proceeding to Step 4.',
-    });
-    return; // stop navigation
+  if (isProgramType.value && step === 4) {
+    await nextTick(); // ensure reactivity has updated componentProjects
+
+    if (!componentProjects.value || componentProjects.value.length < 2) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Incomplete Requirement',
+        text: 'Please add at least two (2) component projects before proceeding to Step 4.',
+        confirmButtonColor: '#6c63ff',
+      });
+      return; // stop navigation
+    }
   }
+
   
   if (step > mainStep.value + 1) {
     // Optionally show error if they try to skip
