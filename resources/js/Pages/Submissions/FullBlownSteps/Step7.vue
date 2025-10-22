@@ -121,7 +121,7 @@ async function loadSteps() {
       axios.get(`/submissions/${submissionId}/step3`),
       axios.get(`/submissions/${submissionId}/step6`),
       axios.get(`/submissions/${submissionId}/team-members`),
-      axios.get(`/submission/${submissionId}/concept/${conceptId.value}/supplementary-files`)
+      // axios.get(`/submission/${submissionId}/concept/${conceptId.value}/supplementary-files`)
     ])
     step1.value = s1.data
     step2.value = s2.data
@@ -239,33 +239,6 @@ const displaySites = computed(() =>
   }))
 )
 
-const lineItemBudget = ref([])
-const isLoadingBudget = ref(false)
-
-async function fetchLineItemBudget() {
-  if (!submissionId) return
-  isLoadingBudget.value = true
-
-  try {
-    let res
-    if (isProgram.value) {
-      res = await axios.get(`/submissions/${submissionId}/program-lib-budget`)
-    } else {
-      res = await axios.get(`/submissions/${submissionId}/lib-budget`)
-    }
-
-    if (res.data.ok) {
-      lineItemBudget.value = res.data.budget
-      console.log('[S7] Fetched LIB:', lineItemBudget.value)
-    } else {
-      console.warn('[S7] Failed to fetch line item budget:', res.data.message)
-    }
-  } catch (e) {
-    console.error('[S7] Error fetching budget:', e)
-  } finally {
-    isLoadingBudget.value = false
-  }
-}
 
 const files = ref([])
 const team = ref([]);
@@ -324,36 +297,41 @@ function getHNRDAItem(id) {
 const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
 
 /* ---------------- nav ---------------- */
-const handleNext = async () => { 
+const handleNext = async () => {
   try {
-    await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
+    const response = await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
       step: 7
     });
 
+    // ✅ Only runs if no error (Laravel call succeeded)
     Swal.fire({
       icon: 'success',
       title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
       confirmButtonColor: '#3085d6',
       confirmButtonText: 'OK',
     }).then(() => {
-      showCSFModal.value = true;
+      showCSFModal.value = true; // ✅ show modal only after success
     });
 
   } catch (error) {
     console.error('[Step 7] Submission failed:', error);
 
-    // ✅ If Laravel’s checkCallProposal() triggered
-    if (error.response?.data?.error) {
+    // ✅ Show Swal only if Laravel’s checkCallProposal() triggered (Call closed)
+    if (
+      error.response?.status === 400 &&
+      error.response?.data?.error === true &&
+      error.response?.data?.title === 'Call for Proposal Closed'
+    ) {
       Swal.fire({
         icon: 'error',
-        title: error.response.data.title || 'Call for Proposal Closed',
-        text: error.response.data.message || 'The selected Call for Proposal is already closed and can no longer accept submissions.',
+        title: error.response.data.title,
+        text: error.response.data.message,
         confirmButtonColor: '#d33',
       });
       return;
     }
 
-    // ✅ Fallback for any other server or network error
+    // ✅ For any other error (network, server, etc.)
     Swal.fire({
       icon: 'error',
       title: 'Error',
@@ -362,6 +340,7 @@ const handleNext = async () => {
     });
   }
 };
+
 
 
 const handlePrev = () => emit('prev')
@@ -383,9 +362,9 @@ onMounted(async () => {
     loadSteps(),
     loadLibraries(),
     fetchSitesOfImplementation(),
-    fetchLineItemBudget(),
     fetchEquipments(),
   ])
+  await fetchLineItemBudget()
   isLoadingStep7.value = false 
   console.timeEnd('init')
 })
@@ -398,6 +377,36 @@ const isNonRDProject = computed(() => proposalType.value === 4)
 const isStartupProj  = computed(() => proposalType.value === 6)
 // (TECHNICOM project is 7; include if you need: const isTechnicom = computed(() => proposalType.value === 7))
 
+
+const lineItemBudget = ref([])
+const isLoadingBudget = ref(false)
+
+async function fetchLineItemBudget() {
+  console.log('[S7] fetchLineItemBudget() → isProgram:', isProgram.value, 'proposalType:', proposalType.value)
+
+  if (!submissionId) return
+  isLoadingBudget.value = true
+
+  try {
+    let res
+    if (isProgram.value) {
+      res = await axios.get(`/submissions/${submissionId}/program-lib-budget`)
+    } else {
+      res = await axios.get(`/submissions/${submissionId}/lib-budget`)
+    }
+
+    if (res.data.ok) {
+      lineItemBudget.value = res.data.budget
+      console.log('[S7] Fetched LIB:', lineItemBudget.value)
+    } else {
+      console.warn('[S7] Failed to fetch line item budget:', res.data.message)
+    }
+  } catch (e) {
+    console.error('[S7] Error fetching budget:', e)
+  } finally {
+    isLoadingBudget.value = false
+  }
+}
 // Dynamic labels/headings like Step2b
 const detailsHeader = computed(() => isProgram.value ? 'Step 2: Program Details' : 'Step 2: Project Details')
 const titleLabel    = computed(() => isProgram.value ? 'Program Title' : 'Project Title')
@@ -440,8 +449,10 @@ function getResearchType(value) {
 }
 // Filter only program-level LIB rows (exclude component projects)
 const filteredLineItemBudget = computed(() => {
-  return lineItemBudget.value.filter(row => row.reference_id); // ✅ only components
-});
+  if (!lineItemBudget.value || !lineItemBudget.value.length) return []
+  return lineItemBudget.value.filter(row => !!row.reference_id && row.lib_total > 0)
+})
+
 
 
 
@@ -626,7 +637,7 @@ const filteredLineItemBudget = computed(() => {
                     <td class="border px-2 py-1 text-right">₱{{ row.dost_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
                     <td class="border px-2 py-1 text-right">₱{{ row.lib_total.toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</td>
                   </tr>
-                  <tr v-if="lineItemBudget.length === 0">
+                  <tr v-if="filteredLineItemBudget.length === 0">
                     <td colspan="4" class="p-2 text-center text-gray-500">No LIB data found for component projects.</td>
                   </tr>
                 </tbody>
@@ -635,7 +646,7 @@ const filteredLineItemBudget = computed(() => {
               </table>
 
               <!-- Program Totals -->
-              <div v-if="lineItemBudget.length" class="text-sm font-semibold mt-2 flex flex-col items-end space-y-1">
+              <div v-if="filteredLineItemBudget.length" class="text-sm font-semibold mt-2 flex flex-col items-end space-y-1">
                 <div>Total Proposed Budget: ₱{{ total('lib_total') }}</div>
                 <div>Total Proposed Counterpart Fund: ₱{{ total('counterpart_total') }}</div>
                 <div>Total Proposed DOST Fund: ₱{{ total('dost_total') }}</div>

@@ -517,11 +517,169 @@ onMounted(async () => {
 })
 
 
+function checkIsRDProject(type) {
+  return type === 2;
+}
+
+function checkIsNonRDProject(type) {
+  return type === 4;
+}
+
+function checkIsStartupProject(type) {
+  return type === 6;
+}
+
+function validateRequiredFields() {
+  const type = proposalType.value
+  const errors = []
+
+  // Always required
+  if (!localData.value.public_title) errors.push('Project/Program Title')
+  if (!localData.value.target_start_date) errors.push('Start Date')
+  if (!localData.value.target_completion_date) errors.push('End Date')
+  if (!selectedImplementingAgency.value) errors.push('Implementing Agency')
+  if (!selectedDostPillars.value) errors.push('DOST Pillar')
+  if (!selectedPriorityAreas.value) errors.push('Priority Area')
+  if (!localData.value.executive_summary) errors.push('Executive Summary')
+  if (!localData.value.objectives) errors.push('General Objectives')
+  if (!localData.value.specific_objectives) errors.push('Specific Objectives')
+  if (!localData.value.rationale) errors.push('Rationale / Significance')
+  if (!localData.value.gad_score) errors.push('GAD Score')
+    if (!localData.value.methodology) errors.push('Methodology')
+
+  // Shared (Program + Project)
+  if (!selectedSdg.value || selectedSdg.value.length === 0) errors.push('SDG Addressed')
+  if (!selectedsocioE.value || selectedsocioE.value.length === 0) errors.push('8-Point Socio-Economic Agenda')
+  if (!selectedPortfolio.value) errors.push('DOST Portfolio')
+
+  if (checkIsRDProject(type) || checkIsNonRDProject(type) || checkIsStartupProject(type)) {
+    if (!sitesOfImplementation.value.length) errors.push('Site(s) of Implementation')
+    else {
+      sitesOfImplementation.value.forEach((site, i) => {
+        if (!site.country) errors.push(`Country (Site #${i + 1})`)
+        if (site.country === 177) {
+          if (!site.region) errors.push(`Region (Site #${i + 1})`)
+          if (!site.province) errors.push(`Province (Site #${i + 1})`)
+          if (!site.municipality) errors.push(`Municipality (Site #${i + 1})`)
+          if (!site.barangay) errors.push(`Barangay (Site #${i + 1})`)
+        }
+      })
+    }
+    if (!localData.value.introduction) errors.push('Introduction')
+    if (!localData.value.scientific_framework) errors.push('Scientific Basis / Theoretical Framework')
+    if (!localData.value.expected_outcome) errors.push('Potential Outcomes')
+    if (!localData.value.social_impact) errors.push('Social Impact')
+    if (!localData.value.economic_impact) errors.push('Economic Impact')
+    if (!localData.value.beneficiaries) errors.push('Target Beneficiaries')
+    if (!localData.value.sustainability) errors.push('Sustainability Plan')
+    if (!localData.value.literature_cited) errors.push('Literature Cited')
+
+    // ✅ 6Ps validation: At least one output anywhere across all categories
+    const sixPs = localData.value.six_ps || {}
+
+    // groups you already have
+    const psGroups = {
+      Publications: [
+        'pub_isoscopus', 'pub_highimpact', 'pub_industry'
+      ],
+      Patents: [
+        'pat_volume', 'pat_success', 'pat_globalPat', 'pat_um', 'pat_citations',
+        'pat_percentCited', 'pat_umFiled', 'pat_umGranted', 'pat_ipFiled', 'pat_granted'
+      ],
+      'Products/Processes': [
+        'prod_rdIdeation', 'prod_trl1', 'prod_trl2', 'prod_trl3', 'prod_trl4', 'prod_trl5',
+        'prod_trl6', 'prod_trl7', 'prod_trl8', 'prod_trl9', 'prod_investment',
+        'prod_rdTechtransfer', 'prod_rdExtension', 'prod_integrated', 'prod_canvasDev', 'prod_rdCommercialized'
+      ],
+      'People Services': [
+        'ppl_gradStudies', 'ppl_profDev', 'ppl_policies', 'ppl_stMsmes',
+        'ppl_stiJobs', 'ppl_stStartups', 'ppl_extension'
+      ],
+      'Places/Partnerships': [
+        'pp_projects', 'pp_incubatees', 'pp_investment', 'pp_pesoValue',
+        'pp_privateS', 'pp_industryCollab', 'pp_commCollab', 'pp_grants', 'pp_umCommercialized'
+      ],
+      Policies: [
+        'pol_policies'
+      ]
+    }
+
+    // helper: non-empty numeric/text (0 should NOT count)
+    const hasValue = (v) =>
+      v !== null && v !== undefined && v !== '' && !(typeof v === 'number' && v === 0)
+
+    // special check for TRL entries (no *_enabled flags; use selectedTrl)
+    const isTrlKey = (key) => /^prod_trl[1-9]$/.test(key)
+    const trlNumberOf = (key) => Number(key.replace('prod_trl', ''))
+
+    function isKeyActive(key) {
+      if (isTrlKey(key)) {
+        return selectedTrl === trlNumberOf(key) && hasValue(sixPs[key])
+      }
+      const enabledKey = `${key}_enabled`
+      return !!sixPs[enabledKey] && hasValue(sixPs[key])
+    }
+
+    // flatten all keys from all groups
+    const allSixPsKeys = Object.values(psGroups).flat()
+
+    // check “at least one anywhere”
+    const anySixPsFilled = allSixPsKeys.some(isKeyActive)
+
+    if (!anySixPsFilled) {
+      errors.push('Expected Outputs (6Ps): Provide at least one output across any category')
+    }
+
+
+  }
+
+  if (checkIsRDProject(type) || checkIsStartupProject(type)) {
+    if (!localData.value.literature) errors.push('Review of Literature')
+    if (!localData.value.limitations) errors.push('Limitations of the Project')
+    if (!localData.value.risks_assumptions) errors.push('Risk Management Plan')
+  }
+
+  if (checkIsStartupProject(type)) {
+    if (!localData.value.marketing_commercial_viability) errors.push('Marketing and Commercial Viability')
+  }
+
+
+ 
+
+
+
+  return errors
+}
+
 // If the user changes concept after coming back from step1
 watch(selectedConcept, async (v) => { if (v) await prefillFromConcept() })
-
+const isSubmitted = ref(false)
 /* ====== Actions ====== */
 async function handleNext() {
+
+  isSubmitted.value = true
+  const errors = validateRequiredFields()
+
+  if (errors.length > 0) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Missing Required Fields',
+      html: `
+        <p class="text-left text-gray-700 mb-2">
+          Please complete the following required field(s):
+        </p>
+        <ul class="text-left text-red-600 list-disc ml-6">
+          ${errors.map(e => `<li>${e}</li>`).join('')}
+        </ul>
+      `,
+      width: 600,
+      confirmButtonText: 'OK'
+    })
+    scrollToFirstError()
+    return
+  }
+
+
   if (!formRef.value.checkValidity()) {
     return formRef.value.reportValidity()
   }

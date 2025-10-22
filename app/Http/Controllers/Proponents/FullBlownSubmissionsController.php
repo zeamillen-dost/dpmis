@@ -705,6 +705,23 @@ class FullBlownSubmissionsController extends Controller
             'program_equipments.*.justification' => 'nullable|string',
         ]);
 
+        // Ensure submission has concept_id carried from Step 1 or request
+        $submission = Submissions::find($id);
+        if ($submission && empty($submission->concept_id)) {
+            $conceptId = $validated['concept_id']
+                ?? data_get($validated, 'submission.concept_id')
+                ?? null;
+
+            if ($conceptId) {
+                $submission->concept_id = $conceptId;
+                $submission->save();
+                \Log::info("🔗 Step 2: concept_id {$conceptId} attached to submission {$id}");
+            } else {
+                \Log::warning("⚠️ Step 2: No concept_id found in request for submission {$id}");
+            }
+        }
+
+
         //Save submission Data
         SubmissionData::updateOrCreate(
             ['submission_id' => $id],
@@ -899,6 +916,15 @@ class FullBlownSubmissionsController extends Controller
         
         //Create LIB
         $this->createLIB($id, $validated['target_start_date'], $validated['target_completion_date']);
+
+        $submission = Submissions::find($id);
+        if ($submission && $submission->concept_id) {
+            ConceptProposal::where('concept_id', $submission->concept_id)
+                ->update(['submission_id' => $submission->submission_id]);
+            \Log::info("✅ Linked concept_id {$submission->concept_id} with submission_id {$submission->submission_id} during Step 2");
+        }
+
+
 
         return response()->json(['message' => 'Step 2 data saved successfully.']);
     }
@@ -1840,10 +1866,6 @@ class FullBlownSubmissionsController extends Controller
             
         );
 
-        if ($submission->concept_id) {
-            ConceptProposal::where('concept_id', $submission->concept_id)
-                ->update(['submission_id' => $submission->submission_id]);
-        }
 
         // Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
@@ -2531,9 +2553,9 @@ class FullBlownSubmissionsController extends Controller
 
     public function getProgramLineItemBudget($submissionId)
     {
-        // Step 1: Get all component project submission_ids under this program
+        // Step 1: Get all component project submission_ids under this PROGRAM submission
         $componentIds = DB::table('utxvj_pm_submissions')
-            ->where('reference_id', $submissionId)
+            ->where('reference_id', $submissionId) // ✅ Full-blown uses submission_id hierarchy
             ->pluck('submission_id')
             ->toArray();
 
@@ -2544,23 +2566,22 @@ class FullBlownSubmissionsController extends Controller
             ]);
         }
 
-        // Step 2: Get all LIBs belonging to those components
+        // Step 2: Get all LIBs for these component projects
         $libs = DB::table('utxvj_pm_submission_lib')
             ->whereIn('submission_id', $componentIds)
             ->get();
 
-        // Step 3: Map lib_id → submission_id
         $libIdToSubmission = [];
         foreach ($libs as $lib) {
             $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
         }
 
-        // Step 4: Get all LIB items linked to those LIBs
+        // Step 3: Get all LIB items linked to those LIBs
         $libItems = DB::table('utxvj_pm_submission_lib_items')
             ->whereIn('lib_id', array_keys($libIdToSubmission))
             ->get();
 
-        // Step 5: Group LIB items per submission_id (DOST, Counterpart, Total)
+        // Step 4: Group LIB items per submission_id
         $grouped = [];
         foreach ($libItems as $item) {
             $sid = $libIdToSubmission[$item->lib_id] ?? null;
@@ -2583,14 +2604,14 @@ class FullBlownSubmissionsController extends Controller
             $grouped[$sid]['total'] += $amount;
         }
 
-        // Step 6: Fetch component project titles
+        // Step 5: Fetch titles of component projects
         $rows = DB::table('utxvj_pm_submission_data as sd')
             ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
             ->select('sd.submission_id', 's.reference_id', 'sd.public_title')
             ->whereIn('sd.submission_id', $componentIds)
             ->get();
 
-        // Step 7: Combine results
+        // Step 6: Combine results into final structure
         $results = [];
         foreach ($rows as $row) {
             $sid = $row->submission_id;
@@ -2606,11 +2627,13 @@ class FullBlownSubmissionsController extends Controller
             ];
         }
 
+        // Step 7: Return JSON for Step 7 frontend
         return response()->json([
             'ok' => true,
             'budget' => $results,
         ]);
     }
+
 
 
     public function getSupplementaryFiles(int $submission_id, int $concept_id)

@@ -1,209 +1,200 @@
 <script setup>
-  import { ref, watch, onMounted, computed } from 'vue'
-  import { storeToRefs } from 'pinia'
-  import { useProposalFormStore } from '@/stores/proposalFormStore'
-  import AddnewButton from '@/Components/AddnewButton.vue'
-  import Multiselect from 'vue-multiselect'
-  import axios from 'axios' 
-  import Swal from 'sweetalert2'
+import { ref, watch, onMounted, computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useProposalFormStore } from '@/stores/proposalFormStore'
+import AddnewButton from '@/Components/AddnewButton.vue'
+import Multiselect from 'vue-multiselect'
+import axios from 'axios' 
+import Swal from 'sweetalert2'
 
+// ----- Store Setup -----
+const proposalFormStore = useProposalFormStore()
+const { selectedConcept, libraries } = storeToRefs(proposalFormStore)
 
-  // ----- Store Setup -----
-  const proposalFormStore = useProposalFormStore()
-  const { selectedConcept, libraries } = storeToRefs(proposalFormStore)
+const emit = defineEmits(['next', 'prev'])
 
-  const emit = defineEmits(['next', 'prev'])
+const conceptId = computed(() => proposalFormStore.formData?.step1?.concept_proposal ?? null)
+const agencies = computed(() => libraries.value.agencies || [])
 
-  const conceptId = computed(() => proposalFormStore.formData?.step1?.concept_proposal ?? null)
-  const agencies = computed(() => libraries.value.agencies || [])
-  const leaderLabel = computed(() => {
+const leaderLabel = computed(() => {
   const type = selectedConcept.value?.concept?.proposal_type
-    return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
-  })
+  return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
+})
 
-  const teamMembers = ref([])
-
-  // ----- Modal -----
-  const showAddTeamModal = ref(false)
-
-  // ----- Titles fetched directly -----
-  const titles = ref([]) 
-  const proponentRoles = ref([])
-
-  onMounted(async () => {
-    const submissionId = proposalFormStore.submissionId
-    console.log('[S5] submissionId:', submissionId)
-
-    if (submissionId) {
-      await fetchTeamMembers()
-    }
-    try {
-      const { data } = await axios.get('/proponent_roles')
-      proponentRoles.value = data
-      console.log('Fetched roles:', JSON.parse(JSON.stringify(proponentRoles.value)))
-
-    } catch (error) {
-      console.error('Failed to fetch roles:', error)
-    }
-  })
-
-
-  // ----- Team Member (From main user data) -----
-  const teamMember = computed(() => {
-    const info = selectedConcept.value?.userInfo
-    const userData = selectedConcept.value?.concept?.user?.user_data
-    return {
-      name: selectedConcept.value?.concept?.user?.name,
-      email: info?.email,
-      phone: info?.phone,
-      position: info?.position || userData?.designation,
-      institution: info?.institution || userData?.institution?.title,
-      expertise: userData?.expertise || '—',
-      role: leaderLabel.value,
-    }
-  })
-
-  // ----- Team Form -----
-  const teamForm = ref({
-    dost_id: '',
-    title: '',
-    first_name: '',
-    middle_name: '',
-    last_name: '',
-    suffix_name: '',
-    sex: '',
-    expertise: '',
-    email: '',
-    landline: '',
-    mobile: '',
-    institution_id: '',
-    institution_other: '',
-    role: '',
-  })
-
-  // ----- Lifecycle -----
-  onMounted(async () => {
-    try {
-      const { data } = await axios.get('/api/titles')
-      titles.value = data
-      console.log('Fetched titles:', titles.value)
-    } catch (error) {
-      console.error('Failed to fetch titles:', error)
-    }
-
-    console.log('[S5] conceptId from step1:', conceptId.value)
-
-    if (conceptId.value) {
-      await proposalFormStore.fetchEndorsedConcepts()
-      proposalFormStore.chooseConceptById(conceptId.value)
-      await fetchTeamMembers()
-      console.log('[S5] selectedConcept after fetch:', proposalFormStore.selectedConcept)
-
-      if (teamMember.value) {
-        console.log('[S5] Team Member:', teamMember.value)
-      } else {
-        console.warn('[S5] No team member found')
-      }
-    } else {
-      console.warn('[S5] No conceptId found in step1')
-    }
-  })
-
-  watch(selectedConcept, (v) => {
-    if (v) {
-      console.log('[S5] selectedConcept changed:', v)
-    }
-  }, { immediate: true })
-
-  // ----- Helpers -----
-  function closeModal() {
-    showAddTeamModal.value = false
-  }
-
-  function handleNext() {
-    emit('next')
-  }
-  function handlePrev() {
-    emit('prev')
-  }
-
-  async function addTeamMember() {
-    if (
-      !teamForm.value.first_name ||
-      !teamForm.value.last_name ||
-      !teamForm.value.email ||
-      !teamForm.value.role ||
-      !teamForm.value.title ||
-      !teamForm.value.sex
-    ) {
-      alert('Please fill in all required fields.')
-      return
-    }
-
-    const submission_id = proposalFormStore.submissionId
-
-    if (!submission_id) {
-      alert('Submission ID is missing. Please go back to Step 1.')
-      return
-    }
-
-    const payload = {
-      submission_id,
-      first_name: teamForm.value.first_name,
-      middle_name: teamForm.value.middle_name,
-      last_name: teamForm.value.last_name,
-      suffix_name: teamForm.value.suffix_name,
-      gender: teamForm.value.sex,
-      expertise: teamForm.value.expertise,
-      email: teamForm.value.email,
-      landline: teamForm.value.landline,
-      mobile: teamForm.value.mobile,
-      institution_id: teamForm.value.institution_id?.agency_id ?? null,
-      other_institution: teamForm.value.institution_other,
-      role_id: teamForm.value.role?.role_id ?? null,
-      title_id: teamForm.value.title?.value ?? null,
-      researcher_id: teamForm.value.dost_id,
-      proponent_id: teamForm.value.proponent_id ?? null,
-    }
-    const url = isEditing.value ? `/proponents/update/${editProponentId.value}` : '/proponents/save'
-    try {
-      const { data } = await axios.post(url, payload)
-      Swal.fire({
-      icon: 'success',
-      title: 'Adding team members saved successfully!',
-      confirmButtonColor: '#3085d6',
-      confirmButtonText: 'OK',
-      }).then(() => {
-        closeModal()
-        isEditing.value = false
-        editProponentId.value = null
-        fetchTeamMembers() 
-      });
-    } catch (error) {
-      console.error('[S5] Failed to save proponent:', error.response?.data ?? error)
-      alert('Failed to save team member.')
-    }
-  }
-
-  // Fetch team members
-  async function fetchTeamMembers() {
-    try {
-      const { data } = await axios.get(
-        `/proponents/list/${proposalFormStore.submissionId}`,
-        { params: { concept_id: proposalFormStore.formData?.step1?.concept_proposal } }
-      )
-      console.log('[S5] Raw fetched teamMembers:', data)
-      teamMembers.value = data
-    } catch (error) {
-      console.error('[S5] Failed to fetch team members:', error)
-    }
-  }
-
-
-  const isEditing = ref(false)
+// ----- State -----
+const teamMembers = ref([])
+const showAddTeamModal = ref(false)
+const titles = ref([]) 
+const proponentRoles = ref([])
+const isEditing = ref(false)
 const editProponentId = ref(null)
 
-// Edit team member
+// ----- Computed Team Member (Program/Project Leader) -----
+const teamMember = computed(() => {
+  const concept = selectedConcept.value?.concept
+  const info = selectedConcept.value?.userInfo
+  const userData = concept?.user?.user_data
+
+  if (!concept?.user) return null
+
+  return {
+    name: concept.user.name || '—',
+    email: info?.email || userData?.email || '—',
+    phone: info?.phone || '—',
+    position: info?.position || userData?.designation || '—',
+    institution: info?.institution || userData?.institution?.title || '—',
+    expertise: userData?.expertise || '—',
+    role: leaderLabel.value,
+  }
+})
+
+// ----- Lifecycle -----
+onMounted(async () => {
+  console.group('[S5] Initialization')
+  const submissionId = proposalFormStore.submissionId
+  const concept = conceptId.value
+  console.log('submissionId:', submissionId)
+  console.log('conceptId:', concept)
+
+  // 1️⃣ Fetch static libraries first
+  try {
+    const [titlesRes, rolesRes] = await Promise.all([
+      axios.get('/api/titles'),
+      axios.get('/proponent_roles'),
+    ])
+    titles.value = titlesRes.data
+    proponentRoles.value = rolesRes.data
+  } catch (error) {
+    console.error('Failed to fetch titles/roles:', error)
+  }
+
+  // 2️⃣ Load concept FIRST (this fills selectedConcept)
+  if (concept) {
+    await proposalFormStore.fetchEndorsedConcepts()
+    proposalFormStore.chooseConceptById(concept)
+    console.log('[S5] selectedConcept after choose:', proposalFormStore.selectedConcept)
+  }
+
+  // 3️⃣ Now that selectedConcept is ready, fetch team members
+  if (submissionId) {
+    await fetchTeamMembers(submissionId)
+  }
+
+  // 4️⃣ Verify leader display
+  if (teamMember.value?.name) {
+    console.log('[S5] Program Leader:', teamMember.value)
+  } else {
+    console.warn('[S5] No leader found')
+  }
+  console.groupEnd()
+})
+
+
+// ----- Watcher -----
+watch(selectedConcept, (v) => {
+  if (v) console.log('[S5] selectedConcept changed:', v)
+}, { immediate: true })
+
+// ----- Fetch Team Members -----
+async function fetchTeamMembers(submissionIdOverride = null) {
+  try {
+    const submissionId = submissionIdOverride || proposalFormStore.submissionId
+    const conceptId = proposalFormStore.formData?.step1?.concept_proposal
+    console.log('[S5] Fetching team members for:', { submissionId, conceptId })
+
+    const { data } = await axios.get(`/proponents/list/${submissionId}`, {
+      params: { concept_id: conceptId },
+    })
+    console.log('[S5] Raw fetched teamMembers:', data)
+    teamMembers.value = data
+  } catch (error) {
+    console.error('[S5] Failed to fetch team members:', error)
+  }
+}
+
+// ----- Form -----
+const teamForm = ref({
+  dost_id: '',
+  title: '',
+  first_name: '',
+  middle_name: '',
+  last_name: '',
+  suffix_name: '',
+  sex: '',
+  expertise: '',
+  email: '',
+  landline: '',
+  mobile: '',
+  institution_id: '',
+  institution_other: '',
+  role: '',
+})
+
+// ----- CRUD -----
+function closeModal() {
+  showAddTeamModal.value = false
+}
+
+async function addTeamMember() {
+  if (
+    !teamForm.value.first_name ||
+    !teamForm.value.last_name ||
+    !teamForm.value.email ||
+    !teamForm.value.role ||
+    !teamForm.value.title ||
+    !teamForm.value.sex
+  ) {
+    alert('Please fill in all required fields.')
+    return
+  }
+
+  const submission_id = proposalFormStore.submissionId
+  if (!submission_id) {
+    alert('Submission ID is missing. Please go back to Step 1.')
+    return
+  }
+
+  const payload = {
+    submission_id,
+    first_name: teamForm.value.first_name,
+    middle_name: teamForm.value.middle_name,
+    last_name: teamForm.value.last_name,
+    suffix_name: teamForm.value.suffix_name,
+    gender: teamForm.value.sex,
+    expertise: teamForm.value.expertise,
+    email: teamForm.value.email,
+    landline: teamForm.value.landline,
+    mobile: teamForm.value.mobile,
+    institution_id: teamForm.value.institution_id?.agency_id ?? null,
+    other_institution: teamForm.value.institution_other,
+    role_id: teamForm.value.role?.role_id ?? null,
+    title_id: teamForm.value.title?.value ?? null,
+    researcher_id: teamForm.value.dost_id,
+    proponent_id: teamForm.value.proponent_id ?? null,
+  }
+
+  const url = isEditing.value
+    ? `/proponents/update/${editProponentId.value}`
+    : '/proponents/save'
+
+  try {
+    await axios.post(url, payload)
+    Swal.fire({
+      icon: 'success',
+      title: 'Team member saved successfully!',
+      confirmButtonColor: '#3085d6',
+    }).then(() => {
+      closeModal()
+      isEditing.value = false
+      editProponentId.value = null
+      fetchTeamMembers()
+    })
+  } catch (error) {
+    console.error('[S5] Failed to save proponent:', error)
+    Swal.fire('Error', 'Failed to save team member.', 'error')
+  }
+}
+
 function editTeamMember(member) {
   isEditing.value = true
   editProponentId.value = member.proponent_id
@@ -227,7 +218,6 @@ function editTeamMember(member) {
   showAddTeamModal.value = true
 }
 
-// Delete team member
 async function deleteTeamMember(proponentId) {
   const confirm = await Swal.fire({
     title: 'Are you sure?',
@@ -236,23 +226,29 @@ async function deleteTeamMember(proponentId) {
     showCancelButton: true,
     confirmButtonColor: '#e3342f',
     cancelButtonColor: '#6c757d',
-    confirmButtonText: 'Yes, delete it!'
+    confirmButtonText: 'Yes, delete it!',
   })
+  if (!confirm.isConfirmed) return
 
-  if (confirm.isConfirmed) {
-    try {
-      await axios.delete(`/proponents/delete/${proponentId}`)
-      await fetchTeamMembers()
-      Swal.fire('Deleted!', 'Team member has been removed.', 'success')
-    } catch (error) {
-      console.error('[S5] Failed to delete proponent:', error)
-      Swal.fire('Error', 'Failed to delete team member.', 'error')
-    }
+  try {
+    await axios.delete(`/proponents/delete/${proponentId}`)
+    await fetchTeamMembers()
+    Swal.fire('Deleted!', 'Team member has been removed.', 'success')
+  } catch (error) {
+    console.error('[S5] Failed to delete proponent:', error)
+    Swal.fire('Error', 'Failed to delete team member.', 'error')
   }
 }
 
-
+// ----- Navigation -----
+function handleNext() {
+  emit('next')
+}
+function handlePrev() {
+  emit('prev')
+}
 </script>
+
 
 
 <template>

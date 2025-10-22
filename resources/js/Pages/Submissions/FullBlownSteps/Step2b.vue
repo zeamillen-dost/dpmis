@@ -397,8 +397,10 @@ function validateRequiredFields() {
     if (!localData.value.sustainability) errors.push('Sustainability Plan')
     if (!localData.value.literature_cited) errors.push('Literature Cited')
 
-       // ✅ 6Ps validation: At least one field per main category
+    // ✅ 6Ps validation: At least one output anywhere across all categories
     const sixPs = localData.value.six_ps || {}
+
+    // groups you already have
     const psGroups = {
       Publications: [
         'pub_isoscopus', 'pub_highimpact', 'pub_industry'
@@ -425,22 +427,32 @@ function validateRequiredFields() {
       ]
     }
 
-    // helper to check if a group has at least one active field
-    function hasAtLeastOneFilled(keys) {
-      return keys.some(key => {
-        const enabledKey = `${key}_enabled`
-        const isEnabled = sixPs[enabledKey]
-        const val = sixPs[key]
-        return isEnabled && val !== null && val !== undefined && val !== '' && val !== 0
-      })
+    // helper: non-empty numeric/text (0 should NOT count)
+    const hasValue = (v) =>
+      v !== null && v !== undefined && v !== '' && !(typeof v === 'number' && v === 0)
+
+    // special check for TRL entries (no *_enabled flags; use selectedTrl)
+    const isTrlKey = (key) => /^prod_trl[1-9]$/.test(key)
+    const trlNumberOf = (key) => Number(key.replace('prod_trl', ''))
+
+    function isKeyActive(key) {
+      if (isTrlKey(key)) {
+        return selectedTrl === trlNumberOf(key) && hasValue(sixPs[key])
+      }
+      const enabledKey = `${key}_enabled`
+      return !!sixPs[enabledKey] && hasValue(sixPs[key])
     }
 
-    // validate each category
-    Object.entries(psGroups).forEach(([category, keys]) => {
-      if (!hasAtLeastOneFilled(keys)) {
-        errors.push(`At least one entry in ${category}`)
-      }
-    })
+    // flatten all keys from all groups
+    const allSixPsKeys = Object.values(psGroups).flat()
+
+    // check “at least one anywhere”
+    const anySixPsFilled = allSixPsKeys.some(isKeyActive)
+
+    if (!anySixPsFilled) {
+      errors.push('Expected Outputs (6Ps): Provide at least one output across any category')
+    }
+
 
   }
 
