@@ -35,12 +35,22 @@ const libItems = computed({
     set: (val) => proposalFormStore.updateStep("step3", val),
 });
 const currentSubmissionId = ref(null);
+
 const finalSubmissionId = computed(
     () =>
         localData.value?.submission_id ||
         proposalFormStore.componentSubmissionId ||
+        props.submissionId ||
+        props.submission?.submission_id ||
         null
 );
+// OCTOBER 23
+// const finalSubmissionId = computed(
+//     () =>
+//         localData.value?.submission_id ||
+//         proposalFormStore.componentSubmissionId ||
+//         null
+// );
 
 async function generateLibYears(submissionId, startDate, endDate) {
     if (!submissionId || !startDate || !endDate) return;
@@ -1213,6 +1223,34 @@ onMounted(() => {
 });
 
 const isLoadingLib = ref(false);
+// OCTOBER 23
+// watch(
+//     () => activeTab.value,
+//     async (tab) => {
+//         if (tab === "lib" && finalSubmissionId.value) {
+//             try {
+//                 isLoadingLib.value = true;
+//                 console.log(
+//                     "[LIB WATCHER] Fetching LIB rows for",
+//                     finalSubmissionId.value
+//                 );
+
+//                 const { data } = await axios.get(
+//                     `/lib/by-submission/${finalSubmissionId.value}`
+//                 );
+//                 const normalized = proposalFormStore.normalizeLibRows(data);
+
+//                 console.log("[LIB WATCHER] Normalized:", normalized);
+//                 proposalFormStore.updateStep("step3", normalized);
+//             } catch (error) {
+//                 console.error("[LIB WATCHER ERROR]", error);
+//             } finally {
+//                 isLoadingLib.value = false;
+//             }
+//         }
+//     },
+//     { immediate: true }
+// );
 
 watch(
     () => activeTab.value,
@@ -1220,18 +1258,26 @@ watch(
         if (tab === "lib" && finalSubmissionId.value) {
             try {
                 isLoadingLib.value = true;
-                console.log(
-                    "[LIB WATCHER] Fetching LIB rows for",
-                    finalSubmissionId.value
-                );
+                const sid = finalSubmissionId.value;
+                const { data } = await axios.get(`/lib/by-submission/${sid}`);
+                const normalized = proposalFormStore.normalizeLibRows(data); // ← array
 
-                const { data } = await axios.get(
-                    `/lib/by-submission/${finalSubmissionId.value}`
-                );
-                const normalized = proposalFormStore.normalizeLibRows(data);
-
-                console.log("[LIB WATCHER] Normalized:", normalized);
+                // Write to BOTH step3 (array) and libMap (object keyed by Year N)
                 proposalFormStore.updateStep("step3", normalized);
+
+                // Build libMap for the current submission id
+                const byYear = {};
+                normalized.forEach((row, i) => {
+                    const key = row.cyear || `Year ${i + 1}`;
+                    byYear[key] = {
+                        ...row,
+                        submission_id: sid,
+                        total:
+                            Number(row.dost_fund || 0) +
+                            Number(row.counterpart_fund || 0),
+                    };
+                });
+                proposalFormStore.libMap[sid] = byYear;
             } catch (error) {
                 console.error("[LIB WATCHER ERROR]", error);
             } finally {
@@ -3978,7 +4024,7 @@ watch(
                 v-if="activeTab === 'lib'"
                 :projectId="props.projectId"
                 :submissionId="finalSubmissionId"
-                :is-loading-lib="isLibLoading"
+                :is-loading-lib="isLoadingLib"
                 @update:isBelowThreshold="isBelowThreshold"
             />
         </div>
