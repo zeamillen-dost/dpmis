@@ -20,20 +20,29 @@ const props = defineProps({
 const preloadGif = new Image()
 preloadGif.src = '/loading.gif'
 const emit = defineEmits(['next', 'prev'])
+const userId = computed(() => page.props?.auth?.user?.id ?? null)
+
 const proposalFormStore = useProposalFormStore()
 const submissionId = proposalFormStore.submissionId
 const { selectedConcept } = storeToRefs(proposalFormStore)
 const showCSFModal = ref(false);
 const csfQuestions = ref([]);
 
-const conceptId = computed(() => selectedConcept.value?.concept?.concept_id ?? null)
 
-console.log("[S7] Concept_id", conceptId.value)
-console.log("[S7] submissionId" , submissionId)
+
 const step1 = ref(null)
 const step2 = ref(null)
 const step3 = ref(null)
 const step6 = ref([])
+
+const conceptId = computed(() =>
+  selectedConcept.value?.concept?.concept_id ??
+  step1.value?.concept_id ??
+  step1.value?.concept_proposal ??
+  null
+)
+console.log("[S7] Concept_id", conceptId.value)
+console.log("[S7] submissionId" , submissionId)
 
 const agencies = ref([])
 const grantTypes = ref([])
@@ -744,6 +753,12 @@ const filteredLineItemBudget = computed(() => {
       <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">Submit →</button>
     </div>
   </div>
-            <CSFModal :show="showCSFModal" :questions="csfQuestions" @close="showCSFModal = false"  :concept-id="conceptId"/>
+            <CSFModal
+              :show="showCSFModal"
+              :questions="csfQuestions"
+              @close="showCSFModal = false"
+              :concept-id="conceptId"
+              :user-id="userId"
+            />
 
 </template>
