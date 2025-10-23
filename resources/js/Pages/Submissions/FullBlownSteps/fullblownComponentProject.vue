@@ -1214,67 +1214,29 @@ onMounted(() => {
 
 const isLoadingLib = ref(false);
 
-// OCTOBER 23
-// watch(
-//     () => activeTab.value,
-//     async (tab) => {
-//         if (tab === "lib" && finalSubmissionId.value) {
-//             try {
-//                 isLoadingLib.value = true;
-//                 console.log(
-//                     "[LIB WATCHER] Fetching LIB rows for",
-//                     finalSubmissionId.value
-//                 );
-
-//                 const { data } = await axios.get(
-//                     `/lib/by-submission/${finalSubmissionId.value}`
-//                 );
-//                 const normalized = proposalFormStore.normalizeLibRows(data);
-
-//                 console.log("[LIB WATCHER] Normalized:", normalized);
-//                 proposalFormStore.updateStep("step3", normalized);
-//             } catch (error) {
-//                 console.error("[LIB WATCHER ERROR]", error);
-//             } finally {
-//                 isLoadingLib.value = false;
-//             }
-//         }
-//     },
-//     { immediate: true }
-// );
-
 watch(
     () => activeTab.value,
     async (tab) => {
-        if (tab !== "lib" || !finalSubmissionId.value) return;
-
-        isLoadingLib.value = true;
-        try {
-            const { data } = await axios.get(
-                `/lib/by-submission/${finalSubmissionId.value}`
-            );
-            const normalized = proposalFormStore.normalizeLibRows(data);
-
-            if (Array.isArray(normalized) && normalized.length > 0) {
-                proposalFormStore.updateStep("step3", normalized);
-            } else {
-                // ⬇️ nothing from API → make rows from dates
-                await generateLibYears(
-                    finalSubmissionId.value,
-                    localData.value?.target_start_date,
-                    localData.value?.target_completion_date
+        if (tab === "lib" && finalSubmissionId.value) {
+            try {
+                isLoadingLib.value = true;
+                console.log(
+                    "[LIB WATCHER] Fetching LIB rows for",
+                    finalSubmissionId.value
                 );
+
+                const { data } = await axios.get(
+                    `/lib/by-submission/${finalSubmissionId.value}`
+                );
+                const normalized = proposalFormStore.normalizeLibRows(data);
+
+                console.log("[LIB WATCHER] Normalized:", normalized);
+                proposalFormStore.updateStep("step3", normalized);
+            } catch (error) {
+                console.error("[LIB WATCHER ERROR]", error);
+            } finally {
+                isLoadingLib.value = false;
             }
-        } catch (err) {
-            console.error("[LIB WATCHER ERROR]", err);
-            // still try to show generated rows
-            await generateLibYears(
-                finalSubmissionId.value,
-                localData.value?.target_start_date,
-                localData.value?.target_completion_date
-            );
-        } finally {
-            isLoadingLib.value = false;
         }
     },
     { immediate: true }
@@ -1476,6 +1438,7 @@ watch(
         >
             Details
         </button>
+
         <button
             @click="switchTab('lib')"
             :class="[
@@ -1487,19 +1450,6 @@ watch(
         >
             Line-Item Budget
         </button>
-
-        <!-- OCTOBER 23 -->
-        <!-- <button
-            @click="switchTab('lib')"
-            :class="[
-                'pb-2 font-semibold',
-                activeTab === 'lib'
-                    ? 'border-b-2 border-blue-600 text-blue-700'
-                    : 'text-gray-600 hover:text-blue-600',
-            ]"
-        >
-            Line-Item Budget
-        </button> -->
         <form
             v-if="activeTab === 'details'"
             ref="formRef"
@@ -4033,8 +3983,14 @@ watch(
             />
         </div>
         <!-- LIB Actions -->
-        <!-- <div v-if="activeTab === 'lib'" class="flex justify-center pt-4">
-        
+        <div v-if="activeTab === 'lib'" class="flex justify-center pt-4">
+            <!-- <button 
+        class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"  
+        @click="goBackToStep3">
+        ← Back to Step 2 Main Page
+      </button> -->
+
+            <!-- Save & Close (emits back to parent) -->
             <button
                 type="button"
                 class="px-6 py-2 rounded bg-green-600 text-white hover:bg-green-700"
@@ -4042,45 +3998,6 @@ watch(
             >
                 Save & Close
             </button>
-        </div> -->
-
-        <!-- OCTOBER 23 -->
-        <!-- LIB TAB CONTENT -->
-        <div v-if="activeTab === 'lib'" class="mt-6">
-            <div
-                v-if="isLoadingLib"
-                class="flex items-center justify-center py-8"
-            >
-                <svg
-                    class="animate-spin h-6 w-6 text-blue-500 mr-2"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                >
-                    <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                    />
-                    <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8v8z"
-                    />
-                </svg>
-                <span class="text-gray-600">Loading Line-Item Budget...</span>
-            </div>
-
-            <CounterpartTable
-                v-else
-                :key="libKey"
-                :submissionId="finalSubmissionId"
-                :isLoadingLib="isLoadingLib"
-                @update:isBelowThreshold="(val) => (isBelowThreshold = val)"
-            />
         </div>
     </div>
 </template>
