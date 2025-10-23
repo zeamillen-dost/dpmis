@@ -26,8 +26,12 @@ const { selectedConcept } = storeToRefs(proposalFormStore)
 const showCSFModal = ref(false);
 const csfQuestions = ref([]);
 
-const conceptId = computed(() => selectedConcept.value?.concept?.concept_id ?? null)
-
+const conceptId = computed(() =>
+  selectedConcept.value?.concept?.concept_id ??
+  step1.value?.concept_id ??
+  step1.value?.concept_proposal ??
+  null
+)
 console.log("[S7] Concept_id", conceptId.value)
 console.log("[S7] submissionId" , submissionId)
 const step1 = ref(null)
@@ -744,6 +748,12 @@ const filteredLineItemBudget = computed(() => {
       <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">Submit →</button>
     </div>
   </div>
-            <CSFModal :show="showCSFModal" :questions="csfQuestions" @close="showCSFModal = false"  :concept-id="conceptId"/>
+            <CSFModal
+              :show="showCSFModal"
+              :questions="csfQuestions"
+              @close="showCSFModal = false"
+              :concept-id="conceptId"
+              :user-id="userId"
+            />
 
 </template>

@@ -7,6 +7,7 @@ const props = defineProps({
   show: Boolean,
   questions: Array,
   conceptId: Number,
+  userId: [String, Number],
 })
 const emit = defineEmits(['close'])
 

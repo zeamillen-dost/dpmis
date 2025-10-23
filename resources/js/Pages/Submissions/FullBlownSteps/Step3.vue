@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, computed, onMounted, onActivated  } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import axios from 'axios'
 import CounterpartTable from './CounterpartTable.vue'
 import CounterpartModal from './CounterpartModal.vue'
@@ -47,15 +47,10 @@ function handlePrev() {
 
 // Decide if we’re in Program mode
 const proposalType = computed(() => {
-  // check all possible sources for consistency
   const fromConcept = proposalFormStore.selectedConcept?.concept?.proposal_type
   const fromStep2b  = proposalFormStore.formData?.step2b?.proposal_type
-  const fromStep1   = proposalFormStore.formData?.step1?.proposal_type
-
-  // prefer the latest non-null value
-  return Number(fromConcept || fromStep2b || fromStep1 || 0)
+  return Number(fromConcept ?? fromStep2b ?? 0)
 })
-
 const isProgram = computed(() => [1,3,5].includes(proposalType.value))
 
 // Program rows fetched by reference_id
@@ -127,76 +122,6 @@ onMounted(async () => {
   }
 })
 
-// 🧠 Re-evaluate mode whenever selectedConcept or step2b data changes
-// 🔄 re-evaluate Step 3 mode whenever proposal type changes (handles back navigation)
-watch(proposalType, async (newVal, oldVal) => {
-  if (!newVal || newVal === oldVal) return
-
-  const isProg = [1, 3, 5].includes(newVal)
-
-  if (isProg) {
-    console.log('[Step3] Switching to PROGRAM mode - refetch components')
-    isLoadingStep3.value = true
-    await fetchProgramRowsViaReference()
-    isLoadingStep3.value = false
-  } else {
-    console.log('[Step3] Switching to PROJECT mode - refetch LIB')
-    const subId = proposalFormStore.submissionId
-    if (subId) {
-      isLoadingStep3.value = true
-      try {
-        const { data } = await axios.get(`/submissions/${subId}/step3`)
-        proposalFormStore.updateStep('step3', data.lib)
-        proposalFormStore.implementingAgencies = data.implementing_agencies
-      } catch (err) {
-        console.error('[Step3 watcher] failed to reload LIB:', err)
-      } finally {
-        isLoadingStep3.value = false
-      }
-    }
-  }
-}, { immediate: true })
-
-onActivated(async () => {
-  // Wait one tick for Pinia to rehydrate selectedConcept
-  await nextTick()
-
-  const type = proposalType.value
-  const isProgramType = [1, 3, 5].includes(type)
-
-  if (isProgramType) {
-    const programConceptId = proposalFormStore.selectedConcept?.concept?.concept_id
-    console.log('[Step3 onActivated] Re-fetching PROGRAM components for concept_id:', programConceptId)
-    if (!programConceptId) return
-
-    isLoadingStep3.value = true
-    try {
-      await fetchProgramRowsViaReference()
-    } catch (err) {
-      console.error('[Step3 onActivated] Error fetching program components:', err)
-    } finally {
-      isLoadingStep3.value = false
-    }
-  } else {
-    const subId = proposalFormStore.submissionId
-    if (subId) {
-      console.log('[Step3 onActivated] Re-fetching PROJECT LIB for submission:', subId)
-      isLoadingStep3.value = true
-      try {
-        const { data } = await axios.get(`/submissions/${subId}/step3`)
-        proposalFormStore.updateStep('step3', data.lib)
-        proposalFormStore.implementingAgencies = data.implementing_agencies
-      } catch (err) {
-        console.error('[Step3 onActivated] Error reloading LIB:', err)
-      } finally {
-        isLoadingStep3.value = false
-      }
-    }
-  }
-})
-
-
-
 
 
 watch(isProgram, async (now) => {
@@ -230,8 +155,6 @@ watch(() => proposalFormStore.submissionId,
   },
   { immediate: true }
 )
-
-
 
 
 const showEditModal = ref(false)
