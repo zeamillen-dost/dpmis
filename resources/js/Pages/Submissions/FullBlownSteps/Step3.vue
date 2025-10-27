@@ -24,16 +24,9 @@ const editCounterpart = (item) => {
     modalVisible.value = true;
 };
 const saveCounterpart = (data) => {
-    if (data.id) {
-        // update logic
-    } else {
-        // add logic
-    }
     modalVisible.value = false;
 };
-const deleteCounterpart = (id) => {
-    // delete logic
-};
+const deleteCounterpart = (id) => {};
 
 function handleNext() {
     emit("next");
@@ -43,39 +36,27 @@ function handlePrev() {
 }
 
 /* ---------- Program / Project detection ---------- */
-/** Use ALL possible fallbacks so drafts render correctly */
 const proposalType = computed(() =>
     Number(
-        // most reliable when coming from step 1
         proposalFormStore.formData?.step1?.proposal_type ??
-            // step2b holds it in some flows
             proposalFormStore.formData?.step2b?.proposal_type ??
-            // component edit flows often carry it here
-            proposalFormStore.formData?.component?.proposal_type ??
-            // endorsed concept fallback
             proposalFormStore.selectedConcept?.concept?.proposal_type ??
             0
     )
 );
-
-/** Program types are 1,3,5 */
 const isProgram = computed(() => [1, 3, 5].includes(proposalType.value));
 
-/** Robust way to get the concept_id for program component lookup */
+/** Correct concept id resolver (drafts often only have it on the submission) */
 const programConceptId = computed(
     () =>
-        // endorsed concept (most common when the user picked one)
+        proposalFormStore.formData?.step1?.concept_proposal ??
         proposalFormStore.selectedConcept?.concept?.concept_id ??
-        // component form after save/open
-        proposalFormStore.formData?.component?.concept_id ??
-        // step2b hydration
         proposalFormStore.formData?.step2b?.concept_id ??
-        // sometimes stored in a “main” section
-        proposalFormStore.formData?.main?.concept_id ??
+        proposalFormStore.formData?.component?.concept_id ??
         null
 );
 
-/* ---------- Program rows (for program view) ---------- */
+/* ---------- Program rows ---------- */
 const programRows = ref([]);
 const isUpdatingProgramRows = ref(false);
 
@@ -105,6 +86,48 @@ const grandTotals = computed(() => {
     };
 });
 
+/* Accept multiple shapes from the backend */
+function extractRows(payload) {
+    if (Array.isArray(payload)) return payload;
+    if (payload?.rows && Array.isArray(payload.rows)) return payload.rows;
+    if (payload?.components && Array.isArray(payload.components))
+        return payload.components;
+    if (payload?.data && Array.isArray(payload.data)) return payload.data;
+    return [];
+}
+
+/* If we enter directly on Step 3, hydrate proposal_type + concept_id from submission */
+async function hydrateProgramMetaFromSubmission() {
+    const subId = proposalFormStore.submissionId;
+    if (!subId) return;
+
+    try {
+        const { data } = await axios.get(`/submissions/${subId}/step3`);
+        // keep implementing agencies the way you already do
+        if (data?.implementing_agencies) {
+            proposalFormStore.implementingAgencies = data.implementing_agencies;
+        }
+        // read proposal_type + concept_id from the submission object
+        const pt = data?.submission?.proposal_type;
+        const cid = data?.submission?.concept_id;
+
+        if (pt != null) {
+            proposalFormStore.formData.step1 = {
+                ...(proposalFormStore.formData.step1 || {}),
+                proposal_type: pt,
+            };
+        }
+        if (cid != null) {
+            proposalFormStore.formData.step1 = {
+                ...(proposalFormStore.formData.step1 || {}),
+                concept_proposal: cid, // this drives programConceptId
+            };
+        }
+    } catch (e) {
+        console.error("[hydrateProgramMetaFromSubmission] Error:", e);
+    }
+}
+
 async function fetchProgramRowsViaReference() {
     const cid = programConceptId.value;
     if (!cid) {
@@ -114,7 +137,7 @@ async function fetchProgramRowsViaReference() {
     try {
         isUpdatingProgramRows.value = true;
         const { data } = await axios.get(`/concepts/${cid}/components`);
-        programRows.value = data.rows ?? [];
+        programRows.value = extractRows(data);
     } catch (err) {
         console.error("[fetchProgramRowsViaReference] Error:", err);
         Swal.fire({
@@ -127,7 +150,7 @@ async function fetchProgramRowsViaReference() {
     }
 }
 
-/* ---------- Project (non-program) load ---------- */
+/* ---------- Project (non-program) loader ---------- */
 async function fetchProjectLibBySubmissionId(subId) {
     if (!subId) return;
     const { data } = await axios.get(`/submissions/${subId}/step3`);
@@ -137,14 +160,17 @@ async function fetchProjectLibBySubmissionId(subId) {
 
 /* ---------- Lifecycle ---------- */
 onMounted(async () => {
-    console.time("[STEP3] init");
     isLoadingStep3.value = true;
     try {
+        // If we don't yet know concept_id/proposal_type but have a submission, hydrate from it.
+        if (!programConceptId.value && proposalFormStore.submissionId) {
+            await hydrateProgramMetaFromSubmission();
+        }
+
         if (isProgram.value) {
             await fetchProgramRowsViaReference();
         } else {
-            const subId = proposalFormStore.submissionId;
-            if (subId) await fetchProjectLibBySubmissionId(subId);
+            await fetchProjectLibBySubmissionId(proposalFormStore.submissionId);
         }
     } catch (err) {
         console.error("Step3 init error:", err);
@@ -155,33 +181,30 @@ onMounted(async () => {
         });
     } finally {
         isLoadingStep3.value = false;
-        console.timeEnd("[STEP3] init");
     }
 });
 
-/* When proposalType flips to a Program later (e.g., after hydration), refetch */
-watch(isProgram, async (now) => {
-    if (now) {
+/* When we learn the concept id later (after hydration), refetch components */
+watch([isProgram, programConceptId], async ([now, cid], [prevNow, prevCid]) => {
+    if (now && cid && cid !== prevCid) {
         isLoadingStep3.value = true;
         await fetchProgramRowsViaReference();
         isLoadingStep3.value = false;
     }
 });
 
-/* If the concept id becomes known later, and we ARE a program, fetch rows */
-watch(programConceptId, async (cid) => {
-    if (cid && isProgram.value) {
-        isLoadingStep3.value = true;
-        await fetchProgramRowsViaReference();
-        isLoadingStep3.value = false;
-    }
-});
-
-/* Keep project LIB in sync for non-program drafts */
+/* Keep LIB in sync for non-program drafts */
 watch(
     () => proposalFormStore.submissionId,
     async (newVal) => {
-        if (newVal && !isProgram.value) {
+        if (!newVal) return;
+
+        // If we don’t yet know concept_id, hydrate first (handles program drafts opened directly)
+        if (!programConceptId.value) {
+            await hydrateProgramMetaFromSubmission();
+        }
+
+        if (!isProgram.value) {
             isLoadingStep3.value = true;
             try {
                 await fetchProjectLibBySubmissionId(newVal);
@@ -196,6 +219,9 @@ watch(
                 isLoadingStep3.value = false;
                 Swal.close();
             }
+        } else {
+            // program: once hydrated, ensure we have the components
+            await fetchProgramRowsViaReference();
         }
     },
     { immediate: true }
@@ -207,20 +233,12 @@ const isEditingComponent = ref(false);
 const selectedComponentConcept = ref(null);
 
 const editProject = (row, index) => {
-    // Make sure the form sees ids
     proposalFormStore.formData.component = {
         ...(proposalFormStore.formData.component || {}),
         concept_id: row.concept_id,
         submission_id: row.submission_id,
     };
     selectedComponentConcept.value = row;
-
-    console.log("[STEP3] Opening edit modal with:", {
-        index,
-        concept_id: row.concept_id,
-        submission_id: row.submission_id,
-    });
-
     showEditModal.value = true;
 };
 
@@ -236,7 +254,7 @@ async function handleComponentSaved() {
     await fetchProgramRowsViaReference();
 }
 
-/* ---------- Validation flags ---------- */
+/* ---------- Validation ---------- */
 const isBelowThreshold = ref(false);
 const isBelowRequiredCounterpart = computed(() => {
     const { totalCounterpart, totalDost } = grandTotals.value;
@@ -277,7 +295,6 @@ const allComponentsHaveData = computed(() =>
                 </div>
 
                 <div class="rounded shadow relative">
-                    <!-- Updating overlay -->
                     <div
                         v-if="isUpdatingProgramRows"
                         class="absolute inset-0 flex flex-col items-center justify-center bg-white bg-opacity-80 z-10"
@@ -318,25 +335,37 @@ const allComponentsHaveData = computed(() =>
                         <tbody>
                             <tr
                                 v-for="(row, index) in programRows"
-                                :key="row.concept_id"
+                                :key="row.concept_id ?? index"
                                 class="border-b"
                             >
                                 <td class="p-3">
                                     <div class="font-medium">
-                                        {{ row.title || "Untitled" }}
+                                        {{
+                                            row.title ||
+                                            row.project_title ||
+                                            "Untitled"
+                                        }}
                                     </div>
                                 </td>
                                 <td class="p-3 text-right">
-                                    {{ peso(row.lib_total) }}
+                                    {{
+                                        peso(
+                                            row.lib_total ?? row.total_lib ?? 0
+                                        )
+                                    }}
                                 </td>
                                 <td class="p-3 text-right">
-                                    {{ peso(row.counterpart_total) }}
+                                    {{ peso(row.counterpart_total ?? 0) }}
                                 </td>
                                 <td class="p-3 text-right">
-                                    {{ peso(row.dost_total) }}
+                                    {{ peso(row.dost_total ?? 0) }}
                                 </td>
                                 <td class="p-3 text-right">
-                                    {{ peso(row.lib_total) }}
+                                    {{
+                                        peso(
+                                            row.lib_total ?? row.total_lib ?? 0
+                                        )
+                                    }}
                                 </td>
                                 <td class="p-3 text-center">
                                     <button
@@ -358,6 +387,15 @@ const allComponentsHaveData = computed(() =>
                                     >
                                         Delete
                                     </button>
+                                </td>
+                            </tr>
+                            <tr v-if="programRows.length === 0">
+                                <td
+                                    colspan="6"
+                                    class="p-6 text-center text-gray-500"
+                                >
+                                    No component projects found for this
+                                    program.
                                 </td>
                             </tr>
                         </tbody>
@@ -427,7 +465,6 @@ const allComponentsHaveData = computed(() =>
                     </button>
                 </div>
 
-                <!-- MODAL WRAPPER -->
                 <div
                     v-if="showEditModal"
                     class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
@@ -435,15 +472,12 @@ const allComponentsHaveData = computed(() =>
                     <div
                         class="bg-white w-[90vw] max-w-6xl rounded-lg shadow-lg overflow-y-auto max-h-[95vh] relative"
                     >
-                        <!-- Close Button -->
                         <button
                             @click="showEditModal = false"
                             class="absolute top-2 right-2 text-gray-500 hover:text-red-600 text-xl"
                         >
                             &times;
                         </button>
-
-                        <!-- FullblownComponentProject form -->
                         <FullblownComponentProject
                             :concept-id="selectedComponentConcept?.concept_id"
                             :submission-id="
@@ -469,7 +503,6 @@ const allComponentsHaveData = computed(() =>
                     @delete="deleteCounterpart"
                     @update:isBelowThreshold="isBelowThreshold = $event"
                 />
-
                 <CounterpartModal
                     v-model="modalVisible"
                     :formData="selectedCounterpart"
