@@ -19,12 +19,10 @@ const openModal = () => {
     selectedCounterpart.value = null;
     modalVisible.value = true;
 };
-
 const editCounterpart = (item) => {
     selectedCounterpart.value = { ...item };
     modalVisible.value = true;
 };
-
 const saveCounterpart = (data) => {
     if (data.id) {
         // update logic
@@ -33,7 +31,6 @@ const saveCounterpart = (data) => {
     }
     modalVisible.value = false;
 };
-
 const deleteCounterpart = (id) => {
     // delete logic
 };
@@ -45,17 +42,42 @@ function handlePrev() {
     emit("prev");
 }
 
-// Decide if we’re in Program mode
-const proposalType = computed(() => {
-    const fromConcept =
-        proposalFormStore.selectedConcept?.concept?.proposal_type;
-    const fromStep2b = proposalFormStore.formData?.step2b?.proposal_type;
-    return Number(fromConcept ?? fromStep2b ?? 0);
-});
+/* ---------- Program / Project detection ---------- */
+/** Use ALL possible fallbacks so drafts render correctly */
+const proposalType = computed(() =>
+    Number(
+        // most reliable when coming from step 1
+        proposalFormStore.formData?.step1?.proposal_type ??
+            // step2b holds it in some flows
+            proposalFormStore.formData?.step2b?.proposal_type ??
+            // component edit flows often carry it here
+            proposalFormStore.formData?.component?.proposal_type ??
+            // endorsed concept fallback
+            proposalFormStore.selectedConcept?.concept?.proposal_type ??
+            0
+    )
+);
+
+/** Program types are 1,3,5 */
 const isProgram = computed(() => [1, 3, 5].includes(proposalType.value));
 
-// Program rows fetched by reference (concept_id)
+/** Robust way to get the concept_id for program component lookup */
+const programConceptId = computed(
+    () =>
+        // endorsed concept (most common when the user picked one)
+        proposalFormStore.selectedConcept?.concept?.concept_id ??
+        // component form after save/open
+        proposalFormStore.formData?.component?.concept_id ??
+        // step2b hydration
+        proposalFormStore.formData?.step2b?.concept_id ??
+        // sometimes stored in a “main” section
+        proposalFormStore.formData?.main?.concept_id ??
+        null
+);
+
+/* ---------- Program rows (for program view) ---------- */
 const programRows = ref([]);
+const isUpdatingProgramRows = ref(false);
 
 const peso = (v) =>
     `₱${(Number(v) || 0).toLocaleString("en-PH", {
@@ -83,42 +105,16 @@ const grandTotals = computed(() => {
     };
 });
 
-const isUpdatingProgramRows = ref(false);
-
-// ✅ Only use the concept route; hydrate selectedConcept if needed
 async function fetchProgramRowsViaReference() {
-    let programConceptId =
-        proposalFormStore.selectedConcept?.concept?.concept_id ??
-        proposalFormStore.formData?.step1?.concept_proposal ??
-        proposalFormStore.formData?.step2b?.concept_id ??
-        null;
-
+    const cid = programConceptId.value;
+    if (!cid) {
+        programRows.value = [];
+        return;
+    }
     try {
         isUpdatingProgramRows.value = true;
-
-        // If concept_id still missing (e.g., direct open on Step 3), hydrate via endorsed concepts
-        if (!programConceptId && proposalFormStore.submissionId) {
-            await proposalFormStore.fetchEndorsedConcepts(
-                proposalFormStore.submissionId
-            );
-            const first = proposalFormStore.endorsedConcepts?.[0]?.concept;
-            if (first?.concept_id) {
-                // persist selection so the rest of the app sees it
-                proposalFormStore.selectedConcept =
-                    proposalFormStore.endorsedConcepts[0];
-                programConceptId = first.concept_id;
-            }
-        }
-
-        if (!programConceptId) {
-            programRows.value = [];
-            return;
-        }
-
-        const { data } = await axios.get(
-            `/concepts/${programConceptId}/components`
-        );
-        programRows.value = data?.rows ?? [];
+        const { data } = await axios.get(`/concepts/${cid}/components`);
+        programRows.value = data.rows ?? [];
     } catch (err) {
         console.error("[fetchProgramRowsViaReference] Error:", err);
         Swal.fire({
@@ -131,23 +127,24 @@ async function fetchProgramRowsViaReference() {
     }
 }
 
+/* ---------- Project (non-program) load ---------- */
+async function fetchProjectLibBySubmissionId(subId) {
+    if (!subId) return;
+    const { data } = await axios.get(`/submissions/${subId}/step3`);
+    proposalFormStore.updateStep("step3", data.lib);
+    proposalFormStore.implementingAgencies = data.implementing_agencies;
+}
+
+/* ---------- Lifecycle ---------- */
 onMounted(async () => {
     console.time("[STEP3] init");
-    isLoadingStep3.value = true; // show loader
-
+    isLoadingStep3.value = true;
     try {
         if (isProgram.value) {
-            // Program mode → fetch components by concept reference
             await fetchProgramRowsViaReference();
         } else {
-            // Project mode → fetch LIB rows directly
             const subId = proposalFormStore.submissionId;
-            if (subId) {
-                const { data } = await axios.get(`/submissions/${subId}/step3`);
-                proposalFormStore.updateStep("step3", data.lib);
-                proposalFormStore.implementingAgencies =
-                    data.implementing_agencies;
-            }
+            if (subId) await fetchProjectLibBySubmissionId(subId);
         }
     } catch (err) {
         console.error("Step3 init error:", err);
@@ -157,11 +154,12 @@ onMounted(async () => {
             text: "Something went wrong while loading Line-Item Budget data.",
         });
     } finally {
-        isLoadingStep3.value = false; // hide loader
+        isLoadingStep3.value = false;
         console.timeEnd("[STEP3] init");
     }
 });
 
+/* When proposalType flips to a Program later (e.g., after hydration), refetch */
 watch(isProgram, async (now) => {
     if (now) {
         isLoadingStep3.value = true;
@@ -170,18 +168,23 @@ watch(isProgram, async (now) => {
     }
 });
 
+/* If the concept id becomes known later, and we ARE a program, fetch rows */
+watch(programConceptId, async (cid) => {
+    if (cid && isProgram.value) {
+        isLoadingStep3.value = true;
+        await fetchProgramRowsViaReference();
+        isLoadingStep3.value = false;
+    }
+});
+
+/* Keep project LIB in sync for non-program drafts */
 watch(
     () => proposalFormStore.submissionId,
     async (newVal) => {
         if (newVal && !isProgram.value) {
             isLoadingStep3.value = true;
             try {
-                const { data } = await axios.get(
-                    `/submissions/${newVal}/step3`
-                );
-                proposalFormStore.updateStep("step3", data.lib);
-                proposalFormStore.implementingAgencies =
-                    data.implementing_agencies;
+                await fetchProjectLibBySubmissionId(newVal);
             } catch (err) {
                 console.error("Failed to load Step 3 data:", err);
                 Swal.fire({
@@ -198,30 +201,24 @@ watch(
     { immediate: true }
 );
 
+/* ---------- Modal/edit handling ---------- */
 const showEditModal = ref(false);
 const isEditingComponent = ref(false);
 const selectedComponentConcept = ref(null);
 
 const editProject = (row, index) => {
-    // Update store so fullblownComponentProject.vue sees the values
+    // Make sure the form sees ids
     proposalFormStore.formData.component = {
         ...(proposalFormStore.formData.component || {}),
         concept_id: row.concept_id,
         submission_id: row.submission_id,
     };
-
     selectedComponentConcept.value = row;
 
     console.log("[STEP3] Opening edit modal with:", {
-        concept_id: row.concept_id,
-        submission_id: row.submission_id,
-    });
-
-    console.log("[📝 Edit Component]", {
         index,
         concept_id: row.concept_id,
         submission_id: row.submission_id,
-        reference_id: proposalFormStore.formData?.main?.submission_id,
     });
 
     showEditModal.value = true;
@@ -233,16 +230,17 @@ function closeEditModal() {
     isEditingComponent.value = false;
 }
 
-const isBelowThreshold = ref(false);
-
-async function handleComponentSaved(savedComponent) {
+async function handleComponentSaved() {
     showEditModal.value = false;
     selectedComponentConcept.value = null;
-    await fetchProgramRowsViaReference(); // refresh the table
+    await fetchProgramRowsViaReference();
 }
+
+/* ---------- Validation flags ---------- */
+const isBelowThreshold = ref(false);
 const isBelowRequiredCounterpart = computed(() => {
     const { totalCounterpart, totalDost } = grandTotals.value;
-    if (totalDost === 0) return false; // don’t block if no DOST fund yet
+    if (totalDost === 0) return false;
     return totalCounterpart < 0.15 * totalDost;
 });
 watch(
@@ -253,10 +251,9 @@ watch(
     { immediate: true }
 );
 
-const allComponentsHaveData = computed(() => {
-    // Return true only if every component project has a submission_id
-    return programRows.value.every((row) => !!row.submission_id);
-});
+const allComponentsHaveData = computed(() =>
+    programRows.value.every((row) => !!row.submission_id)
+);
 </script>
 
 <template>
@@ -349,12 +346,14 @@ const allComponentsHaveData = computed(() => {
                                     >
                                         Edit
                                     </button>
-
                                     <button
                                         type="button"
                                         class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800"
                                         @click="
-                                            confirmDeleteComponentProject(row)
+                                            confirmDeleteComponentProject &&
+                                                confirmDeleteComponentProject(
+                                                    row
+                                                )
                                         "
                                     >
                                         Delete
