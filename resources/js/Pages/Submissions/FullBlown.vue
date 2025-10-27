@@ -1,109 +1,113 @@
-
 <script setup>
-    import { ref, onMounted , watch, computed, watchEffect} from 'vue'
-    import { router } from '@inertiajs/vue3'
+import { ref, onMounted, watch, computed, watchEffect } from "vue";
+import { router } from "@inertiajs/vue3";
 
-    import StepIntro from './FullBlownSteps/StepIntro.vue'
-    import Step1 from './FullBlownSteps/Step1.vue'
-    import Step2b from './FullBlownSteps/Step2b.vue'
-    import Step3 from './FullBlownSteps/Step3.vue'
-    // import Step4 from './FullBlownSteps/Step4.vue'
-    import Step5 from './FullBlownSteps/Step5.vue'
-    import Step6 from './FullBlownSteps/Step6.vue'
-    import Step7 from './FullBlownSteps/Step7.vue'
-    import AlertBox from '@/Components/AlertBox.vue'
-    import axios from 'axios';
-    import { useProposalFormStore } from '@/stores/proposalFormStore'
-    import { storeToRefs } from 'pinia'
-    import Swal from 'sweetalert2';
+import StepIntro from "./FullBlownSteps/StepIntro.vue";
+import Step1 from "./FullBlownSteps/Step1.vue";
+import Step2b from "./FullBlownSteps/Step2b.vue";
+import Step3 from "./FullBlownSteps/Step3.vue";
+// import Step4 from './FullBlownSteps/Step4.vue'
+import Step5 from "./FullBlownSteps/Step5.vue";
+import Step6 from "./FullBlownSteps/Step6.vue";
+import Step7 from "./FullBlownSteps/Step7.vue";
+import AlertBox from "@/Components/AlertBox.vue";
+import axios from "axios";
+import { useProposalFormStore } from "@/stores/proposalFormStore";
+import { storeToRefs } from "pinia";
+import Swal from "sweetalert2";
 
-    import { usePage } from '@inertiajs/vue3'
+import { usePage } from "@inertiajs/vue3";
 
-const page = usePage()
+const page = usePage();
 
 // Extract ?step= query from URL
-const urlParams = new URLSearchParams(window.location.search)
-const stepParam = Number(urlParams.get('step')) || 1
+const urlParams = new URLSearchParams(window.location.search);
+const stepParam = Number(urlParams.get("step")) || 1;
 
+const props = defineProps({
+    submission_id: 0,
+    submission_progress: 0,
+    cfp: Object,
+    agencies: Object,
+    country: Object,
+    dostPillars: Object,
+    hnrda: Object,
+    hnrdaItems: Object,
+    municipality: Object,
+    portfolio: Object,
+    priorityAreas: Object,
+    province: Object,
+    region: Object,
+    sdg: Object,
+    socioeconomic: Object,
+    psTypes: Object,
+    psPositions: Object,
+    mooe: Object,
+    mooeSubcategories: Object,
+    mooeItems: Object,
+});
 
-    const props = defineProps({
-        submission_id: 0,
-        submission_progress:0,
-        cfp: Object,
-        agencies: Object,
-        country: Object,
-        dostPillars: Object,
-        hnrda: Object,
-        hnrdaItems: Object,
-        municipality: Object,
-        portfolio: Object,
-        priorityAreas: Object,
-        province: Object,
-        region: Object,
-        sdg: Object,
-        socioeconomic: Object,
-        psTypes: Object,
-        psPositions: Object,
-        mooe: Object,
-        mooeSubcategories: Object,
-        mooeItems: Object,
-    })
+const proposalFormStore = useProposalFormStore();
+const submissionId = ref(proposalFormStore.submissionId);
+watch(
+    () => proposalFormStore.submissionId,
+    (newVal) => {
+        submissionId.value = newVal;
+    }
+);
+const { formData, currentStep } = storeToRefs(proposalFormStore);
 
-
-    const proposalFormStore = useProposalFormStore()
-    const submissionId = ref(proposalFormStore.submissionId)
-    watch(() => proposalFormStore.submissionId, (newVal) => {
-    submissionId.value = newVal
-    })
-    const { formData, currentStep } = storeToRefs(proposalFormStore)
-
-    const steps = [
-        { key: 'step1', label: ['Step 1', 'Introduction'], component: Step1},
-        { 
-            key: 'step2b', 
-            label: ['Step 2', 'Project Details'], 
-            component: Step2b, 
-            props: { 
-                agencies: props.agencies,
-                hnrda: props.hnrda,
-                hnrdaItems: props.hnrdaItems,
-                priorityAreas: props.priorityAreas,
-                sdg: props.sdg,
-                dostPillars: props.dostPillars,
-                priorityAreas: props.priorityAreas,
-                socioeconomic: props.socioeconomic,
-                portfolio: props.portfolio,
-            } 
+const steps = [
+    { key: "step1", label: ["Step 1", "Introduction"], component: Step1 },
+    {
+        key: "step2b",
+        label: ["Step 2", "Project Details"],
+        component: Step2b,
+        props: {
+            agencies: props.agencies,
+            hnrda: props.hnrda,
+            hnrdaItems: props.hnrdaItems,
+            priorityAreas: props.priorityAreas,
+            sdg: props.sdg,
+            dostPillars: props.dostPillars,
+            priorityAreas: props.priorityAreas,
+            socioeconomic: props.socioeconomic,
+            portfolio: props.portfolio,
         },
-        { key: 'step3', label: ['Step 3', 'Line-Item Budget'], component: Step3 },
-        // { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
-        { key: 'step5', label: ['Step 4', 'Team Members'], component: Step5 },
-        { key: 'step6', label: ['Step 5', 'Supplementary Files'], component: Step6 },
-        { key: 'step7', label: ['Step 6', 'Review & Submit'], component: Step7 }
-    ]
+    },
+    { key: "step3", label: ["Step 3", "Line-Item Budget"], component: Step3 },
+    // { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
+    { key: "step5", label: ["Step 4", "Team Members"], component: Step5 },
+    {
+        key: "step6",
+        label: ["Step 5", "Supplementary Files"],
+        component: Step6,
+    },
+    { key: "step7", label: ["Step 6", "Review & Submit"], component: Step7 },
+];
 
-    async function goToStep(index) {
-        const current = currentStep.value
+async function goToStep(index) {
+    const current = currentStep.value;
 
-        // Allow backward navigation freely
-        if (index <= current) {
-            currentStep.value = index
-            return
-        }
-
-        // Validate current step before moving forward
-        const isValid = await validateStep(current)
-        if (isValid) {
-            currentStep.value = index
-        }
+    // Allow backward navigation freely
+    if (index <= current) {
+        currentStep.value = index;
+        return;
     }
 
-    async function validateStep(stepIndex) {
-        const stepKey = steps[stepIndex]?.key
-        const data = proposalFormStore.formData[stepKey]
+    // Validate current step before moving forward
+    const isValid = await validateStep(current);
+    if (isValid) {
+        currentStep.value = index;
+    }
+}
 
-        switch (stepKey) {
-            case 'step1':
+async function validateStep(stepIndex) {
+    const stepKey = steps[stepIndex]?.key;
+    const data = proposalFormStore.formData[stepKey];
+
+    switch (stepKey) {
+        case "step1":
             if (
                 !data.concept_proposal ||
                 !data.call_for_proposal ||
@@ -111,15 +115,15 @@ const stepParam = Number(urlParams.get('step')) || 1
                 !data.proposal_classification
             ) {
                 Swal.fire({
-                icon: 'warning',
-                title: 'Step 1 Required',
-                text: 'Please complete all required fields before moving to Step 2.'
-                })
-                return false
+                    icon: "warning",
+                    title: "Step 1 Required",
+                    text: "Please complete all required fields before moving to Step 2.",
+                });
+                return false;
             }
-            break
+            break;
 
-            case 'step2b':
+        case "step2b":
             if (
                 !data.public_title ||
                 !data.description ||
@@ -127,199 +131,211 @@ const stepParam = Number(urlParams.get('step')) || 1
                 // add more required fields here if needed
             ) {
                 Swal.fire({
-                icon: 'warning',
-                title: 'Step 2 Required',
-                text: 'Please fill out Project Title, Description, and Implementing Agency.'
-                })
-                return false
+                    icon: "warning",
+                    title: "Step 2 Required",
+                    text: "Please fill out Project Title, Description, and Implementing Agency.",
+                });
+                return false;
             }
-            break
+            break;
 
-            case 'step3':
+        case "step3":
             if (!proposalFormStore.formData.step3.length) {
                 Swal.fire({
-                icon: 'warning',
-                title: 'Step 3 Required',
-                text: 'Please input at least one LIB entry before continuing.'
-                })
-                return false
+                    icon: "warning",
+                    title: "Step 3 Required",
+                    text: "Please input at least one LIB entry before continuing.",
+                });
+                return false;
             }
-            break
+            break;
 
-            case 'step4':
+        case "step4":
             // Optional: Validate team members, etc.
-            break
+            break;
 
-            case 'step5':
+        case "step5":
             // Optional: Validate supplementary files
-            break
+            break;
 
-            // Add more cases for other steps if needed
+        // Add more cases for other steps if needed
 
-            default:
-            break
-        }
-
-        return true
+        default:
+            break;
     }
 
+    return true;
+}
 
-
-    function seedLibrariesFromProps () {
-        proposalFormStore.setLibraries({
-            cfp: props.cfp,
-            agencies: props.agencies,
-            country: props.country,
-            dostPillars: props.dostPillars,
-            hnrda: props.hnrda,
-            hnrdaItems: props.hnrdaItems,
-            municipality: props.municipality,
-            portfolio: props.portfolio,
-            priorityAreas: props.priorityAreas,
-            province: props.province,
-            region: props.region,
-            sdg: props.sdg,
-            socioeconomic: props.socioeconomic,
-            psTypes: props.psTypes,
-            psPositions: props.psPositions,
-            mooe: props.mooe,
-            mooeSubcategories: props.mooeSubcategories,
-            mooeItems: props.mooeItems,
-        })
-    }
-   onMounted(() => {
-    proposalFormStore.submissionId = props.submission_id
-    seedLibrariesFromProps()
+function seedLibrariesFromProps() {
+    proposalFormStore.setLibraries({
+        cfp: props.cfp,
+        agencies: props.agencies,
+        country: props.country,
+        dostPillars: props.dostPillars,
+        hnrda: props.hnrda,
+        hnrdaItems: props.hnrdaItems,
+        municipality: props.municipality,
+        portfolio: props.portfolio,
+        priorityAreas: props.priorityAreas,
+        province: props.province,
+        region: props.region,
+        sdg: props.sdg,
+        socioeconomic: props.socioeconomic,
+        psTypes: props.psTypes,
+        psPositions: props.psPositions,
+        mooe: props.mooe,
+        mooeSubcategories: props.mooeSubcategories,
+        mooeItems: props.mooeItems,
+    });
+}
+onMounted(() => {
+    proposalFormStore.submissionId = props.submission_id;
+    seedLibrariesFromProps();
 
     // ✅ Load saved submission data if available
     if (props.submission && props.submission.concept_proposal) {
-        const concept = props.submission.concept_proposal
-        proposalFormStore.updateStep('step1', {
-        concept_proposal: concept.concept_id,
-        call_for_proposal: concept.call_proposal_id,
-        proposal_type: concept.proposal_type,
-        proposal_classification: concept.proposal_classification,
-        })
+        const concept = props.submission.concept_proposal;
+        proposalFormStore.updateStep("step1", {
+            concept_proposal: concept.concept_id,
+            call_for_proposal: concept.call_proposal_id,
+            proposal_type: concept.proposal_type,
+            proposal_classification: concept.proposal_classification,
+        });
 
         // Hydrate selectedConcept for Step2b
         proposalFormStore.selectedConcept = {
-        concept: concept,
-        userInfo: concept.user ?? {},
-        componentProjects: concept.component_projects ?? [],
-        estimatedBudgetary: concept.estimated_budgetary ?? [],
-        }
+            concept: concept,
+            userInfo: concept.user ?? {},
+            componentProjects: concept.component_projects ?? [],
+            estimatedBudgetary: concept.estimated_budgetary ?? [],
+        };
     }
 
     // 👇 Ensure correct step on reload
-    const urlParams = new URLSearchParams(window.location.search)
-    const stepParam = Number(urlParams.get('step')) || 1
-    proposalFormStore.currentStep = stepParam - 1
-    })
+    const urlParams = new URLSearchParams(window.location.search);
+    const stepParam = Number(urlParams.get("step")) || 1;
+    proposalFormStore.currentStep = stepParam - 1;
+});
 
+watch(
+    () => [
+        props.psTypes,
+        props.psPositions,
+        props.mooe,
+        props.mooeSubcategories,
+        props.mooeItems,
+        props.agencies,
+        props.country,
+        props.region,
+        props.province,
+        props.municipality,
+    ],
+    seedLibrariesFromProps,
+    { immediate: false, deep: false }
+);
 
-
-    watch(
-        () => [
-            props.psTypes, props.psPositions,
-            props.mooe, props.mooeSubcategories, props.mooeItems,
-            props.agencies, props.country, props.region, props.province, props.municipality
-        ],
-        seedLibrariesFromProps,
-        { immediate: false, deep: false }
-    )
-
-    watch(() => props.submission_id,
-        async (newVal) => {
-            proposalFormStore.submissionId = newVal
-            if (props.submission_id > 0) {
-                proposalFormStore.currentStep = props.submission_progress - 1
-            }else{
-                proposalFormStore.currentStep = 0
-            }
-        },
-        { immediate: true }
-    )
+watch(
+    () => props.submission_id,
+    async (newVal) => {
+        proposalFormStore.submissionId = newVal;
+        if (props.submission_id > 0) {
+            proposalFormStore.currentStep = props.submission_progress - 1;
+        } else {
+            proposalFormStore.currentStep = 0;
+        }
+    },
+    { immediate: true }
+);
 
 onMounted(async () => {
-    proposalFormStore.submissionId = props.submission_id
-    seedLibrariesFromProps()
+    proposalFormStore.submissionId = props.submission_id;
+    seedLibrariesFromProps();
 
     if (props.submission_id > 0) {
         // 🧪 Load step1 only ONCE when opening a saved submission
         try {
-            const { data } = await axios.get(`/submissions/${props.submission_id}/step1`)
-            proposalFormStore.updateStep('step1', data)
+            const { data } = await axios.get(
+                `/submissions/${props.submission_id}/step1`
+            );
+            proposalFormStore.updateStep("step1", data);
 
-            const conceptId = data?.concept_id || data?.concept_proposal
+            const conceptId = data?.concept_id || data?.concept_proposal;
             if (conceptId) {
-            await proposalFormStore.chooseConceptById(conceptId)
+                await proposalFormStore.chooseConceptById(conceptId);
 
-            const concept = proposalFormStore.selectedConcept
+                const concept = proposalFormStore.selectedConcept;
 
-            if (concept) {
-                proposalFormStore.updateStep('step1', {
-                ...proposalFormStore.formData.step1,
-                concept_proposal: concept.concept_id,
-                call_for_proposal: concept.call_proposal_id,
-                proposal_type: concept.proposal_type,
-                proposal_classification: concept.proposal_classification,
-                })
-            } else {
-                console.warn('⚠️ No selectedConcept found for conceptId:', conceptId)
+                if (concept) {
+                    proposalFormStore.updateStep("step1", {
+                        ...proposalFormStore.formData.step1,
+                        concept_proposal: concept.concept_id,
+                        call_for_proposal: concept.call_proposal_id,
+                        proposal_type: concept.proposal_type,
+                        proposal_classification:
+                            concept.proposal_classification,
+                    });
+                } else {
+                    console.warn(
+                        "⚠️ No selectedConcept found for conceptId:",
+                        conceptId
+                    );
+                }
             }
-            }
-
-
         } catch (err) {
-            console.error('Failed to load Step 1:', err)
+            console.error("Failed to load Step 1:", err);
         }
     }
-})
+});
 
 const currentStepProps = computed(() => {
-  const baseProps = steps[currentStep.value].props || {}
+    const baseProps = steps[currentStep.value].props || {};
 
-  return {
-    ...baseProps,
-    submissionId: submissionId.value,     // ✅ inject from pinia
-    onNext: () => proposalFormStore.goToStep(currentStep.value + 1),
-    onPrev: () => proposalFormStore.goToStep(currentStep.value - 1),
-  }
-})
+    return {
+        ...baseProps,
+        submissionId: submissionId.value, // ✅ inject from pinia
+        onNext: () => proposalFormStore.goToStep(currentStep.value + 1),
+        onPrev: () => proposalFormStore.goToStep(currentStep.value - 1),
+    };
+});
 
 watchEffect(() => {
-  const id = proposalFormStore.submissionId
-  const step = proposalFormStore.currentStep + 1
+    const id = proposalFormStore.submissionId;
+    const step = proposalFormStore.currentStep + 1;
 
-  // Build URL
-  let newUrl = ''
+    // Build URL
+    let newUrl = "";
 
-  if (id) {
-    newUrl = `/submissions/create/${id}?step=${step}`
-  } else {
-    newUrl = `/submissions/create?step=${step}`
-  }
+    if (id) {
+        newUrl = `/submissions/create/${id}?step=${step}`;
+    } else {
+        newUrl = `/submissions/create?step=${step}`;
+    }
 
-  // Prevent infinite loop: only replace when actually different
-  const current = window.location.pathname + window.location.search
-  if (current !== newUrl) {
-    console.log('[URL SYNC]', newUrl)
-    window.history.replaceState({}, '', newUrl)
-
-  }
-})
-
+    // Prevent infinite loop: only replace when actually different
+    const current = window.location.pathname + window.location.search;
+    if (current !== newUrl) {
+        console.log("[URL SYNC]", newUrl);
+        window.history.replaceState({}, "", newUrl);
+    }
+});
 </script>
 
 <template>
     <div class="container mx-auto p-2">
         <div>
-            <h3 class="text-2xl font-bold text-gray-700">Full-blown Proposal Submission</h3>
-                <hr class="border-t border-gray-300 my-4" />
+            <h3 class="text-2xl font-bold text-gray-700">
+                Full-blown Proposal Submission
+            </h3>
+            <hr class="border-t border-gray-300 my-4" />
             <AlertBox type="error" margin="mb-2">
-                <h2 class="text-lg font-semibold">Note: </h2>
-                <p>Email inquiries and concerns will be answered during office hours from Monday to Friday at 8:00a.m. to 5:00p.m.
-                    Proposals will only be accepted until 5PM on the last day of submission.</p>
+                <h2 class="text-lg font-semibold">Note:</h2>
+                <p>
+                    Email inquiries and concerns will be answered during office
+                    hours from Monday to Friday at 8:00a.m. to 5:00p.m.
+                    Proposals will only be accepted until 5PM on the last day of
+                    submission.
+                </p>
             </AlertBox>
         </div>
 
@@ -329,34 +345,29 @@ watchEffect(() => {
                 :key="index"
                 class="flex-1 px-3 py-1 rounded border text-center whitespace-pre-line text-xs"
                 :class="{
-                'bg-blue-600 text-white': currentStep === index,
-                'bg-gray-200 cursor-default': index > currentStep,
-                'hover:bg-blue-300': index < currentStep
+                    'bg-blue-600 text-white': currentStep === index,
+                    'bg-gray-200 cursor-default': index > currentStep,
+                    'hover:bg-blue-300': index < currentStep,
                 }"
                 :disabled="index > currentStep"
                 @click="index <= currentStep ? goToStep(index) : null"
             >
                 <span v-for="(line, i) in step.label" :key="i">
-                {{ line }}<br v-if="i < step.label.length - 1" />
+                    {{ line }}<br v-if="i < step.label.length - 1" />
                 </span>
             </button>
         </div>
 
-
-       <component
-  v-if="steps[currentStep] && steps[currentStep].component"
-  :is="steps[currentStep].component"
-  v-model="formData[steps[currentStep].key]"
-  @next="proposalFormStore.goToStep(currentStep + 1)"
-  @prev="proposalFormStore.goToStep(currentStep - 1)"
-  v-bind="{
-    ...steps[currentStep].props,
-    submissionId: submissionId,
-  }"
-/>
-
-
+        <component
+            v-if="steps[currentStep] && steps[currentStep].component"
+            :is="steps[currentStep].component"
+            v-model="formData[steps[currentStep].key]"
+            @next="proposalFormStore.goToStep(currentStep + 1)"
+            @prev="proposalFormStore.goToStep(currentStep - 1)"
+            v-bind="{
+                ...steps[currentStep].props,
+                submissionId: submissionId,
+            }"
+        />
     </div>
 </template>
-  
-  
