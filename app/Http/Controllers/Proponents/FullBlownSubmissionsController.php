@@ -2328,6 +2328,38 @@ class FullBlownSubmissionsController extends Controller
         return response()->json(['message' => 'Updated successfully']);
     }
 
+    public function updateLinkedSubmission(Request $request, $id = null)
+    {
+        $validated = $request->validate([
+            'submission_id' => 'required|integer',
+            'proponent_id'  => 'nullable|integer', // can be null for Program Leader
+        ]);
+
+        $userId = auth()->id();
+
+        // 🟢 CASE 1: Normal team member (has proponent_id)
+        if (!empty($id)) {
+            SubmissionProponents::where('proponent_id', $id)
+                ->update(['submission_id' => $validated['submission_id']]);
+
+            Submissions::where('submission_id', $validated['submission_id'])
+                ->update(['user_id' => $userId]);
+
+            return response()->json(['message' => 'Team member submission updated successfully']);
+        }
+
+        // 🟢 CASE 2: Program Leader (no proponent_id, so update submission directly)
+       Submissions::where('submission_id', $validated['submission_id'])
+            ->update([
+                'user_id' => $userId,
+                'last_modified' => now(),
+            ]);
+
+        return response()->json(['message' => 'Program Leader submission updated successfully']);
+    }
+
+
+
     public function deleteMember($id)
     {
         SubmissionProponents::where('proponent_id', $id)
@@ -2899,20 +2931,69 @@ class FullBlownSubmissionsController extends Controller
     ]);
     }
 
-public function editComponentSubmission($submissionId)
-{
-    $submission = Submissions::with(['submissionData', 'implementationSites'])
-        ->where('submission_id', $submissionId)
-        ->firstOrFail();
+    public function editComponentSubmission($submissionId)
+    {
+        $submission = Submissions::with(['submissionData', 'implementationSites'])
+            ->where('submission_id', $submissionId)
+            ->firstOrFail();
 
-    return response()->json([
-        'submission_id'        => $submission->submission_id,
-        'submission'           => $submission,
-        'concept_id'           => $submission->concept_id,
-        'submission_data'      => $submission->submissionData,
-        'implementation_sites' => $submission->implementationSites,
-    ]);
+        return response()->json([
+            'submission_id'        => $submission->submission_id,
+            'submission'           => $submission,
+            'concept_id'           => $submission->concept_id,
+            'submission_data'      => $submission->submissionData,
+            'implementation_sites' => $submission->implementationSites,
+        ]);
+    }
+
+
+public function publicTitles(Request $request)
+{
+    try {
+        $userId = auth()->id();
+        $submissionId = $request->input('submission_id');
+
+        $query = \DB::table('utxvj_pm_submissions as s')
+            ->leftJoin('utxvj_pm_submission_data as d', 's.submission_id', '=', 'd.submission_id')
+            ->leftJoin('utxvj_pm_submission_data as d2', 's.reference_id', '=', 'd2.submission_id')
+            ->leftJoin('users as u', 's.user_id', '=', 'u.id')
+            ->select(
+                's.submission_id',
+                's.reference_id',
+                \DB::raw('COALESCE(d.public_title, d2.public_title) as public_title'),
+                'u.id as user_id',
+                'u.name as user_name',
+                'u.email as user_email'
+            )
+            ->when($submissionId, function ($q) use ($submissionId) {
+                $q->where('s.submission_id', $submissionId)
+                  ->orWhere('s.reference_id', $submissionId);
+            }, function ($q) use ($userId) {
+                $q->where('s.user_id', $userId);
+            })
+            ->orderBy('s.reference_id')
+            ->orderBy('s.submission_id')
+            ->get();
+
+        return response()->json($query);
+
+    } catch (\Throwable $e) {
+        \Log::error('Error in publicTitles', [
+            'message' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+        ]);
+        return response()->json([
+            'error' => 'Server error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
 }
+
+
+
+
+
+
 
 
 

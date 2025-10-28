@@ -264,6 +264,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     //Full Blown Submissions custom routes
     Route::get('/submissions/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('submissions.list');
+    Route::get('/submissions/public-titles', [FullBlownSubmissionsController::class, 'publicTitles']);
+
     Route::get('/submissions/{submission}/step1', [FullBlownSubmissionsController::class, 'getStep1']);
     Route::get('/submissions/{submission}/step2b', [FullBlownSubmissionsController::class, 'getStep2b']);
     Route::get('/submissions/{submission}/step3', [FullBlownSubmissionsController::class, 'getStep3']);
@@ -283,6 +285,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('submissions', FullBlownSubmissionsController::class);
 
     Route::get('/submissions/{submission}/equipments', [FullBlownSubmissionsController::class, 'getEquipments']);
+
 
 
 
@@ -364,6 +367,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/proponents/list/{submission_id}', [FullBlownSubmissionsController::class, 'listBySubmission']);
     Route::delete('/proponents/delete/{id}', [FullBlownSubmissionsController::class, 'deleteMember']);
     Route::post('/proponents/update/{id}', [FullBlownSubmissionsController::class, 'updateMember']); 
+    Route::post('/proponents/{id?}/update-linked-submission', [FullBlownSubmissionsController::class, 'updateLinkedSubmission']);
+    Route::post('/proponents/update-linked-submission', [FullBlownSubmissionsController::class, 'updateLinkedSubmission']);
+
+
     Route::get('/supplementaries', [SupplementariesController::class, 'dropdown']);
     Route::get('/submissions/{submission}/concepts/{concept}/sites-with-names',[FullBlownSubmissionsController::class, 'getSitesWithNames'])->name('submissions.concepts.sites-with-names');
     Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
@@ -432,6 +439,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     ->name('ajax.concept.status');
 
     Route::post('/editor-image-upload', [FullBlownSubmissionsController::class, 'uploadImageTinyEditor']);
+
 
     // Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
     // ->middleware('guest')

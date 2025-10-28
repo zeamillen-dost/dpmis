@@ -20,7 +20,7 @@ const leaderLabel = computed(() => {
   const type = selectedConcept.value?.concept?.proposal_type
   return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
 })
-
+const publicTitles = ref([])
 // ----- State -----
 const teamMembers = ref([])
 const showAddTeamModal = ref(false)
@@ -56,30 +56,44 @@ onMounted(async () => {
   const concept = conceptId.value
 
   try {
-    const [titlesRes, rolesRes] = await Promise.all([
+    const [titlesRes, rolesRes, submissionsRes] = await Promise.all([
       axios.get('/api/titles'),
       axios.get('/proponent_roles'),
+      axios.get('/submissions/public-titles', {
+        params: { submission_id: submissionId }, // ✅ pass the current submission id
+        headers: { Accept: 'application/json' }
+      }),
     ])
+
+
     titles.value = titlesRes.data
     proponentRoles.value = rolesRes.data
+
+    // Guard against non-array response
+    publicTitles.value = Array.isArray(submissionsRes.data)
+      ? submissionsRes.data.map(s => ({
+          label: s.public_title,
+          value: s.submission_id,
+        }))
+      : []
   } catch (e) {
-    console.error('Failed to fetch titles/roles:', e)
+    console.error('Failed to fetch titles/roles/submissions:', e)
   }
 
-  // --- load concept first ---
+
   if (concept) {
     await proposalFormStore.fetchEndorsedConcepts()
     await proposalFormStore.chooseConceptById(concept)
     await nextTick()
   }
 
-  // --- then team members ---
   if (submissionId) await fetchTeamMembers(submissionId)
 
-  // now mark fully ready → this stops mid-render
   ready.value = true
   console.groupEnd()
 })
+
+
 
 
 
@@ -122,6 +136,7 @@ const teamForm = ref({
   institution_id: '',
   institution_other: '',
   role: '',
+   linked_submission: null,
 })
 
 // ----- CRUD -----
@@ -165,6 +180,7 @@ async function addTeamMember() {
     title_id: teamForm.value.title?.value ?? null,
     researcher_id: teamForm.value.dost_id,
     proponent_id: teamForm.value.proponent_id ?? null,
+    linked_submission_id: teamForm.value.linked_submission?.value ?? null,
   }
 
   const url = isEditing.value
@@ -253,6 +269,59 @@ const displayedMembers = computed(() => {
   return sorted
 })
 
+async function updateLinkedSubmission(member) {
+  try {
+    const endpoint = member.proponent_id
+      ? `/proponents/${member.proponent_id}/update-linked-submission`
+      : `/proponents/update-linked-submission`
+
+    await axios.post(endpoint, {
+      submission_id: member.linked_submission_id,
+      proponent_id: member.proponent_id ?? null,
+    })
+
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Submission linkage updated!',
+      timer: 1500,
+      showConfirmButton: false,
+    })
+  } catch (e) {
+    console.error('[S5] Failed to update linked submission:', e)
+    Swal.fire('Error', 'Failed to update linked submission.', 'error')
+  }
+}
+
+function filteredPublicTitles(member) {
+  // exclude submissions already selected by others
+  const selectedIds = teamMembers.value
+    .map(m => m.linked_submission_id)
+    .filter(Boolean)
+
+  return publicTitles.value.filter(opt => !selectedIds.includes(opt.value) || opt.value === member.linked_submission_id)
+}
+
+const allLinkedSubmissionsSelected = computed(() => {
+  // Require all Project Leaders to have a linked submission
+  return teamMembers.value.every(member => {
+    // Program Leader doesn't need a linked submission
+    if (member.role_title === 'Program Leader') return true
+    return !!member.linked_submission_id
+  })
+})
+
+// ✅ Rehydrate team members whenever submissionId becomes available or changes
+watch(
+  () => proposalFormStore.submissionId,
+  async (newId) => {
+    if (newId) {
+      console.log('[S5] Rehydrating team members for submission:', newId)
+      await fetchTeamMembers(newId)
+    }
+  },
+  { immediate: true }
+)
 
 
 </script>
@@ -271,6 +340,11 @@ const displayedMembers = computed(() => {
         <AddnewButton @click="showAddTeamModal = true">Add a New Project Team</AddnewButton>
       </div>
 
+      <!-- Instruction -->
+      <div class="bg-yellow-100 text-yellow-800 text-sm p-3 rounded mb-3 border border-yellow-300">
+        <strong>Instruction:</strong> Please make sure that each <b>Proposal Leader</b> has a linked submission selected in the “Linked Submissions” column before proceeding to the next step.
+      </div>
+
       <table class="w-full border shadow-md">
         <thead>
           <tr class="bg-blue-300 text-black-800 text-sm text-left">
@@ -278,37 +352,65 @@ const displayedMembers = computed(() => {
             <th class="py-2 px-4">CONTACT DETAILS</th>
             <th class="py-2 px-4">EXPERTISE</th>
             <th class="py-2 px-4">ROLE</th>
+            <th class="py-2 px-4">LINKED SUBMISSIONS</th>
             <th class="py-2 px-4">ACTION</th>
           </tr>
         </thead>
+
         <tbody v-if="ready">
-          <tr v-for="(member, idx) in displayedMembers" :key="member.proponent_id || `member-${idx}`" class="text-sm border-t">
-          <td class="py-2 px-4">
-            {{ member.name || `${member.last_name}, ${member.first_name} ${member.middle_name}` }}
-          </td>
-          <td class="py-2 px-4">{{ member.email }}</td>
-          <td class="py-2 px-4">{{ member.expertise }}</td>
-          <td class="py-2 px-4">{{ member.role_title }}</td>
+          <tr
+            v-for="(member, idx) in displayedMembers"
+            :key="member.proponent_id || `member-${idx}`"
+            class="text-sm border-t"
+          >
+            <td class="py-2 px-4">
+              {{ member.name || `${member.last_name}, ${member.first_name} ${member.middle_name}` }}
+            </td>
+            <td class="py-2 px-4">{{ member.email }}</td>
+            <td class="py-2 px-4">{{ member.expertise }}</td>
+            <td class="py-2 px-4">{{ member.role_title }}</td>
+            <td class="py-2 px-4 max-w-[400px] break-words">
+              <div class="relative">
+                <select
+                  v-model="member.linked_submission_id"
+                  class="border rounded p-1 text-sm w-full leading-snug whitespace-normal break-words overflow-hidden text-ellipsis"
+                  @change="updateLinkedSubmission(member)"
+                >
+                  <option value="">Select Submission</option>
+                  <option
+                    v-for="opt in filteredPublicTitles(member)"
+                    :key="opt.value"
+                    :value="opt.value"
+                    class="whitespace-normal break-words"
+                  >
+                    {{ opt.label }}
+                  </option>
+                </select>
+              </div>
+            </td>
 
-          <!-- Disable edit/delete for Program Leader -->
-          <td class="py-2 px-4 flex gap-2">
-            <template v-if="member.role_title !== 'Program Leader'">
-              <button @click="editTeamMember(member)" class="text-blue-600 hover:underline">Edit</button>
-              <button @click="deleteTeamMember(member.proponent_id)" class="text-red-600 hover:underline">Delete</button>
-            </template>
-            <template v-else>
-              <span class="italic text-gray-400">—</span>
-            </template>
-          </td>
-        </tr>
-
+            <td class="py-2 px-4 flex gap-2">
+              <template v-if="member.role_title !== 'Program Leader'">
+                <button @click="editTeamMember(member)" class="text-blue-600 hover:underline">Edit</button>
+                <button @click="deleteTeamMember(member.proponent_id)" class="text-red-600 hover:underline">Delete</button>
+              </template>
+              <template v-else>
+                <span class="italic text-gray-400">—</span>
+              </template>
+            </td>
+          </tr>
         </tbody>
+
         <tbody v-else>
-          <tr><td colspan="5" class="text-center text-gray-400 py-4">Loading team members...</td></tr>
+          <tr>
+            <td colspan="6" class="text-center text-gray-400 py-4">
+              Loading team members...
+            </td>
+          </tr>
         </tbody>
-
       </table>
     </div>
+
 
     <!-- Modal -->
     <div v-if="showAddTeamModal" class="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
@@ -424,14 +526,31 @@ const displayedMembers = computed(() => {
 
 
     <!-- Navigation Buttons -->
-    <div class="mt-6 flex justify-between">
-      <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700">
+    <div class="mt-6 flex justify-between items-center">
+      <button
+        @click="handlePrev"
+        type="button"
+        class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
+      >
         ← Back
       </button>
+
       <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-      <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
+
+      <button
+        type="submit"
+        @click="handleNext"
+        :disabled="!allLinkedSubmissionsSelected"
+        :class="[
+          'px-4 py-2 border rounded text-white',
+          allLinkedSubmissionsSelected
+            ? 'bg-blue-600 hover:bg-blue-700'
+            : 'bg-gray-400 cursor-not-allowed'
+        ]"
+      >
         Next →
       </button>
     </div>
+
   </div>
 </template>
