@@ -1,12 +1,11 @@
-@extends('mail.app')
-
-@section('content')
-  <p style="font-size:16px;">Dear <strong>{{ $user->name }}</strong>,</p>
+@php
+$body = '
+  <p style="font-size:16px;">Dear <strong>' . e($user->name) . '</strong>,</p>
 
   <p style="font-size:16px;">Please click the button below to verify your account:</p>
 
   <p style="text-align:center; margin:30px 0;">
-    <a href="{{ $verificationUrl }}" style="background:#003366; color:#fff; padding:12px 24px; text-decoration:none; border-radius:4px; font-weight:bold;">
+    <a href="' . e($verificationUrl) . '" style="background:#003366; color:#fff; padding:12px 24px; text-decoration:none; border-radius:4px; font-weight:bold;">
       Verify My Account
     </a>
   </p>
@@ -17,8 +16,11 @@
 
   <p><strong>Your account details:</strong></p>
   <ul>
-    <li><strong>Name:</strong> {{ $user->name }}</li>
-    <li><strong>Username:</strong> {{ $user->username }}</li>
-    <li><strong>Email:</strong> {{ $user->email }}</li>
+    <li><strong>Name:</strong> ' . e($user->name) . '</li>
+    <li><strong>Username:</strong> ' . e($user->username) . '</li>
+    <li><strong>Email:</strong> ' . e($user->email) . '</li>
   </ul>
-@endsection
+';
+@endphp
+
+@extends('mail.app')
