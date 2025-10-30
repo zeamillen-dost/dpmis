@@ -129,6 +129,10 @@ Route::get('/component-project/{concept}/lib', [ConceptSubmissionsController::cl
 Route::get('/concepts/{id}/submission-check', [ConceptSubmissionsController::class, 'checkSubmission']);
 Route::get('/available-actions', [ForwardProposalController::class, 'getAvailableActions']);
 Route::post('/action/save', [ActionController::class, 'saveAction']);
+Route::get('/submissions/{id}/statuses', [ActionController::class, 'getStatuses']);
+Route::get('/submissions/{id}/header', [ActionController::class, 'getHeader']);
+Route::get('/submissions/status/{id}/notify-council', [ActionController::class, 'notifyCouncil']);
+
 
 
 

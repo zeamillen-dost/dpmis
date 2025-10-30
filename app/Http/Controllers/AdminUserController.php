@@ -826,7 +826,55 @@ class AdminUserController extends Controller
         //     'bindings' => $query->getBindings(),
         // ]);
 
-        // 🧩 Execute
+        // 🧩 Role-based restriction for proponents
+        if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
+            if (str_contains($type, 'concept')) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('c.user_id', $user->id)
+                    ->orWhereIn('c.reference_id', function ($sub) use ($user) {
+                        $sub->select('concept_id')
+                            ->from('utxvj_pm_submissions_conceptproposal')
+                            ->where('user_id', $user->id);
+                    });
+                });
+            } else {
+                $query->where('a.user_id', $user->id);
+            }
+        }
+
+        // 🧩 Sorting logic
+        $sortBy = $request->input('sortBy', 'date_submitted');
+        $sortDir = $request->input('sortDir', 'desc');
+
+        $firstTable = $query->from;
+        $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
+
+        // Map safe columns
+        $sortable = [
+            'proposal_code' => $isConceptQuery ? 'c.proposal_code' : 'sd.proposal_code',
+            'project_title' => $isConceptQuery ? 'c.public_title' : 'sd.public_title',
+            'date_submitted' => $isConceptQuery ? 'c.date_submitted' : 'sd.date_submitted',
+        ];
+        $column = $sortable[$sortBy] ?? ($isConceptQuery ? 'c.date_submitted' : 'sd.date_submitted');
+
+        // --- Actual sorting ---
+        $query->orderByRaw("CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END")
+            ->orderBy($column, $sortDir);
+
+        if ($isConceptQuery) {
+            // ✅ FIXED: Ensure date_submitted truly drives order
+            $query->orderByRaw('CASE WHEN c.reference_id IS NULL THEN 1 ELSE 2 END') // Programs after Projects
+                ->orderByDesc('c.concept_id');
+        } else {
+            $query->orderBy('a.proposal_type', 'asc')
+                ->orderByDesc('a.submission_id');
+        }
+
+
+
+
+
+        
         $submissions = $query->paginate($request->input('perPage', 10));
 
         if ($request->wantsJson()) {
@@ -890,7 +938,8 @@ class AdminUserController extends Controller
         }
 
         //  Return builder (NOT ->get())
-        return $query->orderByDesc('c.reference_id')->orderByDesc('c.concept_id');
+        return $query;
+
     }
 
 
@@ -912,6 +961,7 @@ class AdminUserController extends Controller
                 'sd.date_submitted',
                 'sub.updated_at',
                 'stat.title as status_title',
+                'stat.legend',
                 'sub.current_status',
                 'sub.date_status_modified',
                 'agen.title as implementing_agency_title',

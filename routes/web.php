@@ -374,7 +374,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/supplementaries', [SupplementariesController::class, 'dropdown']);
     Route::get('/submissions/{submission}/concepts/{concept}/sites-with-names',[FullBlownSubmissionsController::class, 'getSitesWithNames'])->name('submissions.concepts.sites-with-names');
     Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
-    Route::get('/submission/{submission_id}/concept/{concept_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
+    Route::get('/submission/{submission_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
     Route::get('/submissions/{submission}/team-members',[FullBlownSubmissionsController::class, 'getTeamMember']);
     Route::get('/concepts/{conceptId}/components', [FullBlownSubmissionsController::class, 'components']);
     // For NEW component project prefill

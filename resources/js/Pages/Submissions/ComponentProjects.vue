@@ -1618,12 +1618,11 @@ watch(
                 <div class="border rounded shadow mb-4">
                   <div class="bg-blue-100 px-6 py-4 font-semibold text-gray-800 text-lg">Estimated Budgetary</div>
                   <div class="bg-blue-50 px-6 py-4 text-sm text-gray-700 border-b">
-                    The "Save Component" button will only be enabled once you have inputted the Yearly LIBs aligned with your project duration.
                     <div class="text-red-600 mt-2 font-semibold">
                       Reminder: Your project duration is
                       <span class="underline">{{ new Date(projectStartDate).toLocaleDateString() }}</span> to
                       <span class="underline">{{ new Date(projectEndDate).toLocaleDateString() }}</span> — you're only ALLOWED to put
-                      "<strong>{{ libEntries.length }}</strong> LIB".
+                      "<strong>{{ libEntries.length }}</strong> Estimated Budgetary".
                     </div>
                   </div>
 

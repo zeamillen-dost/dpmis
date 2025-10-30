@@ -466,7 +466,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
 
       // 🚨 Guard: if this is a component, delegate to saveComponentProject
       if (key === 'component') {
-        console.log(`[SKIP → saveComponentProject] saveStep(${step}, ${key})`)
+        //console.log(`[SKIP → saveComponentProject] saveStep(${step}, ${key})`)
         return await this.saveComponentProject()
       }
 
@@ -488,7 +488,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
           proposal_type,
           ...this.formData[key],
         }
-        console.log('[DEBUG payload]', payload)
+       // console.log('[DEBUG payload]', payload)
       }
 
       // Step 2: handle Sites of Implementation
@@ -520,10 +520,10 @@ export const useProposalFormStore = defineStore('proposalForm', {
 
       try {
         const res = await axios.patch(`/submissions/${this.submissionId}`, payload)
-        console.log(` Step ${step} saved`, res.data)
+       // console.log(` Step ${step} saved`, res.data)
         return res.data
       } catch (err) {
-        console.error(`❌ Error saving step ${step}`, err.response?.data || err.message)
+      //  console.error(`❌ Error saving step ${step}`, err.response?.data || err.message)
         throw err
       }
     },
@@ -534,7 +534,7 @@ export const useProposalFormStore = defineStore('proposalForm', {
       try {
         const res = await axios.post('/submissions', payload)
         this.submissionId = res.data.submission_id
-        console.log('Created submission with ID', this.submissionId)
+       // console.log('Created submission with ID', this.submissionId)
       } catch (err) {
         console.error('Error creating submission', err.response?.data || err.message)
         throw err
@@ -623,11 +623,11 @@ export const useProposalFormStore = defineStore('proposalForm', {
         null
 
       //  Now safe to log
-      console.log('[💾 saveComponentProject] Using:', {
-        concept_id: conceptId,
-        submission_id: componentSubmissionId,
-        reference_id: referenceId,
-      })
+      // console.log('[💾 saveComponentProject] Using:', {
+      //   concept_id: conceptId,
+      //   submission_id: componentSubmissionId,
+      //   reference_id: referenceId,
+      // })
 
       // Final payload
       const payload = {

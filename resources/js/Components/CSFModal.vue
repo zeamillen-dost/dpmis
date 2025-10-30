@@ -27,7 +27,7 @@ const fetchUserInfo = async () => {
 
   try {
     const res = await axios.get(`/api/concept/user-info/${props.conceptId}`);
-    console.log('User info response:', res.data);
+    //console.log('User info response:', res.data);
     const data = res.data;
 
     userInfo.value.user_id = data.user_id;

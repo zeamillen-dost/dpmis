@@ -100,7 +100,6 @@ onMounted(async () => {
 
 // ----- Watcher -----
 watch(selectedConcept, (v) => {
-  if (v) console.log('[S5] selectedConcept changed:', v)
 }, { immediate: true })
 
 // ----- Fetch Team Members -----
@@ -108,12 +107,10 @@ async function fetchTeamMembers(submissionIdOverride = null) {
   try {
     const submissionId = submissionIdOverride || proposalFormStore.submissionId
     const conceptId = proposalFormStore.formData?.step1?.concept_proposal
-    console.log('[S5] Fetching team members for:', { submissionId, conceptId })
 
     const { data } = await axios.get(`/proponents/list/${submissionId}`, {
       params: { concept_id: conceptId },
     })
-    console.log('[S5] Raw fetched teamMembers:', data)
     teamMembers.value = data
   } catch (error) {
     console.error('[S5] Failed to fetch team members:', error)

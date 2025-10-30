@@ -10,9 +10,19 @@ class CouncilAuthController extends Controller
 {
     public function __construct(private APITokenService $tokens) {}
 
-    public function token(string $code, Request $request)
+    public function token(string $codeOrId, Request $request)
     {
-        // Validate your known codes
+        // Try resolve numeric ID → code
+        $map = [
+            '4390' => 'NRCP',
+            '4389' => 'PCAARRD',
+            '4388' => 'PCIEERD',
+            '4387' => 'PCHRD',
+            '4471' => 'TAPI',
+        ];
+
+        $code = $map[$codeOrId] ?? $codeOrId;
+
         abort_unless(in_array($code, ['NRCP','PCAARRD','PCIEERD','PCHRD']), 404);
 
         $api = $this->tokens->getEntryByCode($code);
@@ -20,14 +30,12 @@ class CouncilAuthController extends Controller
             return response()->json(['ok' => false, 'message' => 'Unknown or disabled council'], 422);
         }
 
-        // Get (and cache) the access token
         $token = $this->tokens->getAccessToken($api);
 
-        // Return minimal info; include endpoints for your sanity-check
         return response()->json([
             'ok' => true,
             'council' => $code,
-            'token' => $token,                  
+            'token' => $token,
             'base_uri' => $api->uri,
             'endpoints' => [
                 'token'     => $api->endpoint_token,
@@ -39,4 +47,5 @@ class CouncilAuthController extends Controller
             ],
         ]);
     }
+
 }

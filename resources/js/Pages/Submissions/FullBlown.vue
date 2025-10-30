@@ -315,7 +315,6 @@ watchEffect(() => {
     // Prevent infinite loop: only replace when actually different
     const current = window.location.pathname + window.location.search;
     if (current !== newUrl) {
-        console.log("[URL SYNC]", newUrl);
         window.history.replaceState({}, "", newUrl);
     }
 });
