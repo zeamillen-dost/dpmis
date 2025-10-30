@@ -1805,7 +1805,7 @@ watch(
                                     </template>
 
                                     <!-- ELSE: non-Philippines -->
-                                    <template v-else>
+                                    <!-- <template v-else>
                                         <div>
                                             <label
                                                 >Region
@@ -1864,7 +1864,7 @@ watch(
                                                 placeholder="Enter District"
                                             />
                                         </div>
-                                    </template>
+                                    </template> -->
                                 </div>
                             </template>
                         </div>

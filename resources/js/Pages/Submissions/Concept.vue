@@ -131,8 +131,8 @@ const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500);
 // --- Hydrate Step 2 from concept ---
 async function hydrateStep2(c) {
   if (!c) return;
-console.log('🧩 Project Type from backend:', c.project_type);
-console.log('[Hydrate] Concept Payload:', c);
+// console.log('🧩 Project Type from backend:', c.project_type);
+// console.log('[Hydrate] Concept Payload:', c);
 
   selectedCallProposal.value = c.call_proposal_id;
   selectedProposalType.value = String(c.proposal_type);
@@ -566,7 +566,7 @@ onMounted(async () => {
       axios.get('/api/agencies'),
       axios.get('/api/locations/countries')
     ]);
-    console.log('[DEBUG] Supplementary response:', supp);
+    //console.log('[DEBUG] Supplementary response:', supp);
 
     fileTypes.value = Array.isArray(supp?.data) ? supp.data : [];
     agencies.value = agenciesData;
@@ -642,7 +642,7 @@ onMounted(async () => {
   // Estimated budgetary
   try {
    const cid = props.concept?.concept_id || conceptId.value;
-    console.log("CID", cid);
+   // console.log("CID", cid);
     if (cid) {
       const res = await axios.get(`/api/estimated-budgetary/${cid}`);
       estimatedBudgetary.value = res.data;
@@ -1105,7 +1105,7 @@ async function submitProposal(e) {
         confirmButtonColor: '#3085d6',
         confirmButtonText: 'OK',
       }).then(() => {
-         console.log('[DEBUG] Showing CSF modal...');
+        // console.log('[DEBUG] Showing CSF modal...');
         showCSFModal.value = true;
       });
     }
@@ -2038,7 +2038,7 @@ async function onCountryChange(site) {
                   Reminder: Your project duration is
                   <span class="underline">{{ new Date(projectStartDate).toLocaleDateString() }}</span> to
                   <span class="underline">{{ new Date(projectEndDate).toLocaleDateString() }}</span> — you're only ALLOWED to put
-                  "<strong>{{ libEntries.length }}</strong> LIB".
+                  "<strong>{{ libEntries.length }}</strong> Estimated Budgetary".
                 </div>
               </div>
 

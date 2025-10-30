@@ -117,10 +117,7 @@ const forward = async () => {
     Swal.fire('Missing Council', 'Please select a council.', 'warning')
     return
   }
-  if (!forwardRemarks.value.trim()) {
-    Swal.fire('Missing Remarks', 'Please enter your remarks.', 'warning')
-    return
-  }
+
   if (!selectedIds.value.length) {
     Swal.fire('Missing Proposal', 'Please select at least one proposal to forward.', 'warning')
     return

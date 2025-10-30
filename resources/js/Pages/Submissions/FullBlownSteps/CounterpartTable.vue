@@ -324,11 +324,21 @@ const psPositions = computed(() => libraries.value.psPositions || []);
 
 // filter by selected ps_type (0 salary / 1 honoraria)
 const filteredPositions = computed(() => {
-    const t = psForm.value.ps_type;
-    return t === "" || t === null
-        ? psPositions.value
-        : psPositions.value.filter((p) => Number(p.ps_type) === Number(t));
+  const t = psForm.value.ps_type;
+
+  // 1️⃣ Filter by selected PS type (Salary/Honoraria)
+  let list = t === "" || t === null
+    ? psPositions.value
+    : psPositions.value.filter((p) => Number(p.ps_type) === Number(t));
+
+  // 2️⃣ Sort by salary_grade ascending (SG 1 → SG 30)
+  return [...list].sort((a, b) => {
+    const sgA = Number(a.salary_grade) || 0;
+    const sgB = Number(b.salary_grade) || 0;
+    return sgA - sgB;
+  });
 });
+
 
 // forms for each category
 const psForm = ref({

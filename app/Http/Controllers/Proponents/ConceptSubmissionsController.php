@@ -1210,7 +1210,12 @@ class ConceptSubmissionsController extends Controller
                 });
             })
             ->select('utxvj_pm_submissions_conceptproposal.*')
+            ->orderByRaw('CASE WHEN utxvj_pm_submissions_conceptproposal.date_submitted IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('utxvj_pm_submissions_conceptproposal.date_submitted', 'desc')
+            ->orderByRaw('CASE WHEN utxvj_pm_submissions_conceptproposal.reference_id IS NULL THEN 1 ELSE 2 END')
+            ->orderByDesc('utxvj_pm_submissions_conceptproposal.concept_id')
             ->get();
+
 
         return Inertia::render('Submissions/ConceptStatusList', [
             'statusLabel' => $status->title,

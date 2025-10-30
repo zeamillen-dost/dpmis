@@ -5,6 +5,7 @@ import { useProposalFormStore } from '@/stores/proposalFormStore'
 import { storeToRefs } from 'pinia'
 import CSFModal from '@/Components/CSFModal.vue';
 import Swal from 'sweetalert2';
+import { usePage } from '@inertiajs/vue3';
 
 const props = defineProps({
   modelValue: {
@@ -16,7 +17,7 @@ const props = defineProps({
     default: null
   }
 })
-
+const page = usePage();
 const preloadGif = new Image()
 preloadGif.src = '/loading.gif'
 const emit = defineEmits(['next', 'prev'])
@@ -35,12 +36,16 @@ const step2 = ref(null)
 const step3 = ref(null)
 const step6 = ref([])
 
-const conceptId = computed(() =>
-  selectedConcept.value?.concept?.concept_id ??
-  step1.value?.concept_id ??
-  step1.value?.concept_proposal ??
-  null
-)
+const conceptId = computed(() => {
+  return (
+    selectedConcept.value?.concept?.concept_id ||
+    step1.value?.concept_id ||
+    step1.value?.concept_proposal ||
+    step2.value?.concept_id || // backup from step2b
+    null
+  );
+});
+
 console.log("[S7] Concept_id", conceptId.value)
 console.log("[S7] submissionId" , submissionId)
 
@@ -130,7 +135,7 @@ async function loadSteps() {
       axios.get(`/submissions/${submissionId}/step3`),
       axios.get(`/submissions/${submissionId}/step6`),
       axios.get(`/submissions/${submissionId}/team-members`),
-      // axios.get(`/submission/${submissionId}/concept/${conceptId.value}/supplementary-files`)
+      axios.get(`/submission/${submissionId}/supplementary-files`)
     ])
     step1.value = s1.data
     step2.value = s2.data
@@ -138,8 +143,6 @@ async function loadSteps() {
     step6.value = s6.data
     team.value = teamRes.data?.members || []
     files.value = filesRes.data?.files || []
-
-        console.log('[DEBUG] Step 2 payload:', JSON.parse(JSON.stringify(step2.value)))
 
   } catch (e) {
     console.warn('Failed to load one or more steps:', e)
@@ -166,7 +169,6 @@ async function loadLibraries() {
     grantTypes.value    = normalizeList(g.data)
     pillars.value       = normalizeList(p.data)
     priorityAreas.value = normalizeList(pa.data)
-    console.log('[LIB priorityAreas sample]', priorityAreas.value[0])
     socioeconomic.value = normalizeList(se.data)
     portfolios.value    = normalizeList(po.data)
     hnrdaItems.value    = normalizeList(hi.data)
@@ -194,25 +196,36 @@ const sitesOfImplementation = ref([])
 const isLoadingSites = ref(false)
 
 async function fetchSitesOfImplementation() {
-  try {
-    const sid = submissionId
-    const cid = conceptId.value
-    if (!sid || !cid) return
+  const sid = submissionId;
+  const cid = conceptId.value;
+  if (!sid) {
+    console.warn(`[S7] Missing submissionId`);
+    return;
+  }
 
-    isLoadingSites.value = true
-    const { data } = await axios.get(`/submissions/${sid}/concepts/${cid}/sites-with-names`)
+  // ✅ allow fallback if concept_id is missing
+  const safeCid = cid || 0;
+  console.log(`[S7] Using fallback concept_id=${safeCid}`);
+
+
+  isLoadingSites.value = true;
+  try {
+    // fallback concept id
+    const { data } = await axios.get(`/submissions/${sid}/concepts/${safeCid}/sites-with-names`);
+
     if (data.ok) {
-      sitesOfImplementation.value = data.sites || []
-      console.log('[S7] sites:', JSON.parse(JSON.stringify(sitesOfImplementation.value)))
+      sitesOfImplementation.value = data.sites || [];
+      console.log('[S7] sites:', sitesOfImplementation.value);
     } else {
-      console.warn('[S7] Failed to load sites:', data.message)
+      console.warn('[S7] Failed to load sites:', data.message);
     }
   } catch (error) {
-    console.error('[S7] Error fetching sites of implementation:', error)
+    console.error('[S7] Error fetching sites of implementation:', error);
   } finally {
-    isLoadingSites.value = false
+    isLoadingSites.value = false;
   }
 }
+
 
 const displaySites = computed(() =>
   (sitesOfImplementation.value || []).map(s => ({
@@ -391,7 +404,7 @@ const lineItemBudget = ref([])
 const isLoadingBudget = ref(false)
 
 async function fetchLineItemBudget() {
-  console.log('[S7] fetchLineItemBudget() → isProgram:', isProgram.value, 'proposalType:', proposalType.value)
+  //console.log('[S7] fetchLineItemBudget() → isProgram:', isProgram.value, 'proposalType:', proposalType.value)
 
   if (!submissionId) return
   isLoadingBudget.value = true
@@ -406,7 +419,7 @@ async function fetchLineItemBudget() {
 
     if (res.data.ok) {
       lineItemBudget.value = res.data.budget
-      console.log('[S7] Fetched LIB:', lineItemBudget.value)
+      //console.log('[S7] Fetched LIB:', lineItemBudget.value)
     } else {
       console.warn('[S7] Failed to fetch line item budget:', res.data.message)
     }
@@ -581,6 +594,94 @@ const filteredLineItemBudget = computed(() => {
             <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
             <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
             <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
+              <!-- New Section: Six Performance Indicators -->
+              <h3 class="font-semibold text-md text-balck-800 mb-2">Expected Outputs (6Ps)</h3>
+
+              <div class="space-y-2">
+                <!-- Publication -->
+                <div>
+                  <strong>Publication</strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.pub_isoscopus_enabled">
+                      ISI/Scopus-Indexed Journals: {{ step2.six_ps?.pub_isoscopus ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pub_highimpact_enabled">
+                      High-Impact Publications: {{ step2.six_ps?.pub_highimpact ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pub_industry_enabled">
+                      Industry Publications: {{ step2.six_ps?.pub_industry ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Patent -->
+                <div>
+                  <strong>Patent</strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.pat_volume_enabled">
+                      Patent Volume: {{ step2.six_ps?.pat_volume ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_success_enabled">
+                      Patent Success Rate: {{ step2.six_ps?.pat_success ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_globalPat_enabled">
+                      Global Patents: {{ step2.six_ps?.pat_globalPat ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Product -->
+                <div>
+                  <strong>Product</strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.prod_rdIdeation_enabled">
+                      R&D Ideation: <span v-html="step2.six_ps?.prod_rdIdeation"></span>
+                    </li>
+                    <li v-if="step2.six_ps?.prod_rdTechtransfer_enabled">
+                      Technology Transfer: {{ step2.six_ps?.prod_rdTechtransfer ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.prod_rdCommercialized_enabled">
+                      Commercialized R&D Products: {{ step2.six_ps?.prod_rdCommercialized ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- People -->
+                <div>
+                  <strong>People</strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.ppl_gradStudies_enabled">
+                      Graduate Studies Supported: {{ step2.six_ps?.ppl_gradStudies ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.ppl_profDev_enabled">
+                      Professional Development Activities: {{ step2.six_ps?.ppl_profDev ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Place -->
+                <div>
+                  <strong>Place </strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.pp_projects_enabled">
+                      Projects Conducted: {{ step2.six_ps?.pp_projects ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pp_privateS_enabled">
+                      Private Sector Collaborations: {{ step2.six_ps?.pp_privateS ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Policy -->
+                <div>
+                  <strong>Policy </strong>
+                  <ul class="list-disc list-inside ml-4 text-black-700">
+                    <li v-if="step2.six_ps?.pol_policies_enabled">
+                      Policies Formulated: {{ step2.six_ps?.pol_policies ?? '—' }}
+                    </li>
+                  </ul>
+                </div>
+              </div>
           </template>
           <template v-if="isProgram">
             <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />

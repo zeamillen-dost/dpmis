@@ -606,7 +606,6 @@ class FullBlownSubmissionsController extends Controller
 
     private function saveStep2(Request $request, $id)
     {
-
         $validated = $request->validate([
             'concept_id' => 'nullable|integer',
             'proposal_type' => 'nullable|integer',
@@ -614,7 +613,6 @@ class FullBlownSubmissionsController extends Controller
             'proposal_code' => 'nullable|string|max:255',
             'public_title' => 'required|string|max:255',
             'scientific_title' => 'nullable|string|max:255',
-            // 'description' => 'nullable|string|max:255',
             'implementing_agency_id' => 'nullable|integer',
             'co_implementing_agency_ids' => 'nullable|string',
             'cooperating_agencies' => 'nullable|string',
@@ -685,6 +683,8 @@ class FullBlownSubmissionsController extends Controller
             'pdp_item_id' => 'nullable|integer',
             'function_id' => 'nullable|integer',
             'six_ps' => 'nullable|array',
+            'six_ps_ids' => 'nullable|array', // <-- added
+            'six_ps_values' => 'nullable|array', // <-- added
             'submission' => 'nullable|array',
             'sites_of_implementation' => 'nullable|array',
             'sites_of_implementation.*.country_id' => 'nullable|integer',
@@ -704,8 +704,7 @@ class FullBlownSubmissionsController extends Controller
             'program_equipments.*.num_to_purchased' => 'nullable|integer',
             'program_equipments.*.justification' => 'nullable|string',
         ]);
-
-        // Ensure submission has concept_id carried from Step 1 or request
+        // Ensure submission has concept_id carried from Step 1
         $submission = Submissions::find($id);
         if ($submission && empty($submission->concept_id)) {
             $conceptId = $validated['concept_id']
@@ -716,27 +715,22 @@ class FullBlownSubmissionsController extends Controller
                 $submission->concept_id = $conceptId;
                 $submission->save();
                 \Log::info("🔗 Step 2: concept_id {$conceptId} attached to submission {$id}");
-            } else {
-                \Log::warning("⚠️ Step 2: No concept_id found in request for submission {$id}");
             }
         }
 
-
-        //Save submission Data
-        SubmissionData::updateOrCreate(
+        // Save submission data
+        $submissionData = SubmissionData::updateOrCreate(
             ['submission_id' => $id],
             [
                 'revision_id' => $validated['revision_id'] ?? 0,
                 'proposal_code' => $validated['proposal_code'] ?? "",
                 'public_title' => $validated['public_title'],
                 'scientific_title' => $validated['scientific_title'] ?? "",
-                // 'description' => $validated['description'],
                 'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
                 'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
                 'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
                 'research_type' => isset($validated['research_type']) && $validated['research_type'] !== ''
-                ? (int)$validated['research_type']
-                : null,
+                    ? (int)$validated['research_type'] : null,
                 'hnrda_id' => $validated['hnrda_id'] ?? null,
                 'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
                 'sdg_ids' => $validated['sdg_ids'] ?? "",
@@ -752,12 +746,6 @@ class FullBlownSubmissionsController extends Controller
                 'specific_objectives' => $validated['specific_objectives'] ?? "",
                 'literature' => $validated['literature'] ?? "",
                 'methodology' => $validated['methodology'] ?? "",
-                'six_p_publication' => $validated['six_p_publication'] ?? "",
-                'six_p_patent' => $validated['six_p_patent'] ?? "",
-                'six_p_product' => $validated['six_p_product'] ?? "",
-                'six_p_people' => $validated['six_p_people'] ?? "",
-                'six_p_place' => $validated['six_p_place'] ?? "",
-                'six_p_policy' => $validated['six_p_policy'] ?? "",
                 'expected_outcome' => $validated['expected_outcome'] ?? "",
                 'social_impact' => $validated['social_impact'] ?? "",
                 'economic_impact' => $validated['economic_impact'] ?? "",
@@ -805,12 +793,128 @@ class FullBlownSubmissionsController extends Controller
             ]
         );
 
-        // Save 6Ps Data
-        SubmissionSixPs::updateOrCreate(
-            ['submission_id' => $id], $validated['six_ps']
-        );
+        // ✅ SAVE 6Ps IDs into submission_data
+        if (!empty($validated['six_ps_ids']) && is_array($validated['six_ps_ids'])) {
+            $sixPsString = '"' . implode('","', $validated['six_ps_ids']) . '"';
+            $submissionData->update(['six_p_publication' => $sixPsString]);
+            \Log::info("✅ Saved six_ps_ids {$sixPsString} into submission_data for submission {$id}");
+        }
 
-        //Update progress of submission put refrence_id here if program's component project
+        if (!empty($validated['six_ps']) && is_array($validated['six_ps'])) {
+            $sixPsData = $validated['six_ps'];
+
+            // Convert booleans to 1/0 and normalize timestamps
+            foreach ($sixPsData as $key => $value) {
+                if (str_ends_with($key, '_enabled')) {
+                    $sixPsData[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+                }
+            }
+            foreach (['created_at', 'updated_at'] as $timeField) {
+                if (!empty($sixPsData[$timeField])) {
+                    try {
+                        $sixPsData[$timeField] = Carbon::parse($sixPsData[$timeField])->format('Y-m-d H:i:s');
+                    } catch (\Exception $e) {
+                        unset($sixPsData[$timeField]);
+                    }
+                } else {
+                    $sixPsData[$timeField] = now()->format('Y-m-d H:i:s');
+                }
+            }
+
+            // Save to sixpsadditional table
+            $sixPsData['submission_id'] = $id;
+            SixPsAdditional::updateOrCreate(['submission_id' => $id], $sixPsData);
+            \Log::info("✅ Saved SixPsAdditional for submission {$id}");
+
+            // ---- 🧠 Map enabled IDs to submission_data ----
+            
+            $sixPsMapping = [
+                'six_p_publication' => [
+                    'pub_isoscopus_enabled' => 1,
+                    'pub_highimpact_enabled' => 2,
+                    'pub_industry_enabled' => 3,
+                ],
+                'six_p_patent' => [
+                    'pat_volume_enabled' => 4,
+                    'pat_success_enabled' => 5,
+                    'pat_globalPat_enabled' => 6,
+                    'pat_um_enabled' => 7,
+                    'pat_citations_enabled' => 8,
+                    'pat_percentCited_enabled' => 9,
+                    'pat_umFiled_enabled' => 10,
+                    'pat_umGranted_enabled' => 11,
+                    'pat_ipFiled_enabled' => 12,
+                    'pat_granted_enabled' => 13,
+                ],
+                'six_p_product' => [
+                    'prod_rdIdeation_enabled' => 14,
+                    'prod_techReadiness_enabled' => 15,
+                    'prod_trl1_enabled' => 16,
+                    'prod_trl2_enabled' => 17,
+                    'prod_trl3_enabled' => 18,
+                    'prod_trl4_enabled' => 19,
+                    'prod_trl5_enabled' => 20,
+                    'prod_trl6_enabled' => 21,
+                    'prod_trl7_enabled' => 22,
+                    'prod_trl8_enabled' => 23,
+                    'prod_trl9_enabled' => 24,
+                    'prod_investment_enabled' => 25,
+                    'prod_rdTechtransfer_enabled' => 26,
+                    'prod_rdExtension_enabled' => 27,
+                    'prod_integrated_enabled' => 28,
+                    'prod_canvasDev_enabled' => 29,
+                    'prod_rdCommercialized_enabled' => 30,
+                ],
+                'six_p_people' => [
+                    'ppl_gradStudies_enabled' => 31,
+                    'ppl_profDev_enabled' => 32,
+                    'ppl_policies_enabled' => 33,
+                    'ppl_stMsmes_enabled' => 34,
+                    'ppl_stiJobs_enabled' => 35,
+                    'ppl_stStartups_enabled' => 36,
+                    'ppl_extension_enabled' => 37,
+                ],
+                'six_p_place' => [
+                    'pp_projects_enabled' => 38,
+                    'pp_incubatees_enabled' => 39,
+                    'pp_investment_enabled' => 40,
+                    'pp_pesoValue_enabled' => 41,
+                    'pp_privateS_enabled' => 42,
+                    'pp_industryCollab_enabled' => 43,
+                    'pp_commCollab_enabled' => 44,
+                    'pp_grants_enabled' => 45,
+                    'pp_umCommercialized_enabled' => 46,
+                ],
+                'six_p_policy' => [
+                    'pol_policies_enabled' => 48,
+                ],
+            ];
+
+            $updateData = [];
+            foreach ($sixPsMapping as $column => $mapping) {
+                $enabledIds = [];
+                foreach ($mapping as $key => $sixpsId) {
+                    if (!empty($sixPsData[$key]) && (int)$sixPsData[$key] === 1) {
+                        $enabledIds[] = $sixpsId;
+                    }
+                }
+                // Save as JSON-like string: "1","2","3"
+                $updateData[$column] = !empty($enabledIds)
+                    ? '"' . implode('","', $enabledIds) . '"'
+                    : null;
+            }
+            SubmissionData::where('submission_id', $id)->update($updateData);
+        }
+
+
+
+
+        // ✅ Save old six_ps data (still kept for backward compatibility)
+        if (!empty($validated['six_ps'])) {
+            SubmissionSixPs::updateOrCreate(['submission_id' => $id], $validated['six_ps']);
+        }
+
+        // Continue with existing logic below 👇
         Submissions::where('submission_id', $id)->update([
             'submission_progress' => 3,
             'last_modified' => now(),
@@ -1525,21 +1629,123 @@ class FullBlownSubmissionsController extends Controller
                 ]
             );
 
-    \Log::info('[SUBMISSION_DATA UPDATE]', [
-        'submission_id' => $submissionId,
-        'public_title'  => $validated['public_title'],
-    ]);
-
-
         //Save SixPs Additional
-            $sixpsPayload = $request->input('six_ps') ?? null;
-            if (is_array($sixpsPayload)) {
-                SixPsAdditional::updateOrCreate(
-                    ['submission_id' => $submissionId],
-                    array_merge(['submission_id' => $submissionId], $sixpsPayload)
-                );
-                \Log::info('[SIXPS SAVED]', ['submission_id' => $submissionId]);
-            }
+            // ✅ Save SixPs (same logic as saveStep2)
+                    $sixpsPayload = $request->input('six_ps') ?? null;
+
+                    if (is_array($sixpsPayload)) {
+                        $sixPsData = $sixpsPayload;
+
+                        // Convert booleans to 1/0
+                        foreach ($sixPsData as $key => $value) {
+                            if (str_ends_with($key, '_enabled')) {
+                                $sixPsData[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+                            }
+                        }
+
+                        // Normalize timestamps
+                        foreach (['created_at', 'updated_at'] as $timeField) {
+                            if (!empty($sixPsData[$timeField])) {
+                                try {
+                                    $sixPsData[$timeField] = Carbon::parse($sixPsData[$timeField])
+                                        ->format('Y-m-d H:i:s');
+                                } catch (\Exception $e) {
+                                    unset($sixPsData[$timeField]);
+                                }
+                            } else {
+                                $sixPsData[$timeField] = now()->format('Y-m-d H:i:s');
+                            }
+                        }
+
+                        // ✅ Ensure submission_id is included
+                        $sixPsData['submission_id'] = $submissionId;
+
+                        // ✅ Save to utxvj_pm_sixpsadditional
+                        SixPsAdditional::updateOrCreate(
+                            ['submission_id' => $submissionId],
+                            $sixPsData
+                        );
+                        \Log::info("[SIXPS SAVED ✅] submission_id={$submissionId}");
+
+                        // ---- 🧠 Map enabled IDs to submission_data ----
+                        $sixPsMapping = [
+                            'six_p_publication' => [
+                                'pub_isoscopus_enabled' => 1,
+                                'pub_highimpact_enabled' => 2,
+                                'pub_industry_enabled' => 3,
+                            ],
+                            'six_p_patent' => [
+                                'pat_volume_enabled' => 4,
+                                'pat_success_enabled' => 5,
+                                'pat_globalPat_enabled' => 6,
+                                'pat_um_enabled' => 7,
+                                'pat_citations_enabled' => 8,
+                                'pat_percentCited_enabled' => 9,
+                                'pat_umFiled_enabled' => 10,
+                                'pat_umGranted_enabled' => 11,
+                                'pat_ipFiled_enabled' => 12,
+                                'pat_granted_enabled' => 13,
+                            ],
+                            'six_p_product' => [
+                                'prod_rdIdeation_enabled' => 14,
+                                'prod_techReadiness_enabled' => 15,
+                                'prod_trl1_enabled' => 16,
+                                'prod_trl2_enabled' => 17,
+                                'prod_trl3_enabled' => 18,
+                                'prod_trl4_enabled' => 19,
+                                'prod_trl5_enabled' => 20,
+                                'prod_trl6_enabled' => 21,
+                                'prod_trl7_enabled' => 22,
+                                'prod_trl8_enabled' => 23,
+                                'prod_trl9_enabled' => 24,
+                                'prod_investment_enabled' => 25,
+                                'prod_rdTechtransfer_enabled' => 26,
+                                'prod_rdExtension_enabled' => 27,
+                                'prod_integrated_enabled' => 28,
+                                'prod_canvasDev_enabled' => 29,
+                                'prod_rdCommercialized_enabled' => 30,
+                            ],
+                            'six_p_people' => [
+                                'ppl_gradStudies_enabled' => 31,
+                                'ppl_profDev_enabled' => 32,
+                                'ppl_policies_enabled' => 33,
+                                'ppl_stMsmes_enabled' => 34,
+                                'ppl_stiJobs_enabled' => 35,
+                                'ppl_stStartups_enabled' => 36,
+                                'ppl_extension_enabled' => 37,
+                            ],
+                            'six_p_place' => [
+                                'pp_projects_enabled' => 38,
+                                'pp_incubatees_enabled' => 39,
+                                'pp_investment_enabled' => 40,
+                                'pp_pesoValue_enabled' => 41,
+                                'pp_privateS_enabled' => 42,
+                                'pp_industryCollab_enabled' => 43,
+                                'pp_commCollab_enabled' => 44,
+                                'pp_grants_enabled' => 45,
+                                'pp_umCommercialized_enabled' => 46,
+                            ],
+                            'six_p_policy' => [
+                                'pol_policies_enabled' => 48,
+                            ],
+                        ];
+
+                        $updateData = [];
+                        foreach ($sixPsMapping as $column => $mapping) {
+                            $enabledIds = [];
+                            foreach ($mapping as $key => $sixpsId) {
+                                if (!empty($sixPsData[$key]) && (int)$sixPsData[$key] === 1) {
+                                    $enabledIds[] = $sixpsId;
+                                }
+                            }
+                            $updateData[$column] = !empty($enabledIds)
+                                ? '"' . implode('","', $enabledIds) . '"'
+                                : null;
+                        }
+
+                        SubmissionData::where('submission_id', $submissionId)->update($updateData);
+                    }
+
         // 5) Sites of implementation
         $sites = $validated['sites_of_implementation'] ?? [];
         if (is_array($sites)) {
@@ -2494,102 +2700,87 @@ class FullBlownSubmissionsController extends Controller
         return response()->json(['message' => 'File deleted successfully.']);
     }
 
-    public function getSitesWithNames(Request $request, int $submission_id, int $concept_id)
+    public function getSitesWithNames(Request $request, int $submission_id, $concept_id = null)
     {
-        // Check if there are any sites tied to this concept or submission
-        $exists = SiteOfImplementation::where(function ($q) use ($submission_id, $concept_id) {
-                $q->where('concept_id', $concept_id)
-                ->orWhere(function ($subQ) use ($submission_id) {
-                    $subQ->whereNull('concept_id')
-                        ->where('submission_id', $submission_id);
-                });
-            })
-            ->exists();
+        // normalize null/0/undefined concept_id
+        $concept_id = is_numeric($concept_id) && $concept_id > 0 ? (int)$concept_id : null;
 
-        if (!$exists) {
+        // Always try to find sites linked to the submission
+        $query = SiteOfImplementation::with([
+            'country',
+            'region',
+            'province',
+            'municipality.region',
+            'municipality.province',
+            'barangay',
+        ])->where(function ($q) use ($submission_id, $concept_id) {
+            if ($concept_id) {
+                // prefer concept-specific sites, fallback to submission-linked ones
+                $q->where('concept_id', $concept_id)
+                ->orWhere('submission_id', $submission_id);
+            } else {
+                // only submission-based if concept_id is missing
+                $q->where('submission_id', $submission_id);
+            }
+        });
+
+        $sites = $query->orderBy('site_id')->get();
+
+        if ($sites->isEmpty()) {
             return response()->json([
                 'ok' => false,
-                'message' => 'No Site(s) of Implementation found for the given submission and concept.',
+                'message' => 'No Site(s) of Implementation found for this submission.',
             ], 404);
         }
 
-        // Fetch all sites:
-        // - concept-level (even if submission_id is null)
-        // - fullblown-level (concept_id is null, but submission_id matches)
-        $sites = SiteOfImplementation::with([
-                'country',
-                'region',
-                'province',
-                'municipality.region',
-                'municipality.province',
-                'barangay',
-            ])
-            ->where(function ($q) use ($submission_id, $concept_id) {
-                $q->where('concept_id', $concept_id)
-                ->orWhere(function ($subQ) use ($submission_id) {
-                    $subQ->whereNull('concept_id')
-                        ->where('submission_id', $submission_id);
-                });
-            })
-            ->orderBy('site_id')
-            ->get()
-            ->map(function ($site) {
-                $isPH = (int)($site->country_id ?? 0) === 177;
+        // --- Map and format the site data ---
+        $sites = $sites->map(function ($site) {
+            $isPH = (int)($site->country_id ?? 0) === 177;
 
-                $countryName  = $site->country?->title;
-                $regionName   = $site->region?->title ?? $site->municipality?->region?->title;
-                $provinceName = $site->province?->title ?? $site->municipality?->province?->title;
-                $muniName     = $site->municipality?->title;
-                $brgyName     = $site->barangay?->title;
+            $countryName  = $site->country?->title;
+            $regionName   = $site->region?->title ?? $site->municipality?->region?->title;
+            $provinceName = $site->province?->title ?? $site->municipality?->province?->title;
+            $muniName     = $site->municipality?->title;
+            $brgyName     = $site->barangay?->title;
 
-                if (!$countryName && $site->country_id) {
-                    $countryName = Country::find($site->country_id)?->title;
-                }
-                if (!$regionName && $site->region_id) {
-                    $regionName = Region::find($site->region_id)?->title;
-                }
-                if (!$provinceName && $site->province_id) {
-                    $provinceName = Province::find($site->province_id)?->title;
-                }
-                if (!$muniName && $site->municipality_id) {
-                    $muniName = Municipality::find($site->municipality_id)?->title;
-                }
-                if (!$brgyName && $site->barangay_id) {
-                    $brgyName = Barangay::find($site->barangay_id)?->title;
-                }
+            if (!$countryName && $site->country_id)  $countryName  = Country::find($site->country_id)?->title;
+            if (!$regionName && $site->region_id)    $regionName   = Region::find($site->region_id)?->title;
+            if (!$provinceName && $site->province_id)$provinceName = Province::find($site->province_id)?->title;
+            if (!$muniName && $site->municipality_id)$muniName     = Municipality::find($site->municipality_id)?->title;
+            if (!$brgyName && $site->barangay_id)    $brgyName     = Barangay::find($site->barangay_id)?->title;
 
-                $foreignCountry = !$isPH ? ($countryName ?? '—') : 'Philippines';
+            $foreignCountry = !$isPH ? ($countryName ?? '—') : 'Philippines';
 
-                return [
-                    'site_id'         => $site->site_id,
-                    'submission_id'   => $site->submission_id,
-                    'concept_id'      => $site->concept_id,
-                    'country_id'      => $site->country_id,
-                    'region_id'       => $site->region_id ?? $site->municipality?->region_id,
-                    'province_id'     => $site->province_id ?? $site->municipality?->province_id,
-                    'municipality_id' => $site->municipality_id,
-                    'barangay_id'     => $site->barangay_id,
+            return [
+                'site_id'         => $site->site_id,
+                'submission_id'   => $site->submission_id,
+                'concept_id'      => $site->concept_id,
+                'country_id'      => $site->country_id,
+                'region_id'       => $site->region_id ?? $site->municipality?->region_id,
+                'province_id'     => $site->province_id ?? $site->municipality?->province_id,
+                'municipality_id' => $site->municipality_id,
+                'barangay_id'     => $site->barangay_id,
 
-                    'country_name'      => $countryName,
-                    'region_name'       => $regionName,
-                    'province_name'     => $provinceName,
-                    'municipality_name' => $muniName,
-                    'barangay_name'     => $brgyName,
+                'country_name'      => $countryName,
+                'region_name'       => $regionName,
+                'province_name'     => $provinceName,
+                'municipality_name' => $muniName,
+                'barangay_name'     => $brgyName,
 
-                    'foreign_barangay'     => $site->foreign_barangay,
-                    'foreign_municipality' => $site->foreign_municipality,
-                    'foreign_district'     => $site->foreign_district,
-                    'foreign_province'     => $site->foreign_province,
-                    'foreign_region'       => $site->foreign_region,
+                'foreign_barangay'     => $site->foreign_barangay,
+                'foreign_municipality' => $site->foreign_municipality,
+                'foreign_district'     => $site->foreign_district,
+                'foreign_province'     => $site->foreign_province,
+                'foreign_region'       => $site->foreign_region,
 
-                    'disp_country'      => $isPH ? ($countryName ?: 'Philippines') : ($foreignCountry ?: '—'),
-                    'disp_region'       => $isPH ? ($regionName ?: '—')       : ($site->foreign_region       ?: '—'),
-                    'disp_province'     => $isPH ? ($provinceName ?: '—')     : ($site->foreign_province     ?: '—'),
-                    'disp_municipality' => $isPH ? ($muniName ?: '—')         : ($site->foreign_municipality ?: '—'),
-                    'disp_barangay'     => $isPH ? ($brgyName ?: '—')         : ($site->foreign_barangay     ?: '—'),
-                    'disp_district'     => $isPH ? '—'                        : ($site->foreign_district     ?: '—'),
-                ];
-            });
+                'disp_country'      => $isPH ? ($countryName ?: 'Philippines') : ($foreignCountry ?: '—'),
+                'disp_region'       => $isPH ? ($regionName ?: '—')       : ($site->foreign_region       ?: '—'),
+                'disp_province'     => $isPH ? ($provinceName ?: '—')     : ($site->foreign_province     ?: '—'),
+                'disp_municipality' => $isPH ? ($muniName ?: '—')         : ($site->foreign_municipality ?: '—'),
+                'disp_barangay'     => $isPH ? ($brgyName ?: '—')         : ($site->foreign_barangay     ?: '—'),
+                'disp_district'     => $isPH ? '—'                        : ($site->foreign_district     ?: '—'),
+            ];
+        });
 
         return response()->json([
             'ok' => true,
@@ -2597,6 +2788,7 @@ class FullBlownSubmissionsController extends Controller
             'sites' => $sites,
         ]);
     }
+
 
 
 
@@ -2719,23 +2911,10 @@ class FullBlownSubmissionsController extends Controller
 
 
 
-    public function getSupplementaryFiles(int $submission_id, int $concept_id)
+    public function getSupplementaryFiles(int $submission_id)
     {
         $supplementaryTypes = Supplementaries::pluck('title', 'supplementary_id');
 
-        // Collect both sets
-        $conceptFiles = ConceptFile::where('submission_id', $submission_id)
-            ->where('concept_id', $concept_id)
-            ->get()
-            ->map(function ($file) use ($supplementaryTypes) {
-                return [
-                    'upload_type'   => $file->upload_type,
-                    'file_name'     => $file->title_orig,
-                    'date_uploaded' => $file->date_uploaded,
-                    'revision'      => 0,
-                    'type'          => $supplementaryTypes[$file->upload_type] ?? $file->upload_type,
-                ];
-            });
 
         $submissionFiles = SubmissionFiles::where('submission_id', $submission_id)
             ->get()
@@ -2750,8 +2929,7 @@ class FullBlownSubmissionsController extends Controller
             });
 
         // Combine both
-        $files = collect($conceptFiles)
-            ->merge($submissionFiles)
+        $files = collect($submissionFiles)
             ->sortByDesc('date_uploaded')
             ->values(); // ensure it's a Collection
 
@@ -3161,6 +3339,7 @@ public function publicTitles(Request $request)
                 'sd.date_submitted',
                 'sub.updated_at',
                 'stat.title as status_title',
+                'stat.legend',
                 'sub.current_status',
                 'sub.date_status_modified',
                 'agen.title as implementing_agency_title',

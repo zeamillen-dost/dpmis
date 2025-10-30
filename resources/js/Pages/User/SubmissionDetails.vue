@@ -48,9 +48,10 @@ const agencies = ref([]);
 const dynamicFieldsHtml = ref('')
 const availableActions = ref([])
 
-onMounted(async () => {
+// ✅ 1. Create reusable function
+async function fetchAvailableActions() {
   try {
-    const currentSubmissionId = submission.value?.submission_id; // ✅ define here
+    const currentSubmissionId = submission.value?.submission_id;
 
     if (!currentSubmissionId) {
       console.warn('⚠️ No submission_id found in props.');
@@ -58,19 +59,23 @@ onMounted(async () => {
     }
 
     const res = await axios.get(`/api/available-actions`, {
-      params: { submission_id: currentSubmissionId }
+      params: { submission_id: currentSubmissionId },
     });
 
     if (res.data.ok) {
       availableActions.value = res.data.actions;
-      console.log('✅ Loaded actions:', availableActions.value);
+      console.log('🔄 Refreshed actions:', availableActions.value);
     } else {
       console.warn('⚠️ Failed to load actions:', res.data.message);
     }
   } catch (err) {
     console.error('❌ Error fetching actions:', err);
   }
-});
+}
+
+// ✅ 2. Run on mounted
+onMounted(fetchAvailableActions);
+
 
 
 
@@ -120,7 +125,7 @@ const loggedInUser = computed(() => page.props.auth?.user);
 const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
 
 console.log("userrole_id" , userRoleIds)
-const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3].includes(id)));
+const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3, 8].includes(id)));
 // Modal trigger (optional)
 const showCouncilModal = ref(false);
 
@@ -368,7 +373,7 @@ const toggleMessage = (i) => {
 
 const showDropdown = ref(false)
 const canSendToProponent = computed(() =>
-  userRoleIds.value.some(id => [1, 3].includes(id))
+  userRoleIds.value.some(id => [1, 3, 8].includes(id))
 )
 
 const sendEmail = (type) => {
@@ -423,7 +428,7 @@ const formatDateTime = (dateStr) => {
 
 const canEdit = (status) => {
   // Allow roles 1 (Admin) and 3 (Staff)
-  const allowedRoles = [1, 3]
+  const allowedRoles = [1, 3, 8]
   // Only editable if not closed (optional)
   return userRoleIds.value.some(id => allowedRoles.includes(id))}
 
@@ -446,10 +451,11 @@ const openEditModal = (status) => {
 
 const updateStatus = async () => {
   try {
-    await axios.post('/api/action/save', {
+    const { data } = await axios.post('/api/action/save', {
       submission_id: submission.value.submission_id,
       transition_id: selectedAction.value,
       date_actual: date_actual.value,
+      agency_id: selectedCouncil.value,
       remarks: remarks.value,
       notify: notify.value,
     })
@@ -457,17 +463,137 @@ const updateStatus = async () => {
     Swal.fire({
       icon: 'success',
       title: 'Saved!',
-      text: 'Status successfully recorded in submission statuses.'
+      text: 'Status successfully recorded in submission statuses.',
     })
+
+    // ✅ Immediately refresh the status tab and header info
+    await refreshStatuses();
+    await refreshSubmissionHeader();
+     await fetchAvailableActions();
+
   } catch (e) {
-    console.error(e)
+    console.error('❌ Error:', e)
     Swal.fire({
       icon: 'error',
       title: 'Failed!',
-      text: 'Could not save status.'
+      text: 'Could not save status.',
     })
   }
 }
+
+// Refresh statuses tab data
+async function refreshStatuses() {
+  try {
+    const res = await axios.get(`/api/submissions/${submission.value.submission_id}/statuses`)
+    if (Array.isArray(res.data)) {
+      page.props.statuses = res.data
+      console.log('🔄 Status tab refreshed:', res.data)
+    }
+  } catch (err) {
+    console.error('❌ Failed to refresh statuses:', err)
+  }
+}
+
+// Refresh submission header (for Current Status and date)
+async function refreshSubmissionHeader() {
+  try {
+    const res = await axios.get(`/api/submissions/${submission.value.submission_id}/header`)
+    if (res.data) {
+      Object.assign(submission.value, res.data)
+      console.log('🔄 Header refreshed:', res.data)
+    }
+  } catch (err) {
+    console.error('❌ Failed to refresh submission header:', err)
+  }
+}
+
+
+watch(
+  () => statuses.value,
+  async (newVal, oldVal) => {
+    if (newVal.length && newVal !== oldVal) {
+      console.log('🌀 Detected status change — refreshing header...')
+      await refreshSubmissionHeader()
+    }
+  },
+  { deep: true }
+)
+
+// 1️⃣ Declare the ref first
+const selectedCouncil = ref(null)
+
+// 2️⃣ Define your static council map
+const COUNCIL_MAP = {
+  NRCP: 4390,
+  PCAARRD: 4389,
+  PCIEERD: 4388,
+  PCHRD: 4387,
+  TAPI: 4471
+}
+
+// 3️⃣ When a button is clicked, assign the mapped agency_id
+function selectCouncil(councilCode) {
+  selectedCouncil.value = COUNCIL_MAP[councilCode]
+  console.log('✅ Selected Council:', councilCode, '→ Agency ID:', selectedCouncil.value)
+}
+
+const loading = ref(false)
+const selectedIds = ref([]) // simulated for now — single submission
+
+// --- Simulated token fetch (your existing function) ---
+async function getCouncilToken(code) {
+  const { data } = await axios.get(`/councils/${code}/oauth-token`)
+  if (!data?.ok) throw new Error(data?.message || 'Token request failed.')
+  return data
+}
+
+// --- Inline forward simulation (no real submit yet) ---
+const forward = async () => {
+  if (!selectedCouncil.value) {
+    Swal.fire('Missing Council', 'Please select a council.', 'warning')
+    return
+  }
+
+  if (!selectedAction.value) {
+    Swal.fire('Missing Action', 'Please select an action first.', 'warning')
+    return
+  }
+
+  // temporarily use submission_id as the single proposal
+  selectedIds.value = [submission.value.submission_id]
+
+  loading.value = true
+  try {
+    // 🧠 Optional: fetch council token first (for debug info only)
+    const tokenInfo = await getCouncilToken(selectedCouncil.value)
+    console.log('✅ TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
+
+    // 📨 Call Laravel’s /api/action/save
+    const { data } = await axios.post('/api/action/save', {
+      submission_id: submission.value.submission_id,
+      transition_id: selectedAction.value, // should be 79
+      date_actual: date_actual.value,
+      agency_id: selectedCouncil.value, // pass selected council
+      remarks: remarks.value,
+      notify: notify.value,
+    })
+
+    console.log('🧾 Laravel response:', data)
+
+    // If Laravel returned dd(), it will break here (intentional debug dump)
+    Swal.fire({
+      icon: 'info',
+      title: 'Simulated Forward (Laravel)',
+      text: 'Check your Laravel terminal / browser JSON for debug payload.',
+    })
+  } catch (err) {
+    console.error('❌ Forward Error:', err)
+    Swal.fire('Error', err.response?.data?.message || err.message || 'Something went wrong.', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
 
 
 </script>
@@ -512,15 +638,23 @@ const updateStatus = async () => {
               <td class="font-medium py-2">Date Submitted</td>
               <td>{{ submission.date_submitted || '—' }}</td>
             </tr>
-            <tr class="border-t bg-blue-50">
+            <tr class="border-t">
               <td class="font-medium py-2">Current Status</td>
-              <td>
-                {{ submission.status_title }}
+              <td
+                class="py-2 px-3 font-medium rounded text-white"
+                :style="{
+                  backgroundColor: submission.legend || '#f0f0f0',
+                  color: '#000'
+                }"
+              >
+                {{ submission.status_title || '—' }}
                 <span v-if="submission.date_status_modified">
                   , since {{ submission.date_status_modified }}
                 </span>
               </td>
             </tr>
+
+
           </tbody>
         </table>
       </div>
@@ -575,6 +709,49 @@ const updateStatus = async () => {
                     </option>
                     </select>
                 </div>
+                <!-- 🆕 Inline Council Forwarding Box -->
+                <div
+                  v-if="Number(selectedAction) === 79"
+                  class="mt-4 border border-blue-200 bg-blue-50 p-4 rounded-md transition-all duration-300"
+                >
+                  <h3 class="text-sm font-semibold text-blue-800 mb-2">
+                    Forward to Council
+                  </h3>
+
+                  <p class="text-xs text-gray-600 mb-3">
+                    Please select which council to forward this proposal to:
+                  </p>
+
+                  <!-- Council Buttons -->
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+                    <button
+                      v-for="council in Object.keys(COUNCIL_MAP)"
+                      :key="council"
+                      @click="selectCouncil(council)"
+                      :class="[
+                        'px-3 py-2 border rounded text-sm font-medium transition-all duration-200',
+                        selectedCouncil === COUNCIL_MAP[council]
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white hover:bg-blue-100 border-gray-300 text-gray-700'
+                      ]"
+                    >
+                      {{ council }}
+                    </button>
+                  </div>
+
+                  <!-- Preview + Forward button -->
+                  <div class="mt-4 flex justify-center items-center">
+                    <button
+                      @click="forward()"
+                      class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded-md transition"
+                    >
+                      Simulate Forward
+                    </button>
+                  </div>
+
+                </div>
+
+
 
                 <!--  Project Proposal Staff Dropdown -->
                 <div v-if="showStaffDropdown">
@@ -627,9 +804,14 @@ const updateStatus = async () => {
 
                 <!-- Buttons -->
                 <div class="flex justify-end gap-4 mt-4">
-                <ForwardProposalButton  v-if="canForwardToCouncil" @click="showCouncilModal = true">
-                    Save
+                <ForwardProposalButton
+                  v-if="canForwardToCouncil"
+                  @click="updateStatus"
+                  :disabled="!selectedAction"
+                >
+                  Save
                 </ForwardProposalButton>
+
                 </div>
 
             </div>
