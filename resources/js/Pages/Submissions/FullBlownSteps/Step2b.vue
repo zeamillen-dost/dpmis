@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, watch, watchEffect } from "vue";
 import { storeToRefs } from "pinia";
 import axios from "axios";
 import TinyEditor from "@/Components/TinyEditor.vue";
@@ -814,12 +814,21 @@ function checkIsStartupProject(type) {
     return type === 6;
 }
 
-const proposalType = computed(() => {
-    // prefer the selected concept’s proposal_type
-    const fromConcept = selectedConcept.value?.concept?.proposal_type;
-    const fromStep2b = localData.value?.proposal_type;
-    return Number(fromConcept ?? fromStep2b ?? 0);
-});
+const proposalType = ref(0);
+
+watch(
+  () => selectedConcept.value,  // watch the entire object
+  (newVal) => {
+    const typeFromConcept = newVal?.concept?.proposal_type;
+    const typeFromStep = localData.value?.proposal_type;
+
+    proposalType.value = Number(typeFromConcept || typeFromStep || 0);
+    //console.log("[watch] proposalType →", proposalType.value);
+  },
+  { deep: true, immediate: true }
+);
+
+
 
 const isRDOrNonRDProposal = computed(
     () => proposalType.value === 1 || proposalType.value === 2
@@ -874,9 +883,9 @@ function scrollToFirstError() {
 }
 onMounted(() => {
     if (!props.submissionId) {
-        console.warn("[Step2b] ❌ Missing submissionId prop!");
+       // console.warn("[Step2b] ❌ Missing submissionId prop!");
     } else {
-        console.log("[Step2b] ✅ Received submissionId:", props.submissionId);
+       //("[Step2b] ✅ Received submissionId:", props.submissionId);
     }
 });
 </script>
