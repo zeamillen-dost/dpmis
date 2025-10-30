@@ -347,100 +347,28 @@ const hasAnyStep2bData = (d) =>
             d.pareas_id)
     );
 
-// async function prefillFromConcept() {
-//     const c = selectedConcept.value?.concept;
-//     if (!c) return;
-
-//     const current = localData.value;
-//     // console.log('[S2B] current.pillars_id:', current.pillars_id)
-//     // console.log('[S2B] c.pillars_id:', c.pillars_id)
-//     proposalFormStore.updateStep("step2b", {
-//         public_title: hasReal(current.public_title)
-//             ? current.public_title
-//             : c.public_title || "",
-//         target_start_date: fmtDate(c.target_start_date),
-//         target_completion_date: fmtDate(c.target_completion_date),
-
-//         implementing_agency_id: hasReal(current.implementing_agency_id)
-//             ? current.implementing_agency_id
-//             : null,
-//         cooperating_agencies: hasReal(current.cooperating_agencies)
-//             ? current.cooperating_agencies
-//             : c.cooperating_agency_id
-//             ? `"\${c.cooperating_agency_id}"`
-//             : "",
-//         pillars_id: hasReal(current.pillars_id)
-//             ? Number(current.pillars_id)
-//             : hasReal(c.pillars_id)
-//             ? Number(c.pillars_id)
-//             : null,
-//         pareas_id: hasReal(current.pareas_id)
-//             ? Number(current.pareas_id)
-//             : Number(c.pareas_id ?? 0),
-//     });
-//     await hydrateSitesFromPayload(c);
-// }
-
-// async function loadSavedStep2bIfAny() {
-//     if (!proposalFormStore.submissionId) return false;
-//     try {
-//         const { data } = await axios.get(
-//             `/submissions/${proposalFormStore.submissionId}/step2b`
-//         );
-
-//         if (hasAnyStep2bData(data)) {
-//             //  merge program_equipments into store
-//             proposalFormStore.updateStep("step2b", {
-//                 ...data,
-//                 program_equipments: Array.isArray(data.program_equipments)
-//                     ? data.program_equipments
-//                     : [],
-//             });
-
-//             if (Array.isArray(data.submission?.site_of_implementations)) {
-//                 await hydrateSitesFromPayload({
-//                     site_of_implementations:
-//                         data.submission.site_of_implementations,
-//                 });
-//             }
-
-//             return true;
-//         }
-//     } catch (e) {
-//         console.warn("No saved step2b yet:", e);
-//     }
-//     return false;
-// }
 async function prefillFromConcept() {
     const c = selectedConcept.value?.concept;
     if (!c) return;
 
     const current = localData.value;
-
+    // console.log('[S2B] current.pillars_id:', current.pillars_id)
+    // console.log('[S2B] c.pillars_id:', c.pillars_id)
     proposalFormStore.updateStep("step2b", {
         public_title: hasReal(current.public_title)
             ? current.public_title
             : c.public_title || "",
-
-        // ✅ keep what the user already set; otherwise use concept; always normalized
-        target_start_date: hasReal(current.target_start_date)
-            ? fmtDate(current.target_start_date)
-            : fmtDate(c.target_start_date),
-        target_completion_date: hasReal(current.target_completion_date)
-            ? fmtDate(current.target_completion_date)
-            : fmtDate(c.target_completion_date),
+        target_start_date: fmtDate(c.target_start_date),
+        target_completion_date: fmtDate(c.target_completion_date),
 
         implementing_agency_id: hasReal(current.implementing_agency_id)
             ? current.implementing_agency_id
             : null,
-
-        // (also fix the template literal bug here)
         cooperating_agencies: hasReal(current.cooperating_agencies)
             ? current.cooperating_agencies
             : c.cooperating_agency_id
-            ? `"${c.cooperating_agency_id}"`
+            ? `"\${c.cooperating_agency_id}"`
             : "",
-
         pillars_id: hasReal(current.pillars_id)
             ? Number(current.pillars_id)
             : hasReal(c.pillars_id)
@@ -450,7 +378,6 @@ async function prefillFromConcept() {
             ? Number(current.pareas_id)
             : Number(c.pareas_id ?? 0),
     });
-
     await hydrateSitesFromPayload(c);
 }
 
@@ -462,12 +389,9 @@ async function loadSavedStep2bIfAny() {
         );
 
         if (hasAnyStep2bData(data)) {
+            //  merge program_equipments into store
             proposalFormStore.updateStep("step2b", {
                 ...data,
-                // ✅ normalize for <input type="date">
-                target_start_date: fmtDate(data.target_start_date),
-                target_completion_date: fmtDate(data.target_completion_date),
-                // ensure array type
                 program_equipments: Array.isArray(data.program_equipments)
                     ? data.program_equipments
                     : [],
