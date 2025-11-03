@@ -46,9 +46,6 @@ const conceptId = computed(() => {
   );
 });
 
-console.log("[S7] Concept_id", conceptId.value)
-console.log("[S7] submissionId" , submissionId)
-
 const agencies = ref([])
 const grantTypes = ref([])
 const pillars = ref([])
@@ -205,7 +202,7 @@ async function fetchSitesOfImplementation() {
 
   // ✅ allow fallback if concept_id is missing
   const safeCid = cid || 0;
-  console.log(`[S7] Using fallback concept_id=${safeCid}`);
+  // console.log(`[S7] Using fallback concept_id=${safeCid}`);
 
 
   isLoadingSites.value = true;
@@ -215,7 +212,7 @@ async function fetchSitesOfImplementation() {
 
     if (data.ok) {
       sitesOfImplementation.value = data.sites || [];
-      console.log('[S7] sites:', sitesOfImplementation.value);
+      //console.log('[S7] sites:', sitesOfImplementation.value);
     } else {
       console.warn('[S7] Failed to load sites:', data.message);
     }
@@ -378,7 +375,7 @@ onMounted(async () => {
 
 const isLoadingStep7 = ref(true) 
 onMounted(async () => {
-  console.time('init')
+  //console.time('init')
    isLoadingStep7.value = true // show loading
   await Promise.all([
     loadSteps(),
@@ -388,7 +385,7 @@ onMounted(async () => {
   ])
   await fetchLineItemBudget()
   isLoadingStep7.value = false 
-  console.timeEnd('init')
+ // console.timeEnd('init')
 })
 
 // --- Proposal-type gates (mirrors Step2b rules) ---
@@ -561,14 +558,17 @@ const filteredLineItemBudget = computed(() => {
             </div>
           </template>
 
-
+          <template v-if="!isProgram">
             <div><strong>Type of Research:</strong> {{ getResearchType(step2.research_type) }}</div>
+          </template>
             <div><strong>DOST Pillars:</strong> {{ getPillar(step2.pillars_id) }}</div>
             <div><strong>Priority Areas:</strong>{{ getPriority(step2.pareas_id) }}</div>
             <div><strong>8-Point Agenda:</strong> {{ getSocioEconomicTitles(step2.socioE_ids).join(', ') || 'N/A' }}</div>
             <div><strong>Portfolio:</strong> {{ getPortfolioTitles(step2.portfolio_ids).join(', ') || 'N/A' }}</div>
+          <template v-if="!isProgram">
             <div><strong>HNRDA:</strong> {{ getHNRDATitle(step2.hnrda_id) || 'N/A' }} </div>
-            <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>      
+            <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(step2.hnrda_item_id)?.title || 'N/A' }}</div>  
+          </template>    
             <div><strong>SDG Addressed:</strong> {{ getSDGTitles(step2.sdg_ids).join(', ') || 'N/A' }}</div>
 
           <!-- Rich Text -->

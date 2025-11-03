@@ -19,7 +19,7 @@ const props = defineProps({
     },
 });
 
-console.log("[S2B] selectedConcept:", selectedConcept);
+//console.log("[S2B] selectedConcept:", selectedConcept);
 const agencies = computed(() => libraries.value.agencies || []);
 const dostPillars = computed(() => libraries.value.dostPillars || []);
 const priorityAreas = computed(() => libraries.value.priorityAreas || []);

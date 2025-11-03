@@ -271,10 +271,10 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
         if (!validateComponentForm()) return;
       try {
         const conceptId = currentEditConceptId.value ?? null;
-console.log('[🧪 conceptId]', conceptId);
+//console.log('[🧪 conceptId]', conceptId);
             // 🧩 Add this block BEFORE building the payload
         const parentConceptId = resolvedConceptId.value;
-        console.log('[🧩 FIXED parentConceptId]', parentConceptId);
+        //console.log('[🧩 FIXED parentConceptId]', parentConceptId);
 
         const programData = selectedProgram.value || {};
 
@@ -817,7 +817,7 @@ console.log('[🧪 conceptId]', conceptId);
       const cid = proj?.reference_id;        // the program's concept_id
       const pid = proj?.concept_id;          // the component project's concept_id
 
-      console.log('Deleting component:', { cid, pid, proj });
+     // console.log('Deleting component:', { cid, pid, proj });
 
       if (!cid || !pid) {
         Swal.fire('Missing IDs', 'Concept or project ID is missing.', 'warning');

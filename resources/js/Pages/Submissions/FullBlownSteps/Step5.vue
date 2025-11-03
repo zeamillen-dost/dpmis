@@ -51,7 +51,7 @@ const teamMember = computed(() => {
 const ready = ref(false)
 // ----- Lifecycle -----
 onMounted(async () => {
-  console.group('[S5] Initialization')
+  //console.group('[S5] Initialization')
   const submissionId = proposalFormStore.submissionId
   const concept = conceptId.value
 
@@ -119,7 +119,7 @@ async function fetchTeamMembers(submissionIdOverride = null) {
 
 // ----- Form -----
 const teamForm = ref({
-  dost_id: '',
+  dost_researcher_id: '',
   title: '',
   first_name: '',
   middle_name: '',
@@ -175,7 +175,7 @@ async function addTeamMember() {
     other_institution: teamForm.value.institution_other,
     role_id: teamForm.value.role?.role_id ?? null,
     title_id: teamForm.value.title?.value ?? null,
-    researcher_id: teamForm.value.dost_id,
+    researcher_id: teamForm.value.dost_researcher_id,
     proponent_id: teamForm.value.proponent_id ?? null,
     linked_submission_id: teamForm.value.linked_submission?.value ?? null,
   }
@@ -202,17 +202,60 @@ async function addTeamMember() {
   }
 }
 
+function openAddTeamModal() {
+  // reset edit state
+  isEditing.value = false
+  editProponentId.value = null
+
+  // clear all form fields
+  teamForm.value = {
+    dost_researcher_id: '',
+    title: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
+    suffix_name: '',
+    sex: '',
+    expertise: '',
+    email: '',
+    landline: '',
+    mobile: '',
+    institution_id: '',
+    institution_other: '',
+    role: '',
+    linked_submission: null,
+    proponent_id: null,
+  }
+
+  // open modal
+  showAddTeamModal.value = true
+}
+
+
 function editTeamMember(member) {
   isEditing.value = true
   editProponentId.value = member.proponent_id
+
+  // Match title by its name (string) if provided
+  const matchedTitle =
+    titles.value.find(t =>
+      t.title?.toLowerCase() === (member.title?.toLowerCase() || '')
+    ) || ''
+
+  // Map gender text to dropdown numeric value
+  let genderValue = ''
+  if (member.gender === 'Male') genderValue = '1'
+  else if (member.gender === 'Female') genderValue = '0'
+  else genderValue = ''
+
   teamForm.value = {
-    dost_id: member.researcher_id,
-    title: titles.value.find(t => t.value === member.title_id) || '',
+    dost_researcher_id: member.dost_researcher_id || member.researcher_id || '',
+    title: matchedTitle,
     first_name: member.first_name,
     middle_name: member.middle_name,
     last_name: member.last_name,
     suffix_name: member.suffix_name,
-    sex: member.gender,
+    sex: genderValue,
     expertise: member.expertise,
     email: member.email,
     landline: member.landline,
@@ -222,8 +265,10 @@ function editTeamMember(member) {
     role: proponentRoles.value.find(r => r.role_id === member.role_id) || '',
     proponent_id: member.proponent_id,
   }
+
   showAddTeamModal.value = true
 }
+
 
 async function deleteTeamMember(proponentId) {
   const confirm = await Swal.fire({
@@ -272,11 +317,15 @@ async function updateLinkedSubmission(member) {
       ? `/proponents/${member.proponent_id}/update-linked-submission`
       : `/proponents/update-linked-submission`
 
-    await axios.post(endpoint, {
-      submission_id: member.linked_submission_id,
-      proponent_id: member.proponent_id ?? null,
-    })
+    // 🔥 Always ensure researcher_id and user_id are set
+    const researcher_id = member.researcher_id || `2024-${member.user_id || ''}`
 
+    await axios.post(endpoint, {
+      submission_id: member.submission_id, // ✅ simplified field
+      proponent_id: member.proponent_id,
+      user_id: member.user_id,
+      researcher_id, // ensure format like 2024-11703
+    })
 
     Swal.fire({
       icon: 'success',
@@ -289,6 +338,8 @@ async function updateLinkedSubmission(member) {
     Swal.fire('Error', 'Failed to update linked submission.', 'error')
   }
 }
+
+
 
 function filteredPublicTitles(member) {
   // exclude submissions already selected by others
@@ -313,7 +364,7 @@ watch(
   () => proposalFormStore.submissionId,
   async (newId) => {
     if (newId) {
-      console.log('[S5] Rehydrating team members for submission:', newId)
+      //console.log('[S5] Rehydrating team members for submission:', newId)
       await fetchTeamMembers(newId)
     }
   },
@@ -334,7 +385,8 @@ watch(
     <div>
       <div class="flex justify-between items-center mb-2">
         <span class="font-semibold text-blue-00">Added Team Members</span>
-        <AddnewButton @click="showAddTeamModal = true">Add a New Project Team</AddnewButton>
+        <AddnewButton @click="openAddTeamModal">Add a New Project Team</AddnewButton>
+
       </div>
 
       <!-- Instruction -->
@@ -369,11 +421,11 @@ watch(
             <td class="py-2 px-4 max-w-[400px] break-words">
               <div class="relative">
                 <select
-                  v-model="member.linked_submission_id"
+                  v-model="member.submission_id"
                   class="border rounded p-1 text-sm w-full leading-snug whitespace-normal break-words overflow-hidden text-ellipsis"
                   @change="updateLinkedSubmission(member)"
                 >
-                  <option value="">Select Submission</option>
+                  <option value="">Clear</option>
                   <option
                     v-for="opt in filteredPublicTitles(member)"
                     :key="opt.value"
@@ -428,7 +480,7 @@ watch(
         <div class="grid grid-cols-12 gap-4 text-sm">
 
           <label class="col-span-3 text-right pt-2">DOST Researcher ID:</label>
-          <input v-model="teamForm.dost_id" class="col-span-9 form-input border rounded p-2" type="text" />
+          <input v-model="teamForm.dost_researcher_id" class="col-span-9 form-input border rounded p-2" type="text" />
 
           <label class="col-span-3 text-right pt-2">Title<span class="text-red-500">*</span>:</label>
           <div class="col-span-9">
@@ -537,16 +589,11 @@ watch(
       <button
         type="submit"
         @click="handleNext"
-        :disabled="!allLinkedSubmissionsSelected"
-        :class="[
-          'px-4 py-2 border rounded text-white',
-          allLinkedSubmissionsSelected
-            ? 'bg-blue-600 hover:bg-blue-700'
-            : 'bg-gray-400 cursor-not-allowed'
-        ]"
+        class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"
       >
         Next →
       </button>
+
     </div>
 
   </div>

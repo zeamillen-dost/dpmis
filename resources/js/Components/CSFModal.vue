@@ -100,17 +100,17 @@ async function submitFeedback() {
   ? `Others - ${discoveryOther.value.trim()}`
   : discoverySource.value;
 
-console.log('Submitting Feedback Payload:', {
-  context: 'concept-proposal',
-  concept_id: props.conceptId,
-  submission_id: 0,
-  csfqset_id: 1,
-  feedback: props.questions,
-  user_id: userInfo.value.user_id,
-  date_submitted: new Date(),
-  discovery: finalDiscovery,
-  suggestion: improvementSuggestion.value
-});
+// console.log('Submitting Feedback Payload:', {
+//   context: 'concept-proposal',
+//   concept_id: props.conceptId,
+//   submission_id: 0,
+//   csfqset_id: 1,
+//   feedback: props.questions,
+//   user_id: userInfo.value.user_id,
+//   date_submitted: new Date(),
+//   discovery: finalDiscovery,
+//   suggestion: improvementSuggestion.value
+// });
   try {
     await axios.post('/api/csf/submit', {
       context: 'concept-proposal',

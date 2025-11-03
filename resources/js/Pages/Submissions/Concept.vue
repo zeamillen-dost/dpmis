@@ -655,7 +655,7 @@ onMounted(async () => {
 watch(mainStep, async (newStep) => {
   if (newStep === 4) {
    const cid = props.concept?.concept_id || conceptId.value;
-console.log("CID watch", cid);
+//console.log("CID watch", cid);
     if (isProgramType.value) {
       await fetchComponentProjects();
     } else {
