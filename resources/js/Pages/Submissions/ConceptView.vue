@@ -83,7 +83,7 @@ const getStatuses = async (conceptId) => {
 
 const loggedInUser = computed(() => page.props.auth?.user);
 const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
-console.log("userRoleIds", userRoleIds.value)  // ← should output [1, 3, ...] if admin/staff
+//console.log("userRoleIds", userRoleIds.value)  // ← should output [1, 3, ...] if admin/staff
 
 const canForwardToCouncil = computed(() =>
   userRoleIds.value.some(id => [1, 3].includes(id))
@@ -91,8 +91,8 @@ const canForwardToCouncil = computed(() =>
 
 
 
-console.log('userRoleIds', userRoleIds.value)
-console.log('canForwardToCouncil', canForwardToCouncil.value)
+// console.log('userRoleIds', userRoleIds.value)
+// console.log('canForwardToCouncil', canForwardToCouncil.value)
 
   const totalComponentBudget = computed(() => {
     return componentProjects.value.reduce((sum, proj) => {
@@ -100,8 +100,8 @@ console.log('canForwardToCouncil', canForwardToCouncil.value)
     }, 0);
   });
 estimatedBudgetary
-    console.log("concept" , concept);
-    console.log("Estimated Budgetary:", estimatedBudgetary.value);
+    // console.log("concept" , concept);
+    // console.log("Estimated Budgetary:", estimatedBudgetary.value);
 const activeTile = ref('details')
 
 function setActiveTile(tile) {
@@ -166,7 +166,7 @@ const forward = async () => {
   loading.value = true
   try {
     const tokenInfo = await getCouncilToken(selectedCouncil.value)
-    console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
+    // console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
 
     //  Send as concept_ids array, not concept_id
     const payload = {

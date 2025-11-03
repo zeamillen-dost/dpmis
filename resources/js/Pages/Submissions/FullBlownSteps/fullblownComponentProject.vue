@@ -62,9 +62,9 @@ async function generateLibYears(submissionId, startDate, endDate) {
 
     // ✅ Do not regenerate if already populated
     if (libMap.value[subId] && Object.keys(libMap.value[subId]).length > 0) {
-        console.warn(
-            `[LIB] Skipping generateLibYears — already exists for submission ${subId}`
-        );
+        // console.warn(
+        //     `[LIB] Skipping generateLibYears — already exists for submission ${subId}`
+        // );
         return;
     }
 
@@ -159,19 +159,19 @@ function switchTab(tab) {
         ) {
             generateLibYears(newSubmissionId, startDate, endDate);
         } else {
-            console.warn(
-                "⛔ Missing data for LIB generation (component context only):",
-                {
-                    startDate,
-                    endDate,
-                    newSubmissionId,
-                }
-            );
+            // console.warn(
+            //     "⛔ Missing data for LIB generation (component context only):",
+            //     {
+            //         startDate,
+            //         endDate,
+            //         newSubmissionId,
+            //     }
+            // );
         }
     }
 }
 
-console.log("[S2B] selectedConcept:", selectedConcept);
+//console.log("[S2B] selectedConcept:", selectedConcept);
 const agencies = computed(() => libraries.value.agencies || []);
 const dostPillars = computed(() => libraries.value.dostPillars || []);
 const priorityAreas = computed(() => libraries.value.priorityAreas || []);
@@ -693,16 +693,14 @@ function validateRequiredFields() {
             });
         }
         if (!localData.value.introduction) errors.push("Introduction");
-        if (!localData.value.scientific_framework)
-            errors.push("Scientific Basis / Theoretical Framework");
+       
         if (!localData.value.expected_outcome)
             errors.push("Potential Outcomes");
         if (!localData.value.social_impact) errors.push("Social Impact");
         if (!localData.value.economic_impact) errors.push("Economic Impact");
         if (!localData.value.beneficiaries) errors.push("Target Beneficiaries");
         if (!localData.value.sustainability) errors.push("Sustainability Plan");
-        if (!localData.value.literature_cited) errors.push("Literature Cited");
-
+        
         // ✅ 6Ps validation: At least one output anywhere across all categories
         const sixPs = localData.value.six_ps || {};
 
@@ -800,6 +798,10 @@ function validateRequiredFields() {
             errors.push("Limitations of the Project");
         if (!localData.value.risks_assumptions)
             errors.push("Risk Management Plan");
+        if (!localData.value.scientific_framework)
+            errors.push("Scientific Basis / Theoretical Framework");
+        if (!localData.value.literature_cited) errors.push("Literature Cited");
+
     }
 
     if (checkIsStartupProject(type)) {
@@ -847,14 +849,14 @@ async function handleNext() {
     window.sitesOfImplementation = sitesOfImplementation.value;
 
     try {
-        console.log(
-            "[DEBUG handleNext] componentConcept:",
-            JSON.parse(JSON.stringify(componentConcept.value))
-        );
-        console.log(
-            "[DEBUG handleNext] localData:",
-            JSON.parse(JSON.stringify(localData.value))
-        );
+        // console.log(
+        //     "[DEBUG handleNext] componentConcept:",
+        //     JSON.parse(JSON.stringify(componentConcept.value))
+        // );
+        // console.log(
+        //     "[DEBUG handleNext] localData:",
+        //     JSON.parse(JSON.stringify(localData.value))
+        // );
 
         //  Step 1: Hydrate concept_id & submission_id from props
         if (!localData.value.concept_id && props.conceptId) {
@@ -971,7 +973,7 @@ function syncImplementingAgenciesToStore() {
     });
 
     proposalFormStore.implementingAgencies = all;
-    console.log("[SYNC] Implementing agencies sent to store:", all);
+   // console.log("[SYNC] Implementing agencies sent to store:", all);
 }
 
 function handlePrev() {
@@ -1304,7 +1306,7 @@ watch(
         if (hydrationInProgress) return;
         hydrationInProgress = true;
 
-        console.log("[HYDRATE] start →", { newConceptId, newSubmissionId });
+       // console.log("[HYDRATE] start →", { newConceptId, newSubmissionId });
 
         try {
             // 🧹 1️⃣ FULL RESET (clear residue completely)
@@ -1433,7 +1435,7 @@ watch(
                 await hydrateFromSubmission(data);
                 syncImplementingAgenciesToStore();
             } else if (newConceptId) {
-                console.log("[HYDRATE] by conceptId →", newConceptId);
+               // console.log("[HYDRATE] by conceptId →", newConceptId);
                 const { data: check } = await axios.get(
                     `/api/concepts/${newConceptId}/submission-check`
                 );
@@ -1637,7 +1639,7 @@ watch(
             </div>
 
             <!-- Site of Implementation -->
-            <div v-if="isRDProject || isNonRDProject || isStartupProject">
+            <div v-if="checkIsRDProject || checkIsNonRDProject || isStartupProject">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200 flex items-center justify-between"
@@ -1875,77 +1877,80 @@ watch(
             <!-- (4) R&D PROGRAM / Proposal Classification -->
 
             <div class="border rounded shadow-lg bg-white">
-                <div v-if="isRDProject || isStartupProject">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
                     >
                         PROPOSAL CLASSIFICATION
                     </div>
+                    <div v-if="isRDProject || isStartupProject">
+
+                        <div class="p-6 space-y-4">
+                            <!-- Type of Research -->
+                            <div>
+                                <label class="font-bold text-left">
+                                    Type of Research:
+                                    <span class="text-red-500">*</span>
+                                </label>
+                                <div class="w-full mt-2">
+                                    <Multiselect
+                                        v-model="selectedResearchType"
+                                        :options="researchTypeList"
+                                        :multiple="false"
+                                        placeholder="Select Research Type"
+                                        track-by="id"
+                                        label="label"
+                                        class="border border-gray-500 rounded"
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- R&D Priority Area and Program (HNRDA) -->
+                            <label class="block font-bold text-left"
+                                >R&D Priority Area and Program</label
+                            >
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- HNRDA Select -->
+                                <div>
+                                    <label class="font-bold text-left"
+                                        >HNRDA:
+                                        <span class="text-red-500">*</span></label
+                                    >
+                                    <div class="w-full mt-2">
+                                        <Multiselect
+                                            v-model="selectedHnrda"
+                                            :options="hnrda"
+                                            :multiple="false"
+                                            placeholder="Select HNRDA"
+                                            track-by="hnrda_id"
+                                            label="title"
+                                            class="border border-gray-500 rounded"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- HNRDA Item Select -->
+                                <div>
+                                    <label class="font-bold text-left"
+                                        >HNRDA Item:
+                                        <span class="text-red-500">*</span></label
+                                    >
+                                    <div class="w-full mt-2">
+                                        <Multiselect
+                                            v-model="selectedHnrdaItem"
+                                            :options="filteredHnrdaItems"
+                                            :multiple="false"
+                                            :disabled="!selectedHnrda"
+                                            placeholder="Select HNRDA Item"
+                                            track-by="hnrda_item_id"
+                                            label="title"
+                                            class="border border-gray-500 rounded"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="p-6 space-y-4">
-                        <!-- Type of Research -->
-                        <div>
-                            <label class="font-bold text-left">
-                                Type of Research:
-                                <span class="text-red-500">*</span>
-                            </label>
-                            <div class="w-full mt-2">
-                                <Multiselect
-                                    v-model="selectedResearchType"
-                                    :options="researchTypeList"
-                                    :multiple="false"
-                                    placeholder="Select Research Type"
-                                    track-by="id"
-                                    label="label"
-                                    class="border border-gray-500 rounded"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- R&D Priority Area and Program (HNRDA) -->
-                        <label class="block font-bold text-left"
-                            >R&D Priority Area and Program</label
-                        >
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <!-- HNRDA Select -->
-                            <div>
-                                <label class="font-bold text-left"
-                                    >HNRDA:
-                                    <span class="text-red-500">*</span></label
-                                >
-                                <div class="w-full mt-2">
-                                    <Multiselect
-                                        v-model="selectedHnrda"
-                                        :options="hnrda"
-                                        :multiple="false"
-                                        placeholder="Select HNRDA"
-                                        track-by="hnrda_id"
-                                        label="title"
-                                        class="border border-gray-500 rounded"
-                                    />
-                                </div>
-                            </div>
-
-                            <!-- HNRDA Item Select -->
-                            <div>
-                                <label class="font-bold text-left"
-                                    >HNRDA Item:
-                                    <span class="text-red-500">*</span></label
-                                >
-                                <div class="w-full mt-2">
-                                    <Multiselect
-                                        v-model="selectedHnrdaItem"
-                                        :options="filteredHnrdaItems"
-                                        :multiple="false"
-                                        :disabled="!selectedHnrda"
-                                        placeholder="Select HNRDA Item"
-                                        track-by="hnrda_item_id"
-                                        label="title"
-                                        class="border border-gray-500 rounded"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
                         <!-- Sustainable Development Goal (SDG) Addressed -->
                         <div>
                             <label class="font-bold text-left">
@@ -2003,7 +2008,6 @@ watch(
                             </div>
                         </div>
                     </div>
-                </div>
             </div>
 
             <!-- (5) DOST Pillars Pursued | (6) DOST Thematic Areas Covered -->
@@ -2054,7 +2058,7 @@ watch(
                 <div
                     class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
                 >
-                    EXECUTIVE SUMMARY <span class="text-red-500">*</span>
+                    EXECUTIVE SUMMARY (not to exceed 300 words)<span class="text-red-500">*</span>
                 </div>
                 <div class="p-6">
                     <TinyEditor
@@ -2072,9 +2076,6 @@ watch(
                     INTRODUCTION
                 </div>
                 <div class="p-6 space-y-4">
-                    <div
-                        v-if="isRDProject || isNonRDProject || isStartupProject"
-                    >
                         <div>
                             <label class="block font-bold text-left"
                                 >INTRODUCTION :
@@ -2083,6 +2084,8 @@ watch(
                             <TinyEditor v-model="localData.introduction" />
                         </div>
                         <br />
+                    
+                    <div v-if="isRDProject || isStartupProject">
                         <div>
                             <label class="block font-bold text-left"
                                 >SCIENTIFIC BASIS/THEORETICAL FRAMEWORK :
@@ -2160,7 +2163,6 @@ watch(
             <br />
 
             <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
-            <div v-if="isRDProject || isNonRDProject || isStartupProject">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
@@ -2196,7 +2198,6 @@ watch(
                 <br />
 
                 <!-- (12) EXPECTED OUTPUTS (6Ps) -->
-                <div v-if="isRDProject || isNonRDProject || isStartupProject">
                     <div class="border rounded shadow-lg bg-white">
                         <div
                             class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
@@ -3807,7 +3808,7 @@ watch(
                             </div>
                         </div>
                     </div>
-                </div>
+                
                 <br />
 
                 <!-- (13) TARGET BENEFICIARIES -->
@@ -3834,7 +3835,7 @@ watch(
                         <TinyEditor v-model="localData.sustainability" />
                     </div>
                 </div>
-            </div>
+            
             <br />
 
             <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
@@ -3932,7 +3933,7 @@ watch(
             <br />
 
             <!-- (20) Project Management -->
-            <div v-if="isNonRDProject">
+            <div v-if="checkIsNonRDProject">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"

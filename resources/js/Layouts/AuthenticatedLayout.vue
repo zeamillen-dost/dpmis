@@ -42,7 +42,7 @@ function toggleSection(section) {
 const page = usePage();
 const userRoles = (page.props.auth.user.roles || []).map(r => r.role_id);
 
-console.log("userroles", userRoles);
+//console.log("userroles", userRoles);
 const canAccessAdminMenus = computed(() => {
   const allowedRoles = [1];
   return userRoles.some(role => allowedRoles.includes(role));

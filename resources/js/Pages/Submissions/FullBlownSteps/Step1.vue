@@ -44,14 +44,14 @@ onMounted(async () => {
 
     const conceptId = localData.value.concept_proposal
     if (conceptId) {
-      console.log('[Step1] Restoring concept from saved data:', conceptId)
+      //console.log('[Step1] Restoring concept from saved data:', conceptId)
       proposalFormStore.chooseConceptById(conceptId)
       syncSelectedConceptToStep1()
     } else {
       // Try auto-detect from endorsedConcepts
       const first = proposalFormStore.endorsedConceptOptions[0]
       if (first) {
-        console.log('[Step1] Auto-selecting first concept:', first)
+        //console.log('[Step1] Auto-selecting first concept:', first)
         proposalFormStore.selectedConcept = first.raw
         syncSelectedConceptToStep1()
       }
@@ -94,7 +94,7 @@ async function handleNext() {
 
 const filteredConceptOptions = computed(() => endorsedConceptOptions.value)
 watch(filteredConceptOptions, (opts) => {
-  console.log('[DEBUG] Concept options loaded:', opts)
+  //console.log('[DEBUG] Concept options loaded:', opts)
 })
 </script>
 
