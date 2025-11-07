@@ -380,6 +380,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // For NEW component project prefill
     Route::get('/submissions/{program}/components/{concept}/prefill',
     [FullBlownSubmissionsController::class, 'fetchMinimalComponent']);
+    Route::get('/submissions/revise/{id}', [FullBlownSubmissionsController::class, 'edit'])->name('submissions.revise');
 
     // For EDITING a component project using submission_id
     Route::get('/submissions/component-project/{submission}/edit',

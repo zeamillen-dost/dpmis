@@ -84,7 +84,7 @@ const menus = ref([
         ]
     },
     {
-    classification: 'Proponent',
+    classification: 'Proponent Dashboard',
         icon: 'user',
         menus: [
             {

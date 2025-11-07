@@ -165,36 +165,47 @@ const forward = async () => {
 
   loading.value = true
   try {
-    const tokenInfo = await getCouncilToken(selectedCouncil.value)
-    // console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
+    // Optional: you can keep this to verify token works,
+    // or remove it if you don't need the pre-check.
+    await getCouncilToken(selectedCouncil.value)
 
-    //  Send as concept_ids array, not concept_id
     const payload = {
       council: selectedCouncil.value,
-      concept_ids: [currentConceptId.value], // 👈 changed here
+      concept_ids: [currentConceptId.value],
       remarks: forwardRemarks.value,
-      debug: true,
+      // 🔥 REMOVE debug OR set it to false
+      debug: false,
     }
 
     const { data } = await axios.post('/forward-proposal', payload)
 
-    if (data?.debug) {
+    if (data?.ok) {
+      Swal.fire(
+        'Success',
+        data?.results?.[0]?.message || 'Forwarded to council successfully.',
+        'success'
+      )
+      await getStatuses(currentConceptId.value)
+    } else if (data?.debug) {
+      // Only if you ever send debug: true again
       console.log('DEBUG forward:', JSON.stringify(data, null, 2))
       Swal.fire('Debug Mode', 'Check the console for token/endpoints/payload.', 'info')
-    } else if (data?.ok) {
-      Swal.fire('Success', 'Forwarded successfully.', 'success')
-      await getStatuses(currentConceptId.value)
     } else {
       Swal.fire('Error', data?.message || 'Forwarding failed.', 'error')
     }
   } catch (err) {
     console.error(err)
-    Swal.fire('Request Failed', err.response?.data?.message || err.message || 'Something went wrong.', 'error')
+    Swal.fire(
+      'Request Failed',
+      err.response?.data?.message || err.message || 'Something went wrong.',
+      'error'
+    )
   } finally {
     loading.value = false
     showCouncilModal.value = false
   }
 }
+
 const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
 
 const statuses = ref([])

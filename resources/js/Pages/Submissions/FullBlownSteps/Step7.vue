@@ -594,94 +594,167 @@ const filteredLineItemBudget = computed(() => {
             <div><strong>Limitations of the Project:</strong><div v-html="step2.limitations"></div></div><br />
             <div><strong>Risks and Assumptions:</strong><div v-html="step2.risks_assumptions"></div></div><br />
             <div><strong>Literature Cited:</strong><div v-html="step2.literature_cited"></div></div><br />
-              <!-- New Section: Six Performance Indicators -->
-              <h3 class="font-semibold text-md text-balck-800 mb-2">Expected Outputs (6Ps)</h3>
+              <!-- New Section: Expected Outputs (6Ps) -->
+              <h3 class="font-semibold text-md text-black-800 mb-2">Expected Outputs (6Ps)</h3>
 
-              <div class="space-y-2">
-                <!-- Publication -->
+              <div class="space-y-4">
+                <!-- Publications -->
                 <div>
-                  <strong>Publication</strong>
+                  <strong>Publications</strong>
                   <ul class="list-disc list-inside ml-4 text-black-700">
                     <li v-if="step2.six_ps?.pub_isoscopus_enabled">
-                      ISI/Scopus-Indexed Journals: {{ step2.six_ps?.pub_isoscopus ?? '—' }}
+                      Number of ISI/SCOPUS Publications: {{ step2.six_ps?.pub_isoscopus ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.pub_highimpact_enabled">
-                      High-Impact Publications: {{ step2.six_ps?.pub_highimpact ?? '—' }}
+                      High Impact Factor Publications: {{ step2.six_ps?.pub_highimpact ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.pub_industry_enabled">
-                      Industry Publications: {{ step2.six_ps?.pub_industry ?? '—' }}
+                      Industry Article Citation Impact: {{ step2.six_ps?.pub_industry ?? '—' }}
                     </li>
                   </ul>
                 </div>
 
-                <!-- Patent -->
+                <!-- Patents -->
                 <div>
-                  <strong>Patent</strong>
+                  <strong>Patents</strong>
                   <ul class="list-disc list-inside ml-4 text-black-700">
                     <li v-if="step2.six_ps?.pat_volume_enabled">
-                      Patent Volume: {{ step2.six_ps?.pat_volume ?? '—' }}
+                      Total Patent Volume: {{ step2.six_ps?.pat_volume ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.pat_success_enabled">
-                      Patent Success Rate: {{ step2.six_ps?.pat_success ?? '—' }}
+                      Total Patent Success: {{ step2.six_ps?.pat_success ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.pat_globalPat_enabled">
                       Global Patents: {{ step2.six_ps?.pat_globalPat ?? '—' }}
                     </li>
+                    <li v-if="step2.six_ps?.pat_um_enabled">
+                      Utility Models (Filed/Granted): {{ step2.six_ps?.pat_um ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_citations_enabled">
+                      Patent Citations: {{ step2.six_ps?.pat_citations ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_percentCited_enabled">
+                      Percent of Patents Cited: {{ step2.six_ps?.pat_percentCited ?? '—' }}%
+                    </li>
+                    <li v-if="step2.six_ps?.pat_umFiled_enabled">
+                      Utility Models Filed: {{ step2.six_ps?.pat_umFiled ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_umGranted_enabled">
+                      Utility Models Granted: {{ step2.six_ps?.pat_umGranted ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_ipFiled_enabled">
+                      IP Patents Filed: {{ step2.six_ps?.pat_ipFiled ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.pat_granted_enabled">
+                      Patents Granted: {{ step2.six_ps?.pat_granted ?? '—' }}
+                    </li>
                   </ul>
                 </div>
 
-                <!-- Product -->
+                <!-- Products / Processes -->
                 <div>
-                  <strong>Product</strong>
+                  <strong>Products / Processes</strong>
                   <ul class="list-disc list-inside ml-4 text-black-700">
                     <li v-if="step2.six_ps?.prod_rdIdeation_enabled">
                       R&D Ideation: <span v-html="step2.six_ps?.prod_rdIdeation"></span>
                     </li>
+                    <li v-for="n in 9" :key="'trl' + n" v-if="step2.six_ps?.[`prod_trl${n}`]">
+                      TRL {{ n }} Progress: {{ step2.six_ps?.[`prod_trl${n}`] ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.prod_investment_enabled">
+                      Investment and Market Readiness: {{ step2.six_ps?.prod_investment ?? '—' }}
+                    </li>
                     <li v-if="step2.six_ps?.prod_rdTechtransfer_enabled">
-                      Technology Transfer: {{ step2.six_ps?.prod_rdTechtransfer ?? '—' }}
+                      Tech Transfer Modalities: {{ step2.six_ps?.prod_rdTechtransfer ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.prod_rdExtension_enabled">
+                      R&D Extension: {{ step2.six_ps?.prod_rdExtension ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.prod_integrated_enabled">
+                      Integrated Market/Customer Info: {{ step2.six_ps?.prod_integrated ?? '—' }}
+                    </li>
+                    <li v-if="step2.six_ps?.prod_canvasDev_enabled">
+                      Business Canvas Developed: {{ step2.six_ps?.prod_canvasDev ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.prod_rdCommercialized_enabled">
-                      Commercialized R&D Products: {{ step2.six_ps?.prod_rdCommercialized ?? '—' }}
+                      Product Commercialized: {{ step2.six_ps?.prod_rdCommercialized ?? '—' }}
                     </li>
                   </ul>
                 </div>
 
-                <!-- People -->
+                <!-- People Services -->
                 <div>
-                  <strong>People</strong>
+                  <strong>People Services</strong>
                   <ul class="list-disc list-inside ml-4 text-black-700">
                     <li v-if="step2.six_ps?.ppl_gradStudies_enabled">
-                      Graduate Studies Supported: {{ step2.six_ps?.ppl_gradStudies ?? '—' }}
+                      Faculty Supported for Graduate Studies: {{ step2.six_ps?.ppl_gradStudies ?? '—' }}
                     </li>
                     <li v-if="step2.six_ps?.ppl_profDev_enabled">
-                      Professional Development Activities: {{ step2.six_ps?.ppl_profDev ?? '—' }}
-                    </li>
-                  </ul>
-                </div>
+                      Faculty/Research Staff Supported for CPD: {{ step2.six_ps?.ppl_profDev ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.ppl_policies_enabled">
+                  Policies/Recommendations Developed: {{ step2.six_ps?.ppl_policies ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.ppl_stMsmes_enabled">
+                  S&T MSMEs Assisted: {{ step2.six_ps?.ppl_stMsmes ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.ppl_stiJobs_enabled">
+                  STI Jobs Created: {{ step2.six_ps?.ppl_stiJobs ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.ppl_stStartups_enabled">
+                  S&T Startups/Enterprises Created: {{ step2.six_ps?.ppl_stStartups ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.ppl_extension_enabled">
+                  Extension Beneficiaries/Materials Produced: {{ step2.six_ps?.ppl_extension ?? '—' }}
+                </li>
+              </ul>
+            </div>
 
-                <!-- Place -->
-                <div>
-                  <strong>Place </strong>
-                  <ul class="list-disc list-inside ml-4 text-black-700">
-                    <li v-if="step2.six_ps?.pp_projects_enabled">
-                      Projects Conducted: {{ step2.six_ps?.pp_projects ?? '—' }}
-                    </li>
-                    <li v-if="step2.six_ps?.pp_privateS_enabled">
-                      Private Sector Collaborations: {{ step2.six_ps?.pp_privateS ?? '—' }}
-                    </li>
-                  </ul>
-                </div>
+            <!-- Places / Partnerships -->
+            <div>
+              <strong>Places / Partnerships</strong>
+              <ul class="list-disc list-inside ml-4 text-black-700">
+                <li v-if="step2.six_ps?.pp_projects_enabled">
+                  Projects Conducted with Industry: {{ step2.six_ps?.pp_projects ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_incubatees_enabled">
+                  Incubatees Assisted by TBI: {{ step2.six_ps?.pp_incubatees ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_investment_enabled">
+                  Investment/Grants (TBI Startups): {{ step2.six_ps?.pp_investment ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_pesoValue_enabled">
+                  Peso Value of Industry-Sponsored Research: {{ step2.six_ps?.pp_pesoValue ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_privateS_enabled">
+                  Private Sector Funders: {{ step2.six_ps?.pp_privateS ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_industryCollab_enabled">
+                  Industry Collaborators: {{ step2.six_ps?.pp_industryCollab ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_commCollab_enabled">
+                  Community Collaborators: {{ step2.six_ps?.pp_commCollab ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_grants_enabled">
+                  Private Sector Grants/Contracts: {{ step2.six_ps?.pp_grants ?? '—' }}
+                </li>
+                <li v-if="step2.six_ps?.pp_umCommercialized_enabled">
+                  Utility Models Commercialized/Adopted: {{ step2.six_ps?.pp_umCommercialized ?? '—' }}
+                </li>
+              </ul>
+            </div>
 
-                <!-- Policy -->
-                <div>
-                  <strong>Policy </strong>
-                  <ul class="list-disc list-inside ml-4 text-black-700">
-                    <li v-if="step2.six_ps?.pol_policies_enabled">
-                      Policies Formulated: {{ step2.six_ps?.pol_policies ?? '—' }}
-                    </li>
-                  </ul>
-                </div>
-              </div>
+            <!-- Policies -->
+            <div>
+              <strong>Policies</strong>
+              <ul class="list-disc list-inside ml-4 text-black-700">
+                <li v-if="step2.six_ps?.pol_policies_enabled">
+                  Policies, Recommendations, or Bills: {{ step2.six_ps?.pol_policies ?? '—' }}
+                </li>
+              </ul>
+            </div>
+          </div>
+
           </template>
           <template v-if="isProgram">
             <div><strong>Discussion on the results of related DOST-GIA funded Programs/projects previously handled by the same Program Leader (if any):</strong><div v-html="step2.discussion"></div></div><br />
