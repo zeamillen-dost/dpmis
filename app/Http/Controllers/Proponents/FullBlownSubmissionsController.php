@@ -341,6 +341,12 @@ class FullBlownSubmissionsController extends Controller
     }
 
 
+    public function revise($id)
+    {
+        // Just reuse your existing edit() logic
+        return $this->edit($id);
+    }
+
     public function edit(string $id){
         $hnrda = HNRDA::all();
         $hnrdaItems = HNRDAItems::all();
@@ -2091,8 +2097,6 @@ try {
         ]);
     }
 
-
-
     public function saveStep7(Request $request, $id)
     {
         //  Load submission WITH related user
@@ -3749,7 +3753,6 @@ public function publicTitles(Request $request)
 
     public function viewDetails($id)
     {
-
         $submission = $this->getSubmissionDetails($id);
 
         if (!$submission) {
@@ -3758,22 +3761,37 @@ public function publicTitles(Request $request)
 
         $submission->details = $this->getSubmissionData($submission->submission_id);
 
-        $submission->details->co_implementing_agency_titles = $this->getAgencyTitles($submission->details->co_implementing_agency_ids ?? '');
-        $submission->details->cooperating_agency_titles = $this->getAgencyTitles($submission->details->cooperating_agencies ?? '');
+        $submission->details->co_implementing_agency_titles =
+            $this->getAgencyTitles($submission->details->co_implementing_agency_ids ?? '');
+        $submission->details->cooperating_agency_titles =
+            $this->getAgencyTitles($submission->details->cooperating_agencies ?? '');
 
+        // ✅ FETCH 6Ps Additional Data from utxvj_pm_sixpsadditional
+        $sixpsAdditional = SixPsAdditional::where('submission_id', $submission->submission_id)
+            ->first();
+
+        // ✅ If no record, create a blank object with all fields defaulted to null/0
+        if ($sixpsAdditional) {
+            $submission->details->six_ps = (object) $sixpsAdditional;
+        } else {
+            $columns = DB::getSchemaBuilder()->getColumnListing('utxvj_pm_sixpsadditional');
+            $blank = [];
+            foreach ($columns as $col) {
+                if (!in_array($col, ['id', 'created_at', 'updated_at'])) {
+                    $blank[$col] = null;
+                }
+            }
+            $submission->details->six = (object) $blank;
+        }
+
+        // ✅ Everything below remains exactly the same
         $availableActions = $this->getAvailableActions($submission->current_status);
-
         $projectProposalStaff = $this->getProjectStaff();
-
         $sites = $this->getImplementationSites($submission->submission_id);
-
         $libSummary = $this->getLineItemBudgetSummaryData($submission->submission_id);
-
-        $file =  $this->getSupplementaryFiles2($submission->submission_id);
+        $file = $this->getSupplementaryFiles2($submission->submission_id);
         $messages = $this->getMessages($submission->submission_id);
-
         $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
-
         $statuses = $this->getSubmissionStatuses($submission->submission_id);
 
         return Inertia::render('User/SubmissionDetails', [
@@ -3795,9 +3813,9 @@ public function publicTitles(Request $request)
             'messages'             => $messages,
             'projectTeamMembers'   => $projectTeamMembers,
             'statuses'             => $statuses,
-
         ]);
     }
+
 
     public function getEquipments($submission_id)
     {

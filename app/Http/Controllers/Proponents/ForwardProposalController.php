@@ -39,12 +39,12 @@ class ForwardProposalController extends Controller
     {
         // Accept both single and multiple IDs
         $data = $req->validate([
-            'council'     => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
-            'concept_id'  => 'nullable|integer',
-            'concept_ids' => 'nullable|array',
-            'concept_ids.*' => 'integer',
-            'remarks'     => 'nullable|string',
-            'debug'       => 'nullable|boolean',
+            'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
+            'concept_id'     => 'nullable|integer',
+            'concept_ids'    => 'nullable|array',
+            'concept_ids.*'  => 'integer',
+            'remarks'        => 'nullable|string',
+            'debug'          => 'nullable|boolean',
         ]);
 
         // Normalize to a consistent array
@@ -73,21 +73,25 @@ class ForwardProposalController extends Controller
 
         if (!empty($componentConceptIds)) {
             $allConceptIds = array_values(array_unique(array_merge($programIds, $componentConceptIds)));
-            // Log::info('[ForwardProposal] ✅ Found component projects', [
-            //     'program_ids'    => $programIds,
-            //     'component_ids'  => $componentConceptIds,
-            //     'merged'         => $allConceptIds,
-            // ]);
         } else {
             $allConceptIds = $programIds;
-            // Log::warning('[ForwardProposal] ⚠️ No component projects found', [
-            //     'program_ids' => $programIds,
-            // ]);
         }
 
-
         $results = [];
-// Log::debug('[ForwardProposal] Final concept IDs to process', ['allConceptIds' => $allConceptIds]);
+
+        // 🔐 Get API entry + token ONCE (for the selected council)
+        $api = $this->tokens->getEntryByCode($data['council']);
+        if (!$api) {
+            return response()->json(['message' => 'Unknown or disabled council'], 422);
+        }
+
+        $token = $this->tokens->getAccessToken($api);
+
+        // 👇 NEW: build endpoint URL using endpoint_concept (e.g. "/v1/concept")
+        $endpointPath = $api->endpoint_concept ?: 'v1/concept'; // fallback if needed
+        $endpointUrl  = rtrim($api->uri, '/') . '/' . ltrim($endpointPath, '/');
+
+        $isDebug = $req->boolean('debug');
 
         foreach ($allConceptIds as $conceptId) {
             $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
@@ -97,8 +101,8 @@ class ForwardProposalController extends Controller
             if (!$proposal) {
                 $results[] = [
                     'concept_id' => $conceptId,
-                    'status' => 'error',
-                    'message' => 'Proposal not found',
+                    'status'     => 'error',
+                    'message'    => 'Proposal not found',
                 ];
                 continue;
             }
@@ -112,10 +116,30 @@ class ForwardProposalController extends Controller
             ] : null;
 
             // === ENUM maps (same as before) ===
-            $proposalTypeMap   = [1=>'R&D Program',2=>'R&D Project',3=>'Non R&D Program',4=>'Non R&D Project',5=>'Start-up R&D Program',6=>'Start-up Non R&D Program',7=>'Technicom'];
-            $classificationMap = [1=>'New Proposal',2=>'Resubmitted Proposal',3=>'Directed Proposal'];
-            $programTypeMap    = [1=>'Basic',2=>'Applied'];
-            $programAreaMap    = [1=>'Agriculture',2=>'Health',3=>'Industry, Energy and Emerging Technology',4=>'Disaster Risk Reduction and Climate Change Adaptation'];
+            $proposalTypeMap   = [
+                1 => 'R&D Program',
+                2 => 'R&D Project',
+                3 => 'Non R&D Program',
+                4 => 'Non R&D Project',
+                5 => 'Start-up R&D Program',
+                6 => 'Start-up Non R&D Program',
+                7 => 'Technicom'
+            ];
+            $classificationMap = [
+                1 => 'New Proposal',
+                2 => 'Resubmitted Proposal',
+                3 => 'Directed Proposal'
+            ];
+            $programTypeMap    = [
+                1 => 'Basic',
+                2 => 'Applied'
+            ];
+            $programAreaMap    = [
+                1 => 'Agriculture',
+                2 => 'Health',
+                3 => 'Industry, Energy and Emerging Technology',
+                4 => 'Disaster Risk Reduction and Climate Change Adaptation'
+            ];
 
             // 🧩 Call Proposal
             $call = CallProposals::find($proposal->call_proposal_id);
@@ -123,12 +147,18 @@ class ForwardProposalController extends Controller
             // 🧩 DOST Pillars
             $pillars = DostPillars::whereIn('pillars_id', explode(',', $proposal->pillars_id ?? ''))
                 ->get(['pillars_id', 'title'])
-                ->map(fn($p) => ['pillars_id' => $p->pillars_id, 'pillars_title' => $p->title]);
+                ->map(fn($p) => [
+                    'pillars_id'    => $p->pillars_id,
+                    'pillars_title' => $p->title
+                ]);
 
             // 🧩 Priority Areas
             $pareas = PriorityAreas::whereIn('pareas_id', explode(',', $proposal->pareas_id ?? ''))
                 ->get(['pareas_id', 'title'])
-                ->map(fn($a) => ['pareas_id' => $a->pareas_id, 'pareas_title' => $a->title]);
+                ->map(fn($a) => [
+                    'pareas_id'    => $a->pareas_id,
+                    'pareas_title' => $a->title
+                ]);
 
             // 🧩 Cooperating Agency
             $agency = Agencies::find($proposal->cooperating_agency_id);
@@ -153,8 +183,11 @@ class ForwardProposalController extends Controller
                     's.province_id', 'p.title as province',
                     's.region_id', 'r.title as region',
                     's.barangay_id', 'b.title as barangay',
-                    's.foreign_barangay', 's.foreign_municipality', 's.foreign_district',
-                    's.foreign_province', 's.foreign_region',
+                    's.foreign_barangay',
+                    's.foreign_municipality',
+                    's.foreign_district',
+                    's.foreign_province',
+                    's.foreign_region',
                     's.country_id', 'c.title as country',
                 ]);
 
@@ -164,11 +197,11 @@ class ForwardProposalController extends Controller
                 ->get(['concept_lib', 'lib_id', 'eb_amount', 'created_at'])
                 ->map(fn($b) => [
                     'concept_lib' => $b->concept_lib,
-                    'amount'      => (float)$b->eb_amount,
+                    'amount'      => (float) $b->eb_amount,
                     'created'     => $b->created_at,
                 ]);
 
-            // 🧩 Build Payload
+            // 🧩 Build Payload for /v1/concept
             $payload = [
                 'concept' => [
                     'concept_id'              => $proposal->concept_id,
@@ -190,7 +223,10 @@ class ForwardProposalController extends Controller
                     'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
                     'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
                 ],
-                'call_proposal'       => $call ? ['call_id' => $call->call_proposal_id, 'call_name' => $call->title] : null,
+                'call_proposal'       => $call ? [
+                    'call_id'   => $call->call_proposal_id,
+                    'call_name' => $call->title
+                ] : null,
                 'dostpillars'         => $pillars,
                 'priority_areas'      => $pareas,
                 'cooperating_agency'  => $cooperatingAgency,
@@ -198,126 +234,102 @@ class ForwardProposalController extends Controller
                 'estimated_budgetary' => ['rows' => $budgetRows],
             ];
 
-                 // Get API entry + token (works for both debug and real send)
-        $api   = $this->tokens->getEntryByCode($data['council']);
-        if (!$api) {
-            return response()->json(['message' => 'Unknown or disabled council'], 422);
-        }
-        $token = $this->tokens->getAccessToken($api);
+            $result = null;
 
-        // If debug mode, interrupt and return everything without sending
-        // if ($req->boolean('debug')) {
-        //     return response()->json([
-        //         'debug'   => true,
-        //         'message' => 'Debugging council forward — nothing sent.',
-        //         'api' => [
-        //             'id'        => $api->api_id,
-        //             'title'     => $api->title,
-        //             'base_uri'  => $api->uri,
-        //             'endpoints' => [
-        //                 'token'     => $api->endpoint_token,
-        //                 'projects'  => $api->endpoint_projects,
-        //                 'programs'  => $api->endpoint_programs,
-        //                 'lib'       => $api->endpoint_lib,
-        //                 'files'     => $api->endpoint_file,
-        //                 'statuses'  => $api->endpoint_statuses,
-        //             ],
-        //         ],
-        //         'token'   => $token,
-        //         'payload' => $payload,
-        //     ]);
-        // }
+            try {
+                if ($isDebug) {
+                    // 🔍 Debug: don’t actually send, just log the payload + endpoint
+                    Log::info("Simulated council forward for testing.", [
+                        'council'    => $data['council'],
+                        'concept_id' => $proposal->concept_id,
+                        'endpoint'   => $endpointUrl,
+                        'payload'    => $payload,
+                    ]);
 
-        $isDebug = $req->boolean('debug');
-        $result = null;
+                    $result = [
+                        'simulated' => true,
+                        'message'   => 'Debug mode — not actually sent to council.',
+                        'endpoint'  => $endpointUrl,
+                        'payload'   => $payload,
+                    ];
+                } else {
+                    // 🔥 REAL SEND to /v1/concept
+                    $response = Http::withToken($token)
+                        ->acceptJson()
+                        ->post($endpointUrl, $payload);
 
-        // Real forward
-        try {
-            if ($isDebug) {
-                // 💡 Simulate successful response, skip real HTTP forward
-                Log::info("Simulated council forward for testing.", [
-                    'council' => $data['council'],
-                    'concept_id' => $proposal->concept_id,
+                    if (!$response->successful()) {
+                        throw new \RuntimeException(
+                            'Council API error: ' . $response->status() . ' ' . $response->body()
+                        );
+                    }
+
+                    $result = $response->json();
+                }
+
+                // ✅ Always perform side-effects (even in debug)
+                DB::table('utxvj_pm_submissions_conceptproposal')
+                    ->where('concept_id', $proposal->concept_id)
+                    ->update([
+                        'current_status' => 40,
+                        'updated_at'     => now(),
+                    ]);
+
+                $transitionId = DB::table('utxvj_z_ajtechs_transitions')
+                    ->where('connected_status_id', $proposal->current_status ?? 0)
+                    ->where('outgoing_status_id', 40)
+                    ->value('transition_id');
+
+                DB::table('utxvj_pm_submission_statuses')->insert([
+                    'submission_id'        => null,
+                    'concept_id'           => $proposal->concept_id,
+                    'status_id'            => 40,
+                    'remarks'              => $data['remarks'] ?? "Forwarded to {$data['council']}",
+                    'evaluation_level'     => 0,
+                    'user_id'              => Auth::id(),
+                    'agency_status_id'     => 0,
+                    'agency_status_name'   => '',
+                    'agency_status_type'   => 0,
+                    'agency_created_by'    => 0,
+                    'is_closed'            => 0,
+                    'is_council_notified'  => 0,
+                    'transition_id'        => $transitionId,
+                    'date_modified'        => now(),
+                    'date_created'         => now(),
+                    'date_actual'          => now(),
                 ]);
 
-                $result = [
-                    'simulated' => true,
-                    'message'   => 'Debug mode — not actually sent to council.',
+                $this->notifyForwardedToCouncil($proposal->concept_id, $data['council']);
+
+                $results[] = [
+                    'concept_id' => $proposal->concept_id,
+                    'status'     => 'ok',
+                    'message'    => $isDebug
+                        ? "Simulated forwarding to {$data['council']} successfully (no external send)."
+                        : "Forwarded to {$data['council']} successfully.",
+                    'result'     => $result,
                 ];
-            } else {
-                // 🔥 Real send
-                $result = $this->forwarder->forwardProposal(
-                    $data['council'],
-                    $payload,
-                    function (array $pl, $apiRow) {
-                        if (str_contains(strtoupper($apiRow->title), 'NRCP')) {
-                            $pl['project_title'] = $pl['title'];
-                            unset($pl['title']);
-                        }
-                        return $pl;
-                    }
-                );
+            } catch (\Throwable $e) {
+                Log::error('ForwardProposal failed', [
+                    'concept_id' => $conceptId,
+                    'error'      => $e->getMessage(),
+                ]);
+
+                $results[] = [
+                    'concept_id' => $conceptId,
+                    'status'     => 'error',
+                    'message'    => $e->getMessage(),
+                ];
             }
-
-            // ✅ Always perform side-effects (even in debug)
-            DB::table('utxvj_pm_submissions_conceptproposal')
-                ->where('concept_id', $proposal->concept_id)
-                ->update(['current_status' => 40, 'updated_at' => now()]);
-
-            $transitionId = DB::table('utxvj_z_ajtechs_transitions')
-                ->where('connected_status_id', $proposal->current_status ?? 0)
-                ->where('outgoing_status_id', 40)
-                ->value('transition_id');
-
-            DB::table('utxvj_pm_submission_statuses')->insert([
-                'submission_id'        => null,
-                'concept_id'           => $proposal->concept_id,
-                'status_id'            => 40,
-                'remarks'              => $data['remarks'] ?? "Forwarded to {$data['council']}",
-                'evaluation_level'     => 0,
-                'user_id'              => Auth::id(),
-                'agency_status_id'     => 0,
-                'agency_status_name'   => '',
-                'agency_status_type'   => 0,
-                'agency_created_by'    => 0,
-                'is_closed'            => 0,
-                'is_council_notified'  => 0,
-                'transition_id'        => $transitionId,
-                'date_modified'        => now(),
-                'date_created'         => now(),
-                'date_actual'          => now(),
-            ]);
-
-            $this->notifyForwardedToCouncil($proposal->concept_id, $data['council']);
-
-            $results[] = [
-                'concept_id' => $proposal->concept_id,
-                'status'     => 'ok',
-                'message'    => $isDebug
-                    ? "Simulated forwarding to {$data['council']} successfully (no external send)."
-                    : "Forwarded to {$data['council']} successfully.",
-                'result'     => $result,
-            ];
-        } catch (\Throwable $e) {
-            Log::error('ForwardProposal failed', [
-                'concept_id' => $conceptId,
-                'error'      => $e->getMessage(),
-            ]);
-
-            $results[] = [
-                'concept_id' => $conceptId,
-                'status'     => 'error',
-                'message'    => $e->getMessage(),
-            ];
         }
-        }
-        
+
         return response()->json([
             'ok'      => true,
             'count'   => count($results),
             'results' => $results,
         ]);
     }
+
 
 
     protected function notifyForwardedToCouncil($conceptId, $councilName)

@@ -22,6 +22,9 @@ const page = usePage();
 
 // Extract ?step= query from URL
 const urlParams = new URLSearchParams(window.location.search);
+// detect if URL is in revise mode
+const isRevisionMode = window.location.pathname.includes('/submissions/revise');
+
 const stepParam = Number(urlParams.get("step")) || 1;
 
 const props = defineProps({
@@ -57,34 +60,45 @@ watch(
 );
 const { formData, currentStep } = storeToRefs(proposalFormStore);
 
-const steps = [
-    { key: "step1", label: ["Step 1", "Introduction"], component: Step1 },
-    {
+const steps = isRevisionMode
+  ? [
+      { key: "step2b", label: ["Step 2", "Project Details"], component: Step2b, props: {
+          agencies: props.agencies,
+          hnrda: props.hnrda,
+          hnrdaItems: props.hnrdaItems,
+          priorityAreas: props.priorityAreas,
+          sdg: props.sdg,
+          dostPillars: props.dostPillars,
+          priorityAreas: props.priorityAreas,
+          socioeconomic: props.socioeconomic,
+          portfolio: props.portfolio,
+      }},
+      { key: "step3", label: ["Step 3", "Line-Item Budget"], component: Step3 },
+    ]
+  : [
+      { key: "step1", label: ["Step 1", "Introduction"], component: Step1 },
+      {
         key: "step2b",
         label: ["Step 2", "Project Details"],
         component: Step2b,
         props: {
-            agencies: props.agencies,
-            hnrda: props.hnrda,
-            hnrdaItems: props.hnrdaItems,
-            priorityAreas: props.priorityAreas,
-            sdg: props.sdg,
-            dostPillars: props.dostPillars,
-            priorityAreas: props.priorityAreas,
-            socioeconomic: props.socioeconomic,
-            portfolio: props.portfolio,
+          agencies: props.agencies,
+          hnrda: props.hnrda,
+          hnrdaItems: props.hnrdaItems,
+          priorityAreas: props.priorityAreas,
+          sdg: props.sdg,
+          dostPillars: props.dostPillars,
+          priorityAreas: props.priorityAreas,
+          socioeconomic: props.socioeconomic,
+          portfolio: props.portfolio,
         },
-    },
-    { key: "step3", label: ["Step 3", "Line-Item Budget"], component: Step3 },
-    // { key: 'step4', label: ['Step 4', 'Workplan'], component: Step4 },
-    { key: "step5", label: ["Step 4", "Team Members"], component: Step5 },
-    {
-        key: "step6",
-        label: ["Step 5", "Supplementary Files"],
-        component: Step6,
-    },
-    { key: "step7", label: ["Step 6", "Review & Submit"], component: Step7 },
-];
+      },
+      { key: "step3", label: ["Step 3", "Line-Item Budget"], component: Step3 },
+      { key: "step5", label: ["Step 4", "Team Members"], component: Step5 },
+      { key: "step6", label: ["Step 5", "Supplementary Files"], component: Step6 },
+      { key: "step7", label: ["Step 6", "Review & Submit"], component: Step7 },
+    ];
+
 
 async function goToStep(index) {
     const current = currentStep.value;
@@ -192,6 +206,9 @@ function seedLibrariesFromProps() {
 onMounted(() => {
     proposalFormStore.submissionId = props.submission_id;
     seedLibrariesFromProps();
+    if (isRevisionMode) {
+  proposalFormStore.currentStep = 0; // index 0 = Step2 in this reduced array
+}
 
     // ✅ Load saved submission data if available
     if (props.submission && props.submission.concept_proposal) {
@@ -300,24 +317,31 @@ const currentStepProps = computed(() => {
 });
 
 watchEffect(() => {
-    const id = proposalFormStore.submissionId;
-    const step = proposalFormStore.currentStep + 1;
+  const id = proposalFormStore.submissionId;
+  const step = proposalFormStore.currentStep + 1;
 
-    // Build URL
-    let newUrl = "";
+  let newUrl = "";
 
-    if (id) {
-        newUrl = `/submissions/create/${id}?step=${step}`;
+  if (id) {
+    if (isRevisionMode) {
+      // 👇 Keep the /revise route when revising
+      newUrl = `/submissions/revise/${id}?step=${step}`;
     } else {
-        newUrl = `/submissions/create?step=${step}`;
+      // 👇 Default create route
+      newUrl = `/submissions/create/${id}?step=${step}`;
     }
+  } else {
+    newUrl = isRevisionMode
+      ? `/submissions/revise?step=${step}`
+      : `/submissions/create?step=${step}`;
+  }
 
-    // Prevent infinite loop: only replace when actually different
-    const current = window.location.pathname + window.location.search;
-    if (current !== newUrl) {
-        window.history.replaceState({}, "", newUrl);
-    }
+  const current = window.location.pathname + window.location.search;
+  if (current !== newUrl) {
+    window.history.replaceState({}, "", newUrl);
+  }
 });
+
 </script>
 
 <template>

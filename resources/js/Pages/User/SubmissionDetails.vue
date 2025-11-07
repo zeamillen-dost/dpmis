@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, reactive,onMounted  } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { usePage, router } from '@inertiajs/vue3';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 import Exportbutton from '@/Components/ExportButton.vue';
 import html2pdf from 'html2pdf.js';
@@ -20,6 +20,7 @@ const props = defineProps({
 
 const page = usePage();
 const submission = computed(() => page.props.submission);
+//console.log("submission data: ", submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
 const files = computed(() => page.props.files || []);
 const messages = computed(() => page.props.messages || []);
@@ -317,6 +318,8 @@ function getHNRDATitle(id) {
   return hnrda.value.find(h => Number(h.hnrda_id) === numericId)?.title || 'N/A'
 }
 const details = computed(() => submission.value?.details || {});
+const six = computed(() => submission.value?.details?.six_ps || {});
+
 const formatCurrency = (value) => {
   if (!value) return '0.00'
   return new Intl.NumberFormat('en-PH', {
@@ -594,7 +597,14 @@ const forward = async () => {
   }
 }
 
+const showReviseButton = computed(() => submission.value?.current_status === 11);
+function goToRevisionPage() {
+  const id = submission.value?.submission_id;
+  if (!id) return;
 
+  // Redirect to the revise route, Step 2
+  router.visit(`/submissions/revise/${id}?step=2`);
+}
 
 </script>
 
@@ -653,6 +663,18 @@ const forward = async () => {
                 </span>
               </td>
             </tr>
+            <tr v-if="showReviseButton" class="border-t">
+              <td class="font-medium py-2">Action</td>
+              <td>
+                <button
+                  @click="goToRevisionPage"
+                  class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold px-4 py-2 rounded shadow transition"
+                >
+                  REVISE
+                </button>
+              </td>
+            </tr>
+
 
 
           </tbody>
@@ -900,7 +922,7 @@ const forward = async () => {
 
                 <!-- SECTION: RICH TEXT FIELDS -->
                 <div class="space-y-6 text-sm leading-relaxed">
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Informations</h2>
+                    <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Informations</h2>
                     <div class="grid grid-cols-1  gap-x-8 gap-y-3 text-sm">
                         <div><strong>Executive Summary:</strong><div v-html="submission.details?.executive_summary" class="mt-1"></div></div>
                         <div><strong>Introduction:</strong><div v-html="submission.details?.introduction" class="mt-1"></div></div>
@@ -920,7 +942,171 @@ const forward = async () => {
                         <div><strong>Risks and Assumptions:</strong><div v-html="submission.details?.risks_assumptions" class="mt-1"></div></div>
                         <div><strong>Literature Cited:</strong><div v-html="submission.details?.literature_cited" class="mt-1"></div></div>
                         <div><strong>Discussion of Related Projects by Leader:</strong><div v-html="submission.details?.discussions" class="mt-1"></div></div>
-                    </div>
+                        <!-- SECTION: EXPECTED OUTPUTS (6Ps) -->
+                          <h2 class="text-lg font-bold text-blue-800 mb-2">Expected Outputs (6Ps)</h2>
+
+                          <!-- Publications -->
+                          <div>
+                            <strong>Publications</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.pub_isoscopus_enabled">
+                                Number of ISI/SCOPUS Publications: {{ six.pub_isoscopus ?? '—' }}
+                              </li>
+                              <li v-if="six.pub_highimpact_enabled">
+                                High Impact Factor Publications: {{ six.pub_highimpact ?? '—' }}
+                              </li>
+                              <li v-if="six.pub_industry_enabled">
+                                Industry Article Citation Impact: {{ six.pub_industry ?? '—' }}
+                              </li>
+                            </ul>
+                          </div>
+
+                          <!-- Patents -->
+                          <div>
+                            <strong>Patents</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.pat_volume_enabled">
+                                Total Patent Volume: {{ six.pat_volume ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_success_enabled">
+                                Total Patent Success: {{ six.pat_success ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_globalPat_enabled">
+                                Global Patents: {{ six.pat_globalPat ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_um_enabled">
+                                Utility Models (filed/granted): {{ six.pat_um ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_citations_enabled">
+                                Patent Citations: {{ six.pat_citations ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_percentCited_enabled">
+                                Percent of Patents Cited: {{ six.pat_percentCited ?? '—' }}%
+                              </li>
+                              <li v-if="six.pat_umFiled_enabled">
+                                Utility Models Filed: {{ six.pat_umFiled ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_umGranted_enabled">
+                                Utility Models Granted: {{ six.pat_umGranted ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_ipFiled_enabled">
+                                IP Patents Filed: {{ six.pat_ipFiled ?? '—' }}
+                              </li>
+                              <li v-if="six.pat_granted_enabled">
+                                Patents Granted: {{ six.pat_granted ?? '—' }}
+                              </li>
+                            </ul>
+                          </div>
+
+                          <!-- Products / Processes -->
+                          <div>
+                            <strong>Products / Processes</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.prod_rdIdeation_enabled">
+                                R&D Ideation: <span v-html="six.prod_rdIdeation"></span>
+                              </li>
+                              <template v-for="n in 9" :key="'trl' + n">
+                                <li v-if="six[`prod_trl${n}`]">
+                                  TRL {{ n }} Progress: {{ six[`prod_trl${n}`] ?? '—' }}
+                                </li>
+                              </template>
+
+                              <li v-if="six.prod_investment_enabled">
+                                Investment & Market Readiness: {{ six.prod_investment ?? '—' }}
+                              </li>
+                              <li v-if="six.prod_rdTechtransfer_enabled">
+                                R&D Tech Transfer: {{ six.prod_rdTechtransfer ?? '—' }}
+                              </li>
+                              <li v-if="six.prod_rdExtension_enabled">
+                                R&D Extension: {{ six.prod_rdExtension ?? '—' }}
+                              </li>
+                              <li v-if="six.prod_integrated_enabled">
+                                Integrated Market/Customer Info: {{ six.prod_integrated ?? '—' }}
+                              </li>
+                              <li v-if="six.prod_canvasDev_enabled">
+                                Business Canvas Developed: {{ six.prod_canvasDev ?? '—' }}
+                              </li>
+                              <li v-if="six.prod_rdCommercialized_enabled">
+                                R&D Product Commercialized: {{ six.prod_rdCommercialized ?? '—' }}
+                              </li>
+                            </ul>
+                          </div>
+
+                          <!-- People Services -->
+                          <div>
+                            <strong>People Services</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.ppl_gradStudies_enabled">
+                                Faculty Supported for Graduate Studies: {{ six.ppl_gradStudies ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_profDev_enabled">
+                                Faculty/Staff Supported for Professional Development: {{ six.ppl_profDev ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_policies_enabled">
+                                Policies or Recommendations Developed: {{ six.ppl_policies ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_stMsmes_enabled">
+                                S&T MSMEs Assisted: {{ six.ppl_stMsmes ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_stiJobs_enabled">
+                                STI Jobs Created: {{ six.ppl_stiJobs ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_stStartups_enabled">
+                                S&T Startups/Enterprises Created: {{ six.ppl_stStartups ?? '—' }}
+                              </li>
+                              <li v-if="six.ppl_extension_enabled">
+                                Extension Beneficiaries / Materials Produced: {{ six.ppl_extension ?? '—' }}
+                              </li>
+                            </ul>
+                          </div>
+
+                          <!-- Places / Partnerships -->
+                          <div>
+                            <strong>Places / Partnerships</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.pp_projects_enabled">
+                                Projects Conducted with Industry: {{ six.pp_projects ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_incubatees_enabled">
+                                Incubatees Assisted by TBI: {{ six.pp_incubatees ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_investment_enabled">
+                                Total Investment / Grants (TBI Startups): {{ six.pp_investment ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_pesoValue_enabled">
+                                Peso Value of Industry-Sponsored Research: {{ six.pp_pesoValue ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_privateS_enabled">
+                                Private Sector Funders: {{ six.pp_privateS ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_industryCollab_enabled">
+                                Industry Collaborators: {{ six.pp_industryCollab ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_commCollab_enabled">
+                                Community Collaborators: {{ six.pp_commCollab ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_grants_enabled">
+                                Private Sector Grants / Contracts: {{ six.pp_grants ?? '—' }}
+                              </li>
+                              <li v-if="six.pp_umCommercialized_enabled">
+                                Utility Models Commercialized: {{ six.pp_umCommercialized ?? '—' }}
+                              </li>
+                            </ul>
+                          </div>
+
+                          <!-- Policies -->
+                          <div>
+                            <strong>Policies</strong>
+                            <ul class="list-disc list-inside ml-4 text-black-700">
+                              <li v-if="six.pol_policies_enabled">
+                                Policies / Bills Developed or Passed: {{ six.pol_policies ?? '—' }}
+                              </li>
+                            </ul>
+                        </div>
+
+
+                    
+                      </div>
                 </div>
             </section>
             </div>
