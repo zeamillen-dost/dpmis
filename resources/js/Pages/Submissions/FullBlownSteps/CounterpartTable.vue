@@ -12,13 +12,74 @@ import AddnewButton from "@/Components/AddnewButton.vue";
 const proposalFormStore = useProposalFormStore();
 const { libraries } = storeToRefs(proposalFormStore);
 
+// ---------- ID → Title indexes ----------
+const psIndex = computed(() => {
+  const list = libraries.value.psPositions || [];
+  const map = {};
+  list.forEach(p => { map[+p.ps_item_id] = p; });
+  return map;
+});
+
+const mooeIndexes = computed(() => {
+  const mooe = libraries.value.mooe || [];
+  const subs = libraries.value.mooeSubcategories || [];
+  const items = libraries.value.mooeItems || [];
+  const m = {}, s = {}, i = {};
+  mooe.forEach(x => { m[+x.mooe_id] = x; });
+  subs.forEach(x => { s[+x.mooe_subcat_id] = x; });
+  items.forEach(x => { i[+x.mooe_item_id] = x; });
+  return { m, s, i };
+});
+
+function decorateRows(rows) {
+  const list = Array.isArray(rows) ? rows : Object.values(rows || {});
+  return list.map(row => {
+    const items = (row.items || []).map(li => {
+      const out = { ...li };
+      const cat = Number(out.item);
+     if (cat === 1) {
+        const psId = +out.ps_item_id;
+        const ps = psIndex.value[psId];
+
+        if (!ps && psId) {
+            console.warn(`🟡 Missing PS Match for ps_item_id=${psId}`, psIndex.value);
+        }
+
+        if (ps) {
+            out.ps_item = ps;
+            if (!out.ps_item.personal_service) {
+            out.ps_item.personal_service = {
+                title:
+                ps.personal_service?.title ||
+                ps.service_title ||
+                ps.title ||
+                ""
+            };
+            }
+        }
+        } else if (cat === 2) {
+        // MOOE
+        out.mooe        = mooeIndexes.value.m[+out.mooe_id]        || null;
+        out.mooe_subcat = mooeIndexes.value.s[+out.mooe_subcat_id] || null;
+        out.mooe_item   = mooeIndexes.value.i[+out.mooe_item_id]   || null;
+      }
+      return out;
+    });
+    return { ...row, items };
+  });
+}
+
+
 const props = defineProps({
     submissionId: {
         type: Number,
         default: null,
     },
+    revisionId: [Number, String],
+    isRevisionMode: Boolean,
     isLoadingLib: { type: Boolean, default: false },
 });
+
 
 const effectiveSubmissionId = computed(
     () => props.submissionId || proposalFormStore.submissionId
@@ -26,10 +87,16 @@ const effectiveSubmissionId = computed(
 
 const agencies = computed(() => libraries.value.agencies || []);
 const items = computed({
-    get: () => proposalFormStore.formData.step3,
-    set: (val) => proposalFormStore.updateStep("step3", val),
+  // Always return enriched rows for display
+  get: () => decorateRows(proposalFormStore.formData.step3),
+  // Store raw rows back to the store
+  set: (val) => proposalFormStore.updateStep("step3", val),
 });
 const implementingAgencies = proposalFormStore.implementingAgencies;
+const urlParams = new URLSearchParams(window.location.search);
+const isRevisionMode = window.location.pathname.includes("/submissions/revise");
+const revisionId = urlParams.get("revision_id");
+
 
 // ---------- table state ----------
 const openDropdowns = ref(new Set());
@@ -37,6 +104,7 @@ const isOpen = (id) => openDropdowns.value.has(id);
 const toggleDropdown = (id) => {
     isOpen(id) ? openDropdowns.value.delete(id) : openDropdowns.value.add(id);
 };
+
 
 // constants: 1=PS, 2=MOOE, 3=CO
 const CAT_META = {
@@ -142,14 +210,14 @@ function formatItemText(lib, code) {
             (a) => a.agency_id === agencyId
         );
         return found
-            ? `<br><span class='text-blue-700 italic'>${found.title} (${found.code})</span>`
+            ? `<br><span class='text-blue-700 italic'>${found.title}${found.code ? ` (${found.code})` : ""}</span>`
             : `<br><span class='text-blue-700 italic'>Agency ID ${agencyId}</span>`;
     })();
 
     if (code === 1) {
         // 👷 Personnel Services
         const title =
-            lib.ps_item?.personal_service?.title ?? "[Unknown Position]";
+            lib.ps_item?.personal_service?.title || "[Unknown Position]";
         const quantity = lib.ps_quantity
             ? `<strong>(${lib.ps_quantity}) - </strong>`
             : "";
@@ -216,48 +284,46 @@ async function submitCpModal() {
     try {
         cpModalForm.value.agency_id = cpModalForm.value.agency?.agency_id;
 
-        // show a loading indicator
         Swal.fire({
             title: "Saving...",
             allowOutsideClick: false,
-            didOpen: () => {
-                Swal.showLoading();
-            },
+            didOpen: () => Swal.showLoading(),
         });
 
         let res;
-        if (cpModalForm.value.counterpart_fund_id) {
-            res = await axios.put(
-                `/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`,
-                cpModalForm.value
-            );
+        if (isRevisionMode) {
+            // ✅ Save counterpart change into audit trail revision
+            res = await axios.post(`/api/submissions/revise/lib/update`, {
+                submission_id: effectiveSubmissionId.value,
+                revision_id: revisionId,
+                lib: proposalFormStore.formData.step3,
+            });
         } else {
-            res = await axios.post(
-                `/lib/${cpModalForm.value.lib_id}/counterpartAgency`,
-                cpModalForm.value
-            );
+            if (cpModalForm.value.counterpart_fund_id) {
+                res = await axios.put(
+                    `/lib/${cpModalForm.value.lib_id}/counterpartAgency/${cpModalForm.value.counterpart_fund_id}`,
+                    cpModalForm.value
+                );
+            } else {
+                res = await axios.post(
+                    `/lib/${cpModalForm.value.lib_id}/counterpartAgency`,
+                    cpModalForm.value
+                );
+            }
         }
 
-        //  normalize and rebuild step3
-        const updatedLibs = proposalFormStore.normalizeLibRows(res.data.lib);
-
-        // Replace with fresh array (triggers reactivity in Vue)
+        const updatedLibs = proposalFormStore.normalizeLibRows(
+            res.data.lib || proposalFormStore.formData.step3
+        );
         proposalFormStore.updateStep("step3", updatedLibs);
 
-        // success
         Swal.fire({
             icon: "success",
             title: "Counterpart saved successfully!",
             confirmButtonColor: "#3085d6",
-            confirmButtonText: "OK",
-        }).then(() => {
-            closeCpModal();
-        });
+        }).then(() => closeCpModal());
     } catch (err) {
-        console.error(
-            "Error creating submission",
-            err.response?.data || err.message
-        );
+        console.error("Error creating submission", err.response?.data || err.message);
         Swal.fire("Error", "Something went wrong while saving.", "error");
         throw err;
     }
@@ -506,19 +572,21 @@ async function submitModal() {
             };
         }
 
-        let data;
-        if (editingItemId.value) {
-            // EDIT EXISTING
-            ({ data } = await axios.put(
-                `/lib/${modalLibId.value}/updateItem/${editingItemId.value}`,
-                payload
-            ));
+         let data;
+        if (isRevisionMode) {
+            // ✅ Save all LIB rows to revision audit trail instead of /lib
+            const revisionPayload = {
+                submission_id: effectiveSubmissionId.value,
+                revision_id: revisionId,
+                lib: proposalFormStore.formData.step3,
+            };
+            ({ data } = await axios.post("/api/submissions/revise/lib/update", revisionPayload));
         } else {
-            // CREATE NEW
-            ({ data } = await axios.post(
-                `/lib/${modalLibId.value}/createItem`,
-                payload
-            ));
+            if (editingItemId.value) {
+                ({ data } = await axios.put(`/lib/${modalLibId.value}/updateItem/${editingItemId.value}`, payload));
+            } else {
+                ({ data } = await axios.post(`/lib/${modalLibId.value}/createItem`, payload));
+            }
         }
 
         if (Array.isArray(data?.lib)) {
@@ -761,6 +829,89 @@ watch(
     },
     { immediate: true }
 );
+
+const updateLoading = ref(false);
+
+const updateRevisionLib = async () => {
+  if (updateLoading.value) return;
+  updateLoading.value = true;
+
+  try {
+    // 🔁 Patch modal changes into store
+    const libRows = Array.isArray(proposalFormStore.formData.step3)
+    ? proposalFormStore.formData.step3
+    : Object.values(proposalFormStore.formData.step3 || {});
+    const libRow = libRows.find(row => +row.lib_id === +modalLibId.value);
+    const item = libRow?.items.find(i => +i.lib_item_id === +editingItemId.value);
+
+    if (item) {
+      if (modalCategory.value === 'co') {
+        item.co_quantity = coForm.value.co_quantity;
+        item.co_description = coForm.value.co_description;
+        item.co_amount = coForm.value.co_amount;
+        item.amount = coForm.value.co_quantity * coForm.value.co_amount;
+        item.agency_id = coForm.value.agency_id;
+        item.counterpart_agency_id = coForm.value.counterpart_agency_id;
+        item.counterpart_dost = coForm.value.counterpart_dost;
+      }
+      else if (modalCategory.value === 'mooe') {
+        item.cost_type = mooeForm.value.cost_type;
+        item.agency_id = mooeForm.value.agency_id;
+        item.mooe_id = mooeForm.value.mooe_id;
+        item.mooe_subcat_id = mooeForm.value.mooe_subcat_id;
+        item.mooe_item_id = mooeForm.value.mooe_item_id;
+        item.mooe_specification = mooeForm.value.mooe_specification;
+        item.amount = mooeForm.value.amount;
+        item.counterpart_agency_id = mooeForm.value.counterpart_agency_id;
+        item.counterpart_dost = mooeForm.value.counterpart_dost;
+      }
+      else if (modalCategory.value === 'ps') {
+        item.cost_type = psForm.value.cost_type;
+        item.agency_id = psForm.value.agency_id;
+        item.ps_type = psForm.value.ps_type;
+        item.ps_item_id = psForm.value.ps_item_id;
+        item.ps_quantity = psForm.value.ps_quantity;
+        item.ps_num_duration = psForm.value.ps_num_duration;
+        item.percent_devoted = psForm.value.percent_devoted;
+        item.responsibilities = psForm.value.responsibilities;
+        item.amount = psForm.value.amount;
+        item.counterpart_agency_id = psForm.value.counterpart_agency_id;
+        item.counterpart_dost = psForm.value.counterpart_dost;
+      }
+    }
+
+    // ✅ Send revised store data
+    const payload = {
+        lib_id: libRow?.lib_id,
+        lib_item_id: item?.lib_item_id,
+        category: modalCategory.value,
+        ...item, // optional: send the entire item fields
+    };
+
+
+    const { data } = await axios.post('/api/submissions/revise/lib/update', payload);
+
+    Swal.fire({
+      icon: 'success',
+      title: 'LIB Revision Saved',
+      text: 'LIB changes have been saved to the audit trail.',
+      timer: 2000,
+      showConfirmButton: false,
+    });
+   
+  } catch (error) {
+    console.error('❌ Failed to save LIB revision', error);
+    Swal.fire({
+      icon: 'error',
+      title: 'Save Failed',
+      text: 'An error occurred while saving your LIB revision.',
+    });
+  } finally {
+    updateLoading.value = false;
+  }
+};
+
+
 </script>
 
 <template>
@@ -2407,12 +2558,19 @@ watch(
                     >
                         Cancel
                     </button>
-                    <button
+                    <button  v-if="!isRevisionMode"
                         @click="submitModal"
                         class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
                     >
                         Save
                     </button>
+                    <button
+                        v-if="isRevisionMode"
+                        @click="updateRevisionLib"
+                        class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded"
+                    >
+                    Update Revision
+                </button>
                 </div>
             </div>
         </div>
@@ -2445,12 +2603,19 @@ watch(
                     >
                         Cancel
                     </button>
-                    <button
+                    <button  v-if="!isRevisionMode"
                         @click="submitCpModal"
                         class="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
                     >
                         Save
                     </button>
+                    <button
+                        v-if="isRevisionMode"
+                        @click="updateRevisionLib"
+                        class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded"
+                    >
+                    Update Revision
+                </button>
                 </div>
             </div>
         </div>

@@ -24,7 +24,7 @@ const page = usePage();
 const urlParams = new URLSearchParams(window.location.search);
 // detect if URL is in revise mode
 const isRevisionMode = window.location.pathname.includes('/submissions/revise');
-
+const revisionId = urlParams.get("revision_id");
 const stepParam = Number(urlParams.get("step")) || 1;
 
 const props = defineProps({
@@ -293,10 +293,10 @@ onMounted(async () => {
                             concept.proposal_classification,
                     });
                 } else {
-                    console.warn(
-                        "⚠️ No selectedConcept found for conceptId:",
-                        conceptId
-                    );
+                    // console.warn(
+                    //     "⚠️ No selectedConcept found for conceptId:",
+                    //     conceptId
+                    // );
                 }
             }
         } catch (err) {
@@ -310,7 +310,9 @@ const currentStepProps = computed(() => {
 
     return {
         ...baseProps,
+        revisionId,
         submissionId: submissionId.value, // ✅ inject from pinia
+        isRevisionMode,
         onNext: () => proposalFormStore.goToStep(currentStep.value + 1),
         onPrev: () => proposalFormStore.goToStep(currentStep.value - 1),
     };
@@ -324,12 +326,13 @@ watchEffect(() => {
 
   if (id) {
     if (isRevisionMode) {
-      // 👇 Keep the /revise route when revising
-      newUrl = `/submissions/revise/${id}?step=${step}`;
+    const currentParams = new URLSearchParams(window.location.search);
+    const revisionId = currentParams.get("revision_id");
+    newUrl = `/submissions/revise/${id}?step=${step}` + (revisionId ? `&revision_id=${revisionId}` : "");
     } else {
-      // 👇 Default create route
-      newUrl = `/submissions/create/${id}?step=${step}`;
+    newUrl = `/submissions/create/${id}?step=${step}`;
     }
+
   } else {
     newUrl = isRevisionMode
       ? `/submissions/revise?step=${step}`
@@ -381,16 +384,42 @@ watchEffect(() => {
             </button>
         </div>
 
-        <component
-            v-if="steps[currentStep] && steps[currentStep].component"
-            :is="steps[currentStep].component"
-            v-model="formData[steps[currentStep].key]"
-            @next="proposalFormStore.goToStep(currentStep + 1)"
-            @prev="proposalFormStore.goToStep(currentStep - 1)"
-            v-bind="{
+        <template v-if="steps[currentStep] && steps[currentStep].component">
+            <component
+                :is="steps[currentStep].component"
+                v-model="formData[steps[currentStep].key]"
+                @next="proposalFormStore.goToStep(currentStep + 1)"
+                @prev="proposalFormStore.goToStep(currentStep - 1)"
+                v-bind="{
                 ...steps[currentStep].props,
                 submissionId: submissionId,
-            }"
-        />
+                isRevisionMode,
+                }"
+            />
+        </template>
+
+        <!-- 📝 Center note when no step selected -->
+        <template v-else-if="isRevisionMode">
+            <div class="flex items-center justify-center h-[60vh]">
+                <div class="text-center">
+                <h2 class="text-xl font-semibold text-gray-700 mb-3 flex justify-center items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/>
+                    </svg>
+                    <span>Revision Required</span>
+                </h2>
+                <p class="text-gray-600 leading-relaxed max-w-lg mx-auto">
+                    Please select the section you intend to revise.  
+                    You may update details under 
+                    <span class="font-semibold text-blue-700">Step&nbsp;2: Project Details</span>  
+                    or  
+                    <span class="font-semibold text-blue-700">Step&nbsp;3: Line-Item Budget</span>.
+                </p>
+                </div>
+            </div>
+        </template>
+
+
     </div>
 </template>

@@ -1,8 +1,10 @@
 <?php
 
 namespace App\Http\Controllers\Proponents;
+use App\Models\SubmissionDataAuditTrail;
+use App\Models\SubmissionLibItemsAuditTrails;
 use Illuminate\Support\Str;
-
+use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\Controller;
 use App\Models\ConceptFile;
 use App\Models\Libraries\MOOE;
@@ -1039,325 +1041,8 @@ class FullBlownSubmissionsController extends Controller
         return response()->json(['message' => 'Step 2 data saved successfully.']);
     }
 
-//     public function saveComponentProject(Request $request)
-//     {
-//         \Log::info('[saveComponentProject] Incoming payload', $request->all());
-//         \Log::info('[Incoming] Component Save', [
-//     'concept_id' => $request->concept_id,
-//     'submission_id' => $request->submission_id,
-//     'reference_id' => $request->reference_id,
-// ]);
-
-
-//         // 0) Validate and capture in $validated (same as saveStep2)
-//         $validated = $request->validate([
-//             'concept_id' => 'required|integer',
-//             'public_title' => 'required|string|max:255',
-//             'scientific_title' => 'nullable|string|max:255',
-//             'description' => 'nullable|string',
-//             'implementing_agency_id' => 'nullable|integer',
-//             'co_implementing_agency_ids' => 'nullable|string',
-//             'cooperating_agencies' => 'nullable|string',
-//             'research_type' => 'nullable|integer',
-//             'hnrda_id' => 'nullable|integer',
-//             'hnrda_item_id' => 'nullable|integer',
-//             'sdg_ids' => 'nullable|string',
-//             'pillars_id' => 'nullable|integer',
-//             'pareas_id' => 'nullable|integer',
-//             'socioE_ids' => 'nullable|string',
-//             'portfolio_ids' => 'nullable|string',
-//             'executive_summary' => 'nullable|string',
-//             'introduction' => 'nullable|string',
-//             'rationale' => 'nullable|string',
-//             'scientific_framework' => 'nullable|string',
-//             'objectives' => 'nullable|string',
-//             'specific_objectives' => 'nullable|string',
-//             'literature' => 'nullable|string',
-//             'methodology' => 'nullable|string',
-//             'six_p_publication' => 'nullable|string',
-//             'six_p_patent' => 'nullable|string',
-//             'six_p_product' => 'nullable|string',
-//             'six_p_people' => 'nullable|string',
-//             'six_p_place' => 'nullable|string',
-//             'six_p_policy' => 'nullable|string',
-//             'expected_outcome' => 'nullable|string',
-//             'social_impact' => 'nullable|string',
-//             'economic_impact' => 'nullable|string',
-//             'beneficiaries' => 'nullable|string',
-//             'sustainability' => 'nullable|string',
-//             'gad_score' => 'nullable|numeric',
-//             'limitations' => 'nullable|string',
-//             'risks_assumptions' => 'nullable|string',
-//             'literature_cited' => 'nullable|string',
-//             'project_management' => 'nullable|string',
-//             'startup_background' => 'nullable|string',
-//             'duration' => 'nullable|integer',
-//             'target_start_date' => 'nullable|date',
-//             'target_completion_date' => 'nullable|date',
-//             'multi_year' => 'nullable|integer',
-//             'project_year' => 'nullable|integer',
-//             'program' => 'nullable|integer',
-//             'first_project_id' => 'nullable|integer',
-//             'monitoring_agency_ids' => 'nullable|string',
-//             'evaluating_agency_ids' => 'nullable|string',
-//             'proponent_agency_ids' => 'nullable|string',
-//             'other_implementing_agency' => 'nullable|integer',
-//             'cl_ids' => 'nullable|string',
-//             'region_id' => 'nullable|integer',
-//             'province_id' => 'nullable|integer',
-//             'municipality_id' => 'nullable|integer',
-//             'barangay_id' => 'nullable|integer',
-//             'nationwide' => 'nullable|integer',
-//             'region_ids' => 'nullable|string',
-//             'province_ids' => 'nullable|string',
-//             'municipality_ids' => 'nullable|string',
-//             'multi_country' => 'nullable|integer',
-//             'countries' => 'nullable|string',
-//             'discussion' => 'nullable|string',
-//             'nonrd_id' => 'nullable|integer',
-//             'researcher_id' => 'nullable|integer',
-//             'marketing_commercial_viability' => 'nullable|string',
-//             'proposed_measure' => 'nullable|string',
-//             'results_rd_conducted' => 'nullable|string',
-//             'prexc_id' => 'nullable|integer',
-//             'dost_outcome_id' => 'nullable|integer',
-//             'pdp_id' => 'nullable|integer',
-//             'pdp_item_id' => 'nullable|integer',
-//             'function_id' => 'nullable|integer',
-//             'sites_of_implementation' => 'nullable|array',
-//             'sites_of_implementation.*.country_id' => 'nullable|integer',
-//             'sites_of_implementation.*.region_id' => 'nullable|integer',
-//             'sites_of_implementation.*.province_id' => 'nullable|integer',
-//             'sites_of_implementation.*.municipality_id' => 'nullable|integer',
-//             'sites_of_implementation.*.barangay_id' => 'nullable|integer',
-//             'sites_of_implementation.*.foreign_region' => 'nullable|string',
-//             'sites_of_implementation.*.foreign_province' => 'nullable|string',
-//             'sites_of_implementation.*.foreign_municipality' => 'nullable|string',
-//             'sites_of_implementation.*.foreign_barangay' => 'nullable|string',
-//             'sites_of_implementation.*.foreign_district' => 'nullable|string',
-//         ]);
-
-//         $conceptId = (int) $validated['concept_id'];
-//         $componentSubmissionId = $request->input('submission_id');
-//         $programSubmissionId = $request->input('reference_id');
-
-//         // 1) Load concept (project)
-//         $concept = ConceptProposal::findOrFail($conceptId);
-//         $callProposal = CallProposals::find($concept->call_proposal_id);
-//             $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
-
-
-            
-//         // 2) Find or create the component submission (safe version)
-//         $submission = null;
-
-//         if ($componentSubmissionId) {
-//             $submission = Submissions::find($componentSubmissionId);
-
-//             // ⛔ Guard: If submission_id == reference_id → this is the program, do not allow
-//             if ($submission && $submission->submission_id === (int)$programSubmissionId) {
-//                 \Log::warning('[BLOCKED - DIRECT] Attempt to update Program submission using submission_id.', [
-//                     'concept_id' => $conceptId,
-//                     'submission_id' => $submission->submission_id,
-//                     'reference_id' => $submission->reference_id,
-//                     'incoming_reference_id' => $programSubmissionId,
-//                 ]);
-
-//                 return response()->json([
-//                     'error' => 'Direct overwrite of program submission detected. Aborting.',
-//                 ], 400);
-//             }
-//         }
-
-
-//         // Otherwise create a new submission using concept_id + reference_id
-//         if (!$submission) {
-//             // ⛔ Make sure we never overwrite the program submission
-//             $existing = Submissions::where('concept_id', $conceptId)
-//                 ->where('reference_id', $programSubmissionId)
-//                 ->first();
-
-//             if ($existing && $existing->submission_id === (int) $programSubmissionId) {
-//                 \Log::warning('[BLOCKED] Attempt to overwrite program submission.', [
-//                     'concept_id' => $conceptId,
-//                     'submission_id' => $existing->submission_id,
-//                     'reference_id' => $existing->reference_id,
-//                     'incoming_reference_id' => $programSubmissionId,
-//                 ]);
-
-//                 return response()->json([
-//                     'error' => 'This request would overwrite the program submission. Aborting.'
-//                 ], 400);
-//             }
-
-//             // ✅ Safe to create new
-//             $submission = new Submissions();
-//             $submission->concept_id    = $conceptId;
-//             $submission->reference_id  = $programSubmissionId;
-//             $submission->proposal_type = $request->input('proposal_type');
-//             $submission->user_id       = $request->input('user_id') ?? auth()->id();
-//             $submission->call_proposal_id = $concept->call_proposal_id;
-//             $submission->proposal_classification = $concept->proposal_classification;
-//             $submission->evaluating_agency = $evaluatingAgencyId;
-//         }
-
-
-
-//         // 3) Always update mutable fields
-//         $submission->agency_id            = $validated['implementing_agency_id'] ?? 0;
-//         $submission->api_status           = 0;
-//         $submission->pm_id                = 0;
-//         $submission->voucher_code         = '';
-//         $submission->revision_id          = 0;
-//         $submission->draft_revision_id    = 0;
-//         $submission->current_status       = 1;
-//         $submission->submission_progress  = 3;
-//         $submission->current_round        = 1;
-//         $submission->last_modified        = now();
-//         $submission->save();
-
-//         $submissionId = $submission->submission_id;
-
-//         // 4) Save submission_data
-//         SubmissionData::updateOrCreate(
-//             ['submission_id' => $submissionId],
-//             [
-//                 'revision_id' => $validated['revision_id'] ?? 0,
-//                 'proposal_code' => $validated['proposal_code'] ?? "",
-//                 'public_title' => $validated['public_title'],
-//                 'scientific_title' => $validated['scientific_title'] ?? "",
-//                 'description' => $validated['description'] ?? "",
-//                 'implementing_agency_id' => $validated['implementing_agency_id'] ?? null,
-//                 'co_implementing_agency_ids' => $validated['co_implementing_agency_ids'] ?? "",
-//                 'cooperating_agencies' => $validated['cooperating_agencies'] ?? "",
-//                 'research_type' => $validated['research_type'] ?? "",
-//                 'hnrda_id' => $validated['hnrda_id'] ?? null,
-//                 'hnrda_item_id' => $validated['hnrda_item_id'] ?? null,
-//                 'sdg_ids' => $validated['sdg_ids'] ?? "",
-//                 'pillars_id' => $validated['pillars_id'] ?? null,
-//                 'pareas_id' => $validated['pareas_id'] ?? null,
-//                 'socioE_ids' => $validated['socioE_ids'] ?? "",
-//                 'portfolio_ids' => $validated['portfolio_ids'] ?? "",
-//                 'executive_summary' => $validated['executive_summary'] ?? "",
-//                 'introduction' => $validated['introduction'] ?? "",
-//                 'rationale' => $validated['rationale'] ?? "",
-//                 'scientific_framework' => $validated['scientific_framework'] ?? "",
-//                 'objectives' => $validated['objectives'] ?? "",
-//                 'specific_objectives' => $validated['specific_objectives'] ?? "",
-//                 'literature' => $validated['literature'] ?? "",
-//                 'methodology' => $validated['methodology'] ?? "",
-//                 'six_p_publication' => $validated['six_p_publication'] ?? "",
-//                 'six_p_patent' => $validated['six_p_patent'] ?? "",
-//                 'six_p_product' => $validated['six_p_product'] ?? "",
-//                 'six_p_people' => $validated['six_p_people'] ?? "",
-//                 'six_p_place' => $validated['six_p_place'] ?? "",
-//                 'six_p_policy' => $validated['six_p_policy'] ?? "",
-//                 'expected_outcome' => $validated['expected_outcome'] ?? "",
-//                 'social_impact' => $validated['social_impact'] ?? "",
-//                 'economic_impact' => $validated['economic_impact'] ?? "",
-//                 'beneficiaries' => $validated['beneficiaries'] ?? "",
-//                 'sustainability' => $validated['sustainability'] ?? "",
-//                 'gad_score' => $validated['gad_score'] ?? "",
-//                 'limitations' => $validated['limitations'] ?? "",
-//                 'risks_assumptions' => $validated['risks_assumptions'] ?? "",
-//                 'literature_cited' => $validated['literature_cited'] ?? "",
-//                 'project_management' => $validated['project_management'] ?? "",
-//                 'startup_background' => $validated['startup_background'] ?? "",
-//                 'duration' => $validated['duration'] !== '' ? $validated['duration'] : null,
-//                 'target_start_date' => !empty($validated['target_start_date']) ? $validated['target_start_date'] : null,
-//                 'target_completion_date' => !empty($validated['target_completion_date']) ? $validated['target_completion_date'] : null,
-//                 'multi_year' => $validated['multi_year'] !== '' ? $validated['multi_year'] : null,
-//                 'project_year' => $validated['project_year'] !== '' ? $validated['project_year'] : null,
-//                 'program' => $validated['program'] !== '' ? $validated['program'] : null,
-//                 'first_project_id' => $validated['first_project_id'] ?? null,
-//                 'monitoring_agency_ids' => $validated['monitoring_agency_ids'] ?? "",
-//                 'evaluating_agency_ids' => $validated['evaluating_agency_ids'] ?? "",
-//                 'proponent_agency_ids' => $validated['proponent_agency_ids'] ?? "",
-//                 'other_implementing_agency' => $validated['other_implementing_agency'] ?? "",
-//                 'cl_ids' => $validated['cl_ids'] ?? "",
-//                 'region_id' => $validated['region_id'] ?? null,
-//                 'province_id' => $validated['province_id'] ?? null,
-//                 'municipality_id' => $validated['municipality_id'] ?? null,
-//                 'barangay_id' => $validated['barangay_id'] ?? null,
-//                 'nationwide' => $validated['nationwide'] !== '' ? $validated['nationwide'] : null,
-//                 'region_ids' => $validated['region_ids'] ?? "",
-//                 'province_ids' => $validated['province_ids'] ?? "",
-//                 'municipality_ids' => $validated['municipality_ids'] ?? "",
-//                 'multi_country' => $validated['multi_country'] !== '' ? $validated['multi_country'] : null,
-//                 'countries' => $validated['countries'] ?? "",
-//                 'discussion' => $validated['discussion'] ?? "",
-//                 'nonrd_id' => $validated['nonrd_id'] ?? null,
-//                 'researcher_id' => $validated['researcher_id'] ?? null,
-//                 'proposed_measure' => $validated['proposed_measure'] ?? "",
-//                 'marketing_commercial_viability' => $validated['marketing_commercial_viability'] ?? "",
-//                 'results_rd_conducted' => $validated['results_rd_conducted'] ?? "",
-//                 'prexc_id' => $validated['prexc_id'] ?? null,
-//                 'dost_outcome_id' => $validated['dost_outcome_id'] ?? null,
-//                 'pdp_id' => $validated['pdp_id'] ?? null,
-//                 'pdp_item_id' => $validated['pdp_item_id'] ?? 0,
-//                 'function_id' => $validated['function_id'] ?? 0,
-//                 'date_submitted' => now(),
-//             ]
-//         );
-
-//         // 5) Sites of Implementation
-//         $sites = $validated['sites_of_implementation'] ?? [];
-//         if (is_array($sites)) {
-//             SiteOfImplementation::where('submission_id', $submissionId)->delete();
-//             foreach ($sites as $site) {
-//                 if (!($site['country_id'] ?? null)) continue;
-//                 SiteOfImplementation::create([
-//                     'concept_id'        => $conceptId,
-//                     'submission_id'     => $submissionId,
-//                     'country_id'        => $site['country_id'] ?? null,
-//                     'region_id'         => $site['region_id'] ?? null,
-//                     'province_id'       => $site['province_id'] ?? null,
-//                     'municipality_id'   => $site['municipality_id'] ?? null,
-//                     'barangay_id'       => $site['barangay_id'] ?? null,
-//                     'foreign_region'    => $site['foreign_region'] ?? null,
-//                     'foreign_province'  => $site['foreign_province'] ?? null,
-//                     'foreign_municipality'=> $site['foreign_municipality'] ?? null,
-//                     'foreign_barangay'  => $site['foreign_barangay'] ?? null,
-//                     'foreign_district'  => $site['foreign_district'] ?? null,
-//                 ]);
-//             }
-//         }
-
-//         // 6) LIB rows
-//         $this->createLIB(
-//             $submissionId,
-//             $validated['target_start_date'] ?? null,
-//             $validated['target_completion_date'] ?? null
-//         );
-//         $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
-//         if ($libRows->isEmpty()) {
-//             $this->createLIB($submissionId, $validated['target_start_date'], $validated['target_completion_date']);
-//             $libRows = SubmissionLib::where('submission_id', $submissionId)->orderBy('cyear')->get();
-//         }
-
-
-//         // 7) Link concept → submission
-//         if (!$concept->submission_id) {
-//             $concept->submission_id = $submissionId;
-//             $concept->save();
-//         }
-
-//         return response()->json([
-//             'submission_id' => $submissionId,
-//             'component_id'  => $conceptId,
-//             'public_title'  => $validated['public_title'],
-//             'lib_rows'      => $libRows,
-//         ]);
-//     }
-
     public function saveComponentProject(Request $request)
     {
-        \Log::info('[saveComponentProject] Incoming payload', $request->all());
-        \Log::info('[Incoming] Component Save', [
-            'concept_id' => $request->concept_id,
-            'submission_id' => $request->submission_id,
-            'reference_id' => $request->reference_id,
-        ]);
 
         // 🚨 Failsafe: submission_id == reference_id → reject immediately
         if ($request->submission_id == $request->reference_id) {
@@ -1842,20 +1527,20 @@ try {
                     'updated_at'        => now(),
                 ]);
 
-                \Log::info("[SYNCED PROPONENT ✅] Cross-checked user_data for user_id={$componentLeaderId}, added {$userAccount->email}");
+              //  \Log::info("[SYNCED PROPONENT ✅] Cross-checked user_data for user_id={$componentLeaderId}, added {$userAccount->email}");
             } else {
-                \Log::info("[PROPONENT EXISTS] {$userAccount->email} already linked to submission {$submissionId}");
+               // \Log::info("[PROPONENT EXISTS] {$userAccount->email} already linked to submission {$submissionId}");
             }
         } else {
-            \Log::warning("[SYNC PROPONENT SKIPPED] No user_data found for user_id={$componentLeaderId}");
+          //  \Log::warning("[SYNC PROPONENT SKIPPED] No user_data found for user_id={$componentLeaderId}");
         }
-    }
-} catch (\Throwable $e) {
-    \Log::error("[SYNC PROPONENT ERROR]", [
-        'message' => $e->getMessage(),
-        'submission_id' => $submissionId,
-    ]);
-}
+            }
+        } catch (\Throwable $e) {
+            \Log::error("[SYNC PROPONENT ERROR]", [
+                'message' => $e->getMessage(),
+                'submission_id' => $submissionId,
+            ]);
+        }
 
 
 
@@ -1867,6 +1552,479 @@ try {
             'lib_rows'      => $libRows,
         ]);
     }
+
+    public function createRevision(Request $request)
+    {
+        $submissionId = $request->input('submission_id');
+        $userId = auth()->id();
+
+        if (!$submissionId) {
+            return response()->json(['error' => 'Missing submission_id'], 422);
+        }
+
+        $submission = DB::table('utxvj_pm_submissions')->where('submission_id', $submissionId)->first();
+        $submissionData = DB::table('utxvj_pm_submission_data')->where('submission_id', $submissionId)->first();
+
+        if (!$submission || !$submissionData) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $subArr = (array) $submission;
+        unset(
+            $subArr['id'],
+            $subArr['concept_id'],
+            $subArr['draft_revision_id'],
+            $subArr['equipment_status'],
+            $subArr['fund_released_status'],
+            $subArr['request_for_resubmission'],
+            $subArr['lep_id'],
+            $subArr['revision_id']
+        );
+
+        $subArr['user_id'] = $userId;
+        $subArr['updated_at'] = now();
+
+        // 🔹 Check if audit trail already exists for this submission_id
+        $existingAudit = DB::table('utxvj_pm_submissions_audit_trail')
+            ->where('submission_id', $submissionId)
+            ->orderByDesc('revision_id')
+            ->first();
+
+        if ($existingAudit) {
+            // ✅ Update existing record instead of creating new one
+            $revisionId = $existingAudit->revision_id;
+
+            DB::table('utxvj_pm_submissions_audit_trail')
+                ->where('revision_id', $revisionId)
+                ->update($subArr);
+        } else {
+            // ✅ Create a new record
+            $subArr['created_at'] = now();
+            $revisionId = DB::table('utxvj_pm_submissions_audit_trail')->insertGetId($subArr);
+        }
+
+        // 🔹 Mirror submission_data
+        $dataArr = (array) $submissionData;
+        unset($dataArr['id']);
+        $dataArr['revision_id'] = $revisionId;
+        $dataArr['updated_at'] = now();
+
+        $existingDataAudit = DB::table('utxvj_pm_submission_data_audit_trail')
+            ->where('submission_id', $submissionId)
+            ->where('revision_id', $revisionId)
+            ->first();
+
+        if ($existingDataAudit) {
+            // ✅ Update existing data audit
+            DB::table('utxvj_pm_submission_data_audit_trail')
+                ->where('revision_id', $revisionId)
+                ->update($dataArr);
+        } else {
+            // ✅ Insert new data audit entry
+            $dataArr['created_at'] = now();
+            DB::table('utxvj_pm_submission_data_audit_trail')->insert($dataArr);
+        }
+
+        // ✅ Add LIB audit creation/update (single unified logic)
+        $this->createRevisionLib(new Request([
+            'submission_id' => $submissionId,
+            'revision_id'   => $revisionId,
+        ]));
+
+        // 🔹 Mark submission as having this draft revision
+        DB::table('utxvj_pm_submissions')
+            ->where('submission_id', $submissionId)
+            ->update(['draft_revision_id' => $revisionId]);
+
+        return response()->json([
+            'message' => 'Revision record created or updated successfully (including LIB).',
+            'revision_id' => $revisionId,
+            'submission_id' => $submissionId,
+        ]);
+    }
+
+        public function createRevisionLib(Request $request)
+    {
+        $submissionId = (int) $request->input('submission_id');
+        $revisionId   = (int) $request->input('revision_id'); // optional but nice to set
+
+        if (!$submissionId) {
+            return response()->json(['error' => 'Missing submission_id'], 422);
+        }
+
+        // 🔹 Fetch all LIBs for this submission
+        $libs = DB::table('utxvj_pm_submission_lib')
+            ->where('submission_id', $submissionId)
+            ->get();
+
+        if ($libs->isEmpty()) {
+            return response()->json(['error' => 'No LIB records found'], 404);
+        }
+
+        // -- helper: sanitize ints and strings
+        $i0 = fn($v) => is_null($v) ? 0 : (int) $v;
+        $f0 = fn($v) => is_null($v) ? 0.0 : (float) $v;
+        $s0 = fn($v) => is_null($v) ? '' : (string) $v;
+
+        foreach ($libs as $lib) {
+            // Map source to audit table fields
+            $libArr = [
+                // carry identifiers
+                'lib_id'        => $i0($lib->lib_id),         // keep original lib_id for traceability
+                'submission_id' => $i0($lib->submission_id),
+                // year mapping: your audit table uses `cyear` (not lib_year)
+                'cyear'         => $i0($lib->lib_year ?? $lib->cyear ?? 0),
+
+                // flags / status (default to sane values)
+                'current_funding'   => $i0($lib->current_funding ?? 0),
+                'saving'            => $i0($lib->saving ?? 0),
+                'split_fund'        => $i0($lib->split_fund ?? 0),
+                'within_ceiling'    => $i0($lib->within_ceiling ?? 0),
+                'above_ceiling'     => $i0($lib->above_ceiling ?? 0),
+                'status'            => $i0($lib->status ?? 0), // 0=Approved Revision; 1=Returned; etc.
+                'remarks'           => $s0($lib->remarks ?? ''),
+
+                // link to revision
+                'lib_revision_id'       => $i0($lib->lib_revision_id ?? 0),
+                'draft_lib_revision_id' => $i0($lib->draft_lib_revision_id ?? 0),
+
+                'updated_at' => now(),
+            ];
+
+            // 🔁 Upsert LIB audit row by (submission_id, cyear)
+            $existingLib = DB::table('utxvj_pm_submission_lib_audit_trail')
+                ->where('submission_id', $submissionId)
+                ->where('cyear', $libArr['cyear'])
+                ->first();
+
+            if ($existingLib) {
+                // update existing
+                DB::table('utxvj_pm_submission_lib_audit_trail')
+                    ->where('id', $existingLib->id)
+                    ->update($libArr);
+                $revisionLibId = $existingLib->id; // use audit table PK to link items
+            } else {
+                // insert new
+                $libArr['created_at'] = now();
+                $revisionLibId = DB::table('utxvj_pm_submission_lib_audit_trail')
+                    ->insertGetId($libArr);
+            }
+
+            // 🔹 Mirror LIB items from source lib_id
+            $libItems = DB::table('utxvj_pm_submission_lib_items')
+                ->where('lib_id', $lib->lib_id)
+                ->get();
+
+            foreach ($libItems as $item) {
+                // Always coalesce all columns to 0/'' to satisfy NOT NULLs
+                $itemArr = [
+                    'lib_item_id'          => $i0($item->lib_item_id),
+                    'revision_id'          => $i0($revisionId),          // nice to store if available
+                    'submission_id'        => $i0($submissionId),
+
+                    // category
+                    'item'                 => $i0($item->item),          // 1=PS;2=MOOE;3=CO
+                    'cost_type'            => $i0($item->cost_type),     // 0=direct;1=indirect
+
+                    // PS fields
+                    'ps_type'              => $i0($item->ps_type),       // 0=Salary;1=Honoraria
+                    'ps_quantity'          => $i0($item->ps_quantity),
+                    'ps_num_duration'      => $i0($item->ps_num_duration),
+                    'ps_item_id'           => $i0($item->ps_item_id),
+                    'percent_devoted'      => $i0($item->percent_devoted),
+                    'responsibilities'     => $s0($item->responsibilities),
+
+                    // MOOE fields (⚠️ force to 0/'' when null)
+                    'mooe_id'              => $i0($item->mooe_id),
+                    'mooe_subcat_id'       => $i0($item->mooe_subcat_id),
+                    'mooe_item_id'         => $i0($item->mooe_item_id),
+                    'mooe_specification'   => $s0($item->mooe_specification),
+
+                    // CO fields
+                    'co_description'       => $s0($item->co_description),
+                    'co_quantity'          => $i0($item->co_quantity),
+                    'co_amount'            => $f0($item->co_amount),
+
+                    // shared amounts / agencies
+                    'amount'               => $f0($item->amount),
+                    'agency_id'            => $i0($item->agency_id),
+                    'counterpart_agency_id'=> $i0($item->counterpart_agency_id),
+                    'counterpart_dost'     => $i0($item->counterpart_dost),
+
+                    // IMPORTANT: link to the *audit* lib row
+                    'lib_id'               => $i0($lib->lib_id),
+
+                    'updated_at'           => now(),
+                ];
+
+                // Extra hardening by category:
+                switch ($itemArr['item']) {
+                    case 1: // PS → zero out MOOE/CO fields
+                        $itemArr['mooe_id'] = 0;
+                        $itemArr['mooe_subcat_id'] = 0;
+                        $itemArr['mooe_item_id'] = 0;
+                        $itemArr['mooe_specification'] = '';
+                        $itemArr['co_description'] = '';
+                        $itemArr['co_quantity'] = 0;
+                        $itemArr['co_amount'] = 0.0;
+                        break;
+                    case 2: // MOOE → zero out PS/CO only if nulls slipped in
+                        $itemArr['ps_type'] = $itemArr['ps_type'] ?? 0;
+                        $itemArr['ps_quantity'] = $itemArr['ps_quantity'] ?? 0;
+                        $itemArr['ps_num_duration'] = $itemArr['ps_num_duration'] ?? 0;
+                        $itemArr['ps_item_id'] = $itemArr['ps_item_id'] ?? 0;
+                        $itemArr['percent_devoted'] = $itemArr['percent_devoted'] ?? 0;
+                        $itemArr['responsibilities'] = $itemArr['responsibilities'] ?? '';
+                        $itemArr['co_description'] = '';
+                        $itemArr['co_quantity'] = 0;
+                        $itemArr['co_amount'] = 0.0;
+                        break;
+                    case 3: // CO → zero out PS/MOOE
+                        $itemArr['ps_type'] = 0;
+                        $itemArr['ps_quantity'] = 0;
+                        $itemArr['ps_num_duration'] = 0;
+                        $itemArr['ps_item_id'] = 0;
+                        $itemArr['percent_devoted'] = 0;
+                        $itemArr['responsibilities'] = '';
+
+                        $itemArr['mooe_id'] = 0;
+                        $itemArr['mooe_subcat_id'] = 0;
+                        $itemArr['mooe_item_id'] = 0;
+                        $itemArr['mooe_specification'] = '';
+                        break;
+                    default:
+                        // unknown item: force all to safe zeros
+                        $itemArr['item'] = 0;
+                }
+
+                // Upsert item by (lib_item_id, lib_id) in audit table
+                $existingItem = DB::table('utxvj_pm_submission_lib_items_audit_trail')
+                    ->where('lib_item_id', $itemArr['lib_item_id'])
+                    ->where('lib_id', $revisionLibId)
+                    ->first();
+
+                if ($existingItem) {
+                    DB::table('utxvj_pm_submission_lib_items_audit_trail')
+                        ->where('id', $existingItem->id)
+                        ->update($itemArr);
+                } else {
+                    $itemArr['created_at'] = now();
+                    DB::table('utxvj_pm_submission_lib_items_audit_trail')
+                        ->insert($itemArr);
+                }
+            }
+        }
+
+        return response()->json([
+            'message' => 'LIB revision audit trail successfully created or updated (with defaults).',
+            'submission_id' => $submissionId,
+            'revision_id' => $revisionId,
+        ]);
+    }
+    public function updateRevision(Request $request)
+    {
+        $submissionId = $request->input('submission_id');
+        
+        if (!$submissionId) {
+            return response()->json(['error' => 'Missing submission_id'], 422);
+        }
+
+        if ($request->has('step2b') && is_array($request->step2b)) {
+            $step2b = $request->input('step2b');
+            $revisionId = $request->input('revision_id') ?? 0;
+            $request->merge(array_merge($step2b, ['revision_id' => $revisionId]));
+        }
+        return $this->saveStep2($request, $submissionId);
+    }
+
+
+
+    // public function updateRevision(Request $request)
+    // {
+    //     $submissionId = $request->input('submission_id');
+    //     $revisionId   = $request->input('revision_id');
+
+    //     if (empty($submissionId) || empty($revisionId)) {
+    //         return response()->json(['error' => 'Missing submission_id or revision_id'], 422);
+    //     }
+
+    //     $step2b = $request->input('step2b', []);
+
+    //     $validated = Validator::make($step2b, [
+    //         'public_title' => 'required|string|max:255',
+    //         'scientific_title' => 'nullable|string|max:255',
+    //         'rationale' => 'nullable|string',
+    //         'objectives' => 'nullable|string',
+    //         'expected_outcome' => 'nullable|string',
+    //         'methodology' => 'nullable|string',
+    //         'implementing_agency_id' => 'nullable|integer',
+    //         'target_start_date' => 'nullable|date',
+    //         'target_completion_date' => 'nullable|date',
+    //     ])->validate();
+
+    //     // ✅ Fix: replace nulls with empty strings
+    //     foreach (['scientific_title', 'rationale', 'objectives', 'expected_outcome', 'methodology'] as $field) {
+    //         if (!isset($validated[$field]) || $validated[$field] === null) {
+    //             $validated[$field] = '';
+    //         }
+    //     }
+
+    //     DB::table('utxvj_pm_submission_data_audit_trail')
+    //         ->where('submission_id', $submissionId)
+    //         ->where('revision_id', $revisionId)
+    //         ->update(array_merge($validated, [
+    //             'updated_at' => now(),
+    //         ]));
+
+    //     DB::table('utxvj_pm_submissions_audit_trail')
+    //         ->where('submission_id', $submissionId)
+    //         ->where('revision_id', $revisionId)
+    //         ->update(['last_modified' => now()]);
+
+    //     return response()->json([
+    //         'message' => 'Revision successfully saved in audit trail.',
+    //         'revision_id' => $revisionId,
+    //     ]);
+    // }
+
+
+    // public function updateRevisionLib(Request $request)
+    // {
+    //     $submissionId = $request->input('submission_id');
+    //     $revisionId   = $request->input('revision_id');
+    //     $payload      = $request->input('lib'); // array of LIB rows with items
+
+    //     if (!$submissionId || !$revisionId || !$payload) {
+    //         return response()->json(['error' => 'Missing required parameters'], 422);
+    //     }
+
+    //     foreach ($payload as $libRow) {
+    //         $libYear = $libRow['cyear'] ?? $libRow['lib_year'] ?? null;
+    //         if (!$libYear) continue;
+
+    //         // ✅ Find or create LIB AUDIT record
+    //         $existingLib = DB::table('utxvj_pm_submission_lib_audit_trail')
+    //             ->where('submission_id', $submissionId)
+    //             ->where('lib_revision_id', $revisionId)
+    //             ->where('lib_id', $libRow['lib_id'])
+    //             ->first();
+
+    //         if ($existingLib) {
+    //         \Log::info('✅ Found existing LIB audit row', [
+    //                 'audit_id' => $existingLib->id,
+    //                 'lib_id' => $libRow['lib_id']
+    //             ]);
+    //         } else {
+    //             \Log::warning('⚠️ No existing LIB audit row found', [
+    //                 'submission_id' => $submissionId,
+    //                 'revision_id' => $revisionId,
+    //                 'lib_id' => $libRow['lib_id']
+    //             ]);
+    //         }
+
+    //         $libArr = [
+    //             'lib_id' => $libRow['lib_id'],
+    //             'submission_id' => $submissionId,
+    //             'cyear' => $libRow['cyear'] ?? null,
+    //             'current_funding' => $libRow['current_funding'] ?? 0,
+    //             'saving' => $libRow['saving'] ?? 0,
+    //             'split_fund' => $libRow['split_fund'] ?? 0,
+    //             'within_ceiling' => $libRow['within_ceiling'] ?? 0,
+    //             'above_ceiling' => $libRow['above_ceiling'] ?? 0,
+    //             'status' => $libRow['status'] ?? 0,
+    //             'remarks' => $libRow['remarks'] ?? '',
+    //             'lib_revision_id' => $revisionId,
+    //             'draft_lib_revision_id' => $revisionId,
+    //             'updated_at' => now(),
+    //         ];
+
+    //         if ($existingLib) {
+    //             DB::table('utxvj_pm_submission_lib_audit_trail')
+    //                 ->where('id', $existingLib->id)
+    //                 ->update($libArr);
+    //         } else {
+    //             $libArr['created_at'] = now();
+    //             $revisionLibId = DB::table('utxvj_pm_submission_lib_audit_trail')
+    //                 ->insertGetId($libArr);
+    //         }
+
+    //         // ✅ Loop through all LIB ITEMS under this LIB row
+    //         foreach ($libRow['items'] ?? [] as $item) {
+    //             $libItemId = $item['lib_item_id'] ?? null;
+    //             if (!$libItemId) continue;
+
+    //             $existingAuditItem = DB::table('utxvj_pm_submission_lib_items_audit_trail')
+    //                 ->where('revision_id', $revisionId)
+    //                 ->where('submission_id', $submissionId)
+    //                 ->where('lib_item_id', $libItemId)
+    //                 ->where('lib_id', $libRow['lib_id'])
+    //                 ->first();
+
+    //             if ($existingAuditItem) {
+    //                 \Log::info('✅ Updating existing LIB item', [
+    //                     'id' => $existingAuditItem->id,
+    //                     'lib_item_id' => $libItemId
+    //                 ]);
+    //             } else {
+    //             \Log::warning('⚠️ No existing LIB item found — will insert new', [
+    //                     'lib_item_id' => $libItemId,
+    //                     'lib_id' => $libRow['lib_id']
+    //                 ]);
+    //             }
+
+    //             $itemArr = [
+    //                 'lib_item_id' => $libItemId,
+    //                 'revision_id' => $revisionId,
+    //                 'submission_id' => $submissionId,
+    //                 'item' => $item['item'] ?? null,
+    //                 'cost_type' => $item['cost_type'] ?? null,
+    //                 'ps_type' => $item['ps_type'] ?? 0,
+    //                 'ps_quantity' => $item['ps_quantity'] ?? 0,
+    //                 'ps_num_duration' => $item['ps_num_duration'] ?? 0,
+    //                 'ps_item_id' => $item['ps_item_id'] ?? 0,
+    //                 'percent_devoted' => $item['percent_devoted'] ?? 0,
+    //                 'responsibilities' => $item['responsibilities'] ?? 0,
+    //                 'mooe_id' => $item['mooe_id'] ?? 0,
+    //                 'mooe_subcat_id' => $item['mooe_subcat_id'] ?? 0,
+    //                 'mooe_item_id' => $item['mooe_item_id'] ?? 0,
+    //                 'mooe_specification' => $item['mooe_specification'] ?? 0,
+    //                 'co_description' => $item['co_description'] ?? 0,
+    //                 'co_quantity' => $item['co_quantity'] ?? 0,
+    //                 'co_amount' => $item['co_amount'] ?? 0,
+    //                 'amount' => $item['amount'] ?? 0,
+    //                 'agency_id' => $item['agency_id'] ?? 0,
+    //                 'counterpart_agency_id' => $item['counterpart_agency_id'] ?? 0,
+    //                 'counterpart_dost' => $item['counterpart_dost'] ?? 0,
+    //                 'lib_id' => $libRow['lib_id'],
+    //                 'updated_at' => now(),
+    //             ];
+
+    //             if ($existingAuditItem) {
+    //                 DB::table('utxvj_pm_submission_lib_items_audit_trail')
+    //                     ->where('id', $existingAuditItem->id)
+    //                     ->update($itemArr);
+    //             } else {
+    //                 $itemArr['created_at'] = now();
+    //                 DB::table('utxvj_pm_submission_lib_items_audit_trail')->insert($itemArr);
+    //             }
+    //         }
+    //     }
+
+    //     return response()->json([
+    //         'message' => 'LIB revision audit trail updated successfully.',
+    //         'submission_id' => $submissionId,
+    //         'revision_id' => $revisionId,
+    //     ]);
+    // }
+
+
+
+    
+    
+
+
+
+
 
 
 
@@ -3794,8 +3952,21 @@ public function publicTitles(Request $request)
         $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
         $statuses = $this->getSubmissionStatuses($submission->submission_id);
 
+        $submission->revisions = SubmissionDataAuditTrail::where('submission_id', $submission->submission_id)
+        ->orderByDesc('revision_id')
+        ->get()
+        ->map(function ($revision) {
+            return [
+                'revision_id'    => $revision->revision_id,
+                'public_title'   => $revision->public_title,
+                'date_submitted' => Carbon::parse($revision->created_at)->format('M d, Y h:i:s A'),
+            ];
+        });
         return Inertia::render('User/SubmissionDetails', [
-            'submission'           => $submission,
+            'submission' => array_merge((array) $submission, [
+                'revisions' => $submission->revisions,
+            ]),
+
             'availableActions'     => $availableActions,
             'projectProposalStaff' => $projectProposalStaff,
             'pillars'              => DostPillars::all(),
@@ -3815,6 +3986,74 @@ public function publicTitles(Request $request)
             'statuses'             => $statuses,
         ]);
     }
+
+    public function compareRevision($revisionId)
+    {
+        // 1️⃣ ORIGINAL (audit trail)
+        $originalRow = SubmissionDataAuditTrail::where('revision_id', $revisionId)->first();
+
+        if (!$originalRow) {
+            return response()->json(['error' => 'Audit trail not found'], 404);
+        }
+
+        $submissionId = $originalRow->submission_id;
+
+        // 2️⃣ REVISED (live)
+        $revisedRow = SubmissionData::where('submission_id', $submissionId)->first();
+
+        if (!$revisedRow) {
+            return response()->json(['error' => 'Live submission not found'], 404);
+        }
+
+        // 3️⃣ MAIN SUBMISSION DIFF
+        $original = $originalRow->getAttributes();
+        $revised  = $revisedRow->getAttributes();
+
+        $keysToCompare = array_keys($original);
+
+        $diff = [];
+        foreach ($keysToCompare as $key) {
+            if (in_array($key, ['created_at', 'updated_at'])) continue;
+
+            $originalValue = $original[$key] ?? null;
+            $revisedValue  = $revised[$key] ?? null;
+
+            if ($originalValue != $revisedValue) {
+                $diff[$key] = [
+                    'original' => $originalValue,
+                    'revised'  => $revisedValue,
+                ];
+            }
+        }
+
+        // 4️⃣ LIB DIFF (only changed items — EXACT SQL conversion)
+        $libDiff = DB::table('utxvj_pm_submission_lib_items_audit_trail AS orig')
+            ->leftJoin('utxvj_pm_submission_lib_items AS rev', 'orig.lib_item_id', '=', 'rev.lib_item_id')
+            ->where('orig.revision_id', $revisionId)
+            ->where(function ($q) {
+                $q->whereRaw('orig.co_description <> rev.co_description')
+                ->orWhereRaw('orig.amount <> rev.amount');
+            })
+            ->select(
+                'orig.lib_item_id',
+                'orig.co_description AS original_description',
+                'rev.co_description AS revised_description',
+                'orig.amount AS original_amount',
+                'rev.amount AS revised_amount'
+            )
+            ->get();
+
+        return response()->json([
+            'submission_id' => $submissionId,
+            'revision_id'   => $revisionId,
+            'diff'          => $diff,
+            'lib_diff'      => $libDiff,
+        ]);
+    }
+
+
+
+
 
 
     public function getEquipments($submission_id)

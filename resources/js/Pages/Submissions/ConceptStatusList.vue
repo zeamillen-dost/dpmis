@@ -1,17 +1,25 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import axios from 'axios';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
-
+import Swal from 'sweetalert2';
 
 
 const page = usePage();
 const initialProposals = page.props.proposals || [];
-console.log('🔍 Props from Laravel:', page.props)
-console.log('🔍 initialProposals from Laravel:', page.initialProposals)
+// console.log('🔍 Props from Laravel:', page.props)
+// console.log('🔍 initialProposals from Laravel:', page.initialProposals)
 
-const proposals = ref(initialProposals);
+const proposals = ref(page.props.proposals || []);
+
+watch(
+  () => page.props.proposals,
+  (newVal) => {
+    proposals.value = newVal || [];
+  },
+  { immediate: true }
+);
 const pagination = ref({}); // optional, if paginated from backend
 const search = ref('');
 const sortBy = ref('proposal_code');
@@ -79,36 +87,99 @@ function toggleSelectAll() {
 }
 
 const groupedProposals = computed(() => {
-  const all = [...proposals.value];
-  const mainPrograms = all.filter(p => [1, 3, 5].includes(p.proposal_type));
+  // small helper
+  const parseDate = (d) => new Date(d || '1970-01-01');
 
-  const results = [];
+  // 1️⃣ First apply the same title search filter you use in sortedProposals
+  const all = [...proposals.value].filter(p => {
+    const title = p.public_title ?? '';
+    return title.toLowerCase().includes(search.value.toLowerCase());
+  });
 
-  mainPrograms.forEach(program => {
-    results.push({ ...program, isComponent: false });
+  // 2️⃣ Identify main programs (types 1,3,5 with no reference_id)
+  const programById = new Map();
+  all.forEach(p => {
+    if ([1, 3, 5].includes(p.proposal_type) && !p.reference_id) {
+      programById.set(p.concept_id, p);
+    }
+  });
 
-    const components = all.filter(p => p.reference_id === program.concept_id);
-    components.forEach(comp => {
-      results.push({
-        ...comp,
+  // 3️⃣ Group components by program (reference_id)
+  const componentsByProgram = new Map();
+  all.forEach(p => {
+    if (p.reference_id && programById.has(p.reference_id)) {
+      if (!componentsByProgram.has(p.reference_id)) {
+        componentsByProgram.set(p.reference_id, []);
+      }
+      componentsByProgram.get(p.reference_id).push(p);
+    }
+  });
+
+  const usedConceptIds = new Set();
+  const groups = [];
+
+  // 4️⃣ Build groups for each program: [program, its components...]
+  programById.forEach((program, programId) => {
+    const components = (componentsByProgram.get(programId) || [])
+      .slice()
+      .sort((a, b) => parseDate(b.date_submitted) - parseDate(a.date_submitted));
+
+    const rows = [
+      { ...program, isComponent: false },
+      ...components.map(c => ({
+        ...c,
         isComponent: true,
         parentProgram: program,
-      });
+      })),
+    ];
+
+    rows.forEach(r => usedConceptIds.add(r.concept_id));
+
+    // Group date = latest date among program + its components
+    const groupDate = rows.reduce((max, r) => {
+      const d = parseDate(r.date_submitted);
+      return d > max ? d : max;
+    }, parseDate(program.date_submitted));
+
+    groups.push({
+      date: groupDate,
+      rows,
     });
   });
 
-  const standaloneProjects = all.filter(
-    p => ![1, 3, 5].includes(p.proposal_type) && !p.reference_id
-  );
-  results.push(...standaloneProjects);
+  // 5️⃣ Add standalone projects + orphan components as their own groups
+  all.forEach(p => {
+    if (usedConceptIds.has(p.concept_id)) return; // already in a program group
 
-  const orphanComponents = all.filter(
-    p => p.reference_id && !mainPrograms.some(prg => prg.concept_id === p.reference_id)
-  );
-  results.push(...orphanComponents);
+    groups.push({
+      date: parseDate(p.date_submitted),
+      rows: [
+        {
+          ...p,
+          isComponent: false,
+          // no parentProgram for standalone/orphan
+        },
+      ],
+    });
 
-  return results;
+    usedConceptIds.add(p.concept_id);
+  });
+
+  // 6️⃣ Sort ALL groups by date (latest → oldest)
+  groups.sort((a, b) => b.date - a.date);
+
+  // 7️⃣ Flatten groups back into a simple array for the table
+  const result = [];
+  groups.forEach(g => {
+    result.push(...g.rows);
+  });
+
+  return result;
 });
+
+
+
+
 
 
 const currentUserRoles = page.props.roleId; // This is an array
@@ -138,39 +209,52 @@ async function getCouncilToken(code) {
 }
 
 const selectCouncil = async (council) => {
-  if (!currentConceptId.value) {
-    alert('Pick a proposal first.')
-    return
+  if (!currentConceptId.value || currentConceptId.value.length === 0) {
+    alert('Pick a proposal first.');
+    return;
   }
-  showCouncilModal.value = false
-  loading.value = true
-  try {
-    const tokenInfo = await getCouncilToken(council)
-    console.log('TOKEN OK:', tokenInfo)
 
-    const { data } = await axios.post('/forward-proposal', {
-      council,
-      concept_id: currentConceptId.value, // <— send concept_id
-      debug: true,                        // set to false when done debugging
-    })
-// console.log('RESPONSE:', data)              // entire response
-// console.log('SERVER PAYLOAD:', data.payload) // <- this should have title, summary, etc.
-// console.log('API INFO:', data.api)
-    if (data?.debug) {
-      console.log('DEBUG forward:', data)
-      alert('Debug: check console for token/endpoints/payload')
-    } else if (data?.ok) {
-      alert(data.message)
-    } else {
-      alert(data?.message || 'Forwarding failed.')
+  showCouncilModal.value = false;
+  loading.value = true;
+
+  try {
+    const tokenInfo = await getCouncilToken(council);
+    console.log('TOKEN OK:', tokenInfo);
+
+    // 🔥 LOOP THROUGH EVERY concept_id
+    for (const conceptId of currentConceptId.value) {
+
+      console.log(`➡️ Forwarding concept_id: ${conceptId}`);
+
+      const payload = {
+        council,
+        concept_id: conceptId,
+        remarks: '',
+        debug: true,
+      };
+
+      console.log("📤 Sending payload:", payload);
+
+      const { data } = await axios.post('/forward-proposal', payload);
+
+      console.log(`✔️ Response for concept_id ${conceptId}:`, data);
+
+      if (!data?.ok && !data?.debug) {
+        console.error(`❌ Failed to forward concept_id ${conceptId}`, data);
+      }
     }
+
+    alert(`Successfully forwarded ${currentConceptId.value.length} proposals to ${council}.`);
+
   } catch (err) {
-    console.error(err)
-    alert(err.response?.data?.message || err.message || 'Request failed.')
+    console.error("❌ Error during forwarding:", err);
+    alert(err.response?.data?.message || err.message || 'Request failed.');
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
+
+
 
 
 </script>
@@ -212,7 +296,7 @@ const selectCouncil = async (council) => {
           </th>
 
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">
-            Proposal Code
+            Proposal Cosde
             <font-awesome-icon v-if="sortBy === 'proposal_code'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
             <font-awesome-icon v-else icon="sort" />
           </th>

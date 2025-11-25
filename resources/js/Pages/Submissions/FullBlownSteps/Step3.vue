@@ -10,6 +10,16 @@ import { useProposalFormStore } from "@/stores/proposalFormStore";
 const proposalFormStore = useProposalFormStore();
 const emit = defineEmits(["update:modelValue", "next", "prev"]);
 
+const props = defineProps({
+    submissionId: {
+        type: Number,
+        default: null,
+    },
+    revisionId: [Number, String],
+    isRevisionMode: Boolean,
+    isLoadingLib: { type: Boolean, default: false },
+});
+
 const isLoadingStep3 = ref(true);
 const counterparts = ref([]);
 const modalVisible = ref(false);
@@ -272,6 +282,20 @@ watch(
 const allComponentsHaveData = computed(() =>
     programRows.value.every((row) => !!row.submission_id)
 );
+
+function DoneRevision() {
+  const id = props.submissionId ?? proposalFormStore.submissionId;
+  if (id) {
+    window.location.href = `/submissions/${id}/view`;
+  } else {
+    Swal.fire({
+      icon: "error",
+      title: "Missing Submission ID",
+      text: "Cannot redirect without a valid submission ID.",
+    });
+  }
+}
+
 </script>
 
 <template>
@@ -510,17 +534,16 @@ const allComponentsHaveData = computed(() =>
                 />
 
                 <div class="mt-6 flex justify-between">
-                    <button
+                    <button v-if="!isRevisionMode"
                         @click="handlePrev"
                         type="button"
                         class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
                     >
                         ← Back
                     </button>
-                    <a href="/dashboard" class="px-4 py-2 border rounded"
-                        >Cancel</a
-                    >
+
                     <button
+                        v-if="!isRevisionMode"  
                         type="submit"
                         @click="handleNext"
                         :disabled="isBelowThreshold"
@@ -533,6 +556,15 @@ const allComponentsHaveData = computed(() =>
                     >
                         Next →
                     </button>
+                    <button
+                        v-if="isRevisionMode"
+                        @click="DoneRevision"
+                        class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
+                    >
+                        Done Revision
+                    </button>
+
+
                 </div>
             </div>
         </div>

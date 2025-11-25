@@ -235,7 +235,8 @@ class AdminUserController extends Controller
 
     public function activateUser($id)
     {
-        $user = User::findOrFail($id);
+        $user = User::with(['userData.title'])->findOrFail($id);
+
 
         $params = json_decode($user->params, true) ?? [];
         $params['activate'] = 0;
@@ -245,9 +246,18 @@ class AdminUserController extends Controller
             'params' => json_encode($params),
         ]);
 
+        $this->sendUserActivatedEmail($user);
+
         return response()->json([
             'success' => true,
             'message' => 'User has been activated.',
+              'debug'   => [
+            'salutation'   => $user->userData?->title?->title, // e.g. Architect
+            'user'         => trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? '')),
+            'username'     => $user->username,
+            'email'        => $user->email,
+            'raw_userData' => $user->userData, // optional, for inspection
+        ],
         ]);
     }
 
@@ -311,6 +321,66 @@ class AdminUserController extends Controller
 
         return response()->json(['message' => 'Email sent']);
     }
+
+    private function sendUserActivatedEmail($user)
+    {
+        // Load with relations
+        $user->load(['userData.title']);
+
+        $email = $user->email;
+
+        $template = DB::table('utxvj_pm_emails')
+            ->where('email_key', 'User_Activated')
+            ->first();
+
+        if (!$template || !$email) {
+            return;
+        }
+
+          // GET REAL VALUES
+        $salutation = $user->userData?->title?->title ?? '';  // Architect
+        $fullName   = trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''));
+        $username   = $user->username;
+        $email      = $user->email;
+
+        // Build parameters
+        $params = [
+            '{$salutation}' => $salutation,
+            '{$user}'       => $fullName,
+            '{$username}'   => $username,
+        ];
+
+        $subject = str_replace(array_keys($params), array_values($params), $template->subject);
+        $body    = str_replace(array_keys($params), array_values($params), $template->body);
+
+        // Send email
+        Mail::send('mail.app', [
+            'subject' => $subject,
+            'body'    => $body,
+        ], function ($message) use ($email, $subject) {
+            $message->to($email)
+                ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                ->subject($subject);
+        });
+
+        // Save message log
+        DB::table('utxvj_pm_messages')->insert([
+            'sender_id'     => auth()->id(),
+            'from'          => 'noreply-dpmis@dost.gov.ph',
+            'to'            => $email,
+            'subject'       => $subject,
+            'body'          => $body,
+            'date_created'  => now(),
+            'date_modefied' => now(),
+            'status'        => 0,
+        ]);
+    }
+
+
+
+
+
+
 
     public function updateUserInfo(Request $request, $id)
     {

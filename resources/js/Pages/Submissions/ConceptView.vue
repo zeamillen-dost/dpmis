@@ -124,27 +124,13 @@ function setActiveTile(tile) {
   }
 }
 
-const showCouncilModal = ref(false)
 const currentConceptId = ref(null)
   watchEffect(() => {
     if (concept.value?.concept_id) {
       currentConceptId.value = concept.value.concept_id
     }
   })
-const forwardRemarks = ref('')
-const selectedCouncil = ref(null)
-const loading = ref(false)
 
-const openCouncilModal = () => {
-  if (!selectedIds.value.length) {
-    alert('Pick a proposal first.')
-    return
-  }
-  currentConceptId.value = selectedIds.value[0]
-  showCouncilModal.value = true
-  forwardRemarks.value = ''
-  selectedCouncil.value = null
-}
 
 async function getCouncilToken(code) {
   const { data } = await axios.get(`/councils/${code}/oauth-token`)
@@ -152,59 +138,6 @@ async function getCouncilToken(code) {
   return data
 }
 
-const forward = async () => {
-  if (!selectedCouncil.value) {
-    Swal.fire('Missing Council', 'Please select a council.', 'warning')
-    return
-  }
-
-  if (!currentConceptId.value) {
-    Swal.fire('Missing Proposal', 'No concept proposal selected.', 'warning')
-    return
-  }
-
-  loading.value = true
-  try {
-    // Optional: you can keep this to verify token works,
-    // or remove it if you don't need the pre-check.
-    await getCouncilToken(selectedCouncil.value)
-
-    const payload = {
-      council: selectedCouncil.value,
-      concept_ids: [currentConceptId.value],
-      remarks: forwardRemarks.value,
-      // 🔥 REMOVE debug OR set it to false
-      debug: false,
-    }
-
-    const { data } = await axios.post('/forward-proposal', payload)
-
-    if (data?.ok) {
-      Swal.fire(
-        'Success',
-        data?.results?.[0]?.message || 'Forwarded to council successfully.',
-        'success'
-      )
-      await getStatuses(currentConceptId.value)
-    } else if (data?.debug) {
-      // Only if you ever send debug: true again
-      console.log('DEBUG forward:', JSON.stringify(data, null, 2))
-      Swal.fire('Debug Mode', 'Check the console for token/endpoints/payload.', 'info')
-    } else {
-      Swal.fire('Error', data?.message || 'Forwarding failed.', 'error')
-    }
-  } catch (err) {
-    console.error(err)
-    Swal.fire(
-      'Request Failed',
-      err.response?.data?.message || err.message || 'Something went wrong.',
-      'error'
-    )
-  } finally {
-    loading.value = false
-    showCouncilModal.value = false
-  }
-}
 
 const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
 
@@ -250,10 +183,89 @@ const evaluationLabel = (level) => {
 
 const latestStatus = computed(() => {
   if (!statuses?.value?.length) return null
-  return [...statuses.value].sort(
-    (a, b) => new Date(b.date_created) - new Date(a.date_created)
-  )[0]
+
+  return [...statuses.value]
+    .slice()
+    .sort((a, b) => {
+      const dateDiff = new Date(b.date_created) - new Date(a.date_created)
+      if (dateDiff !== 0) return dateDiff
+
+      // if timestamps are equal → use ID as tiebreaker
+      return (b.submission_status_id || 0) - (a.submission_status_id || 0)
+    })[0]
 })
+
+const COUNCIL_MAP = {
+  1: 'NRCP',
+  2: 'PCAARRD',
+  3: 'PCIEERD',
+  4: 'PCHRD',
+};
+
+async function autoForwardToCouncil() {
+  const proposal = concept.value;
+  if (!proposal) return;
+
+  const agencyId = proposal.call_proposal?.agency_id;
+
+  if (!agencyId || !COUNCIL_MAP[agencyId]) {
+    Swal.fire(
+      'Missing Council',
+      'This call proposal does not have a designated council (agency_id).',
+      'error'
+    );
+    return;
+  }
+
+  const designatedCouncil = COUNCIL_MAP[agencyId];
+
+  Swal.fire({
+    title: 'Forwarding...',
+    text: `Forwarding this proposal to ${designatedCouncil}. Please wait.`,
+    allowOutsideClick: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  try {
+    // Optional: retrieve OAuth token first
+    await getCouncilToken(designatedCouncil);
+
+    const payload = {
+      council: designatedCouncil,
+      concept_ids: [proposal.concept_id],
+      remarks: `Auto-forwarded to council based on call proposal (agency_id: ${agencyId})`,
+      debug: false
+    };
+
+    const { data } = await axios.post('/forward-proposal', payload);
+
+    Swal.close();
+    
+    if (data?.ok) {
+      Swal.fire(
+        'Success',
+        `Successfully forwarded to ${designatedCouncil}!`,
+        'success'
+      );
+      await getStatuses(proposal.concept_id);
+    } else {
+      Swal.fire(
+        'Error',
+        data?.message || 'Forwarding failed.',
+        'error'
+      );
+    }
+  } catch (err) {
+    Swal.close();
+    console.error(err);
+    Swal.fire(
+      'Request Failed',
+      err.response?.data?.message || err.message || 'Something went wrong.',
+      'error'
+    );
+  }
+}
+
 
   </script>
 
@@ -315,20 +327,31 @@ const latestStatus = computed(() => {
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">PROJECT LEADER</td>
         <td class="px-4 py-2">
-          {{ concept.user?.user_data?.last_name }}, {{ concept.user?.user_data?.first_name }}
+          <!-- Show project leader ONLY for project types (2,4,6,7) -->
+          <template v-if="[2, 4, 6, 7].includes(concept.proposal_type) && concept.user?.user_data">
+            {{ concept.user.user_data.last_name }}, {{ concept.user.user_data.first_name }}
+          </template>
+          <span v-else>—</span>
         </td>
       </tr>
+
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">PROGRAM LEADER</td>
         <td class="px-4 py-2">
-          <template v-if="concept.program?.user?.user_data">
+          <!-- If THIS record is a PROGRAM (1,3,5) → leader is concept.user -->
+          <template v-if="[1, 3, 5].includes(concept.proposal_type) && concept.user?.user_data">
+            {{ concept.user.user_data.last_name }}, {{ concept.user.user_data.first_name }}
+          </template>
+
+          <!-- If THIS record is a PROJECT (2,4,6,7) and it has a parent program → leader from parent -->
+          <template v-else-if="[2, 4, 6, 7].includes(concept.proposal_type) && concept.program?.user?.user_data">
             {{ concept.program.user.user_data.last_name }}, {{ concept.program.user.user_data.first_name }}
           </template>
-          <template v-else>
-            —
-          </template>
+
+          <span v-else>—</span>
         </td>
       </tr>
+
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">DATE SUBMITTED</td>
         <td class="px-4 py-2">{{ concept.date_submitted || '—' }}</td>
@@ -340,12 +363,14 @@ const latestStatus = computed(() => {
       <tr class="border-b">
         <td class="font-semibold px-4 py-2">CURRENT STATUS</td>
         <td class="px-4 py-2 text-black">
+
           <span
             v-if="latestStatus"
             class="inline-block px-2 py-1 rounded text-black text-sm"
             :style="{ backgroundColor: latestStatus.legend || '#999' }"
           >
-            {{ latestStatus.status || concept.status?.title || '—' }}
+            {{ latestStatus.status || latestStatusLabel }}
+
             <span v-if="latestStatus.date_created">
               , since {{ formatDateTime(latestStatus.date_created) }}
             </span>
@@ -359,6 +384,7 @@ const latestStatus = computed(() => {
           </span>
         </td>
       </tr>
+
       <tr>
         <td class="font-semibold px-4 py-2">REMARKS</td>
         <td class="px-4 py-2">{{ concept.remarks || '—' }}</td>
@@ -395,7 +421,9 @@ const latestStatus = computed(() => {
   <!-- Export Button Aligned to Left -->
   <br/><div v-if="activeTile === 'actions'" class="max-w-6xl mx-auto flex justify-end mt-2 mb-6 px-4 gap-4">
     <Exportbutton @click="exportToPDF"> EXPORT TO PDF </Exportbutton>
-    <ForwardProposalButton v-if="canForwardToCouncil" @click="showCouncilModal = true"> FORWARD TO COUNCIL </ForwardProposalButton>
+    <ForwardProposalButton v-if="canForwardToCouncil" @click="autoForwardToCouncil">
+      FORWARD TO COUNCIL
+    </ForwardProposalButton>
   </div>
 
     <!-- Project (2, 4, 6, 7) -->
@@ -589,12 +617,7 @@ const latestStatus = computed(() => {
                   />
                 </td>
               </tr>
-
-
-
-
-
-                  </table>
+            </table>
                   <!-- DOST Pillars & Thematic Areas -->
             <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
                 <!-- DOST Pillars Pursued -->
@@ -634,6 +657,9 @@ const latestStatus = computed(() => {
                 </p>
                 <div class="border border-gray-400 p-4 text-sm" v-html="concept.overall_summary"></div>
             </div>
+                        <p class="italic text-xs mt-2">
+                <strong>Note:</strong>Use A4 size paper, Arial typeface 10 points.
+            </p>
           </div>
                   <!-- Submitted By (Only in Export) -->
           <div v-if="isExporting" class="mt-8">
@@ -660,9 +686,6 @@ const latestStatus = computed(() => {
                 <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
               </tr>
             </table>
-            <p class="italic text-xs mt-2">
-              <strong>Note:</strong> If the project is part of a program... Use A4 size paper, Arial typeface 10 points.
-            </p>
           </div>
       </div>
     </div>
@@ -713,7 +736,7 @@ const latestStatus = computed(() => {
               <tr v-for="(proj, index) in componentProjects" :key="index">
                 <td class="border p-2 italic">
                   Project {{ index + 1 }}:
-                  <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
+                  <Link :href="`/concept/${proj.concept_id}/view/`" class="text-blue-600 hover:underline">
                     {{ proj.title }}
                   </Link>
                 </td>
@@ -737,7 +760,9 @@ const latestStatus = computed(() => {
             <div class="font-bold p-2 border-b border-black">4. PROGRAM SUMMARY</div>
             <div class="p-4 text-justify leading-relaxed" v-html="concept.overall_summary"></div>
           </div>
-
+            <p class="italic text-xs mt-2">
+                <strong>Note:</strong>Use A4 size paper, Arial typeface 10 points.
+            </p>
           <div v-if="isExporting" class="mt-8">
             <h3 class="font-bold text-sm mb-1">(7) SUBMITTED BY (Program Leader)</h3>
             <table class="table-auto w-full border border-black text-sm">
@@ -762,9 +787,6 @@ const latestStatus = computed(() => {
                 <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
               </tr>
             </table>
-            <p class="italic text-xs mt-2">
-              <strong>Note:</strong> Use A4 size paper, Arial typeface 10 points.
-            </p>
           </div>
 
         </div>
@@ -874,449 +896,437 @@ const latestStatus = computed(() => {
           </table>
     </div>
   <div v-show="false">
+    <div class="avoid-break">
     <!-- Project (2, 4, 6, 7) -->
-    <div id="printable-concept" v-if="[2, 4, 6, 7].includes(concept.proposal_type)">
-      <div class="text-md text-black space-y-10" :class="{ 'max-w-6xl mx-auto mt-10 p-8 border rounded shadow': !isExporting }">
-        <!-- Export-only message -->
-        <div v-if="isExporting" class="mb-6 text-sm leading-relaxed text-justify px-6">
-          <br /><br />
-          <h2 class="text-center font-bold text-lg uppercase">PROJECT CONCEPT PROPOSAL</h2>
-          <p class="italic text-center mb-4">(To be accomplished by the researcher)</p>
-          <p><br />Dear Proponent:<br /><br />
-            hank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments. We wish you all the best.<br /><br />
-            Sincerely,<br /><strong>DOST</strong></p>
-        </div>
-              <!-- I. Concept Proposal Summary -->
-          <div>
-            <h2 class="font-bold text-lg mb-2">I. CONCEPT PROJECT PROPOSAL SUMMARY INFORMATION</h2>
-            <table class="table-auto w-full border border-black">
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2 w-1/3">1. Project Title</td>
-                <td class="p-2">{{ concept.public_title }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">2. Project Duration <span class="italic">(in months)</span></td>
-                <td class="p-2">{{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">3. Estimated Budgetary Requirement</td>
-                <td class="p-2"> {{ totalEstimatedBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">
-                      4. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
-                </td>
-                <td class="p-2" v-html="concept.descriptive_summary"></td>
-              </tr>
-            </table>
+      <div  v-if="[2, 4, 6, 7].includes(concept.proposal_type)" id="printable-concept">
+        <div class="text-md text-black space-y-10" :class="{ 'max-w-6xl mx-auto mt-10 p-8 border rounded shadow': !isExporting }">
+          <!-- Export-only message -->
+          <div v-if="isExporting" class="mb-6 text-sm leading-relaxed text-justify px-6">
+            <br /><br />
+            <h2 class="text-center font-bold text-lg uppercase">PROJECT CONCEPT PROPOSAL</h2>
+            <p class="italic text-center mb-4">(To be accomplished by the researcher)</p>
+            <p><br />Dear Proponent:<br /><br />
+              hank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments. We wish you all the best.<br /><br />
+              Sincerely,<br /><strong>DOST</strong></p>
           </div>
-              <!-- II. Project Leader Profile -->
-          <div>
-            <h2 class="font-bold text-lg mb-2">II. PROJECT LEADER PROFILE</h2>
-            <table class="table-auto w-full border border-black">
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2 w-1/5">1) Name</td>
-                <td class="p-2">{{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">2) Position</td>
-                <td class="p-2">{{ concept.user?.user_data?.designation }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">3) Organization</td>
-                <td class="p-2">{{ concept.user?.user_data?.institution?.title }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">4) Department / Division</td>
-                <td class="p-2">{{ concept.user_department }}</td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">5) Contact Details</td>
-                <td class="p-2">{{ concept.user?.email }}</td>
-              </tr>
-            </table>
-              <!-- Ongoing Projects -->
-            <div class="mt-8">
-                <div class="font-bold text-[16px] mb-2">
-                    6) Other Ongoing Projects Being Handled by the Project Leader:
-                    <span class="font-normal">{{ userInfo.userProjects.length }} Projects </span>
-                </div>
-
-                <table class="table-auto w-full border border-black text-sm">
-                    <thead class="bg-gray-100">
-                    <tr>
-                        <th class="border border-black p-2 text-left">Title of the Project</th>
-                        <th class="border border-black p-2 text-left">Funding Agency</th>
-                        <th class="border border-black p-2 text-left">Involvement in the Project</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr v-if="userInfo.userProjects.length === 0">
-                        <td colspan="3" class="border border-black p-2 text-center">No ongoing projects found</td>
-                    </tr>
-                    <tr v-for="(proj, index) in userInfo.userProjects" :key="index">
-                        <td class="border border-black p-2">{{ proj.title }}</td>
-                        <td class="border border-black p-2">{{ proj.funding_agency?.title ?? '—' }}</td>
-                        <td class="border border-black p-2">{{ proj.proponent_role?.title ?? '—' }}</td>
-                    </tr>
-                    </tbody>
-                </table>
+                <!-- I. Concept Proposal Summary -->
+            <div>
+              <h2 class="font-bold text-lg mb-2">I. CONCEPT PROJECT PROPOSAL SUMMARY INFORMATION</h2>
+              <table class="table-auto w-full border border-black">
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2 w-1/3">1. Project Title</td>
+                  <td class="p-2">{{ concept.public_title }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">2. Project Duration <span class="italic">(in months)</span></td>
+                  <td class="p-2">{{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">3. Estimated Budgetary Requirement</td>
+                  <td class="p-2"> {{ totalEstimatedBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">
+                        4. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
+                  </td>
+                  <td class="p-2" v-html="concept.descriptive_summary"></td>
+                </tr>
+              </table>
             </div>
-          </div>
-              <!-- III. Project Profile -->
-          <div>
-            <h2 class="font-bold text-lg mb-2">III. PROJECT PROFILE</h2>
-            <table class="table-auto w-full border border-black">
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2 w-1/3">1. Cooperating Agency/ies (indicate role/responsibility of cooperating agency)</td>
-                <td class="p-2">{{ concept.cooperating_agency?.title }}<br />
-                    <small class="italic text-gray-600">Role: ({{ concept.user_role_responsibility }})</small>
-                </td>
-              </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">2. Site(s) of Implementation</td>
-                <td class="p-2">
-                  <span v-if="concept.site_of_implementations && concept.site_of_implementations.length">
-                    <strong>Base Station:</strong>
-                    {{
-                      [
-                        getBarangayName(concept.site_of_implementations[0].barangay_id),
-                        getMunicipalityName(concept.site_of_implementations[0].municipality_id),
-                        getProvinceName(concept.site_of_implementations[0].province_id),
-                        getRegionName(concept.site_of_implementations[0].region_id),
-                        getCountryName(concept.site_of_implementations[0].country_id)
-                      ].filter(Boolean).join(', ')
-                    }}
-                    <br />
-                    <strong>Other implementation site(s):</strong>
-                    <ul v-if="concept.site_of_implementations.length > 1" class="list-disc ml-6">
-                      <li
-                        v-for="(site, index) in concept.site_of_implementations.slice(1)"
-                        :key="site.site_id"
-                      >
-                        {{
-                          [
-                            getBarangayName(site.barangay_id),
-                            getMunicipalityName(site.municipality_id),
-                            getProvinceName(site.province_id),
-                            getRegionName(site.region_id),
-                            getCountryName(site.country_id)
-                          ].filter(Boolean).join(', ')
-                        }}
+                <!-- II. Project Leader Profile -->
+            <div>
+              <h2 class="font-bold text-lg mb-2">II. PROJECT LEADER PROFILE</h2>
+              <table class="table-auto w-full border border-black">
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2 w-1/5">1) Name</td>
+                  <td class="p-2">{{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">2) Position</td>
+                  <td class="p-2">{{ concept.user?.user_data?.designation }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">3) Organization</td>
+                  <td class="p-2">{{ concept.user?.user_data?.institution?.title }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">4) Department / Division</td>
+                  <td class="p-2">{{ concept.user_department }}</td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">5) Contact Details</td>
+                  <td class="p-2">{{ concept.user?.email }}</td>
+                </tr>
+              </table>
+                <!-- Ongoing Projects -->
+              <div class="mt-8">
+                  <div class="font-bold text-[16px] mb-2">
+                      6) Other Ongoing Projects Being Handled by the Project Leader:
+                      <span class="font-normal">{{ userInfo.userProjects.length }} Projects </span>
+                  </div>
+
+                  <table class="table-auto w-full border border-black text-sm">
+                      <thead class="bg-gray-100">
+                      <tr>
+                          <th class="border border-black p-2 text-left">Title of the Project</th>
+                          <th class="border border-black p-2 text-left">Funding Agency</th>
+                          <th class="border border-black p-2 text-left">Involvement in the Project</th>
+                      </tr>
+                      </thead>
+                      <tbody>
+                      <tr v-if="userInfo.userProjects.length === 0">
+                          <td colspan="3" class="border border-black p-2 text-center">No ongoing projects found</td>
+                      </tr>
+                      <tr v-for="(proj, index) in userInfo.userProjects" :key="index">
+                          <td class="border border-black p-2">{{ proj.title }}</td>
+                          <td class="border border-black p-2">{{ proj.funding_agency?.title ?? '—' }}</td>
+                          <td class="border border-black p-2">{{ proj.proponent_role?.title ?? '—' }}</td>
+                      </tr>
+                      </tbody>
+                  </table>
+              </div>
+            </div>
+                <!-- III. Project Profile -->
+            <div>
+              <h2 class="font-bold text-lg mb-2">III. PROJECT PROFILE</h2>
+              <table class="table-auto w-full border border-black">
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2 w-1/3">1. Cooperating Agency/ies (indicate role/responsibility of cooperating agency)</td>
+                  <td class="p-2">{{ concept.cooperating_agency?.title }}<br />
+                      <small class="italic text-gray-600">Role: ({{ concept.user_role_responsibility }})</small>
+                  </td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="font-bold border-r border-black p-2">2. Site(s) of Implementation</td>
+                  <td class="p-2">
+                    <span v-if="concept.site_of_implementations && concept.site_of_implementations.length">
+                      <strong>Base Station:</strong>
+                      {{
+                        [
+                          getBarangayName(concept.site_of_implementations[0].barangay_id),
+                          getMunicipalityName(concept.site_of_implementations[0].municipality_id),
+                          getProvinceName(concept.site_of_implementations[0].province_id),
+                          getRegionName(concept.site_of_implementations[0].region_id),
+                          getCountryName(concept.site_of_implementations[0].country_id)
+                        ].filter(Boolean).join(', ')
+                      }}
+                      <br />
+                      <strong>Other implementation site(s):</strong>
+                      <ul v-if="concept.site_of_implementations.length > 1" class="list-disc ml-6">
+                        <li
+                          v-for="(site, index) in concept.site_of_implementations.slice(1)"
+                          :key="site.site_id"
+                        >
+                          {{
+                            [
+                              getBarangayName(site.barangay_id),
+                              getMunicipalityName(site.municipality_id),
+                              getProvinceName(site.province_id),
+                              getRegionName(site.region_id),
+                              getCountryName(site.country_id)
+                            ].filter(Boolean).join(', ')
+                          }}
+                        </li>
+                      </ul>
+                      <span v-else>None</span>
+                    </span>
+                    <span v-else>Base Station: —<br />Other implementation site(s): —</span>
+                  </td>
+                </tr>
+                <tr class="border border-black align-top">
+                  <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
+                  <td class="p-2">
+                    <ul class="space-y-1">
+                      <li>
+                        <label>
+                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
+                          Research and Development
+                        </label>
+                      </li>
+                      <li>
+                        <label>
+                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
+                          R&D Results Utilization
+                        </label>
+                      </li>
+                      <li>
+                        <label>
+                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
+                          Innovative Human Resource Development
+                        </label>
+                      </li>
+                      <li>
+                        <label>
+                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
+                          Provision of Quality S&T Service
+                        </label>
                       </li>
                     </ul>
-                    <span v-else>None</span>
-                  </span>
-                  <span v-else>Base Station: —<br />Other implementation site(s): —</span>
-                </td>
-              </tr>
-              <tr class="border border-black align-top">
-                <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
-                <td class="p-2">
-                  <ul class="space-y-1">
-                    <li>
-                      <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
-                        Research and Development
-                      </label>
-                    </li>
-                    <li>
-                      <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
-                        R&D Results Utilization
-                      </label>
-                    </li>
-                    <li>
-                      <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
-                        Innovative Human Resource Development
-                      </label>
-                    </li>
-                    <li>
-                      <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
-                        Provision of Quality S&T Service
-                      </label>
-                    </li>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
+                  <td class="border border-black text-center font-bold p-2"> </td>    
+                  <th class="border border-black text-center p-2">Basic</th>
+                  <th class="border border-black text-center p-2">Applied</th>
+                </tr>
+
+                        <!-- Subtopic rows -->
+                <tr v-for="(label, type) in {
+                      1: 'a) Agriculture, Aquatic and Natural Resources',
+                      2: 'b) Health',
+                      3: 'c) Industry, Energy and Emerging Technology',
+                      4: 'd) Disaster Risk Reduction and Climate Change Adaptation'
+                  }"
+                  :key="type">
+                  <td class="border border-black p-2">{{ label }}</td>
+                  <td class="border border-black text-center">
+                    <input
+                      type="checkbox"
+                      disabled
+                      :checked="concept.program_type == type && concept.program_id == 1"
+                    />
+                  </td>
+                  <td class="border border-black text-center">
+                    <input
+                      type="checkbox"
+                      disabled
+                      :checked="concept.program_type == type && concept.program_id == 2"
+                    />
+                  </td>
+
+                </tr>
+                    </table>
+                    <!-- DOST Pillars & Thematic Areas -->
+              <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
+                  <!-- DOST Pillars Pursued -->
+                  <div>
+                  <h3 class="font-bold mb-1">5. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
+                  <ul>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" /> Human Wellbeing</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
                   </ul>
-                </td>
-              </tr>
-              <tr>
-                <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
-                <td class="border border-black text-center font-bold p-2"> </td>    
-                <th class="border border-black text-center p-2">Basic</th>
-                <th class="border border-black text-center p-2">Applied</th>
-              </tr>
+                  </div>
 
-                      <!-- Subtopic rows -->
-              <tr v-for="(label, type) in {
-                    1: 'a) Agriculture, Aquatic and Natural Resources',
-                    2: 'b) Health',
-                    3: 'c) Industry, Energy and Emerging Technology',
-                    4: 'd) Disaster Risk Reduction and Climate Change Adaptation'
-                }"
-                :key="type">
-                <td class="border border-black p-2">{{ label }}</td>
-                <td class="border border-black text-center">
-                  <input
-                    type="checkbox"
-                    disabled
-                    :checked="concept.program_type == type && concept.program_id == 1"
-                  />
-                </td>
-                <td class="border border-black text-center">
-                  <input
-                    type="checkbox"
-                    disabled
-                    :checked="concept.program_type == type && concept.program_id == 2"
-                  />
-                </td>
+                  <!-- DOST Thematic Areas -->
+                  <div>
+                  <h3 class="font-bold mb-1">6. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
+                  <ul>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('1')" /> Learning, Education, and Culture</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('2')" /> Health and Wellbeing</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('3')" /> Food and Agriculture</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('4')" /> Industrial Solutions and Competitiveness Development</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('5')" /> Transport and Mobility</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Energy and Utilities System</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Environment & Natural Resources</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Climate, Disaster Resilience, and Human Security</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('9')" /> Governance</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('Others')" /> Others (please specify)</label></li>
+                  </ul>
+                  </div>
+              </div>
 
-              </tr>
-                  </table>
-                  <!-- DOST Pillars & Thematic Areas -->
-            <div class="grid grid-cols-2 gap-6 mt-4 text-sm">
-                <!-- DOST Pillars Pursued -->
-                <div>
-                <h3 class="font-bold mb-1">5. DOST Pillars Pursued <span class="italic text-xs">(Check all that apply)</span></h3>
-                <ul>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" /> Human Wellbeing</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
-                </ul>
-                </div>
-
-                <!-- DOST Thematic Areas -->
-                <div>
-                <h3 class="font-bold mb-1">6. DOST Thematic Areas Covered <span class="italic text-xs">(Check all that apply)</span></h3>
-                <ul>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('1')" /> Learning, Education, and Culture</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('2')" /> Health and Wellbeing</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('3')" /> Food and Agriculture</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('4')" /> Industrial Solutions and Competitiveness Development</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('5')" /> Transport and Mobility</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Energy and Utilities System</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Environment & Natural Resources</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Climate, Disaster Resilience, and Human Security</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('9')" /> Governance</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('Others')" /> Others (please specify)</label></li>
-                </ul>
-                </div>
+              <!-- Project Summary -->
+              <div class="mt-4">
+                  <h3 class="font-bold text-sm mb-1">(7) Project Summary</h3>
+                  <p class="italic text-xs mb-2">
+                  (Please briefly describe your proposed research project... max of 1,500 words.)
+                  </p>
+                  <div class="border border-gray-400 p-4 text-sm" v-html="concept.overall_summary"></div>
+              </div>
             </div>
-
-            <!-- Project Summary -->
-            <div class="mt-4">
-                <h3 class="font-bold text-sm mb-1">(7) Project Summary</h3>
-                <p class="italic text-xs mb-2">
-                (Please briefly describe your proposed research project... max of 1,500 words.)
-                </p>
-                <div class="border border-gray-400 p-4 text-sm" v-html="concept.overall_summary"></div>
+                    <!-- Submitted By (Only in Export) -->
+            <div v-if="isExporting" class="mt-8 submitted-container no-split">
+              <h3 class="font-bold text-sm mb-1">(8) SUBMITTED BY (Project Leader)</h3>
+              <table class="table-auto w-full border border-black text-sm">
+                <tr class="border border-black">
+                  <td class="border border-black p-2 w-1/4">Signature</td>
+                  <td class="border border-black p-2 h-16"></td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Printed Name</td>
+                  <td class="border border-black p-2">
+                    {{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}
+                  </td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Designation/Title</td>
+                  <td class="border border-black p-2">
+                    {{ concept.user?.user_data?.designation }}
+                  </td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Date</td>
+                  <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
+                </tr>
+              </table>
+               <p class="italic text-xs mt-2">
+                <strong>Note:</strong> If the project is part of a program, this form should be submitted
+                together with the program concept proposal and one (1) curriculum vitae.
+                Use A4 size paper, Arial typeface 10 points.
+              </p>
             </div>
-          </div>
-                  <!-- Submitted By (Only in Export) -->
-          <div v-if="isExporting" class="mt-8">
-            <h3 class="font-bold text-sm mb-1">(8) SUBMITTED BY (Project Leader)</h3>
-            <table class="table-auto w-full border border-black text-sm">
-              <tr class="border border-black">
-                <td class="border border-black p-2 w-1/4">Signature</td>
-                <td class="border border-black p-2 h-16"></td>
-              </tr>
-              <tr class="border border-black">
-                <td class="border border-black p-2">Printed Name</td>
-                <td class="border border-black p-2">
-                  {{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}
-                </td>
-              </tr>
-              <tr class="border border-black">
-                <td class="border border-black p-2">Designation/Title</td>
-                <td class="border border-black p-2">
-                  {{ concept.user?.user_data?.designation }}
-                </td>
-              </tr>
-              <tr class="border border-black">
-                <td class="border border-black p-2">Date</td>
-                <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
-              </tr>
-            </table>
-            <p class="italic text-xs mt-2">
-              <strong>Note:</strong> If the project is part of a program... Use A4 size paper, Arial typeface 10 points.
-            </p>
-          </div>
+        </div>
       </div>
-    </div><br /><br />
-    <div id="printable-concept">
-      <div class="text-md text-black space-y-10" :class="{ 'max-w-6xl mx-auto mt-10 p-8 border rounded shadow': !isExporting }">
-        <!-- Export-only message -->
-        <div v-if="isExporting" class="mb-6 text-sm leading-relaxed text-justify px-6">
-          <br /><br />
-            <p class="font-semibold text-center mb-1">DOST Form __</p>
-            <h2 class="text-center font-bold text-lg uppercase leading-tight">PROGRAM CONCEPT PROPOSAL</h2>
-            <p class="text-center text-sm leading-tight">(For the Whole Program)</p>
-            <p class="text-center text-sm leading-tight">(To be accomplished by the researcher)</p>
-
-          <p>
-            <br />
-            Dear Proponent:<br /><br />
-            Thank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments in research and development. We wish you all the best.
+      <div v-else id="printable-concept" >
+        <div class="text-md text-black space-y-10" :class="{ 'max-w-6xl mx-auto mt-10 p-8 border rounded shadow': !isExporting }">
+          <!-- Export-only message -->
+          <div v-if="isExporting" class="mb-6 text-sm leading-relaxed text-justify px-6">
             <br /><br />
-            Sincerely,<br />
-            <strong>DOST</strong>
-          </p>
-        </div>
+              <p class="font-semibold text-center mb-1">DOST Form __</p>
+              <h2 class="text-center font-bold text-lg uppercase leading-tight">PROGRAM CONCEPT PROPOSAL</h2>
+              <p class="text-center text-sm leading-tight">(For the Whole Program)</p>
+              <p class="text-center text-sm leading-tight">(To be accomplished by the researcher)</p>
 
-        <!-- I. CONCEPT PROGRAM PROPOSAL SUMMARY INFORMATION -->
-        <div>
-          <h2 class="font-bold text-lg mb-2">I. CONCEPT PROGRAM PROPOSAL SUMMARY INFORMATION</h2>
-          <table class="table-auto w-full border border-black">
-            <tr class="border border-black">
-              <td class="font-bold border border-black p-2 w-1/3">1. Full Program Title</td>
-              <td class="border border-black p-2">{{ concept.public_title }}</td>
-            </tr>
-            <tr class="border border-black">
-              <td class="font-bold border border-black p-2">2. Program Duration <span class="italic">(in months)</span></td>
-              <td class="border border-black p-2">
-                {{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}
-              </td>
-            </tr>
-            <tr class="border border-black">
-              <td class="font-bold border border-black p-2">3. Estimated Program Amount to be Requested</td>
-              <td class="border border-black p-2">
-                {{ totalComponentBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}
-              </td>
-            </tr>
-            <tr class="border border-black">
-              <td class="font-bold border border-black p-2">
-                4. Principal Research Question to be Addressed by the Program
-                <span class="italic">(100 words only)</span>
-              </td>
-              <td class="border border-black p-2" v-html="concept.prqa_byProgram"></td>
-            </tr>
-            <tr class="border border-black">
-              <td class="font-bold border border-black p-2">5. Program Leader</td>
-              <td class="border border-black p-2">
-                {{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}
-              </td>
-            </tr>
-          </table>
-        </div> <br /><br /><br /><br />
-        <!-- II. PROGRAM PROPOSAL -->
-        <div>
-          <h2 class="font-bold text-lg mb-2">II. PROGRAM PROPOSAL</h2>
-          <table class="table-auto w-full border border-black text-sm">
-            <thead>
-              <tr class="bg-gray-100">
-                <th class="border border-black p-2 w-1/2 text-left">1. Title of Component Projects</th>
-                <th class="border border-black p-2 text-left">2. Project Leader / Designation and Institutions</th>
-                <th class="border border-black p-2 text-left">3. Estimated Amount to be Requested</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(proj, index) in componentProjects" :key="index">
-                <td class="border p-2 italic">
-                  Project {{ index + 1 }}:
-                  <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
-                    {{ proj.title }}
-                  </Link>
-                </td>
-                <td class="border p-2">
-                  {{ proj.leader }}<br />
-                  {{ proj.designation }}<br />
-                  {{ proj.institution }}
-                </td>
-                <td class="border p-2 text-right">₱{{ Number(proj.amount).toLocaleString() }}</td>
-              </tr>
-              <tr v-if="componentProjects?.length === 0">
-                <td colspan="3" class="border border-black p-2 text-center text-gray-500 italic">
-                  No component projects available.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <!-- Program Summary -->
-          <div class="mt-6 border border-black">
-            <div class="font-bold p-2 border-b border-black">4. PROGRAM SUMMARY</div>
-            <div class="p-4 text-justify leading-relaxed" v-html="concept.overall_summary"></div>
+            <p>
+              <br />
+              Dear Proponent:<br /><br />
+              Thank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's investments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments in research and development. We wish you all the best.
+              <br /><br />
+              Sincerely,<br />
+              <strong>DOST</strong>
+            </p>
           </div>
 
-          <div v-if="isExporting" class="mt-8">
-            <h3 class="font-bold text-sm mb-1">(7) SUBMITTED BY (Program Leader)</h3>
-            <table class="table-auto w-full border border-black text-sm">
+          <!-- I. CONCEPT PROGRAM PROPOSAL SUMMARY INFORMATION -->
+          <div>
+            <h2 class="font-bold text-lg mb-2">I. CONCEPT PROGRAM PROPOSAL SUMMARY INFORMATION</h2>
+            <table class="table-auto w-full border border-black">
               <tr class="border border-black">
-                <td class="border border-black p-2 w-1/4">Signature</td>
-                <td class="border border-black p-2 h-16"></td>
+                <td class="font-bold border border-black p-2 w-1/3">1. Full Program Title</td>
+                <td class="border border-black p-2">{{ concept.public_title }}</td>
               </tr>
               <tr class="border border-black">
-                <td class="border border-black p-2">Printed Name</td>
+                <td class="font-bold border border-black p-2">2. Program Duration <span class="italic">(in months)</span></td>
+                <td class="border border-black p-2">
+                  {{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}
+                </td>
+              </tr>
+              <tr class="border border-black">
+                <td class="font-bold border border-black p-2">3. Estimated Program Amount to be Requested</td>
+                <td class="border border-black p-2">
+                  {{ totalComponentBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}
+                </td>
+              </tr>
+              <tr class="border border-black">
+                <td class="font-bold border border-black p-2">
+                  4. Principal Research Question to be Addressed by the Program
+                  <span class="italic">(100 words only)</span>
+                </td>
+                <td class="border border-black p-2" v-html="concept.prqa_byProgram"></td>
+              </tr>
+              <tr class="border border-black">
+                <td class="font-bold border border-black p-2">5. Program Leader</td>
                 <td class="border border-black p-2">
                   {{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}
                 </td>
               </tr>
-              <tr class="border border-black">
-                <td class="border border-black p-2">Designation/Title</td>
-                <td class="border border-black p-2">
-                  {{ concept.user?.user_data?.designation }}
-                </td>
-              </tr>
-              <tr class="border border-black">
-                <td class="border border-black p-2">Date</td>
-                <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
-              </tr>
             </table>
-            <p class="italic text-xs mt-2">
-              <strong>Note:</strong> Use A4 size paper, Arial typeface 10 points.
-            </p>
+          </div> <br /><br /><br /><br />
+          <!-- II. PROGRAM PROPOSAL -->
+          <div>
+            <h2 class="font-bold text-lg mb-2">II. PROGRAM PROPOSAL</h2>
+            <table class="table-auto w-full border border-black text-sm">
+              <thead>
+                <tr class="bg-gray-100">
+                  <th class="border border-black p-2 w-1/2 text-left">1. Title of Component Projects</th>
+                  <th class="border border-black p-2 text-left">2. Project Leader / Designation and Institutions</th>
+                  <th class="border border-black p-2 text-left">3. Estimated Amount to be Requested</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(proj, index) in componentProjects" :key="index">
+                  <td class="border p-2 italic">
+                    Project {{ index + 1 }}:
+                    <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
+                      {{ proj.title }}
+                    </Link>
+                  </td>
+                  <td class="border p-2">
+                    {{ proj.leader }}<br />
+                    {{ proj.designation }}<br />
+                    {{ proj.institution }}
+                  </td>
+                  <td class="border p-2 text-right">₱{{ Number(proj.amount).toLocaleString() }}</td>
+                </tr>
+                <tr v-if="componentProjects?.length === 0">
+                  <td colspan="3" class="border border-black p-2 text-center text-gray-500 italic">
+                    No component projects available.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Program Summary -->
+            <div class="mt-6 border border-black">
+              <div class="font-bold p-2 border-b border-black">4. PROGRAM SUMMARY</div>
+              <div class="p-4 text-justify leading-relaxed" v-html="concept.overall_summary"></div>
+            </div>
+
+            <div v-if="isExporting" class="mt-8 submitted-container no-split">
+              <h3 class="font-bold text-sm mb-1">(7) SUBMITTED BY (Program Leader)</h3>
+              <table class="table-auto w-full border border-black text-sm">
+                <tr class="border border-black">
+                  <td class="border border-black p-2 w-1/4">Signature</td>
+                  <td class="border border-black p-2 h-16"></td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Printed Name</td>
+                  <td class="border border-black p-2">
+                    {{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}
+                  </td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Designation/Title</td>
+                  <td class="border border-black p-2">
+                    {{ concept.user?.user_data?.designation }}
+                  </td>
+                </tr>
+                <tr class="border border-black">
+                  <td class="border border-black p-2">Date</td>
+                  <td class="border border-black p-2">{{ new Date().toLocaleDateString('en-PH') }}</td>
+                </tr>
+              </table>
+              <p class="italic text-xs mt-2">
+                <strong>Note:</strong>Use A4 size paper, Arial typeface 10 points.
+              </p>
+            </div>
+
           </div>
-
         </div>
-      </div>
-    </div><br /><br />
-  </div>
-  <!-- Council Modal -->
-  <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-    <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
-      <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
-      <ul class="space-y-3 mb-4">
-        <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
-          <button
-            @click="selectedCouncil = council"
-            :class="[
-              'w-full text-left px-4 py-2 border rounded',
-              selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
-            ]"
-          >
-            {{ council }}
-          </button>
-        </li>
-      </ul>
-
-      <!-- Remarks only if council selected -->
-      <div v-if="selectedCouncil" class="mb-4">
-        <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
-        <textarea
-          id="forwardRemarks"
-          v-model="forwardRemarks"
-          class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
-          rows="3"
-          placeholder="Enter remarks for forwarding..."
-        ></textarea>
-      </div>
-
-      <!-- Actions -->
-      <div class="flex justify-between items-center mt-4">
-        <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
-        <button
-          v-if="selectedCouncil"
-          @click="forward"
-          class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
-          :disabled="loading"
-        >
-          {{ loading ? 'Submitting...' : 'Submit' }}
-        </button>
-      </div>
+      </div><br /><br />
     </div>
   </div>
 
 </template>
+<style>
+.avoid-break {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+table, tr, td, th {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+div, section {
+  page-break-inside: avoid;
+}
+
+.no-split {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+
+  page-break-before: auto !important;
+  page-break-after: auto !important;
+}
+
+.submitted-container {
+  margin-top: 20px;
+}
+
+</style>
 

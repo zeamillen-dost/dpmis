@@ -463,6 +463,10 @@ export const useProposalFormStore = defineStore('proposalForm', {
       if (!this.submissionId) {
         throw new Error('Submission ID not set')
       }
+      if (window.location.pathname.includes('/submissions/revise')) {
+        console.log(`[SKIP PATCH] Revision mode active — not overwriting main submission.`);
+        return;
+      }
 
       // 🚨 Guard: if this is a component, delegate to saveComponentProject
       if (key === 'component') {

@@ -3,6 +3,8 @@
 use App\Http\Controllers\ActionController;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\BudgetAllocationController;
+use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
+use App\Http\Controllers\Proponents\SubmissionLibController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
@@ -132,6 +134,17 @@ Route::post('/action/save', [ActionController::class, 'saveAction']);
 Route::get('/submissions/{id}/statuses', [ActionController::class, 'getStatuses']);
 Route::get('/submissions/{id}/header', [ActionController::class, 'getHeader']);
 Route::get('/submissions/status/{id}/notify-council', [ActionController::class, 'notifyCouncil']);
+Route::post('/submissions/revise/create', [FullBlownSubmissionsController::class, 'createRevision']);
+Route::post('/submissions/revise/update', [FullBlownSubmissionsController::class, 'updateRevision']);
+Route::prefix('submissions/revise')->group(function () {
+    Route::post('/lib/create', [FullBlownSubmissionsController::class, 'createRevisionLib']); // create audit trail copy
+    Route::post('/lib/update', [SubmissionLibController::class, 'updateRevisionLib']); // update audit trail during editing
+     Route::post('  {submission}/submit-final', [CouncilAPIController::class, 'apisubmitRevision'])
+        ->whereNumber('submission')
+        ->name('submissions.submit-final');
+});
+Route::get('/submissions/revisions/{revision}/compare', [FullBlownSubmissionsController::class, 'compareRevision']);
+Route::get('/cron/forward-proposals', [ForwardProposalController::class, 'autoForwardPending']);
 
 
 

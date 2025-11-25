@@ -520,10 +520,10 @@ class ConceptSubmissionsController extends Controller
 
         if (!$transitionId) {
             $transition = DB::table('utxvj_z_ajtechs_transitions')
-                ->where('connected_status_id', $validated['status_id'])
-                ->where('enabled', 1)
-                ->orderBy('transition_id')
-                ->first();
+            ->where('outgoing_status_id', $validated['status_id'])
+            ->where('enabled', 1)
+            ->orderBy('transition_id')
+            ->first();
 
             if ($transition) {
                 $transitionId = $transition->transition_id;
@@ -702,18 +702,45 @@ class ConceptSubmissionsController extends Controller
         }
 
 
-        if ($step == 4) {
-            DB::beginTransaction();
+            if ($step == 4) {
+                DB::beginTransaction();
 
-            try {
-                $concept_id = $request->input('concept_id');
-                $concept = ConceptProposal::with('user')->findOrFail($concept_id);
+                try {
+                    $concept_id = $request->input('concept_id');
+                    $concept = ConceptProposal::with('user')->findOrFail($concept_id);
 
-                // Do not touch created_at manually
-                $concept->current_status = 3;
-                $concept->date_submitted = now();
-                // $concept->created_at = now(); // ❌ remove this line
-                $concept->save();
+                    // 1️⃣ mark as received
+                    $concept->current_status = 3;
+                    $concept->date_submitted = now();
+                    $concept->save();
+
+                    // 2️⃣ get agency from Call for Proposal
+                    $call = CallProposals::find($concept->call_proposal_id);
+                    $agencyId = $call->agency_id ?? null;
+
+                    // 3️⃣ queue main program / project
+                    if ($agencyId) {
+                        $this->addToApiTmpQueue($concept->concept_id, $agencyId);
+                    }
+
+                    // 4️⃣ queue all component projects (if any)
+                    $components = ConceptProposal::where('reference_id', $concept_id)->get();
+
+                    foreach ($components as $c) {
+                        $childCall     = CallProposals::find($c->call_proposal_id);
+                        $childAgencyId = $childCall->agency_id ?? $agencyId; // fallback to parent
+
+                        if ($childAgencyId) {
+                            $this->addToApiTmpQueue($c->concept_id, $childAgencyId);
+                        }
+                    }
+
+                    // keep your existing update for components
+                    ConceptProposal::where('reference_id', $concept_id)
+                        ->update([
+                            'current_status' => 3,
+                            'date_submitted' => now()
+                        ]);
 
                 $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
                 $salutation     = $concept->user->salutation ?? 'Mr./Ms.';
@@ -841,6 +868,19 @@ class ConceptSubmissionsController extends Controller
         return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
 
+    protected function addToApiTmpQueue($conceptId, $agencyId)
+    {
+        DB::table('utxvj_pm_api_concept_tmp_logs')->insert([
+            'concept_id' => $conceptId,
+            'agency_id'  => $agencyId,
+            'sending'    => 0, // 0 = pending
+            'date_added' => now(),
+        ]);
+        \Log::info('Queued concept for API sending', [
+    'concept_id' => $conceptId,
+    'agency_id'  => $agencyId,
+]);
+    }
     private function generateProposalCode($callProposalId, $proposalType, $conceptId)
     {
         $call = CallProposals::find($callProposalId);
@@ -932,7 +972,7 @@ class ConceptSubmissionsController extends Controller
             'program_id' => $validated['program_id'] ?? null,
             'program_type' => $validated['program_type'] ?? null,
             'overall_summary' => $validated['overall_summary'] ?? null,
-            'current_status' => 3,
+            'current_status' => 1,
             'date_submitted' => now(),
             'created_at' => now(),
         ]);
@@ -1050,35 +1090,44 @@ class ConceptSubmissionsController extends Controller
 
     public function status($statusSlug): Response
     {
+        
         $userId = auth()->id();
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
         $isRegularUser = collect($roleIds)->contains(2);
 
         // Special case: Under Evaluation
-        if ($statusSlug === 'under-evaluation') {
-            $underEvalStatusIds   = [4, 36, 37, 38, 40, 43, 45, 47, 49];
-            $allowedProposalTypes = [2, 4, 6];
+       if ($statusSlug === 'under-evaluation') {
+
+            $underEvalStatusIds = [4,36,37,38,40,43,45,47,49];
 
             $proposals = ConceptProposal::with([
-                    'program.user.userData',
+                    'program.user.userData',  
                     'cooperatingAgency',
                     'callProposal',
                     'status',
                     'user.userData',
                 ])
+                ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
                 ->when(!$isAdmin, function ($query) use ($userId) {
                     $query->where(function ($q) use ($userId) {
-                        $q->where('user_id', $userId)
-                        ->orWhereIn('reference_id', function ($sub) use ($userId) {
+
+                        // 1. User's own programs + projects
+                        $q->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+
+                        // 2. OR components belonging to the user's programs
+                        ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
                             $sub->select('concept_id')
                                 ->from('utxvj_pm_submissions_conceptproposal')
                                 ->where('user_id', $userId);
                         });
                     });
                 })
-                ->whereIn('current_status', $underEvalStatusIds)
-                ->whereIn('proposal_type', $allowedProposalTypes)
+
+                // ORDER: programs first → components sorted under them
+                ->orderByRaw('CASE WHEN reference_id IS NULL THEN 0 ELSE 1 END')
+                ->orderBy('reference_id', 'asc')
+                ->orderBy('concept_id', 'desc')
                 ->get();
 
             return Inertia::render('Submissions/ConceptStatusList', [
@@ -1089,38 +1138,46 @@ class ConceptSubmissionsController extends Controller
             ]);
         }
 
-        // Lookup status by title (slug-friendly)
-        $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($statusSlug)])->first();
+
+        $slugMap = [
+            'not-endorsed'  => 'Not Endorsed',  // REQUIRED
+        ];
+
+        // use mapping or fallback to slug itself
+        $lookupTitle = $slugMap[$statusSlug] ?? str_replace('-', ' ', ucfirst($statusSlug));
+
+        // ------------------------------
+        // FIND STATUS
+        // ------------------------------
+        $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($lookupTitle)])->first();
 
         if (!$status) {
-            abort(404, 'Status not found');
+            abort(404, 'Status not found in database');
         }
 
         $proposals = ConceptProposal::with([
-                'program.user.userData',
-                'cooperatingAgency',
-                'callProposal',
-                'status',
-                'user.userData',
-            ])
-            ->leftJoin('utxvj_pm_submissions_conceptproposal as parent', 'utxvj_pm_submissions_conceptproposal.reference_id', '=', 'parent.concept_id')
-            ->where('utxvj_pm_submissions_conceptproposal.current_status', $status->status_id)
-            ->when(!$isAdmin, function ($query) use ($userId) {
-                $query->where(function ($q) use ($userId) {
-                    $q->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
-                    ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
-                        $sub->select('concept_id')
-                            ->from('utxvj_pm_submissions_conceptproposal')
-                            ->where('user_id', $userId);
-                    });
+        'program.user.userData',
+        'cooperatingAgency',
+        'callProposal',
+        'status',
+        'user.userData',
+        ])
+        ->where('current_status', $status->status_id)
+        ->when(!$isAdmin, function ($query) use ($userId) {
+            $query->where(function ($q) use ($userId) {
+                $q->where('user_id', $userId)
+                ->orWhereIn('reference_id', function ($sub) use ($userId) {
+                    $sub->select('concept_id')
+                        ->from('utxvj_pm_submissions_conceptproposal')
+                        ->where('user_id', $userId);
                 });
-            })
-            ->select('utxvj_pm_submissions_conceptproposal.*')
-            ->orderByRaw('CASE WHEN utxvj_pm_submissions_conceptproposal.date_submitted IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('utxvj_pm_submissions_conceptproposal.date_submitted', 'desc')
-            ->orderByRaw('CASE WHEN utxvj_pm_submissions_conceptproposal.reference_id IS NULL THEN 1 ELSE 2 END')
-            ->orderByDesc('utxvj_pm_submissions_conceptproposal.concept_id')
-            ->get();
+            });
+        })
+        ->orderByRaw('CASE WHEN reference_id IS NULL THEN 0 ELSE 1 END')
+        ->orderBy('date_submitted', 'desc')
+        ->orderBy('concept_id', 'desc')
+        ->get();
+
 
 
         return Inertia::render('Submissions/ConceptStatusList', [
@@ -1135,7 +1192,7 @@ class ConceptSubmissionsController extends Controller
 
 
     public function view($id): Response
-    {
+    { 
         $userId = auth()->id();
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
         $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
@@ -1512,13 +1569,22 @@ class ConceptSubmissionsController extends Controller
         ]);
     }
 
-    public function edit($id)
+    public function edit($id): Response
     {
+        $user    = auth()->user();
         $concept = ConceptProposal::with(['user.userData', 'cooperatingAgency', 'callProposal'])
             ->findOrFail($id);
 
-        return Inertia::render('Concept/Edit', [
-            'concept' => $concept,
+        // If you already have all this in add(), you can also just: return $this->add($id);
+        return Inertia::render('Submissions/Concept', [
+            'userInfo'         => $user,              // match what add() uses
+            'allUsers'         => [],                 // or real data
+            'errors'           => (object) [],
+            'auth'             => ['user' => $user],
+            'impersonator_id'  => session('impersonator_id'),
+            'concept'          => $concept,
+            'estimatedBudgets' => [],                 // or fetch actual budgets
+            'componentProjects'=> [],                 // or fetch actual components
         ]);
     }
 
