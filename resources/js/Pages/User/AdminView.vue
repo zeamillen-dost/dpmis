@@ -5,12 +5,17 @@ import { Link } from '@inertiajs/vue3'
 import { Head } from '@inertiajs/vue3'
 import axios from 'axios'
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue' // 🆕 your button component
+  import Swal from 'sweetalert2';
 
 
 const props = defineProps({
   type: String,
-  submissions: Object
+  submissions: Object,
+  auth: Object,
+  errors: Object,
+  impersonator_id: [String, Number, null],
 })
+
 
 const search = ref('')
 const sortBy = ref('date_submitted')
@@ -81,18 +86,6 @@ const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3].i
 
 const selectedIds = ref([])
 const selectAll = ref(false)
-const showCouncilModal = ref(false)
-const selectedCouncil = ref(null)
-const forwardRemarks = ref('')
-const currentConceptId = ref(null)
-const loading = ref(false)
-
-const openCouncilModal = (concept_id) => {
-  currentConceptId.value = concept_id
-  selectedCouncil.value = null
-  forwardRemarks.value = ''
-  showCouncilModal.value = true
-}
 
 function toggleSelectAll() {
   if (selectAll.value) {
@@ -112,44 +105,87 @@ async function getCouncilToken(code) {
   return data
 }
 
-const forward = async () => {
-  if (!selectedCouncil.value) {
-    Swal.fire('Missing Council', 'Please select a council.', 'warning')
-    return
-  }
 
+// COUNCIL MAP
+const COUNCIL_MAP = {
+  1: "NRCP",
+  2: "PCAARRD",
+  3: "PCIEERD",
+  4: "PCHRD"
+};
+
+// AUTO FORWARD HANDLER
+async function autoForwardSelected() {
   if (!selectedIds.value.length) {
-    Swal.fire('Missing Proposal', 'Please select at least one proposal to forward.', 'warning')
-    return
+    Swal.fire("No Selection", "Please select at least one proposal.", "warning");
+    return;
   }
 
-  loading.value = true
+  Swal.fire({
+    title: "Forwarding...",
+    text: "Please wait while proposals are being forwarded.",
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    didOpen: () => Swal.showLoading()
+  });
+
   try {
-    const tokenInfo = await getCouncilToken(selectedCouncil.value)
-    console.log('TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
+    // LOOP THROUGH EACH SELECTED PROPOSAL
+    for (const id of selectedIds.value) {
+      const submission = submissionLists.value.find(
+        s =>
+          s.submission_id === id ||
+          s.concept_id === id
+      );
 
-    const { data } = await axios.post('/forward-proposal', {
-      council: selectedCouncil.value,
-      concept_ids: selectedIds.value, // 👈 array
-      remarks: forwardRemarks.value,
-      debug: true,
-    })
+      if (!submission) continue;
 
-    if (data?.debug) {
-      console.log('DEBUG forward:', JSON.stringify(data, null, 2))
-      Swal.fire('Debug Mode', 'Check the console for token/endpoints/payload.', 'info')
-    } else if (data?.ok) {
-      Swal.fire('Success', 'Forwarded successfully.', 'success')
-      await fetchSubmissions()
-    } else {
-      Swal.fire('Error', data?.message || 'Forwarding failed.', 'error')
+      // GET CALL PROPOSAL AGENCY ID
+      const agencyId =
+        submission.call_proposal_agency_id ??
+        submission.call_proposal?.agency_id ??
+        null;
+
+      if (!agencyId || !COUNCIL_MAP[agencyId]) {
+        console.warn(`❌ Missing or invalid agency_id for concept_id ${id}`);
+        continue;
+      }
+
+      const council = COUNCIL_MAP[agencyId];
+
+      // OPTIONAL TOKEN PRECHECK
+      await getCouncilToken(council);
+
+      const payload = {
+        council,
+        concept_id: submission.concept_id ?? submission.submission_id,
+        remarks: `Auto-forwarded via AdminView based on call proposal agency_id = ${agencyId}`,
+        debug: false
+      };
+
+      console.log("📤 Sending payload:", payload);
+
+      const { data } = await axios.post("/forward-proposal", payload);
+
+      console.log("✔️ Response:", data);
     }
+
+    Swal.close();
+    Swal.fire(
+      "Success",
+      "Selected proposals were forwarded to their designated councils.",
+      "success"
+    );
+
+    await fetchSubmissions();
   } catch (err) {
-    console.error(err)
-    Swal.fire('Request Failed', err.response?.data?.message || err.message || 'Something went wrong.', 'error')
-  } finally {
-    loading.value = false
-    showCouncilModal.value = false
+    Swal.close();
+    console.error(err);
+    Swal.fire(
+      "Error",
+      err.response?.data?.message || err.message,
+      "error"
+    );
   }
 }
 
@@ -162,12 +198,16 @@ const forward = async () => {
 
     <!-- 💠 Forward to Council Button -->
     <div class="mb-4 flex justify-between items-center gap-4">
-      <div class="flex gap-2">
-        <ForwardProposalButton @click="showCouncilModal = true">
+      <!-- <div class="flex gap-2">
+        <ForwardProposalButton
+          v-if="canForwardToCouncil"
+          @click="autoForwardSelected"
+        >
           FORWARD TO COUNCIL
         </ForwardProposalButton>
-      </div>
-      <div class="flex gap-4 w-full justify-end">
+
+      </div> -->
+      <div class="flex gap-2">
         <input v-model="search" type="text" placeholder="Search by Proposal Title..." class="border border-gray-300 rounded px-4 py-2 w-full max-w-md" />
         <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
           <option :value="10">10</option>
@@ -327,42 +367,6 @@ const forward = async () => {
         <button :disabled="page >= pagination.last_page" @click="page++" class="bg-blue-600 text-white px-4 py-1 px-3 py-1 border rounded hover:bg-gray-100">
           Next
         </button>
-      </div>
-    </div>
-
-    <!-- 🆕 COUNCIL MODAL -->
-    <div v-if="showCouncilModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-      <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
-        <h3 class="text-lg font-semibold mb-4">Select Council to Forward</h3>
-        <ul class="space-y-3 mb-4">
-          <li v-for="council in ['NRCP', 'PCAARRD', 'PCIEERD', 'PCHRD']" :key="council">
-            <button
-              @click="selectedCouncil = council"
-              :class="[
-                'w-full text-left px-4 py-2 border rounded',
-                selectedCouncil === council ? 'bg-blue-100 border-blue-500 font-bold' : 'hover:bg-blue-50'
-              ]"
-            >{{ council }}</button>
-          </li>
-        </ul>
-        <div v-if="selectedCouncil" class="mb-4">
-          <label for="forwardRemarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
-          <textarea id="forwardRemarks" v-model="forwardRemarks"
-            class="w-full border border-gray-300 rounded px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-400"
-            rows="3"
-            placeholder="Enter remarks for forwarding...">
-          </textarea>
-        </div>
-        <div class="flex justify-between items-center mt-4">
-          <button @click="showCouncilModal = false" class="text-sm text-gray-600 hover:underline">Cancel</button>
-          <button
-            v-if="selectedCouncil"
-            @click="forward"
-            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
-            :disabled="loading">
-            {{ loading ? 'Submitting...' : 'Submit' }}
-          </button>
-        </div>
       </div>
     </div>
   </div>

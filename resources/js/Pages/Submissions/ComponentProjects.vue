@@ -45,17 +45,9 @@ watchEffect(() => {
   }
 })
 
-// ✅ Debug after hydration
-onMounted(() => {
-  setTimeout(() => {
-    console.log('[✅ FINAL resolvedConceptId]', resolvedConceptId.value, 'from', window.location.pathname)
-  }, 200)
-})
-
 
 
 const isReadyToShowProjects = ref(false)
-console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, props.selectedProposalType)
     const allUsers = ref(props.allUsers || []);
 
     const showSaveNextButton = computed(() => componentProjects.value.length >= 2);
@@ -266,16 +258,17 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
     }
 
 
+    const isSavingProject = ref(false);
+   async function saveProject() {
+      if (!validateComponentForm()) return;
 
-    async function saveProject() {
-        if (!validateComponentForm()) return;
+      // 🔒 prevent double-clicks
+      if (isSavingProject.value) return;
+      isSavingProject.value = true;
+
       try {
         const conceptId = currentEditConceptId.value ?? null;
-//console.log('[🧪 conceptId]', conceptId);
-            // 🧩 Add this block BEFORE building the payload
         const parentConceptId = resolvedConceptId.value;
-        //console.log('[🧩 FIXED parentConceptId]', parentConceptId);
-
         const programData = selectedProgram.value || {};
 
         const payload = {
@@ -312,26 +305,27 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
           overall_summary: form.value.projectSummary,
           program_id: categoryMap[programData.category] || null,
           program_type: typeMap[programData.type] || null,
-
           current_status: 1,
           type_of_project: selectedProjectType.value,
         };
+
         const postRes = await axios.post('/api/component-project/save', payload);
 
         if (postRes.data?.success) {
           savedConceptId.value = postRes.data.component_id || postRes.data.data?.concept_id;
 
-          const parentConceptId = resolvedConceptId.value;
-          const refreshed = await axios.get(`/api/concept/${parentConceptId}/component-projects`, {
-            params: { _: Date.now() }
-          });
+          const refreshed = await axios.get(
+            `/api/concept/${parentConceptId}/component-projects`,
+            { params: { _: Date.now() } }
+          );
 
           componentProjects.value = (refreshed.data.projects || []).map(normalizeProject);
           isReadyToShowProjects.value = true;
+
           await Swal.fire({
             icon: 'success',
-            title: conceptId  ? 'Component Updated' : 'Component Saved',
-            text: conceptId 
+            title: conceptId ? 'Component Updated' : 'Component Saved',
+            text: conceptId
               ? 'The component project has been updated successfully.'
               : 'The component project has been saved successfully.',
           });
@@ -350,9 +344,12 @@ console.log('[🧪 selectedProposalType]', typeof props.selectedProposalType, pr
           title: 'Save Failed',
           text: 'An error occurred while saving the component.',
         });
-      } 
-
+      } finally {
+        // 🔓 re-enable button
+        isSavingProject.value = false;
+      }
     }
+
     // Word count and validation
     function computeWordCount(text) {
       return text.replace(/<[^>]*>/g, '').trim().split(/\s+/).filter(w => w.length > 0).length;
@@ -932,8 +929,6 @@ async function refreshComponentProjects() {
     if (componentProjects.value.length > 0) {
       isReadyToShowProjects.value = true;
     }
-
-    console.log('[♻️ refreshComponentProjects] Loaded', componentProjects.value.length, 'projects for', parentConceptId);
   } catch (e) {
     console.error('Failed to refresh component projects:', e);
   }
@@ -947,7 +942,6 @@ watch(
   async (newId, oldId) => {
     if (newId && !hasFetchedOnce.value) {
       isReadyToShowProjects.value = true; // ✅ restored
-      console.log('[Step3] resolvedConceptId ready → fetching projects for', newId);
       await refreshComponentProjects();
       hasFetchedOnce.value = true;
     }
@@ -1211,21 +1205,21 @@ watch(
                           <Multiselect v-model="form.selectedUser" :options="allUsers.sort((a, b) => a.full_name.localeCompare(b.full_name))" :searchable="true" :close-on-select="true":clear-on-select="false" placeholder="Select Name" label="full_name" track-by="id" class="w-full"/>
 
                           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <div>
+                              <!-- <div>
                                   <label class=" text-medium font-medium text-black-700 mb-1">Position <span class="text-red-500">*</span></label>
                                   <input v-model="form.position" class="border rounded p-2 w-full bg-gray-100 cursor-not-allowed  " placeholder="Position" readonly  />
                               </div>
                               <div>
                                   <label class=" text-medium font-medium text-black-700 mb-1">Organization <span class="text-red-500">*</span></label>
                                   <input v-model="form.organization" class="border rounded p-2 w-full bg-gray-100 cursor-not-allowed " placeholder="Organization" readonly />
-                              </div>
+                              </div> -->
                               <div>
                                   <label class=" text-medium font-medium text-black-700 mb-1">Department / Division <span class="text-red-500">*</span></label>
                                   <input v-model="form.department" class="border rounded p-2 w-full" placeholder="Department / Division" />
                               </div>
                           </div>
 
-                          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <!-- <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div>
                                   <label class=" text-medium font-medium text-black-700 mb-1">Phone Number <span class="text-red-500">*</span></label>
                                   <input type="number" v-model="form.phone" class="border rounded p-2 w-full bg-gray-100 cursor-not-allowed " placeholder="e.g. 0917XXXXXXX"  readonly/>
@@ -1234,7 +1228,7 @@ watch(
                                   <label class=" text-medium font-medium text-black-700 mb-1">Email <span class="text-red-500">*</span></label>
                                   <input type="email" v-model="form.email" class="border rounded p-2 w-full bg-gray-100 cursor-not-allowed " placeholder="e.g. name@email.com" readonly />
                               </div>
-                          </div>
+                          </div> -->
                       </div>
 
                       <div>
@@ -1609,7 +1603,13 @@ watch(
                           </div>
                         </div>
                        <div class="mt-8 flex justify-end">
-                          <button @click="saveProject"class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"  :disabled="isOverLimit"> Save Details and Next →</button>
+                        <button
+                          @click="saveProject"
+                          class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                          :disabled=" isSavingProject"
+                        >
+                          {{ isSavingProject ? 'Saving…' : 'Save Details and Next →' }}
+                        </button>
                       </div>
                   </div>
               </div>

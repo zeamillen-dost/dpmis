@@ -713,6 +713,108 @@ class CouncilAPIController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function apisubmitRevision($submissionId)
+    {
+        $submission = Submissions::with(['submissionData', 'user'])
+            ->where('submission_id', $submissionId)
+            ->first();
+
+        if (!$submission) {
+            return response()->json(['error' => 'Submission not found'], 404);
+        }
+
+        $agencyId = $submission->submissionData->implementing_agency_id ?? null;
+        $api = API::where('agency_id', $agencyId)->first();
+
+        if (!$api) {
+            return response()->json(['error' => 'API config not found for agency'], 404);
+        }
+
+        $token = $this->requestToken($api);
+        if (!$token) {
+            $this->updateAPIStatus(2, $submissionId); // Failed
+            return response()->json(['error' => 'Authorization failed'], 403);
+        }
+
+        try {
+            $failed = false;
+            $proposalCode = optional($submission->submissionData)->proposal_code ?? '';
+
+            if (in_array((int) $submission->proposal_type, [1, 3, 5], true)) {
+                $endpointProgram = rtrim($api->uri, '/') . $api->endpoint_programs;
+                $programPayload = $this->getAPIProgramData($submissionId);
+                $ok = $this->forwardData($programPayload, $token, $endpointProgram, $api, $submissionId);
+                if (!$ok) {
+                    Log::warning("Failed to send revised Program ID: {$submissionId}");
+                    $failed = true;
+                }
+
+                $components = $this->getSubmissionComponentProjects($submissionId);
+                foreach ($components as $component) {
+                    $projectPayload = $this->getAPIProjectData($component->submission_id);
+                    $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+                    $token = $this->requestToken($api);
+
+                    $ok = $this->forwardData($projectPayload, $token, $endpointProject, $api, $component->submission_id);
+                    if (!$ok) {
+                        $failed = true;
+                        Log::warning("Failed to send revised component project: {$component->submission_id}");
+                        continue;
+                    }
+
+                    // LIB section for component
+                    $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+                    foreach ($this->getAPILIBData($component->submission_id, $agencyId) as $lib) {
+                        unset($lib['submission_id'], $lib['proposal_code']);
+                        $lr = $this->forwardData($lib, $token, $endpointLIB, $api, $lib['lib_id'] ?? null);
+                        if (!$lr) {
+                            $failed = true;
+                            $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
+                            Log::warning("Failed to send revised LIB ID {$lib['lib_id']} of component {$component->submission_id}");
+                        }
+                    }
+                }
+            } else {
+                // Project only
+                $projectPayload = $this->getAPIProjectData($submissionId);
+                $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+                $ok = $this->forwardData($projectPayload, $token, $endpointProject, $api, $submissionId);
+
+                if (!$ok) {
+                    $failed = true;
+                    Log::warning("Failed to send revised Project ID: {$submissionId}");
+                }
+
+                $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+                foreach ($this->getAPILIBData($submissionId, $agencyId) as $lib) {
+                    unset($lib['submission_id'], $lib['proposal_code']);
+                    $lr = $this->forwardData($lib, $token, $endpointLIB, $api, $lib['lib_id'] ?? null);
+                    if (!$lr) {
+                        $failed = true;
+                        $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
+                        Log::warning("Failed to send revised LIB ID {$lib['lib_id']} of Project {$submissionId}");
+                    }
+                }
+            }
+
+            if ($failed) {
+                $this->updateAPIStatus(3, $submissionId); // Partial
+                return response()->json(['error' => 'Partial revision submission failed.'], 500);
+            }
+
+            $this->updateAPIStatus(1, $submissionId); // OK
+            $this->saveWorkflowAction($submissionId);
+
+            return response()->json(['success' => true]);
+
+        } catch (\Throwable $e) {
+            Log::error('Revision API error: ' . $e->getMessage());
+            $this->updateAPIStatus(2, $submissionId);
+            return response()->json(['error' => 'Internal server error'], 500);
+        }
+    }
+
+
 
 
    

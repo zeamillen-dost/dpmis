@@ -12,11 +12,19 @@ import Swal from "sweetalert2";
 
 const proposalFormStore = useProposalFormStore();
 const { libraries, selectedConcept } = storeToRefs(proposalFormStore);
+// ✅ read revision_id from URL query
+const revisionIdParam = new URLSearchParams(window.location.search).get("revision_id");
+const revisionId = revisionIdParam ? Number(revisionIdParam) : null;
+
 const props = defineProps({
     submissionId: {
         type: [Number, String],
         required: true,
     },
+    revisionId: [Number, String],
+    isRevisionMode: Boolean,
+    onPrev: Function,
+    onNext: Function,
 });
 
 //console.log("[S2B] selectedConcept:", selectedConcept);
@@ -737,20 +745,28 @@ function checkIsNonRDProject(type) {
 function checkIsStartupProject(type) {
     return type === 6;
 }
+const { formData } = storeToRefs(proposalFormStore);
 
-const proposalType = ref(0);
+const proposalType = computed(() => {
+  // 1) From Step 2b payload (what you showed in your log)
+  const fromStep2b = localData.value?.proposal_type;
 
-watch(
-  () => selectedConcept.value,  // watch the entire object
-  (newVal) => {
-    const typeFromConcept = newVal?.concept?.proposal_type;
-    const typeFromStep = localData.value?.proposal_type;
+  // 2) From an earlier step (if you store it there)
+  const fromStep1 = formData.value.step1?.proposal_type;
+  const fromStep2a = formData.value.step2a?.proposal_type;
 
-    proposalType.value = Number(typeFromConcept || typeFromStep || 0);
-    //console.log("[watch] proposalType →", proposalType.value);
-  },
-  { deep: true, immediate: true }
-);
+  // 3) From the linked concept (if any)
+  const fromConcept = selectedConcept.value?.concept?.proposal_type;
+
+  // Priority: explicit form data → concept → fallback 0
+  return Number(
+    fromStep2b ??
+      fromStep2a ??
+      fromStep1 ??
+      fromConcept ??
+      0
+  );
+});
 
 
 
@@ -775,7 +791,6 @@ const equipmentForm = ref({
     justification: "",
 });
 
-const { formData } = storeToRefs(proposalFormStore);
 
 function addEquipment() {
     localData.value.program_equipments.push({ ...equipmentForm.value });
@@ -812,6 +827,67 @@ onMounted(() => {
        //("[Step2b] ✅ Received submissionId:", props.submissionId);
     }
 });
+
+const updateLoading = ref(false);
+
+async function updateRevision() {
+  if (updateLoading.value) return;
+  updateLoading.value = true;
+
+  try {
+    const payload = {
+      submission_id: props.submissionId,
+      revision_id: Number(revisionId), // ✅ ensure numeric
+      step2b: formData.value.step2b,   // your data
+    };
+
+    const { data } = await axios.post(`/api/submissions/revise/update`, payload);
+
+    Swal.fire({
+      icon: "success",
+      title: "Revision Saved",
+      text: "Your changes have been saved to the audit trail.",
+      timer: 2000,
+      showConfirmButton: false,
+    });
+  } catch (error) {
+    console.error(error);
+    Swal.fire({
+      icon: "error",
+      title: "Update Failed",
+      text: "An error occurred while saving your revision.",
+    });
+  } finally {
+    updateLoading.value = false;
+  }
+}
+
+function DoneRevision() {
+  const id = props.submissionId ?? proposalFormStore.submissionId;
+  if (id) {
+    window.location.href = `/submissions/${id}/view`;
+  } else {
+    Swal.fire({
+      icon: "error",
+      title: "Missing Submission ID",
+      text: "Cannot redirect without a valid submission ID.",
+    });
+  }
+}
+
+
+watch(
+  () => localData.target_start_date,
+  (newStart) => {
+    if (
+      localData.target_completion_date &&
+      localData.target_completion_date < newStart
+    ) {
+      localData.target_completion_date = newStart; // auto-fix
+    }
+  }
+);
+
 </script>
 
 <template>
@@ -877,6 +953,7 @@ onMounted(() => {
                                 <input
                                     type="date"
                                     v-model="localData.target_completion_date"
+                                    :min="localData.target_start_date" 
                                     class="w-full border p-2 rounded"
                                     required
                                 />
@@ -3464,12 +3541,19 @@ onMounted(() => {
 
             <!-- Actions -->
             <div class="flex items-center justify-between pt-2">
-                <button
+                <button v-if="!isRevisionMode"
                     @click="handlePrev"
                     type="button"
                     class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
                 >
                     ← Back
+                </button>
+                <button
+                    v-if="isRevisionMode"
+                    @click="DoneRevision"
+                    class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
+                >
+                    Close Revision
                 </button>
                 <a
                     href="/dashboard"
@@ -3477,11 +3561,22 @@ onMounted(() => {
                     >Cancel</a
                 >
                 <button
+                    v-if="!isRevisionMode"  
                     type="submit"
                     class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700"
                 >
                     Next →
                 </button>
+
+                <button
+                    v-if="isRevisionMode"
+                    @click="updateRevision"
+                    class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded"
+                >
+                    Update Revision
+                </button>
+
+
             </div>
         </form>
     </div>

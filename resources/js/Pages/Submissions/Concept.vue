@@ -296,6 +296,20 @@ function addSite() {
   });
 }
 
+function removeSite(index) {
+  // prevent deleting the last remaining site
+  if (sitesOfImplementation.value.length <= 1) {
+    Swal.fire(
+      'Not allowed',
+      'You must have at least one Site of Implementation.',
+      'warning'
+    );
+    return;
+  }
+
+  sitesOfImplementation.value.splice(index, 1);
+}
+
 const totalSteps = computed(() => {
   const programTypes = [1, 3, 5];
   const selected = Number(selectedProposalType.value);
@@ -1080,39 +1094,43 @@ async function fetchExistingSupplementaryFiles() {
 
 const acceptedTerms = ref(false);
 const isSubmitting = ref(false);
-async function submitProposal(e) {
-  if (e) e.preventDefault();
 
-  // must accept T&C
+async function submitProposal() {
+  if (isSubmitting.value) return;
+  
+  // required T&C
   if (!acceptedTerms.value) {
-    Swal.fire('Terms required', 'Please read and accept the Terms and Conditions before submitting.', 'warning');
-    return;
+    return Swal.fire('Terms required', 'Please read and accept the Terms and Conditions before submitting.', 'warning');
   }
 
-  // your existing validation
   if (!proposalSummary.value.trim()) {
-    showValidationError(['Step 4', 'Project Summary is required']);
-    return;
+    return showValidationError(['Step 4', 'Project Summary is required']);
   }
 
   try {
     isSubmitting.value = true;
+
     const saved = await saveConceptProposal(4);
-    if (saved) {
-      Swal.fire({
-        icon: 'success',
-        title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
-        confirmButtonColor: '#3085d6',
-        confirmButtonText: 'OK',
-      }).then(() => {
-        // console.log('[DEBUG] Showing CSF modal...');
-        showCSFModal.value = true;
-      });
-    }
+    if (!saved) return;
+
+    // ❗ Wait for Swal to finish before re-enabling button
+    await Swal.fire({
+      icon: 'success',
+      title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
+      confirmButtonColor: '#3085d6',
+      confirmButtonText: 'OK',
+    });
+
+    showCSFModal.value = true;
+
+  } catch (err) {
+    console.error(err);
   } finally {
+    // Re-enable submission ONLY after swal + modal open
     isSubmitting.value = false;
   }
 }
+
 
 // Summary and computed labels
 const estimatedBudgetary = ref([]);
@@ -1277,6 +1295,34 @@ async function onCountryChange(site) {
   }
 }
 
+watch(projectStartDate, (newStart) => {
+  if (projectEndDate.value && projectEndDate.value < newStart) {
+    projectEndDate.value = newStart; // auto-adjust
+  }
+});
+
+watch(programStartDate, (newStart) => {
+  if (programEndDate.value && programEndDate.value < newStart) {
+    programEndDate.value = newStart; // auto-adjust
+  }
+});
+
+function validateEndDate() {
+  if (projectEndDate.value && projectStartDate.value) {
+    if (projectEndDate.value < projectStartDate.value) {
+      projectEndDate.value = projectStartDate.value;
+    }
+  }
+}
+
+function validateProgramEndDate() {
+  if (programEndDate.value && programStartDate.value) {
+    if (programEndDate.value < programStartDate.value) {
+      programEndDate.value = programStartDate.value;
+    }
+  }
+}
+
 
 </script>
 
@@ -1417,7 +1463,7 @@ async function onCountryChange(site) {
                     </div>
                     <div>
                       <label class="block text-xs text-gray-600 mb-1">End Date</label>
-                      <input type="date" v-model="programEndDate" class="w-full border rounded p-2" />
+                      <input type="date" v-model="programEndDate" :min="programStartDate" @input="validateProgramEndDate" class="w-full border rounded p-2" />
                     </div>
                   </div>
                   <div>
@@ -1472,13 +1518,25 @@ async function onCountryChange(site) {
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label class="block text-xs text-gray-600 mb-1">Start Date</label>
-                      <input type="date" v-model="projectStartDate" class="w-full border rounded p-2" />
+                      <input
+                        type="date"
+                        v-model="projectStartDate"
+                        class="w-full border rounded p-2"
+                      />
                     </div>
+
                     <div>
                       <label class="block text-xs text-gray-600 mb-1">End Date</label>
-                      <input type="date" v-model="projectEndDate" class="w-full border rounded p-2" />
+                      <input
+                        type="date"
+                        v-model="projectEndDate"
+                        :min="projectStartDate"  
+                         @input="validateEndDate"
+                        class="w-full border rounded p-2"
+                      />
                     </div>
                   </div>
+
                   <div>
                     <label class="block text-medium font-medium text-black-700">
                       Principal Research Question to be Addressed (maximum of 100 words)<span class="text-red-500">*</span>
@@ -1633,101 +1691,128 @@ async function onCountryChange(site) {
                         Another Site of Implementation
                     </AddnewButton>
                   </div>
-                  <div v-for="(site, index) in sitesOfImplementation" :key="index" class="mb-4 border p-4 rounded-md">
-                          <template v-if="site">
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                              <!-- Country -->
-                              <div>
-                                <label class="text-medium font-medium text-gray-700">
-                                  Country <span class="text-red-500">*</span>
-                                </label>
-                                <select
-                                  v-model.number="site.country"
-                                  @change="onCountryChange(site)"
-                                  class="w-full border rounded p-2"
-                                >
-                                  <option value="">Select Country</option>
-                                  <option
-                                    v-for="country in countries"
-                                    :key="country.country_id"
-                                    :value="country.country_id"
-                                  >
-                                    {{ country.title }}
-                                  </option>
-                                </select>
-                              </div>
+                  <div
+                    v-for="(site, index) in sitesOfImplementation"
+                    :key="index"
+                    class="mb-4 border p-4 rounded-md"
+                  >
+                    <!-- row header with site label + remove button -->
+                    <div class="flex items-center justify-between mb-3">
+                      <span class="font-semibold text-gray-700">
+                        Site {{ index + 1 }}
+                      </span>
 
-                              <!-- Region -->
-                              <div>
-                                <label>Region <span class="text-red-500">*</span></label>
-                                <select
-                                  v-model="site.region"
-                                  @change="onRegionChange(site)"
-                                  class="w-full border rounded p-2"
-                                  :disabled="site.country !== 177"
-                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
-                                >
-                                  <option value="">Select Region</option>
-                                  <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
-                                    {{ region.title }}
-                                  </option>
-                                </select>
-                              </div>
+                      <button
+                        v-if="sitesOfImplementation.length > 1"
+                        type="button"
+                        class="text-xs font-semibold text-red-600 hover:underline"
+                        @click="removeSite(index)"
+                      >
+                        Remove Site
+                      </button>
+                    </div>
 
-                              <!-- Province -->
-                              <div>
-                                <label>Province <span class="text-red-500">*</span></label>
-                                <select
-                                  v-model="site.province"
-                                  @change="onProvinceChange(site)"
-                                  class="w-full border rounded p-2"
-                                  :disabled="site.country !== 177"
-                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
-                                >
-                                  <option value="">Select Province</option>
-                                  <option v-for="province in site.provinces" :key="province.province_id" :value="province.province_id">
-                                    {{ province.title }}
-                                  </option>
-                                </select>
-                              </div>
+                    <template v-if="site">
+                      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                        <!-- Country -->
+                        <div>
+                          <label class="text-medium font-medium text-gray-700">
+                            Country <span class="text-red-500">*</span>
+                          </label>
+                          <select
+                            v-model.number="site.country"
+                            @change="onCountryChange(site)"
+                            class="w-full border rounded p-2"
+                          >
+                            <option value="">Select Country</option>
+                            <option
+                              v-for="country in countries"
+                              :key="country.country_id"
+                              :value="country.country_id"
+                            >
+                              {{ country.title }}
+                            </option>
+                          </select>
+                        </div>
 
-                              <!-- Municipality -->
-                              <div>
-                                <label>Municipality <span class="text-red-500">*</span></label>
-                                <select
-                                  v-model="site.municipality"
-                                  @change="onMunicipalityChange(site)"
-                                  class="w-full border rounded p-2"
-                                  :disabled="site.country !== 177"
-                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
-                                >
-                                  <option value="">Select Municipality</option>
-                                  <option v-for="muni in site.municipalities" :key="muni.municipality_id" :value="muni.municipality_id">
-                                    {{ muni.title }}
-                                  </option>
-                                </select>
-                              </div>
+                        <!-- Region -->
+                        <div>
+                          <label>Region <span class="text-red-500">*</span></label>
+                          <select
+                            v-model="site.region"
+                            @change="onRegionChange(site)"
+                            class="w-full border rounded p-2"
+                            :disabled="site.country !== 177"
+                            :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                          >
+                            <option value="">Select Region</option>
+                            <option v-for="region in regions" :key="region.region_id" :value="region.region_id">
+                              {{ region.title }}
+                            </option>
+                          </select>
+                        </div>
 
-                              <!-- Barangay -->
-                              <div>
-                                <label>Barangay <span class="text-red-500">*</span></label>
-                                <select
-                                  v-model="site.barangay"
-                                  class="w-full border rounded p-2"
-                                  :disabled="site.country !== 177"
-                                  :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
-                                >
-                                  <option value="">Select Barangay</option>
-                                  <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
-                                    {{ b.title }}
-                                  </option>
-                                </select>
-                              </div>
+                        <!-- Province -->
+                        <div>
+                          <label>Province <span class="text-red-500">*</span></label>
+                          <select
+                            v-model="site.province"
+                            @change="onProvinceChange(site)"
+                            class="w-full border rounded p-2"
+                            :disabled="site.country !== 177"
+                            :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                          >
+                            <option value="">Select Province</option>
+                            <option
+                              v-for="province in site.provinces"
+                              :key="province.province_id"
+                              :value="province.province_id"
+                            >
+                              {{ province.title }}
+                            </option>
+                          </select>
+                        </div>
 
-                            </div>
+                        <!-- Municipality -->
+                        <div>
+                          <label>Municipality <span class="text-red-500">*</span></label>
+                          <select
+                            v-model="site.municipality"
+                            @change="onMunicipalityChange(site)"
+                            class="w-full border rounded p-2"
+                            :disabled="site.country !== 177"
+                            :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                          >
+                            <option value="">Select Municipality</option>
+                            <option
+                              v-for="muni in site.municipalities"
+                              :key="muni.municipality_id"
+                              :value="muni.municipality_id"
+                            >
+                              {{ muni.title }}
+                            </option>
+                          </select>
+                        </div>
 
-                          </template>
+                        <!-- Barangay -->
+                        <div>
+                          <label>Barangay <span class="text-red-500">*</span></label>
+                          <select
+                            v-model="site.barangay"
+                            class="w-full border rounded p-2"
+                            :disabled="site.country !== 177"
+                            :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': site.country !== 177 }"
+                          >
+                            <option value="">Select Barangay</option>
+                            <option v-for="b in site.barangays" :key="b.barangay_id" :value="b.barangay_id">
+                              {{ b.title }}
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </template>
                   </div>
+
 
                   <!-- STEP 3: Type of Project -->
                   <div class="mb-6">
@@ -2384,9 +2469,17 @@ async function onCountryChange(site) {
               <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-100 transition">
                 Previous
               </button>
-              <button type="submit" @click="submitProposal" class="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition">
-                Submit Final Proposal
+              <button 
+                type="button" 
+                @click="submitProposal" 
+                :disabled="isSubmitting"
+                class="px-6 py-2 bg-green-600 text-white rounded transition"
+                :class="{ 'opacity-50 cursor-not-allowed': isSubmitting }"
+              >
+                <span v-if="isSubmitting">Submitting...</span>
+                <span v-else>Submit Final Proposal</span>
               </button>
+
             </div>
           </div>
 

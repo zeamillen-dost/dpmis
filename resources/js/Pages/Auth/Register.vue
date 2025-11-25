@@ -173,7 +173,7 @@
             errors.push('Expertise/Specialization must not exceed 255 characters.');
         }
         if (!form.username || form.username.length < 4) errors.push('Username must be at least 4 characters.');
-        if (!form.password || form.password.length < 6) errors.push('Password must be at least 6 characters.');
+        if (!form.password || form.password.length < 8) errors.push('Password must be at least 8 characters.');
         if (form.password !== form.password_confirmation) errors.push('Password confirmation does not match.');
         if (!form.accept_privacy) errors.push('Accept Privacy Note!');
         if (!recaptchaToken.value) errors.push('Please complete the reCAPTCHA.');

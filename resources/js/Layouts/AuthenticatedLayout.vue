@@ -102,11 +102,25 @@ const canStaffAdminMenus = computed(() => {
                     <div v-show="openSections.concept" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink :href="route('concept.add')"  class="block text-white font-semibold px-2 py-1">Add New</NavLink>
                         <!-- <NavLink :href="route('concept.index')" class="block text-white font-semibold px-2 py-1">All Concept Proposal</NavLink> -->
-                        <NavLink href="/concept/draft" class="block text-white font-semibold px-2 py-1">Draft</NavLink>
-                        <NavLink href="/concept/received" class="block text-white font-semibold px-2 py-1">Received</NavLink>
-                        <NavLink href="/concept/under-evaluation" class="block text-white font-semibold px-2 py-1">Under Evaluation</NavLink>
-                        <NavLink href="/concept/endorsed" class="block text-white font-semibold px-2 py-1">Endorsed</NavLink>
-                        <NavLink href="/concept/not-endorsed" class="block text-white font-semibold px-2 py-1">Not Endorsed</NavLink>
+                        <NavLink :href="route('concept.status', 'draft')" class="block text-white font-semibold px-2 py-1">
+                            Draft
+                        </NavLink>
+
+                        <NavLink :href="route('concept.status', 'received')" class="block text-white font-semibold px-2 py-1">
+                            Received
+                        </NavLink>
+
+                        <NavLink :href="route('concept.status', 'under-evaluation')" class="block text-white font-semibold px-2 py-1">
+                            Under Evaluation
+                        </NavLink>
+
+                        <NavLink :href="route('concept.status', 'endorsed')" class="block text-white font-semibold px-2 py-1">
+                            Endorsed
+                        </NavLink>
+
+                        <NavLink :href="route('concept.status', 'not-endorsed')" class="block text-white font-semibold px-2 py-1">
+                            Not Endorsed
+                        </NavLink>
                     </div>
                 </div>
                 <hr/>

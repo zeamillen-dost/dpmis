@@ -291,6 +291,20 @@ class SubmissionLibController extends Controller
         ]);
     }
 
+   public function updateRevisionLib(Request $request)
+    {
+        $libId = $request->input('lib_id');
+        $itemId = $request->input('lib_item_id');
+
+        if (!$libId || !$itemId) {
+            return response()->json(['error' => 'Missing lib_id or lib_item_id'], 422);
+        }
+
+        return $this->updateItem($request, $libId, $itemId);
+    }
+
+
+
     public function bySubmission($submissionId)
     {
         $libs = SubmissionLib::with(

@@ -18,7 +18,6 @@ const counts = ref({
 onMounted(async () => {
   try {
     const response = await axios.get('/dashboard-counts')
-console.log('[DEBUG] counts', response.data)
 
     counts.value = {
       concept: response.data.concept || {},
@@ -36,14 +35,14 @@ const menus = ref([
     classification: 'Concept Proposals',
     icon: 'lightbulb',
     menus: [
-      { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-red-200' },
-      { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
-      { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
-      { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half',  color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
-      { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
-      { name: 'Not Endorsed', link: '/concept/not-endorsed', icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept' },
-      // { name: 'All Status', link: '/concept', icon: 'folder-open', color: 'bg-red-200', key: 'concept', section: 'concept' }
-    ]
+    {name: 'ADD NEW', link: route('concept.add'), icon: 'plus-circle', color: 'bg-red-200'},
+    {name: 'Drafts', link: route('concept.status', 'draft'), icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
+    {name: 'Received', link: route('concept.status', 'received'), icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
+    {name: 'Under Evaluation', link: route('concept.status', 'under-evaluation'), icon: 'hourglass-half', color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
+    {name: 'Endorsed', link: route('concept.status', 'endorsed'), icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
+    {name: 'Not Endorsed', link: route('concept.status', 'not-endorsed'), icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept'}
+  ]
+
   },
   {
     classification: 'Full Blown Proposals',

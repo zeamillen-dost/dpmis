@@ -9,6 +9,8 @@ import SendEmailModal from './SendEmailModal.vue';
 import Modal from '@/Components/Modal.vue'
 import Swal from 'sweetalert2';
 import ORSView from '@/Pages/Submissions/ORSView.vue'
+import RevisionDiffModal from "../Submissions/FullBlownSteps/RevisionDiffModal.vue";
+
 
 
 
@@ -598,13 +600,105 @@ const forward = async () => {
 }
 
 const showReviseButton = computed(() => submission.value?.current_status === 11);
-function goToRevisionPage() {
+async function goToRevisionPage() {
   const id = submission.value?.submission_id;
   if (!id) return;
 
-  // Redirect to the revise route, Step 2
-  router.visit(`/submissions/revise/${id}?step=2`);
+  try {
+    // 🔄 Show loading dialog
+    Swal.fire({
+      title: 'Creating Revise Template...',
+      text: 'Please wait while the revision is being generated.',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
+    });
+
+    // 🔧 Send request
+    const { data } = await axios.post(`/api/submissions/revise/create`, {
+      submission_id: id,
+    });
+
+    // ✅ Close the loading Swal
+    Swal.close();
+
+    // ✅ Redirect if revision was created
+    if (data.revision_id) {
+      router.visit(`/submissions/revise/${id}?step=2&revision_id=${data.revision_id}`);
+    }
+  } catch (err) {
+    console.error("Failed to create revision:", err);
+    Swal.fire({
+      icon: 'error',
+      title: 'Failed to create revision',
+      text: 'Something went wrong while creating the revise copy.',
+    });
+  }
 }
+
+
+const submitFinalProposal = async () => {
+  try {
+    const { isConfirmed } = await Swal.fire({
+      title: 'Final Submission?',
+      text: 'Are you sure you want to submit your final proposal?',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, Submit',
+      cancelButtonText: 'Cancel'
+    });
+
+    if (!isConfirmed) return;
+
+    const id = props.submissionId ?? proposalFormStore.submissionId;
+    const response = await axios.post(`/api/submissions/${id}/submit-final`);
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Submitted!',
+      text: 'Your proposal has been submitted successfully.',
+      timer: 2000,
+      showConfirmButton: false
+    });
+
+    // Redirect to view page
+    window.location.href = `/submissions/${id}/view`;
+
+  } catch (error) {
+    console.error('Final submission failed', error);
+    Swal.fire({
+      icon: 'error',
+      title: 'Submission Failed',
+      text: 'There was an error submitting your proposal.',
+    });
+  }
+};
+
+const showRevisionModal = ref(false)
+const selectedRevision = ref(null)
+const isLoading = ref(false)
+const comparisonData = ref({})
+
+const openRevisionModal = async (revisionId) => {
+  const allRevisions = submission.value?.revisions || []
+  selectedRevision.value = allRevisions.find(r => r.revision_id === revisionId)
+
+  showRevisionModal.value = true
+  isLoading.value = true
+
+  try {
+    const response = await axios.get(`/api/submissions/revisions/${revisionId}/compare`)
+    comparisonData.value = response.data
+  } catch (err) {
+    console.error('Error fetching revision comparison:', err)
+  }
+
+  isLoading.value = false
+}
+
 
 </script>
 
@@ -664,16 +758,24 @@ function goToRevisionPage() {
               </td>
             </tr>
             <tr v-if="showReviseButton" class="border-t">
-              <td class="font-medium py-2">Action</td>
-              <td>
-                <button
-                  @click="goToRevisionPage"
-                  class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold px-4 py-2 rounded shadow transition"
-                >
-                  REVISE
-                </button>
-              </td>
-            </tr>
+            <td class="font-medium py-2">Action</td>
+            <td class="flex gap-4">
+              <button
+                @click="goToRevisionPage"
+                class="bg-yellow-500 hover:bg-red-600 text-white font-semibold px-4 py-2 rounded shadow transition"
+              >
+                REVISE
+              </button>
+
+              <button
+                @click="submitFinalProposal"
+                class="bg-green-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded shadow transition"
+              >
+                SUBMIT FINAL SUBMISSION
+              </button>
+            </td>
+          </tr>
+
 
 
 
@@ -841,274 +943,308 @@ function goToRevisionPage() {
         <!-- DETAILS TAB -->
         <div v-else-if="activeTab === 'DETAILS'" class="max-w-7xl mx-auto mt-4 px-4">
             <div class="bg-white border border-gray-300 shadow rounded-xl p-6 space-y-6">
+              <section v-if="submission && submission.details" class="space-y-6">
+                  <!-- SECTION: PROPOSAL INFO -->
+                  <!-- EXPORT BUTTON -->
+                  <div class="flex justify-end pt-4">
+                      <Exportbutton @click="exportToPDF">EXPORT TO PDF</Exportbutton>
+                  </div>
+                  <div>
+                      <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Information</h2>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                      <div><strong>Call for Proposal:</strong> {{ submission.call_proposal_title || '—' }}</div>
+                      <div><strong>Type of Proposal:</strong> {{ proposalTypes[submission.proposal_type] || '—' }}</div>
+                      <div><strong>Proposal Classification:</strong> {{ proposalClassifications[submission.proposal_classification] || '—' }}</div>
+                      <div><strong>Start Date:</strong> {{ submission.details?.target_start_date?.split(' ')[0] || '—' }}</div>
+                      <div><strong>Project Title:</strong> {{ submission.public_title || '—' }}</div>
+                      <div><strong>End Date:</strong> {{ submission.details?.target_completion_date?.split(' ')[0] || '—' }}</div>
+                      <div><strong>Program Title:</strong> {{ submission.program_title || '—' }}</div>
+                      
+                      
+                      <div><strong>Project Leader:</strong> {{ submission.project_leader || '—' }}</div>
+                      <div><strong>Proposal Code:</strong> {{ submission.proposal_code || '—' }}</div>
+                      <div><strong>Date Submitted:</strong> {{ submission.date_submitted || '—' }}</div>
+                      </div>
+                  </div>
 
-            <section v-if="submission && submission.details" class="space-y-6">
-                <!-- SECTION: PROPOSAL INFO -->
-                <!-- EXPORT BUTTON -->
-                <div class="flex justify-end pt-4">
-                    <Exportbutton @click="exportToPDF">EXPORT TO PDF</Exportbutton>
-                </div>
-                <div>
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Information</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                    <div><strong>Call for Proposal:</strong> {{ submission.call_proposal_title || '—' }}</div>
-                    <div><strong>Type of Proposal:</strong> {{ proposalTypes[submission.proposal_type] || '—' }}</div>
-                    <div><strong>Proposal Classification:</strong> {{ proposalClassifications[submission.proposal_classification] || '—' }}</div>
-                    <div><strong>Project Title:</strong> {{ submission.public_title || '—' }}</div>
-                    <div><strong>Program Title:</strong> {{ submission.program_title || '—' }}</div>
-                    <div><strong>Start Date:</strong> {{ submission.details?.target_start_date?.split(' ')[0] || '—' }}</div>
-                    <div><strong>End Date:</strong> {{ submission.details?.target_completion_date?.split(' ')[0] || '—' }}</div>
-                    <div><strong>Project Leader:</strong> {{ submission.project_leader || '—' }}</div>
-                    <div><strong>Proposal Code:</strong> {{ submission.proposal_code || '—' }}</div>
-                    <div><strong>Date Submitted:</strong> {{ submission.date_submitted || '—' }}</div>
-                    </div>
-                </div>
+                  <!-- SECTION: AGENCIES -->
+                  <div>
+                      <h2 class="text-lg font-bold text-blue-800 mb-2">Agencies Involved</h2>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                      <div><strong>Implementing Agency:</strong> {{ submission.implementing_agency_title || '—' }}</div>
+                      <div><strong>Co-implementing Agency(ies):</strong> {{ (submission.details?.co_implementing_agency_titles || []).join(', ') || '—' }}</div>
+                      <div><strong>Cooperating Agencies:</strong> {{ (submission.details?.cooperating_agency_titles || []).join(', ') || '—' }}</div>
+                      </div>
+                  </div>
 
-                <!-- SECTION: AGENCIES -->
-                <div>
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Agencies Involved</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                    <div><strong>Implementing Agency:</strong> {{ submission.implementing_agency_title || '—' }}</div>
-                    <div><strong>Co-implementing Agency(ies):</strong> {{ (submission.details?.co_implementing_agency_titles || []).join(', ') || '—' }}</div>
-                    <div><strong>Cooperating Agencies:</strong> {{ (submission.details?.cooperating_agency_titles || []).join(', ') || '—' }}</div>
-                    </div>
-                </div>
+                  <!-- SECTION: SITES OF IMPLEMENTATION -->
+                  <div v-if="displaySites.length">
+                      <h2 class="text-lg font-bold text-blue-800 mb-2">Site(s) of Implementation</h2>
+                      <div class="overflow-auto">
+                      <table class="min-w-full text-sm border border-gray-300">
+                          <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left">
+                          <tr>
+                              <th class="border px-2 py-2">Site #</th>
+                              <th class="border px-2 py-2">Barangay</th>
+                              <th class="border px-2 py-2">Municipality / City</th>
+                              <th class="border px-2 py-2">District</th>
+                              <th class="border px-2 py-2">Province</th>
+                              <th class="border px-2 py-2">Region</th>
+                              <th class="border px-2 py-2">Country</th>
+                          </tr>
+                          </thead>
+                          <tbody>
+                          <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx" class="odd:bg-gray-50">
+                              <td class="border px-2 py-2 font-medium">Site {{ idx + 1 }}</td>
+                              <td class="border px-2 py-2">{{ site.barangay || '—' }}</td>
+                              <td class="border px-2 py-2">{{ site.municipality || '—' }}</td>
+                              <td class="border px-2 py-2">{{ site.district || '—' }}</td>
+                              <td class="border px-2 py-2">{{ site.province || '—' }}</td>
+                              <td class="border px-2 py-2">{{ site.region || '—' }}</td>
+                              <td class="border px-2 py-2">{{ site.country || '—' }}</td>
+                          </tr>
+                          </tbody>
+                      </table>
+                      </div>
+                  </div>
 
-                <!-- SECTION: SITES OF IMPLEMENTATION -->
-                <div v-if="displaySites.length">
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Site(s) of Implementation</h2>
+                  <!-- SECTION: CLASSIFICATIONS -->
+                  <div>
+                      <h2 class="text-lg font-bold text-blue-800 mb-2">Classifications</h2>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                          <div><strong>Type of Research:</strong> {{ getGrantType(submission.details?.research_type) }}</div>
+                          <div><strong>DOST Pillars:</strong> {{ getPillar(submission.details?.pillars_id) }}</div>
+                          <div><strong>Priority Areas:</strong> {{ getPriority(submission.details?.pareas_id) }}</div>
+                          <div><strong>8-Point Socioeconomic Agenda:</strong> {{ getSocioEconomicTitles(submission.details?.socioE_ids).join(', ') || '—' }}</div>
+                          <div><strong>DOST Portfolio:</strong> {{ getPortfolioTitles(submission.details?.portfolio_ids).join(', ') || '—' }}</div>
+                          <div><strong>HNRDA:</strong> {{ getHNRDATitle(submission.details?.hnrda_id) || '—' }}</div>
+                          <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(submission.details?.hnrda_item_id)?.title || '—' }}</div>
+                          <div><strong>SDGs Addressed:</strong> {{ getSDGTitles(submission.details?.sdg_ids).join(', ') || '—' }}</div>
+                      </div>
+                  </div>
+
+                  <!-- SECTION: RICH TEXT FIELDS -->
+                  <div class="space-y-6 text-sm leading-relaxed">
+                      <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Informations</h2>
+                      <div class="grid grid-cols-1  gap-x-8 gap-y-3 text-sm">
+                          <div><strong>Executive Summary:</strong><div v-html="submission.details?.executive_summary" class="mt-1"></div></div>
+                          <div><strong>Introduction:</strong><div v-html="submission.details?.introduction" class="mt-1"></div></div>
+                          <div><strong>Rationale / Significance:</strong><div v-html="submission.details?.rationale" class="mt-1"></div></div>
+                          <div><strong>Scientific Basis / Technical Framework:</strong><div v-html="submission.details?.scientific_framework" class="mt-1"></div></div>
+                          <div><strong>General Objectives:</strong><div v-html="submission.details?.objectives" class="mt-1"></div></div>
+                          <div><strong>Specific Objectives:</strong><div v-html="submission.details?.specific_objectives" class="mt-1"></div></div>
+                          <div><strong>Review of Literature:</strong><div v-html="submission.details?.literature" class="mt-1"></div></div>
+                          <div><strong>Methodology:</strong><div v-html="submission.details?.methodology" class="mt-1"></div></div>
+                          <div><strong>Expected Outcomes:</strong><div v-html="submission.details?.expected_outcome" class="mt-1"></div></div>
+                          <div><strong>Social Impact:</strong><div v-html="submission.details?.social_impact" class="mt-1"></div></div>
+                          <div><strong>Economic Impact:</strong><div v-html="submission.details?.economic_impact" class="mt-1"></div></div>
+                          <div><strong>Target Beneficiaries:</strong><div v-html="submission.details?.beneficiaries" class="mt-1"></div></div>
+                          <div><strong>Sustainability Plan:</strong><div v-html="submission.details?.sustainability" class="mt-1"></div></div>
+                          <div><strong>GAD Score:</strong> {{ submission.details?.gad_score || '—' }}</div>
+                          <div><strong>Limitations:</strong><div v-html="submission.details?.limitations" class="mt-1"></div></div>
+                          <div><strong>Risks and Assumptions:</strong><div v-html="submission.details?.risks_assumptions" class="mt-1"></div></div>
+                          <div><strong>Literature Cited:</strong><div v-html="submission.details?.literature_cited" class="mt-1"></div></div>
+                          <div><strong>Discussion of Related Projects by Leader:</strong><div v-html="submission.details?.discussions" class="mt-1"></div></div>
+                          <!-- SECTION: EXPECTED OUTPUTS (6Ps) -->
+                            <h2 class="text-lg font-bold text-blue-800 mb-2">Expected Outputs (6Ps)</h2>
+
+                            <!-- Publications -->
+                            <div>
+                              <strong>Publications</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.pub_isoscopus_enabled">
+                                  Number of ISI/SCOPUS Publications: {{ six.pub_isoscopus ?? '—' }}
+                                </li>
+                                <li v-if="six.pub_highimpact_enabled">
+                                  High Impact Factor Publications: {{ six.pub_highimpact ?? '—' }}
+                                </li>
+                                <li v-if="six.pub_industry_enabled">
+                                  Industry Article Citation Impact: {{ six.pub_industry ?? '—' }}
+                                </li>
+                              </ul>
+                            </div>
+
+                            <!-- Patents -->
+                            <div>
+                              <strong>Patents</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.pat_volume_enabled">
+                                  Total Patent Volume: {{ six.pat_volume ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_success_enabled">
+                                  Total Patent Success: {{ six.pat_success ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_globalPat_enabled">
+                                  Global Patents: {{ six.pat_globalPat ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_um_enabled">
+                                  Utility Models (filed/granted): {{ six.pat_um ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_citations_enabled">
+                                  Patent Citations: {{ six.pat_citations ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_percentCited_enabled">
+                                  Percent of Patents Cited: {{ six.pat_percentCited ?? '—' }}%
+                                </li>
+                                <li v-if="six.pat_umFiled_enabled">
+                                  Utility Models Filed: {{ six.pat_umFiled ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_umGranted_enabled">
+                                  Utility Models Granted: {{ six.pat_umGranted ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_ipFiled_enabled">
+                                  IP Patents Filed: {{ six.pat_ipFiled ?? '—' }}
+                                </li>
+                                <li v-if="six.pat_granted_enabled">
+                                  Patents Granted: {{ six.pat_granted ?? '—' }}
+                                </li>
+                              </ul>
+                            </div>
+
+                            <!-- Products / Processes -->
+                            <div>
+                              <strong>Products / Processes</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.prod_rdIdeation_enabled">
+                                  R&D Ideation: <span v-html="six.prod_rdIdeation"></span>
+                                </li>
+                                <template v-for="n in 9" :key="'trl' + n">
+                                  <li v-if="six[`prod_trl${n}`]">
+                                    TRL {{ n }} Progress: {{ six[`prod_trl${n}`] ?? '—' }}
+                                  </li>
+                                </template>
+
+                                <li v-if="six.prod_investment_enabled">
+                                  Investment & Market Readiness: {{ six.prod_investment ?? '—' }}
+                                </li>
+                                <li v-if="six.prod_rdTechtransfer_enabled">
+                                  R&D Tech Transfer: {{ six.prod_rdTechtransfer ?? '—' }}
+                                </li>
+                                <li v-if="six.prod_rdExtension_enabled">
+                                  R&D Extension: {{ six.prod_rdExtension ?? '—' }}
+                                </li>
+                                <li v-if="six.prod_integrated_enabled">
+                                  Integrated Market/Customer Info: {{ six.prod_integrated ?? '—' }}
+                                </li>
+                                <li v-if="six.prod_canvasDev_enabled">
+                                  Business Canvas Developed: {{ six.prod_canvasDev ?? '—' }}
+                                </li>
+                                <li v-if="six.prod_rdCommercialized_enabled">
+                                  R&D Product Commercialized: {{ six.prod_rdCommercialized ?? '—' }}
+                                </li>
+                              </ul>
+                            </div>
+
+                            <!-- People Services -->
+                            <div>
+                              <strong>People Services</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.ppl_gradStudies_enabled">
+                                  Faculty Supported for Graduate Studies: {{ six.ppl_gradStudies ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_profDev_enabled">
+                                  Faculty/Staff Supported for Professional Development: {{ six.ppl_profDev ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_policies_enabled">
+                                  Policies or Recommendations Developed: {{ six.ppl_policies ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_stMsmes_enabled">
+                                  S&T MSMEs Assisted: {{ six.ppl_stMsmes ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_stiJobs_enabled">
+                                  STI Jobs Created: {{ six.ppl_stiJobs ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_stStartups_enabled">
+                                  S&T Startups/Enterprises Created: {{ six.ppl_stStartups ?? '—' }}
+                                </li>
+                                <li v-if="six.ppl_extension_enabled">
+                                  Extension Beneficiaries / Materials Produced: {{ six.ppl_extension ?? '—' }}
+                                </li>
+                              </ul>
+                            </div>
+
+                            <!-- Places / Partnerships -->
+                            <div>
+                              <strong>Places / Partnerships</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.pp_projects_enabled">
+                                  Projects Conducted with Industry: {{ six.pp_projects ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_incubatees_enabled">
+                                  Incubatees Assisted by TBI: {{ six.pp_incubatees ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_investment_enabled">
+                                  Total Investment / Grants (TBI Startups): {{ six.pp_investment ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_pesoValue_enabled">
+                                  Peso Value of Industry-Sponsored Research: {{ six.pp_pesoValue ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_privateS_enabled">
+                                  Private Sector Funders: {{ six.pp_privateS ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_industryCollab_enabled">
+                                  Industry Collaborators: {{ six.pp_industryCollab ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_commCollab_enabled">
+                                  Community Collaborators: {{ six.pp_commCollab ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_grants_enabled">
+                                  Private Sector Grants / Contracts: {{ six.pp_grants ?? '—' }}
+                                </li>
+                                <li v-if="six.pp_umCommercialized_enabled">
+                                  Utility Models Commercialized: {{ six.pp_umCommercialized ?? '—' }}
+                                </li>
+                              </ul>
+                            </div>
+
+                            <!-- Policies -->
+                            <div>
+                              <strong>Policies</strong>
+                              <ul class="list-disc list-inside ml-4 text-black-700">
+                                <li v-if="six.pol_policies_enabled">
+                                  Policies / Bills Developed or Passed: {{ six.pol_policies ?? '—' }}
+                                </li>
+                              </ul>
+                          </div>
+
+
+                      
+                        </div>
+                  </div>
+                              <!-- SECTION: REVISION HISTORY -->
+                  <div v-if="submission.revisions && submission.revisions.length">
+                    <h2 class="text-lg font-bold text-blue-800 mb-2 mt-8">Revision History</h2>
                     <div class="overflow-auto">
-                    <table class="min-w-full text-sm border border-gray-300">
-                        <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left">
-                        <tr>
-                            <th class="border px-2 py-2">Site #</th>
-                            <th class="border px-2 py-2">Barangay</th>
-                            <th class="border px-2 py-2">Municipality / City</th>
-                            <th class="border px-2 py-2">District</th>
-                            <th class="border px-2 py-2">Province</th>
-                            <th class="border px-2 py-2">Region</th>
-                            <th class="border px-2 py-2">Country</th>
-                        </tr>
+                      <table class="min-w-full text-sm border border-gray-300 shadow-md">
+                        <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left text-gray-700">
+                          <tr>
+                            <th class="border px-4 py-2">Revision ID</th>
+                            <th class="border px-4 py-2">Title</th>
+                            <th class="border px-4 py-2">Date Submitted</th>
+                          </tr>
                         </thead>
                         <tbody>
-                        <tr v-for="(site, idx) in displaySites" :key="site.site_id || idx" class="odd:bg-gray-50">
-                            <td class="border px-2 py-2 font-medium">Site {{ idx + 1 }}</td>
-                            <td class="border px-2 py-2">{{ site.barangay || '—' }}</td>
-                            <td class="border px-2 py-2">{{ site.municipality || '—' }}</td>
-                            <td class="border px-2 py-2">{{ site.district || '—' }}</td>
-                            <td class="border px-2 py-2">{{ site.province || '—' }}</td>
-                            <td class="border px-2 py-2">{{ site.region || '—' }}</td>
-                            <td class="border px-2 py-2">{{ site.country || '—' }}</td>
-                        </tr>
+                          <tr v-for="revision in submission.revisions" :key="revision.revision_id" class="hover:bg-gray-50">
+                            <!-- CLICK ON REVISION ID -->
+                            <td class="border px-4 py-2 text-blue-700 cursor-pointer hover:underline" @click="openRevisionModal(revision.revision_id)">
+                              {{ revision.revision_id }}
+                            </td>
+                            <!-- CLICK ON TITLE -->
+                            <td class="border px-4 py-2  text-blue-700 cursor-pointer hover:underline" @click="openRevisionModal(revision.revision_id)">
+                              {{ revision.public_title || '—' }}
+                            </td>
+                            <!-- DATE (non clickable) -->
+                            <td class="border px-4 py-2">
+                              {{ revision.date_submitted || '—' }}
+                            </td>
+
+                          </tr>
                         </tbody>
-                    </table>
+
+                      </table>
                     </div>
-                </div>
-
-                <!-- SECTION: CLASSIFICATIONS -->
-                <div>
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Classifications</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                        <div><strong>Type of Research:</strong> {{ getGrantType(submission.details?.research_type) }}</div>
-                        <div><strong>DOST Pillars:</strong> {{ getPillar(submission.details?.pillars_id) }}</div>
-                        <div><strong>Priority Areas:</strong> {{ getPriority(submission.details?.pareas_id) }}</div>
-                        <div><strong>8-Point Socioeconomic Agenda:</strong> {{ getSocioEconomicTitles(submission.details?.socioE_ids).join(', ') || '—' }}</div>
-                        <div><strong>DOST Portfolio:</strong> {{ getPortfolioTitles(submission.details?.portfolio_ids).join(', ') || '—' }}</div>
-                        <div><strong>HNRDA:</strong> {{ getHNRDATitle(submission.details?.hnrda_id) || '—' }}</div>
-                        <div><strong>HNRDA Item:</strong> {{ getHNRDAItem(submission.details?.hnrda_item_id)?.title || '—' }}</div>
-                        <div><strong>SDGs Addressed:</strong> {{ getSDGTitles(submission.details?.sdg_ids).join(', ') || '—' }}</div>
-                    </div>
-                </div>
-
-                <!-- SECTION: RICH TEXT FIELDS -->
-                <div class="space-y-6 text-sm leading-relaxed">
-                    <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Informations</h2>
-                    <div class="grid grid-cols-1  gap-x-8 gap-y-3 text-sm">
-                        <div><strong>Executive Summary:</strong><div v-html="submission.details?.executive_summary" class="mt-1"></div></div>
-                        <div><strong>Introduction:</strong><div v-html="submission.details?.introduction" class="mt-1"></div></div>
-                        <div><strong>Rationale / Significance:</strong><div v-html="submission.details?.rationale" class="mt-1"></div></div>
-                        <div><strong>Scientific Basis / Technical Framework:</strong><div v-html="submission.details?.scientific_framework" class="mt-1"></div></div>
-                        <div><strong>General Objectives:</strong><div v-html="submission.details?.objectives" class="mt-1"></div></div>
-                        <div><strong>Specific Objectives:</strong><div v-html="submission.details?.specific_objectives" class="mt-1"></div></div>
-                        <div><strong>Review of Literature:</strong><div v-html="submission.details?.literature" class="mt-1"></div></div>
-                        <div><strong>Methodology:</strong><div v-html="submission.details?.methodology" class="mt-1"></div></div>
-                        <div><strong>Expected Outcomes:</strong><div v-html="submission.details?.expected_outcome" class="mt-1"></div></div>
-                        <div><strong>Social Impact:</strong><div v-html="submission.details?.social_impact" class="mt-1"></div></div>
-                        <div><strong>Economic Impact:</strong><div v-html="submission.details?.economic_impact" class="mt-1"></div></div>
-                        <div><strong>Target Beneficiaries:</strong><div v-html="submission.details?.beneficiaries" class="mt-1"></div></div>
-                        <div><strong>Sustainability Plan:</strong><div v-html="submission.details?.sustainability" class="mt-1"></div></div>
-                        <div><strong>GAD Score:</strong> {{ submission.details?.gad_score || '—' }}</div>
-                        <div><strong>Limitations:</strong><div v-html="submission.details?.limitations" class="mt-1"></div></div>
-                        <div><strong>Risks and Assumptions:</strong><div v-html="submission.details?.risks_assumptions" class="mt-1"></div></div>
-                        <div><strong>Literature Cited:</strong><div v-html="submission.details?.literature_cited" class="mt-1"></div></div>
-                        <div><strong>Discussion of Related Projects by Leader:</strong><div v-html="submission.details?.discussions" class="mt-1"></div></div>
-                        <!-- SECTION: EXPECTED OUTPUTS (6Ps) -->
-                          <h2 class="text-lg font-bold text-blue-800 mb-2">Expected Outputs (6Ps)</h2>
-
-                          <!-- Publications -->
-                          <div>
-                            <strong>Publications</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.pub_isoscopus_enabled">
-                                Number of ISI/SCOPUS Publications: {{ six.pub_isoscopus ?? '—' }}
-                              </li>
-                              <li v-if="six.pub_highimpact_enabled">
-                                High Impact Factor Publications: {{ six.pub_highimpact ?? '—' }}
-                              </li>
-                              <li v-if="six.pub_industry_enabled">
-                                Industry Article Citation Impact: {{ six.pub_industry ?? '—' }}
-                              </li>
-                            </ul>
-                          </div>
-
-                          <!-- Patents -->
-                          <div>
-                            <strong>Patents</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.pat_volume_enabled">
-                                Total Patent Volume: {{ six.pat_volume ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_success_enabled">
-                                Total Patent Success: {{ six.pat_success ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_globalPat_enabled">
-                                Global Patents: {{ six.pat_globalPat ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_um_enabled">
-                                Utility Models (filed/granted): {{ six.pat_um ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_citations_enabled">
-                                Patent Citations: {{ six.pat_citations ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_percentCited_enabled">
-                                Percent of Patents Cited: {{ six.pat_percentCited ?? '—' }}%
-                              </li>
-                              <li v-if="six.pat_umFiled_enabled">
-                                Utility Models Filed: {{ six.pat_umFiled ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_umGranted_enabled">
-                                Utility Models Granted: {{ six.pat_umGranted ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_ipFiled_enabled">
-                                IP Patents Filed: {{ six.pat_ipFiled ?? '—' }}
-                              </li>
-                              <li v-if="six.pat_granted_enabled">
-                                Patents Granted: {{ six.pat_granted ?? '—' }}
-                              </li>
-                            </ul>
-                          </div>
-
-                          <!-- Products / Processes -->
-                          <div>
-                            <strong>Products / Processes</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.prod_rdIdeation_enabled">
-                                R&D Ideation: <span v-html="six.prod_rdIdeation"></span>
-                              </li>
-                              <template v-for="n in 9" :key="'trl' + n">
-                                <li v-if="six[`prod_trl${n}`]">
-                                  TRL {{ n }} Progress: {{ six[`prod_trl${n}`] ?? '—' }}
-                                </li>
-                              </template>
-
-                              <li v-if="six.prod_investment_enabled">
-                                Investment & Market Readiness: {{ six.prod_investment ?? '—' }}
-                              </li>
-                              <li v-if="six.prod_rdTechtransfer_enabled">
-                                R&D Tech Transfer: {{ six.prod_rdTechtransfer ?? '—' }}
-                              </li>
-                              <li v-if="six.prod_rdExtension_enabled">
-                                R&D Extension: {{ six.prod_rdExtension ?? '—' }}
-                              </li>
-                              <li v-if="six.prod_integrated_enabled">
-                                Integrated Market/Customer Info: {{ six.prod_integrated ?? '—' }}
-                              </li>
-                              <li v-if="six.prod_canvasDev_enabled">
-                                Business Canvas Developed: {{ six.prod_canvasDev ?? '—' }}
-                              </li>
-                              <li v-if="six.prod_rdCommercialized_enabled">
-                                R&D Product Commercialized: {{ six.prod_rdCommercialized ?? '—' }}
-                              </li>
-                            </ul>
-                          </div>
-
-                          <!-- People Services -->
-                          <div>
-                            <strong>People Services</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.ppl_gradStudies_enabled">
-                                Faculty Supported for Graduate Studies: {{ six.ppl_gradStudies ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_profDev_enabled">
-                                Faculty/Staff Supported for Professional Development: {{ six.ppl_profDev ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_policies_enabled">
-                                Policies or Recommendations Developed: {{ six.ppl_policies ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_stMsmes_enabled">
-                                S&T MSMEs Assisted: {{ six.ppl_stMsmes ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_stiJobs_enabled">
-                                STI Jobs Created: {{ six.ppl_stiJobs ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_stStartups_enabled">
-                                S&T Startups/Enterprises Created: {{ six.ppl_stStartups ?? '—' }}
-                              </li>
-                              <li v-if="six.ppl_extension_enabled">
-                                Extension Beneficiaries / Materials Produced: {{ six.ppl_extension ?? '—' }}
-                              </li>
-                            </ul>
-                          </div>
-
-                          <!-- Places / Partnerships -->
-                          <div>
-                            <strong>Places / Partnerships</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.pp_projects_enabled">
-                                Projects Conducted with Industry: {{ six.pp_projects ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_incubatees_enabled">
-                                Incubatees Assisted by TBI: {{ six.pp_incubatees ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_investment_enabled">
-                                Total Investment / Grants (TBI Startups): {{ six.pp_investment ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_pesoValue_enabled">
-                                Peso Value of Industry-Sponsored Research: {{ six.pp_pesoValue ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_privateS_enabled">
-                                Private Sector Funders: {{ six.pp_privateS ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_industryCollab_enabled">
-                                Industry Collaborators: {{ six.pp_industryCollab ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_commCollab_enabled">
-                                Community Collaborators: {{ six.pp_commCollab ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_grants_enabled">
-                                Private Sector Grants / Contracts: {{ six.pp_grants ?? '—' }}
-                              </li>
-                              <li v-if="six.pp_umCommercialized_enabled">
-                                Utility Models Commercialized: {{ six.pp_umCommercialized ?? '—' }}
-                              </li>
-                            </ul>
-                          </div>
-
-                          <!-- Policies -->
-                          <div>
-                            <strong>Policies</strong>
-                            <ul class="list-disc list-inside ml-4 text-black-700">
-                              <li v-if="six.pol_policies_enabled">
-                                Policies / Bills Developed or Passed: {{ six.pol_policies ?? '—' }}
-                              </li>
-                            </ul>
-                        </div>
-
-
-                    
-                      </div>
-                </div>
-            </section>
+                  </div>
+              </section>
             </div>
         </div>
         <!-- LIB TAB -->
@@ -1208,6 +1344,39 @@ function goToRevisionPage() {
                     Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}
                 </div>
 
+            </div>
+                                          <!-- SECTION: REVISION HISTORY -->
+            <div v-if="submission.revisions && submission.revisions.length">
+              <h2 class="text-lg font-bold text-blue-800 mb-2 mt-8">Revision History</h2>
+              <div class="overflow-auto">
+                <table class="min-w-full text-sm border border-gray-300 shadow-md">
+                  <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left text-gray-700">
+                    <tr>
+                      <th class="border px-4 py-2">Revision ID</th>
+                      <th class="border px-4 py-2">Title</th>
+                      <th class="border px-4 py-2">Date Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="revision in submission.revisions" :key="revision.revision_id" class="hover:bg-gray-50">
+                      <!-- CLICK ON REVISION ID -->
+                      <td class="border px-4 py-2 text-blue-700 cursor-pointer hover:underline" @click="openRevisionModal(revision.revision_id)">
+                        {{ revision.revision_id }}
+                      </td>
+                      <!-- CLICK ON TITLE -->
+                      <td class="border px-4 py-2  text-blue-700 cursor-pointer hover:underline" @click="openRevisionModal(revision.revision_id)">
+                        {{ revision.public_title || '—' }}
+                      </td>
+                      <!-- DATE (non clickable) -->
+                      <td class="border px-4 py-2">
+                        {{ revision.date_submitted || '—' }}
+                      </td>
+
+                    </tr>
+                  </tbody>
+
+                </table>
+              </div>
             </div>
 
 
@@ -1471,5 +1640,15 @@ function goToRevisionPage() {
 
     </div>
 
+    <RevisionDiffModal
+      :show="showRevisionModal"
+      :diff="comparisonData.diff || {}"
+      :libDiff="comparisonData.lib_diff || []"
+      @close="showRevisionModal = false"
+    >
+      <template #title>
+        Revision Comparison: {{ selectedRevision?.public_title || 'Untitled' }}
+      </template>
+    </RevisionDiffModal>
   </div>
 </template>

@@ -9,6 +9,7 @@ use App\Models\ConceptProposal;
 use App\Models\Libraries\Agencies;
 use App\Models\Libraries\DostPillars;
 use App\Models\Libraries\PriorityAreas;
+use App\Models\Statuses;
 use App\Models\User;
 use App\Providers\CouncilForwarder;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Illuminate\Http\Request as HttpRequest;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
+use App\Http\Controllers\Proponents\ConceptSubmissionsController;
 
 
 
@@ -47,7 +49,7 @@ class ForwardProposalController extends Controller
             'debug'          => 'nullable|boolean',
         ]);
 
-        // Normalize to a consistent array
+        // Normalize to array
         $conceptIds = [];
         if (!empty($data['concept_id'])) {
             $conceptIds = [$data['concept_id']];
@@ -55,7 +57,6 @@ class ForwardProposalController extends Controller
             $conceptIds = $data['concept_ids'];
         }
 
-        // 🧩 Validate presence
         if (empty($conceptIds)) {
             return response()->json([
                 'message' => 'The concept id field is required.',
@@ -63,7 +64,7 @@ class ForwardProposalController extends Controller
             ], 422);
         }
 
-        // 🧩 Ensure components of selected programs are included
+        // Ensure child component projects included
         $programIds = $conceptIds;
         $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
             ->whereIn(DB::raw("TRIM(CAST(reference_id AS CHAR))"), array_map('strval', $programIds))
@@ -71,43 +72,38 @@ class ForwardProposalController extends Controller
             ->pluck('concept_id')
             ->toArray();
 
-        if (!empty($componentConceptIds)) {
-            $allConceptIds = array_values(array_unique(array_merge($programIds, $componentConceptIds)));
-        } else {
-            $allConceptIds = $programIds;
-        }
+        $allConceptIds = !empty($componentConceptIds)
+            ? array_values(array_unique(array_merge($programIds, $componentConceptIds)))
+            : $programIds;
 
-        $results = [];
+        // Prepare for building ONE combined payload
+        $rawPayloads = [];
 
-        // 🔐 Get API entry + token ONCE (for the selected council)
+        // Get API endpoint + token
         $api = $this->tokens->getEntryByCode($data['council']);
         if (!$api) {
             return response()->json(['message' => 'Unknown or disabled council'], 422);
         }
 
         $token = $this->tokens->getAccessToken($api);
-
-        // 👇 NEW: build endpoint URL using endpoint_concept (e.g. "/v1/concept")
-        $endpointPath = $api->endpoint_concept ?: 'v1/concept'; // fallback if needed
+        $endpointPath = $api->endpoint_concept ?: 'v1/concept';
         $endpointUrl  = rtrim($api->uri, '/') . '/' . ltrim($endpointPath, '/');
 
         $isDebug = $req->boolean('debug');
 
+
+        // =======================================================================
+        // LOOP CONCEPTS → Build individual payloads first
+        // =======================================================================
         foreach ($allConceptIds as $conceptId) {
+
             $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
                 ->where('concept_id', $conceptId)
                 ->first();
 
-            if (!$proposal) {
-                $results[] = [
-                    'concept_id' => $conceptId,
-                    'status'     => 'error',
-                    'message'    => 'Proposal not found',
-                ];
-                continue;
-            }
+            if (!$proposal) continue;
 
-            // 🧩 Fetch user info
+            // user info
             $user = User::find($proposal->user_id);
             $userInfo = $user ? [
                 'name'  => trim(($user->name ?? '')
@@ -115,7 +111,7 @@ class ForwardProposalController extends Controller
                 'email' => $user->email,
             ] : null;
 
-            // === ENUM maps (same as before) ===
+            // ENUM maps
             $proposalTypeMap   = [
                 1 => 'R&D Program',
                 2 => 'R&D Project',
@@ -130,37 +126,51 @@ class ForwardProposalController extends Controller
                 2 => 'Resubmitted Proposal',
                 3 => 'Directed Proposal'
             ];
-            $programTypeMap    = [
-                1 => 'Basic',
-                2 => 'Applied'
-            ];
+            $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
             $programAreaMap    = [
                 1 => 'Agriculture',
                 2 => 'Health',
                 3 => 'Industry, Energy and Emerging Technology',
                 4 => 'Disaster Risk Reduction and Climate Change Adaptation'
             ];
+            $typeOfProjectMap  = [
+                1 => 'Research and Development',
+                2 => 'R&D Results Utilization',
+                3 => 'Innovative Human Resource Development',
+                4 => 'Provision of Quality S&T Service'
+            ];
 
-            // 🧩 Call Proposal
+            // Call Proposal
             $call = CallProposals::find($proposal->call_proposal_id);
 
-            // 🧩 DOST Pillars
-            $pillars = DostPillars::whereIn('pillars_id', explode(',', $proposal->pillars_id ?? ''))
-                ->get(['pillars_id', 'title'])
-                ->map(fn($p) => [
-                    'pillars_id'    => $p->pillars_id,
-                    'pillars_title' => $p->title
-                ]);
+            // Pillars
+            $pillars = DostPillars::whereIn(
+                'pillars_id', explode(',', $proposal->pillars_id ?? '')
+            )->get(['pillars_id', 'title'])
+            ->map(fn($p) => [
+                'pillars_id' => $p->pillars_id,
+                'pillars_title' => $p->title
+            ]);
 
-            // 🧩 Priority Areas
-            $pareas = PriorityAreas::whereIn('pareas_id', explode(',', $proposal->pareas_id ?? ''))
-                ->get(['pareas_id', 'title'])
-                ->map(fn($a) => [
-                    'pareas_id'    => $a->pareas_id,
-                    'pareas_title' => $a->title
-                ]);
+            // Status
+            $status = Statuses::whereIn(
+                'status_id', explode(',', $proposal->current_status ?? '')
+            )->get(['status_id', 'title'])
+            ->map(fn($s) => [
+                'status_id' => $s->status_id,
+                'status_id_title' => $s->title
+            ]);
 
-            // 🧩 Cooperating Agency
+            // Priority Areas
+            $pareas = PriorityAreas::whereIn(
+                'pareas_id', explode(',', $proposal->pareas_id ?? '')
+            )->get(['pareas_id', 'title'])
+            ->map(fn($a) => [
+                'pareas_id' => $a->pareas_id,
+                'pareas_title' => $a->title
+            ]);
+
+            // Cooperating Agency
             $agency = Agencies::find($proposal->cooperating_agency_id);
             $cooperatingAgency = $agency ? [[
                 'agency_id' => $agency->agency_id,
@@ -168,7 +178,7 @@ class ForwardProposalController extends Controller
                 'acronym'   => $agency->acronym,
             ]] : [];
 
-            // 🧩 Implementation Sites
+            // Sites
             $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
                 ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
                 ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
@@ -191,7 +201,7 @@ class ForwardProposalController extends Controller
                     's.country_id', 'c.title as country',
                 ]);
 
-            // 🧩 Budget
+            // Estimated Budget
             $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
                 ->where('concept_id', $proposal->concept_id)
                 ->get(['concept_lib', 'lib_id', 'eb_amount', 'created_at'])
@@ -201,8 +211,8 @@ class ForwardProposalController extends Controller
                     'created'     => $b->created_at,
                 ]);
 
-            // 🧩 Build Payload for /v1/concept
-            $payload = [
+            // Build raw payload for this concept
+            $rawPayloads[] = [
                 'concept' => [
                     'concept_id'              => $proposal->concept_id,
                     'reference_id'            => $proposal->reference_id,
@@ -211,124 +221,108 @@ class ForwardProposalController extends Controller
                     'descriptive_summary'     => $proposal->descriptive_summary,
                     'overall_summary'         => $proposal->overall_summary,
                     'principal_research'      => $proposal->prqa_byProgram,
-                    'status_id'               => $proposal->current_status,
                     'date_submitted'          => $proposal->date_submitted,
                     'start_date'              => $proposal->target_start_date,
                     'end_date'                => $proposal->target_completion_date,
                     'created_at'              => $proposal->created_at,
                     'updated_at'              => $proposal->updated_at,
                     'user'                    => $userInfo,
-                    'proposal_type'           => $proposalTypeMap[$proposal->proposal_type] ?? $proposal->proposal_type,
-                    'proposal_classification' => $classificationMap[$proposal->proposal_classification] ?? $proposal->proposal_classification,
+                    'proposal_type'           => (int) $proposal->proposal_type,
+                    'proposal_classification' => (int) $proposal->proposal_classification,
                     'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
                     'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
+                    'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
                 ],
-                'call_proposal'       => $call ? [
+                'status'               => $status,
+                'call_proposal'        => $call ? [
                     'call_id'   => $call->call_proposal_id,
                     'call_name' => $call->title
                 ] : null,
-                'dostpillars'         => $pillars,
-                'priority_areas'      => $pareas,
-                'cooperating_agency'  => $cooperatingAgency,
-                'sites'               => $sites,
-                'estimated_budgetary' => ['rows' => $budgetRows],
+                'dostpillars'          => $pillars,
+                'priority_areas'       => $pareas,
+                'cooperating_agency'   => $cooperatingAgency,
+                'sites'                => $sites,
+                'estimated_budgetary'  => ['rows' => $budgetRows],
             ];
+        }
 
-            $result = null;
 
-            try {
-                if ($isDebug) {
-                    // 🔍 Debug: don’t actually send, just log the payload + endpoint
-                    Log::info("Simulated council forward for testing.", [
-                        'council'    => $data['council'],
-                        'concept_id' => $proposal->concept_id,
-                        'endpoint'   => $endpointUrl,
-                        'payload'    => $payload,
-                    ]);
+                // =======================================================================
+        // BUILD FINAL COMBINED PAYLOAD (PROGRAM vs PROJECT)
+        // =======================================================================
 
-                    $result = [
-                        'simulated' => true,
-                        'message'   => 'Debug mode — not actually sent to council.',
-                        'endpoint'  => $endpointUrl,
-                        'payload'   => $payload,
-                    ];
+        // Determine type: check FIRST raw payload
+        $mainPayload = $rawPayloads[0] ?? null;
+        $mainType    = $mainPayload['concept']['proposal_type'] ?? null;
+
+        // Program types → 1,3,5
+        $isProgram = in_array($proposal->proposal_type, [1,3,5]);
+
+        // Project types → 2,4,6
+        $isProject = in_array($proposal->proposal_type, [2,4,6]);
+
+        $combinedPayload = [];
+
+        if ($isProgram) {
+            // Separate program + components
+            $program = null;
+            $components = [];
+
+            foreach ($rawPayloads as $p) {
+                if (empty($p['concept']['reference_id'])) {
+                    $program = $p; // main program
                 } else {
-                    // 🔥 REAL SEND to /v1/concept
-                    $response = Http::withToken($token)
-                        ->acceptJson()
-                        ->post($endpointUrl, $payload);
-
-                    if (!$response->successful()) {
-                        throw new \RuntimeException(
-                            'Council API error: ' . $response->status() . ' ' . $response->body()
-                        );
-                    }
-
-                    $result = $response->json();
+                    $components[] = $p; // child project
                 }
-
-                // ✅ Always perform side-effects (even in debug)
-                DB::table('utxvj_pm_submissions_conceptproposal')
-                    ->where('concept_id', $proposal->concept_id)
-                    ->update([
-                        'current_status' => 40,
-                        'updated_at'     => now(),
-                    ]);
-
-                $transitionId = DB::table('utxvj_z_ajtechs_transitions')
-                    ->where('connected_status_id', $proposal->current_status ?? 0)
-                    ->where('outgoing_status_id', 40)
-                    ->value('transition_id');
-
-                DB::table('utxvj_pm_submission_statuses')->insert([
-                    'submission_id'        => null,
-                    'concept_id'           => $proposal->concept_id,
-                    'status_id'            => 40,
-                    'remarks'              => $data['remarks'] ?? "Forwarded to {$data['council']}",
-                    'evaluation_level'     => 0,
-                    'user_id'              => Auth::id(),
-                    'agency_status_id'     => 0,
-                    'agency_status_name'   => '',
-                    'agency_status_type'   => 0,
-                    'agency_created_by'    => 0,
-                    'is_closed'            => 0,
-                    'is_council_notified'  => 0,
-                    'transition_id'        => $transitionId,
-                    'date_modified'        => now(),
-                    'date_created'         => now(),
-                    'date_actual'          => now(),
-                ]);
-
-                $this->notifyForwardedToCouncil($proposal->concept_id, $data['council']);
-
-                $results[] = [
-                    'concept_id' => $proposal->concept_id,
-                    'status'     => 'ok',
-                    'message'    => $isDebug
-                        ? "Simulated forwarding to {$data['council']} successfully (no external send)."
-                        : "Forwarded to {$data['council']} successfully.",
-                    'result'     => $result,
-                ];
-            } catch (\Throwable $e) {
-                Log::error('ForwardProposal failed', [
-                    'concept_id' => $conceptId,
-                    'error'      => $e->getMessage(),
-                ]);
-
-                $results[] = [
-                    'concept_id' => $conceptId,
-                    'status'     => 'error',
-                    'message'    => $e->getMessage(),
-                ];
             }
+
+            $combinedPayload = [
+                'program'    => $program,
+                'components' => $components,
+            ];
+        }
+
+        if ($isProject) {
+            // For projects, send ONE object only
+            $combinedPayload = [
+                'project' => $rawPayloads[0]
+            ];
+        }
+
+
+        // =======================================================================
+        // SEND ONE SINGLE PAYLOAD TO COUNCIL
+        // =======================================================================
+
+        if ($isDebug) {
+            return response()->json([
+                'debug'        => true,
+                'endpoint'     => $endpointUrl,
+                'payload_sent' => $combinedPayload
+            ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->post($endpointUrl, $combinedPayload);
+
+        if (!$response->successful()) {
+            return response()->json([
+                'ok'            => false,
+                'endpoint'      => $endpointUrl,
+                'payload_sent'  => $combinedPayload,
+                'error'         => $response->body()
+            ], 500, [], JSON_PRETTY_PRINT);
         }
 
         return response()->json([
-            'ok'      => true,
-            'count'   => count($results),
-            'results' => $results,
-        ]);
+            'ok'              => true,
+            'endpoint'        => $endpointUrl,
+            'payload_sent'    => $combinedPayload,
+            'council_response'=> $response->json()
+        ], 200, [], JSON_PRETTY_PRINT);
     }
+
 
 
 
@@ -529,6 +523,80 @@ class ForwardProposalController extends Controller
             'actions' => $actions,
         ]);
     }
+
+    public function autoForwardPending()
+    {
+        $pending = DB::table('utxvj_pm_api_concept_tmp_logs')
+            ->where('sending', 0)
+            ->get();
+
+        if ($pending->isEmpty()) {
+            return "No pending proposals.\n";
+        }
+
+        foreach ($pending as $row) {
+
+            $concept = DB::table('utxvj_pm_submissions_conceptproposal')
+                ->where('concept_id', $row->concept_id)
+                ->first();
+
+            if (!$concept) {
+                continue;
+            }
+
+            // Determine council by agency_id
+            $councilCode = $this->mapAgencyToCouncil($row->agency_id);
+
+            // Reuse your existing forwarding logic
+            $req = new Request([
+                'concept_id' => $row->concept_id,
+                'council'    => $councilCode,
+                'remarks'    => 'Auto forward (cronjob)',
+                'debug'      => false,
+            ]);
+
+            $response = $this->store($req); // CALL YOUR EXISTING FORWARD FUNCTION
+
+            // Log result
+            DB::table('utxvj_pm_api_concept_logs')->insert([
+                'api_id'     => $row->agency_id,
+                'concept_id' => $row->concept_id,
+                'status'     => $response->getStatusCode() === 200 ? 1 : 0,
+                'remarks'    => $response->getContent(),
+            ]);
+
+            // Update temp → processed
+            DB::table('utxvj_pm_api_concept_tmp_logs')
+                ->where('api_concept_log_id', $row->api_concept_log_id)
+                ->update(['sending' => 1]);
+
+           $statusRequest = new Request([
+                'concept_id'         => $row->concept_id,
+                'status_id'          => 40,
+                'remarks'            => 'Forwarded to Council (Auto Cron)',
+                'user_id'            => 0,
+                'agency_status_name' => 'Forwarded to Council',
+                'agency_status_type' => 1,
+            ]);
+
+            (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+        }
+
+        return "Cron processed " . count($pending) . " proposals.\n";
+    }
+
+    private function mapAgencyToCouncil($agencyId)
+    {
+        return match ($agencyId) {
+            4389 => 'PCAARRD',
+            4388 => 'PCIEERD',
+            4387 => 'PCHRD',
+            4390 => 'NRCP',
+            4471 => 'TAPI',
+            0 => 'DOST GIA'
+        };
+    }
+
 
 
 
