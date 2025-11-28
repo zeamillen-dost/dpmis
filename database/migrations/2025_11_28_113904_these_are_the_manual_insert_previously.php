@@ -31,11 +31,11 @@ return new class extends Migration
          * 2) utxvj_pm_submission_data
          * - make description column NULL
          */
-        if (Schema::hasColumn('utxvj_pm_submission_data', 'description')) {
-            // If description currently TEXT NOT NULL, make it nullable.
-            // Using DB::statement avoids needing doctrine/dbal.
-            DB::statement("ALTER TABLE `utxvj_pm_submission_data` MODIFY `description` TEXT NULL");
-        }
+        // if (Schema::hasColumn('utxvj_pm_submission_data', 'description')) {
+        //     // If description currently TEXT NOT NULL, make it nullable.
+        //     // Using DB::statement avoids needing doctrine/dbal.
+        //     DB::statement("ALTER TABLE `utxvj_pm_submission_data` MODIFY `description` TEXT NULL");
+        // }
 
 
         /**
@@ -138,10 +138,10 @@ HTML,
         }
 
         // utxvj_pm_submission_data
-        if (Schema::hasColumn('utxvj_pm_submission_data', 'description')) {
-            // revert to NOT NULL (adjust if your original was already nullable)
-            DB::statement("ALTER TABLE `utxvj_pm_submission_data` MODIFY `description` TEXT NOT NULL");
-        }
+        // if (Schema::hasColumn('utxvj_pm_submission_data', 'description')) {
+        //     // revert to NOT NULL (adjust if your original was already nullable)
+        //     DB::statement("ALTER TABLE `utxvj_pm_submission_data` MODIFY `description` TEXT NOT NULL");
+        // }
 
         // utxvj_pm_submission_implementation_sites
         if (Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'concept_id')) {
