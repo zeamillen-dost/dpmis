@@ -2169,7 +2169,7 @@ function validateProgramEndDate() {
 
             <!-- Step Header -->
             <div class="w-full px-6 py-4 bg-blue-100 text-blue-800 font-bold text-lg rounded shadow-sm border border-blue-300">
-              Step 5: Final Review and Confirmation
+              Step 4: Final Review and Confirmation
             </div>
 
             <!-- Section Card Component -->
