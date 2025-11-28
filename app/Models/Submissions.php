@@ -13,7 +13,7 @@ class Submissions extends Model
 {
     protected $table = 'utxvj_pm_submissions';
     protected $primaryKey = 'submission_id';
-
+public $timestamps = false;  // ?? ADD THIS
     protected $fillable = [
         'submission_id',
         'user_id',

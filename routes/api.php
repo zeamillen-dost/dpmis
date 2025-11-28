@@ -346,8 +346,8 @@ Route::get('/agenda/{slug?}', [LibrariesAgendaController::class, 'show']);
 
 
 
-// Route::get('/debug/program/{submissionId}', [CouncilAPIController::class, 'debugProgramPayload']);
-// Route::get('/debug/project/{submissionId}', [CouncilAPIController::class, 'debugProjectPayload']);
+Route::get('/debug/program/{submissionId}', [CouncilAPIController::class, 'debugProgramPayload']);
+Route::get('/debug/project/{submissionId}', [CouncilAPIController::class, 'debugProjectPayload']);
 
 
 

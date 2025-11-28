@@ -14,6 +14,8 @@ class APILogs extends Model
     //
     protected $table = 'utxvj_pm_api_logs';
     protected $primaryKey = 'api_log_id';
+    public $timestamps = false;
+
 
     protected $fillable = [
         'api_id',

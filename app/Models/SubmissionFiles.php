@@ -10,6 +10,7 @@ class SubmissionFiles extends Model
     //
     protected $table = 'utxvj_pm_submission_files';
     protected $primaryKey = 'file_id';
+public $timestamps    = false; 
     
     public function submission(): BelongsTo
     {
