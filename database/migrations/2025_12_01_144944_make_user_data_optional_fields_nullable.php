@@ -17,15 +17,28 @@ return new class extends Migration
             UPDATE utxvj_pm_user_data_projects
             SET start_date = NULL
             WHERE start_date IS NOT NULL
-              AND STR_TO_DATE(CAST(start_date AS CHAR), '%Y-%m-%d') IS NULL
+            AND (
+                    CAST(start_date AS CHAR) = '0000-00-00'
+                OR SUBSTRING(CAST(start_date AS CHAR), 6, 2) = '00'
+                OR SUBSTRING(CAST(start_date AS CHAR), 9, 2) = '00'
+                OR CAST(SUBSTRING(CAST(start_date AS CHAR), 6, 2) AS UNSIGNED) > 12
+                OR CAST(SUBSTRING(CAST(start_date AS CHAR), 9, 2) AS UNSIGNED) > 31
+            )
         ");
 
         DB::statement("
             UPDATE utxvj_pm_user_data_projects
             SET end_date = NULL
             WHERE end_date IS NOT NULL
-              AND STR_TO_DATE(CAST(end_date AS CHAR), '%Y-%m-%d') IS NULL
+            AND (
+                    CAST(end_date AS CHAR) = '0000-00-00'
+                OR SUBSTRING(CAST(end_date AS CHAR), 6, 2) = '00'
+                OR SUBSTRING(CAST(end_date AS CHAR), 9, 2) = '00'
+                OR CAST(SUBSTRING(CAST(end_date AS CHAR), 6, 2) AS UNSIGNED) > 12
+                OR CAST(SUBSTRING(CAST(end_date AS CHAR), 9, 2) AS UNSIGNED) > 31
+            )
         ");
+
 
         /**
          * 2) utxvj_pm_user_data: institution_other -> NULL
