@@ -3,43 +3,66 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        // utxvj_pm_user_data: institution_other -> nullable
+        /**
+         * 1) CLEAN legacy invalid DATE values first (STRICT MODE SAFE).
+         * This prevents MySQL from failing table rebuilds during ALTER TABLE.
+         */
+        DB::statement("
+            UPDATE utxvj_pm_user_data_projects
+            SET start_date = NULL
+            WHERE start_date IS NOT NULL
+              AND STR_TO_DATE(CAST(start_date AS CHAR), '%Y-%m-%d') IS NULL
+        ");
+
+        DB::statement("
+            UPDATE utxvj_pm_user_data_projects
+            SET end_date = NULL
+            WHERE end_date IS NOT NULL
+              AND STR_TO_DATE(CAST(end_date AS CHAR), '%Y-%m-%d') IS NULL
+        ");
+
+        /**
+         * 2) utxvj_pm_user_data: institution_other -> NULL
+         */
         Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
             $table->string('institution_other', 255)->nullable()->change();
         });
 
-        // utxvj_pm_user_data_educations: awards -> nullable
+        /**
+         * 3) utxvj_pm_user_data_educations: awards -> NULL
+         */
         Schema::table('utxvj_pm_user_data_educations', function (Blueprint $table) {
             $table->string('awards', 255)->nullable()->change();
         });
 
-        // utxvj_pm_user_data_projects: make these nullable
-        Schema::table('utxvj_pm_user_data_projects', function (Blueprint $table) {
-           $table->text('title')->nullable()->change();
-
-
-            $table->date('start_date')->nullable()->change();
-            $table->date('end_date')->nullable()->change();
-
-            $table->unsignedBigInteger('funding_agency_id')->nullable()->change();
-            $table->string('other_funding_agency', 255)->nullable()->change();
-
-            $table->unsignedBigInteger('proponent_role_id')->nullable()->change();
-            $table->unsignedBigInteger('project_status')->nullable()->change();
-
-            $table->string('reference', 255)->nullable()->change();
-        });
+        /**
+         * 4) utxvj_pm_user_data_projects: retain changes (make nullable)
+         * Use raw SQL to avoid unintended charset/collation/type surprises.
+         * (Your schema already shows most are nullable, but we enforce it anyway.)
+         */
+        DB::statement("
+            ALTER TABLE utxvj_pm_user_data_projects
+                MODIFY title TEXT NULL,
+                MODIFY start_date DATE NULL,
+                MODIFY end_date DATE NULL,
+                MODIFY funding_agency_id INT NULL,
+                MODIFY other_funding_agency VARCHAR(255) NULL,
+                MODIFY proponent_role_id INT NULL,
+                MODIFY project_status INT NULL,
+                MODIFY reference VARCHAR(255) NULL
+        ");
     }
 
     public function down(): void
     {
-        // Revert back to NOT NULL (best-effort).
-        // WARNING: This will fail if existing rows contain NULLs.
+        // Best-effort rollback.
+        // WARNING: This can fail if NULLs exist (so rollback may require manual updates).
         Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
             $table->string('institution_other', 255)->nullable(false)->default('')->change();
         });
@@ -48,20 +71,16 @@ return new class extends Migration
             $table->string('awards', 255)->nullable(false)->default('')->change();
         });
 
-        Schema::table('utxvj_pm_user_data_projects', function (Blueprint $table) {
-            $table->string('title')->nullable(false)->default('')->change();
-
-            // Use a safe default date if you ever rollback; adjust if you prefer.
-            $table->date('start_date')->nullable(false)->default('1970-01-01')->change();
-            $table->date('end_date')->nullable(false)->default('1970-01-01')->change();
-
-            $table->unsignedBigInteger('funding_agency_id')->nullable(false)->default(0)->change();
-            $table->string('other_funding_agency', 255)->nullable(false)->default('')->change();
-
-            $table->unsignedBigInteger('proponent_role_id')->nullable(false)->default(0)->change();
-            $table->unsignedBigInteger('project_status')->nullable(false)->default(0)->change();
-
-            $table->string('reference', 255)->nullable(false)->default('')->change();
-        });
+        DB::statement("
+            ALTER TABLE utxvj_pm_user_data_projects
+                MODIFY title TEXT NULL,
+                MODIFY start_date DATE NULL,
+                MODIFY end_date DATE NULL,
+                MODIFY funding_agency_id INT NULL,
+                MODIFY other_funding_agency VARCHAR(255) NULL,
+                MODIFY proponent_role_id INT NULL,
+                MODIFY project_status INT NULL,
+                MODIFY reference VARCHAR(255) NULL
+        ");
     }
 };
