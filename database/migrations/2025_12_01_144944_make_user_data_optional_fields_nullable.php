@@ -20,7 +20,8 @@ return new class extends Migration
 
         // utxvj_pm_user_data_projects: make these nullable
         Schema::table('utxvj_pm_user_data_projects', function (Blueprint $table) {
-            $table->string('title')->nullable()->change();
+           $table->text('title')->nullable()->change();
+
 
             $table->date('start_date')->nullable()->change();
             $table->date('end_date')->nullable()->change();
