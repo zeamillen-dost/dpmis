@@ -16,7 +16,8 @@
     use Illuminate\Support\Facades\Mail;
     use Illuminate\Support\Facades\URL;
     use Illuminate\Support\Facades\DB;
-
+    use Illuminate\Validation\ValidationException;
+    use Illuminate\Validation\Rule;
 
     class RegisteredUserController extends Controller
     {
@@ -38,10 +39,20 @@
             if ($request->expectsJson()) {
                 config(['inertia.response_type' => 'json']);
             }
-           // dd($request->all());
+
             $request->validate([
-                'username' => 'required|string|max:255|unique:users,username',
-                'email' => 'required|string|email|max:255|unique:users,email',
+                // IMPORTANT: ensure uniqueness in BOTH tables
+                'username' => [
+                    'required','string','max:255',
+                    Rule::unique('users','username'),
+                    Rule::unique('utxvj_users','username'),
+                ],
+                'email' => [
+                    'required','string','email','max:255',
+                    Rule::unique('users','email'),
+                    Rule::unique('utxvj_users','email'),
+                ],
+
                 'password' => ['required', 'confirmed', Rules\Password::defaults()],
                 'first_name' => 'required|string|max:100',
                 'middle_name' => 'nullable|string|max:100',
@@ -61,16 +72,14 @@
                 'image' => 'required|image|mimes:jpeg,jpg,png|max:10240',
                 'nrcp_member' => 'nullable|boolean',
                 'recaptcha_token' => 'required',
-        
-                // Validate educations (array)
+
                 'educations' => 'nullable|array',
                 'educations.*.level' => 'required|string|max:255',
                 'educations.*.school' => 'required|string|max:255',
                 'educations.*.degree' => 'nullable|string|max:255',
                 'educations.*.year_graduated' => 'nullable|integer',
                 'educations.*.awards' => 'nullable|string|max:255',
-        
-                // Validate projects (array)
+
                 'projects' => 'nullable|array',
                 'projects.*.title' => 'required|string',
                 'projects.*.start_date' => 'nullable|date',
@@ -82,54 +91,69 @@
                 'projects.*.reference' => 'nullable|string|max:255',
             ]);
 
-            DB::beginTransaction(); // Start transaction
-            try {   
-                // Create User
-                $user = User::create([
-                    'name' => $request->first_name . ' ' . $request->last_name,
-                    'username' => $request->username,
-                    'email' => $request->email,
-                    'password' => Hash::make($request->password),
-                    'block' => 1, //  Block user after registration
-                    'params' => json_encode(['activate' => 1]), // Set activate=1 on first registration
+            DB::beginTransaction();
+
+            try {
+                // 1) Create in V1 table first (ID authority)
+                $legacyId = DB::table('utxvj_users')->insertGetId([
+                    'name'         => $request->first_name . ' ' . $request->last_name,
+                    'username'     => $request->username,
+                    'email'        => $request->email,
+                    'password'     => Hash::make($request->password),
+                    'block'        => 1,
+                    'sendEmail'    => 1,
+
+                    // utxvj_users has NOT NULL datetime columns with zero defaults,
+                    // so set valid dates to avoid strict-mode issues later:
                     'registerDate' => now(),
-                ]); 
+                    'lastvisitDate'=> '1970-01-01 00:00:00',
+                    'lastResetTime'=> '1970-01-01 00:00:00',
 
-                $user->userRoles()->create([
-                    'division_id' => 2, // For SPD
-                    'role_id' => 2,  // Proponent     
-                    'enabled' => 1,
-                    'notify' => 1,
+                    'activation'   => '',
+                    'params'       => json_encode(['activate' => 1]),
+                    'resetCount'   => 0,
+                    'otpKey'       => '',
+                    'otep'         => '',
+                    'requireReset' => 0,
                 ]);
-                
 
-                    // Handle Image Upload
+                // 2) Create in V2 users with SAME ID (no auto-increment!)
+                $user = new User();
+                $user->id = $legacyId;
+                $user->name = $request->first_name . ' ' . $request->last_name;
+                $user->username = $request->username;
+                $user->email = $request->email;
+                $user->password = Hash::make($request->password);
+                $user->block = 1;
+                $user->params = json_encode(['activate' => 1]);
+                $user->registerDate = now();
+                $user->save();
+
+                // 3) Role insert (use upsert to be safe)
+                DB::table('utxvj_pm_user_roles')->updateOrInsert(
+                    ['user_id' => $legacyId, 'division_id' => 2, 'role_id' => 2],
+                    ['enabled' => 1, 'notify' => 1]
+                );
+
+                // 4) Image upload (use legacyId = user id)
                 $imagePath = null;
-
                 if ($request->hasFile('image')) {
                     $file = $request->file('image');
                     $extension = $file->getClientOriginalExtension();
-                    $filename = $user->id . '.' . $extension;
-                
-                    // Full internal path (NOT public)
+                    $filename = $legacyId . '.' . $extension;
+
                     $destinationPath = storage_path('images/profile');
-                
-                    // Make sure the directory exists
                     if (!file_exists($destinationPath)) {
                         mkdir($destinationPath, 0755, true);
                     }
-                
-                    // Move file to private storage
+
                     $file->move($destinationPath, $filename);
-                
-                    // Save the internal relative path if needed for future reference
                     $imagePath = $filename;
                 }
-                    
-            
-                // Create UserData
+
+                // 5) UserData (your connected table)
                 $user->userData()->create([
-                    'dost_researcher_id' => now()->year . '-' . $user->id,
+                    'dost_researcher_id' => now()->year . '-' . $legacyId,
                     'first_name' => $request->first_name,
                     'middle_name' => $request->middle_name,
                     'last_name' => $request->last_name,
@@ -150,8 +174,8 @@
                     'nrcp_member' => $request->nrcp_member,
                 ]);
 
-                // Create User Educations
-                if ($request->has('educations')) {
+                // 6) Educations
+                if (is_array($request->educations)) {
                     foreach ($request->educations as $education) {
                         $user->userEducations()->create([
                             'level' => $education['level'],
@@ -163,8 +187,8 @@
                     }
                 }
 
-                // Create User Projects
-                if ($request->has('projects')) {
+                // 7) Projects
+                if (is_array($request->projects)) {
                     foreach ($request->projects as $project) {
                         $user->userProjects()->create([
                             'title' => $project['title'],
@@ -178,23 +202,28 @@
                         ]);
                     }
                 }
-                DB::commit(); 
-                    // Send verification email
-                    $verificationUrl = URL::temporarySignedRoute(
-                        'verification.verify',
-                        now()->addMinutes(60),
-                        ['id' => $user->id, 'hash' => sha1($user->email)]
-                    );
-                    Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
-                    return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+
+                DB::commit();
+
+                // email verify (outside transaction is fine)
+                $verificationUrl = URL::temporarySignedRoute(
+                    'verification.verify',
+                    now()->addMinutes(60),
+                    ['id' => $user->id, 'hash' => sha1($user->email)]
+                );
+                Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
+
+                return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+
             } catch (\Throwable $e) {
                 DB::rollBack();
-                    \Log::error('Registration error: '.$e->getMessage(), [
-                        'request' => $request->all(),
-                        'trace' => $e->getTraceAsString(),
-                    ]);
-                report($e); 
+
+                \Log::error('Registration error: '.$e->getMessage(), [
+                    'request' => $request->except(['password','password_confirmation']),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+
                 return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
-            }        
+            }
         }
     }

@@ -29,7 +29,12 @@ class User extends Authenticatable implements MustVerifyEmail
      *
      * @var list<string>
      */
+
+    public $incrementing = false;
+    protected $keyType = 'int';
+
     protected $fillable = [
+        'id',
         'name', 
         'username', 
         'email', 

@@ -35,7 +35,7 @@ class VerifyEmailCustom extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Verify Email Custom',
+            subject: 'Email Verification',
         );
     }
 
