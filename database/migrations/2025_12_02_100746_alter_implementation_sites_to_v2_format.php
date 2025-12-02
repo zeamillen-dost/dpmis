@@ -1,35 +1,30 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        // 1) Add missing columns first (no change() needed)
-        Schema::table('utxvj_pm_submission_implementation_sites', function (Blueprint $table) {
-            if (!Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'region_id')) {
-                $table->integer('region_id')->nullable()->after('country_id');
-            }
+        // 1) Make all columns nullable except site_id (PK) and country_id
+        DB::statement("
+            ALTER TABLE utxvj_pm_submission_implementation_sites
+                MODIFY concept_id INT NULL,
+                MODIFY submission_id INT NULL,
+                MODIFY site VARCHAR(255) NULL,
+                MODIFY region_id INT NULL,
+                MODIFY municipality_id INT NULL,
+                MODIFY province_id INT NULL,
+                MODIFY barangay_id INT NULL,
+                MODIFY foreign_barangay VARCHAR(255) NULL,
+                MODIFY foreign_municipality VARCHAR(255) NULL,
+                MODIFY foreign_district VARCHAR(255) NULL,
+                MODIFY foreign_province VARCHAR(255) NULL,
+                MODIFY foreign_region VARCHAR(255) NULL
+        ");
 
-            if (!Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'province_id')) {
-                $table->integer('province_id')->nullable()->after('municipality_id');
-            }
-
-            if (!Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'created_at')) {
-                $table->timestamp('created_at')->nullable()->after('foreign_region');
-            }
-
-            if (!Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'updated_at')) {
-                $table->timestamp('updated_at')->nullable()->after('created_at');
-            }
-        });
-
-        // 2) Normalize existing data that would break NOT NULL -> NULL changes (safe even if already ok)
-        // Convert "None" / empty to NULL for foreign fields and site, in case your old table used defaults.
+        // 2) Optional cleanup: convert empty strings to NULL for text fields
         DB::statement("
             UPDATE utxvj_pm_submission_implementation_sites
             SET
@@ -41,59 +36,32 @@ return new class extends Migration
               foreign_region = NULLIF(foreign_region, '')
         ");
 
-        // 3) Modify columns to match v2 (requires doctrine/dbal)
-        Schema::table('utxvj_pm_submission_implementation_sites', function (Blueprint $table) {
-            // submission_id: int(11) (remove unsigned)
-            $table->integer('submission_id')->nullable()->change();
-
-            // site nullable
-            $table->string('site', 255)->nullable()->change();
-
-            // ids nullable like v2 (country_id stays NOT NULL)
-            $table->integer('municipality_id')->nullable()->change();
-            $table->integer('barangay_id')->nullable()->change();
-
-            // foreign fields nullable
-            $table->string('foreign_barangay', 255)->nullable()->change();
-            $table->string('foreign_municipality', 255)->nullable()->change();
-            $table->string('foreign_district', 255)->nullable()->change();
-            $table->string('foreign_province', 255)->nullable()->change();
-            $table->string('foreign_region', 255)->nullable()->change();
-        });
+        // 3) Ensure timestamps are nullable (already are, but enforce)
+        DB::statement("
+            ALTER TABLE utxvj_pm_submission_implementation_sites
+                MODIFY created_at TIMESTAMP NULL,
+                MODIFY updated_at TIMESTAMP NULL
+        ");
     }
 
     public function down(): void
     {
-        // Best-effort rollback (may fail if NULLs exist; adjust as needed for your legacy rules)
-        Schema::table('utxvj_pm_submission_implementation_sites', function (Blueprint $table) {
-            if (Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'region_id')) {
-                $table->dropColumn('region_id');
-            }
-
-            if (Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'province_id')) {
-                $table->dropColumn('province_id');
-            }
-
-            if (Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'created_at')) {
-                $table->dropColumn('created_at');
-            }
-
-            if (Schema::hasColumn('utxvj_pm_submission_implementation_sites', 'updated_at')) {
-                $table->dropColumn('updated_at');
-            }
-
-            // revert types (approximate original v1)
-            $table->unsignedInteger('submission_id')->nullable()->change();
-
-            $table->string('site', 255)->nullable(false)->default('')->change();
-            $table->integer('municipality_id')->nullable(false)->default(0)->change();
-            $table->integer('barangay_id')->nullable(false)->default(0)->change();
-
-            $table->string('foreign_barangay', 255)->nullable(false)->default('')->change();
-            $table->string('foreign_municipality', 255)->nullable(false)->default('')->change();
-            $table->string('foreign_district', 255)->nullable(false)->default('')->change();
-            $table->string('foreign_province', 255)->nullable(false)->default('')->change();
-            $table->string('foreign_region', 255)->nullable(false)->default('')->change();
-        });
+        // Best-effort rollback to stricter (similar to your old v1 rules).
+        // WARNING: This can fail if NULLs exist.
+        DB::statement("
+            ALTER TABLE utxvj_pm_submission_implementation_sites
+                MODIFY concept_id INT NULL,
+                MODIFY submission_id INT UNSIGNED NULL,
+                MODIFY site VARCHAR(255) NOT NULL,
+                MODIFY region_id INT NULL,
+                MODIFY municipality_id INT NOT NULL,
+                MODIFY province_id INT NULL,
+                MODIFY barangay_id INT NOT NULL,
+                MODIFY foreign_barangay VARCHAR(255) NOT NULL,
+                MODIFY foreign_municipality VARCHAR(255) NOT NULL,
+                MODIFY foreign_district VARCHAR(255) NOT NULL,
+                MODIFY foreign_province VARCHAR(255) NOT NULL,
+                MODIFY foreign_region VARCHAR(255) NOT NULL
+        ");
     }
 };
