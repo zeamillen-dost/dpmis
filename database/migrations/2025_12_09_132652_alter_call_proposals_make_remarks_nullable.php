@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::table('call_proposals', function (Blueprint $table) {
+        Schema::table('utxvj_pm_call_proposals', function (Blueprint $table) {
             $table->text('remarks')->nullable()->change();
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('call_proposals', function (Blueprint $table) {
+        Schema::table('utxvj_pm_call_proposals', function (Blueprint $table) {
             //
         });
     }
