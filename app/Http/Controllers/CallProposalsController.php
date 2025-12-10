@@ -8,18 +8,26 @@ use Inertia\Inertia;
 
 class CallProposalsController extends Controller
 {
-    public function index(): JsonResponse
+   public function index(Request $request): JsonResponse
     {
-        $calls = CallProposals::with('agency')
+        $callsQuery = CallProposals::with('agency')
             ->where('enabled', 1)
             ->where('start_date', '<=', now())
-            ->where('end_date', '>=', now())
+            ->where('end_date', '>=', now());
+
+        // ✅ add where clause (0 = concept, 1 = fullblown)
+        if ($request->filled('is_fullblown')) {
+            $callsQuery->where('is_fullblown', (int) $request->is_fullblown);
+        }
+
+        $calls = $callsQuery
             ->orderBy('call_proposal_id', 'desc')
             ->select('call_proposal_id', 'title')
             ->get();
 
         return response()->json($calls);
     }
+
 
     public function adminIndex(Request $request): JsonResponse
     {
@@ -78,6 +86,7 @@ class CallProposalsController extends Controller
             'processing_time' => 'nullable|integer',
             'remarks' => 'nullable|string',
             'enabled' => 'required|boolean',
+            'is_fullblown' => 'nullable|in:0,1',
         ]);
 
         $proposal = CallProposals::create($validated);
@@ -111,6 +120,7 @@ class CallProposalsController extends Controller
             'enabled' => 'required|boolean',
             'accepted_proposal_type' => 'nullable|integer',
             'processing_time' => 'nullable|integer',
+            'is_fullblown' => 'nullable|in:0,1',
         ]);
 
         $call = CallProposals::findOrFail($id);

@@ -847,7 +847,7 @@ const componentProjects = ref(props.componentProjects || [])
 const callProposals = ref([]);
 onMounted(async () => {
   try {
-    const res = await axios.get('/api/call-proposals');
+    const res = await axios.get('/api/call-proposals', { params: { is_fullblown: 0 } }) // concept
     callProposals.value = res.data;
   } catch (err) {
     //console.error('Failed to fetch call proposals:', err);

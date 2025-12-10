@@ -131,16 +131,15 @@ watch(filteredConceptOptions, (opts) => {
             <div class="mx-12 border border-black p-4">
                 <!-- Capsule Proposal -->
                 <div class="grid grid-cols-12 gap-4 mb-2 items-center">
-                    <label class="col-span-3 block font-bold text-right">Concept Proposal: <span class="text-red-500">*</span></label>
+                    <label class="col-span-3 block font-bold text-right">Concept Proposal: </label>
                      <select
                       v-model="localData.concept_proposal"
                       id="concept"
                       name="concept"
                       class="col-span-9 w-full border px-3 py-2"
                       :disabled="!!proposalFormStore.submissionId"
-                      required
                     >
-                      <option value="">Select</option>
+                      <option value="">N/A</option>
                       <option
                         v-for="opt in filteredConceptOptions"
                         :key="opt.value"

@@ -1,6 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import axios from 'axios'
 import moment from 'moment';
 import AddnewButton from '@/Components/AddnewButton.vue'
@@ -21,6 +21,11 @@ const isEditing = ref(false)
 const editingId = ref(null)
 const saving = ref(false)
 
+defineProps({
+  errors: { type: Object, default: () => ({}) },
+  auth: { type: Object, default: () => ({}) },
+  impersonator_id: { type: [String, Number, null], default: null },
+})
 
 const getClassificationName = (id) => {
   switch (id) {
@@ -120,7 +125,8 @@ const blankForm = {
   remarks: '',
   enabled: 1,
   accepted_proposal_type: 0,
-  processing_time: 0
+  processing_time: 0,
+   is_fullblown: 0, 
 }
 
 const showModal = ref(false)
@@ -144,15 +150,16 @@ const openEdit = async (id) => {
       code: data.code ?? '',
       description: data.description ?? '',
       cfp_classification: data.cfp_classification ?? '',
-      start_date: data.start_date?.slice(0, 10) || '',
-      end_date: data.end_date?.slice(0, 10) || '',
-      evaluation_start_date: data.evaluation_start_date?.slice(0, 10) || '',
+      start_date: toDatetimeLocal(data.start_date),
+      end_date: toDatetimeLocal(data.end_date),
+      evaluation_start_date: toDatetimeLocal(data.evaluation_start_date),
       year_funded: data.year_funded ?? '',
       agency_id: data.agency_id ?? '',
       remarks: data.remarks ?? '',
       enabled: Number(data.enabled ?? 1),
       accepted_proposal_type: Number(data.accepted_proposal_type ?? 0),
       processing_time: Number(data.processing_time ?? 0),
+       is_fullblown: Number(data.is_fullblown ?? 0),
     }
     showModal.value = true
   } catch (e) {
@@ -178,7 +185,28 @@ const submitForm = async () => {
     saving.value = false
   }
 }
+const toDatetimeLocal = (value) => {
+  return value ? moment(value).format('YYYY-MM-DDTHH:mm') : ''
+}
 
+const setProposalType = (val) => {
+  // 0 = Concept, 1 = Fullblown
+  form.value.is_fullblown = val
+}
+
+const conceptChecked = computed({
+  get: () => Number(form.value.is_fullblown) === 0,
+  set: (checked) => {
+    if (checked) form.value.is_fullblown = 0
+  }
+})
+
+const fullblownChecked = computed({
+  get: () => Number(form.value.is_fullblown) === 1,
+  set: (checked) => {
+    if (checked) form.value.is_fullblown = 1
+  }
+})
 
 </script>
 
@@ -280,26 +308,46 @@ const submitForm = async () => {
             {{ isEditing ? 'Edit Call for Proposal' : 'Add New Call for Proposal' }}
           </div>
 
-
+<br></br>
           <!-- FORM -->
           <form @submit.prevent="submitForm" class="space-y-3">
             <div>
-              <label class="block text-sm font-medium">Title *</label>
+              <label class="block text-sm font-medium">
+                Proposal Type <span class="text-red-500">*</span>
+              </label>
+
+              <div class="mt-2 flex flex-wrap items-center gap-6">
+                <label class="flex items-center gap-2 text-sm text-black-700 cursor-pointer select-none">
+                  <input type="checkbox" class="h-4 w-4" v-model="conceptChecked" />
+                  Concept
+                </label>
+
+                <label class="flex items-center gap-2 text-sm text-black-700 cursor-pointer select-none">
+                  <input type="checkbox" class="h-4 w-4" v-model="fullblownChecked" />
+                  Fullblown
+                </label>
+              </div>
+            </div>
+
+
+
+            <div>
+              <label class="block text-sm font-medium">Title <span class="text-red-500">*</span></label>
               <input v-model="form.title" class="border w-full rounded px-3 py-2" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Code *</label>
+              <label class="block text-sm font-medium">Code <span class="text-red-500">*</span></label>
               <input v-model="form.code" class="border w-full rounded px-3 py-2" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Description *</label>
+              <label class="block text-sm font-medium">Description <span class="text-red-500">*</span></label>
               <textarea v-model="form.description" class="border w-full rounded px-3 py-2"></textarea>
             </div>
 
             <div>
-              <label class="block text-sm font-medium">CFP Classification *</label>
+              <label class="block text-sm font-medium">CFP Classification <span class="text-red-500">*</span></label>
               <select v-model="form.cfp_classification" class="border w-full rounded px-3 py-2">
                 <option value="1">Regular Call</option>
                 <option value="2">Solicited Call</option>
@@ -309,27 +357,27 @@ const submitForm = async () => {
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label class="block text-sm font-medium">Target Start Date *</label>
-                <input type="date" v-model="form.start_date" class="border w-full rounded px-3 py-2" />
+                <label class="block text-sm font-medium">Target Start Date <span class="text-red-500">*</span></label>
+                <input type="datetime-local" v-model="form.start_date" class="border w-full rounded px-3 py-2" />
               </div>
               <div>
-                <label class="block text-sm font-medium">Target End Date *</label>
-                <input type="date" v-model="form.end_date" class="border w-full rounded px-3 py-2" />
+                <label class="block text-sm font-medium">Target End Date <span class="text-red-500">*</span></label>
+                <input type="datetime-local" v-model="form.end_date" class="border w-full rounded px-3 py-2" />
               </div>
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Evaluation Start Date *</label>
+              <label class="block text-sm font-medium">Evaluation Start Date <span class="text-red-500">*</span></label>
               <input type="date" v-model="form.evaluation_start_date" class="border w-full rounded px-3 py-2" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Year to be funded *</label>
+              <label class="block text-sm font-medium">Year to be funded <span class="text-red-500">*</span></label>
               <input v-model="form.year_funded" type="number" class="border w-full rounded px-3 py-2" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Funding Agency *</label>
+              <label class="block text-sm font-medium">Funding Agency <span class="text-red-500">*</span></label>
               <select v-model="form.agency_id" class="border w-full rounded px-3 py-2">
                 <option value="0">DOST-GIA</option>
                 <option value="4390">NRCP</option>
@@ -346,7 +394,7 @@ const submitForm = async () => {
             </div>
 
             <div>
-              <label class="block text-sm font-medium">Enabled *</label>
+              <label class="block text-sm font-medium">Enabled <span class="text-red-500">*</span></label>
               <select v-model="form.enabled" class="border w-full rounded px-3 py-2">
                 <option :value="1">Yes</option>
                 <option :value="0">No</option>
@@ -367,6 +415,7 @@ const submitForm = async () => {
     <table class="min-w-full bg-white border-collapse">
       <thead class="bg-blue-200">
         <tr class="bg-blue-600 text-white">
+          
           <th @click="sort('title')" class="cursor-pointer px-4 py-2 border">
             CALL FOR PROPOSAL    
             <font-awesome-icon v-if="sortBy === 'title'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>

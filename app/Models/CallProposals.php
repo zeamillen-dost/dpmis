@@ -29,6 +29,7 @@ class CallProposals extends Model
         'processing_time',
         'remarks',
         'enabled',
+        'is_fullblown', 
     ];
 
     // Default values

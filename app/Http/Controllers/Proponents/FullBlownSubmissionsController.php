@@ -588,29 +588,38 @@ class FullBlownSubmissionsController extends Controller
         }
     }
 
-    private function saveStep1(Request $request, $id){
+    private function saveStep1(Request $request, $id)
+    {
+        // accept either concept_id or concept_proposal from frontend (and convert "" to null)
+        $concept = $request->input('concept_id');
+        if ($concept === null) {
+            $concept = $request->input('concept_proposal'); // if your payload uses this key
+        }
+        $request->merge([
+            'concept_id' => ($concept === '' || $concept === null) ? null : $concept,
+        ]);
+
         $validated = $request->validate([
-            'concept_id' => 'required|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
+            'concept_id' => 'nullable|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
             'proposal_type' => 'required|integer',
             'proposal_classification' => 'required|integer',
             'call_proposal_id' => 'required|integer',
             'backlog' => 'nullable|integer',
-           
         ]);
 
         $submission = Submissions::findOrFail($id);
 
         $submission->update([
-            'concept_id' => $validated['concept_id'],
+            'concept_id' => $validated['concept_id'], // ✅ can be null
             'proposal_type' => $validated['proposal_type'],
             'proposal_classification' => $validated['proposal_classification'],
             'call_proposal_id' => $validated['call_proposal_id'],
             'backlog' => $validated['backlog'] ?? 0,
             'submission_progress' => 2,
             'last_modified' => now(),
-
         ]);
     }
+
 
     private function saveStep2(Request $request, $id)
     {

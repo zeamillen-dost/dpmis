@@ -14,8 +14,8 @@
           <tr>
             <td align="center" style="background-color:#e6f0ff; padding:20px;">
               <img src="{{ asset('images/banner-email.png') }}" alt="DOST Project Management Information System" width="650">
-              <h1 style="color:#003366; font-size:24px; margin:10px 0 0;">DOST Project Management Information System</h1>
-              <h2 style="color:#000; font-size:18px; margin:0;">Department of Science and Technology</h2>
+              <!-- <h1 style="color:#003366; font-size:24px; margin:10px 0 0;">DOST Project Management Information System</h1>
+              <h2 style="color:#000; font-size:18px; margin:0;">Department of Science and Technology</h2> -->
             </td>
           </tr>
 

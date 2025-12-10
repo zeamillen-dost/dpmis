@@ -269,6 +269,8 @@ onMounted(async () => {
     proposalFormStore.submissionId = props.submission_id;
     seedLibrariesFromProps();
 
+     await loadFullblownCfp();
+
     if (props.submission_id > 0) {
         // 🧪 Load step1 only ONCE when opening a saved submission
         try {
@@ -344,6 +346,19 @@ watchEffect(() => {
     window.history.replaceState({}, "", newUrl);
   }
 });
+
+async function loadFullblownCfp() {
+  const { data } = await axios.get('/api/call-proposals', {
+    params: { is_fullblown: 1 }
+  })
+
+  // supports array response OR paginated { data: [] }
+  const list = Array.isArray(data) ? data : (data?.data || [])
+
+  // override ONLY cfp in pinia (select stays unchanged in Step1)
+  proposalFormStore.setLibraries({ cfp: list })
+}
+
 
 </script>
 
