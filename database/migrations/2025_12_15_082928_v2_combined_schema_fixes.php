@@ -10,12 +10,43 @@ return new class extends Migration
     public function up(): void
     {
         /**
-         * #2 - CLEAN legacy invalid DATE values first (STRICT MODE SAFE)
+         * #2 - utxvj_pm_user_data_projects:
+         * Fix invalid/zero dates WITHOUT violating NOT NULL constraint
          */
         if (Schema::hasTable('utxvj_pm_user_data_projects')) {
+
+            $dbName = DB::connection()->getDatabaseName();
+            $sentinel = '1000-01-01'; // extremely unlikely real project date
+
+            $startNullableRow = DB::selectOne("
+                SELECT IS_NULLABLE AS is_nullable
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = ?
+                  AND TABLE_NAME = 'utxvj_pm_user_data_projects'
+                  AND COLUMN_NAME = 'start_date'
+                LIMIT 1
+            ", [$dbName]);
+
+            $endNullableRow = DB::selectOne("
+                SELECT IS_NULLABLE AS is_nullable
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = ?
+                  AND TABLE_NAME = 'utxvj_pm_user_data_projects'
+                  AND COLUMN_NAME = 'end_date'
+                LIMIT 1
+            ", [$dbName]);
+
+            $startIsNullable = $startNullableRow && strtoupper($startNullableRow->is_nullable ?? '') === 'YES';
+            $endIsNullable   = $endNullableRow && strtoupper($endNullableRow->is_nullable ?? '') === 'YES';
+
+            // If column is NOT NULL, we temporarily replace invalid values with a valid sentinel date.
+            // If it IS nullable, we can directly set invalid values to NULL.
+            $startFixValue = $startIsNullable ? "NULL" : "'" . $sentinel . "'";
+            $endFixValue   = $endIsNullable ? "NULL" : "'" . $sentinel . "'";
+
             DB::statement("
                 UPDATE utxvj_pm_user_data_projects
-                SET start_date = NULL
+                SET start_date = {$startFixValue}
                 WHERE start_date IS NOT NULL
                 AND (
                         CAST(start_date AS CHAR) = '0000-00-00'
@@ -28,7 +59,7 @@ return new class extends Migration
 
             DB::statement("
                 UPDATE utxvj_pm_user_data_projects
-                SET end_date = NULL
+                SET end_date = {$endFixValue}
                 WHERE end_date IS NOT NULL
                 AND (
                         CAST(end_date AS CHAR) = '0000-00-00'
@@ -38,10 +69,44 @@ return new class extends Migration
                     OR CAST(SUBSTRING(CAST(end_date AS CHAR), 9, 2) AS UNSIGNED) > 31
                 )
             ");
+
+            /**
+             * Now enforce nullable columns (your intended v2 behavior)
+             */
+            DB::statement("
+                ALTER TABLE utxvj_pm_user_data_projects
+                    MODIFY title TEXT NULL,
+                    MODIFY start_date DATE NULL,
+                    MODIFY end_date DATE NULL,
+                    MODIFY funding_agency_id INT NULL,
+                    MODIFY other_funding_agency VARCHAR(255) NULL,
+                    MODIFY proponent_role_id INT NULL,
+                    MODIFY project_status INT NULL,
+                    MODIFY reference VARCHAR(255) NULL
+            ");
+
+            /**
+             * Convert sentinel to NULL (only if we had to use sentinel due to NOT NULL)
+             */
+            if (!$startIsNullable) {
+                DB::statement("
+                    UPDATE utxvj_pm_user_data_projects
+                    SET start_date = NULL
+                    WHERE start_date = '{$sentinel}'
+                ");
+            }
+
+            if (!$endIsNullable) {
+                DB::statement("
+                    UPDATE utxvj_pm_user_data_projects
+                    SET end_date = NULL
+                    WHERE end_date = '{$sentinel}'
+                ");
+            }
         }
 
         /**
-         * #1 + #2 - utxvj_pm_user_data changes (merged; avoid duplicate institution_other change)
+         * #1 + #2 - utxvj_pm_user_data changes
          */
         if (Schema::hasTable('utxvj_pm_user_data')) {
             Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
@@ -54,8 +119,6 @@ return new class extends Migration
                 if (Schema::hasColumn('utxvj_pm_user_data', 'institution_other')) {
                     $table->string('institution_other', 255)->nullable()->change();
                 }
-
-                // title_id: enforce BIGINT NOT NULL (as per your #1)
                 if (Schema::hasColumn('utxvj_pm_user_data', 'title_id')) {
                     $table->unsignedBigInteger('title_id')->nullable(false)->change();
                 }
@@ -69,23 +132,6 @@ return new class extends Migration
             Schema::table('utxvj_pm_user_data_educations', function (Blueprint $table) {
                 $table->string('awards', 255)->nullable()->change();
             });
-        }
-
-        /**
-         * #2 - utxvj_pm_user_data_projects: enforce nullable via raw SQL
-         */
-        if (Schema::hasTable('utxvj_pm_user_data_projects')) {
-            DB::statement("
-                ALTER TABLE utxvj_pm_user_data_projects
-                    MODIFY title TEXT NULL,
-                    MODIFY start_date DATE NULL,
-                    MODIFY end_date DATE NULL,
-                    MODIFY funding_agency_id INT NULL,
-                    MODIFY other_funding_agency VARCHAR(255) NULL,
-                    MODIFY proponent_role_id INT NULL,
-                    MODIFY project_status INT NULL,
-                    MODIFY reference VARCHAR(255) NULL
-            ");
         }
 
         /**
@@ -181,7 +227,7 @@ return new class extends Migration
         }
 
         /**
-         * #7 - utxvj_pm_call_proposals: fix invalid evaluation_start_date, then remarks nullable
+         * #7 + #8 - utxvj_pm_call_proposals: fix invalid evaluation_start_date, remarks nullable, add is_fullblown
          */
         if (Schema::hasTable('utxvj_pm_call_proposals')) {
             DB::statement("
@@ -206,9 +252,6 @@ return new class extends Migration
                 });
             }
 
-            /**
-             * #8 - add is_fullblown if missing
-             */
             if (!Schema::hasColumn('utxvj_pm_call_proposals', 'is_fullblown')) {
                 Schema::table('utxvj_pm_call_proposals', function (Blueprint $table) {
                     $table->tinyInteger('is_fullblown')
@@ -222,40 +265,28 @@ return new class extends Migration
 
     public function down(): void
     {
-        /**
-         * Rollback is best-effort. Some ALTERs can fail if NULLs exist.
-         */
+        // Best-effort rollback
 
-        // #8 rollback
         if (Schema::hasTable('utxvj_pm_call_proposals') && Schema::hasColumn('utxvj_pm_call_proposals', 'is_fullblown')) {
             Schema::table('utxvj_pm_call_proposals', function (Blueprint $table) {
                 $table->dropColumn('is_fullblown');
             });
         }
 
-        // #7 rollback (remarks not null)
         if (Schema::hasTable('utxvj_pm_call_proposals') && Schema::hasColumn('utxvj_pm_call_proposals', 'remarks')) {
             Schema::table('utxvj_pm_call_proposals', function (Blueprint $table) {
                 $table->string('remarks', 255)->nullable(false)->change();
             });
         }
 
-        // #6 rollback
         if (Schema::hasTable('utxvj_pm_submission_csf')) {
             Schema::table('utxvj_pm_submission_csf', function (Blueprint $table) {
-                if (Schema::hasColumn('utxvj_pm_submission_csf', 'updated_at')) {
-                    $table->dropColumn('updated_at');
-                }
-                if (Schema::hasColumn('utxvj_pm_submission_csf', 'created_at')) {
-                    $table->dropColumn('created_at');
-                }
-                if (Schema::hasColumn('utxvj_pm_submission_csf', 'concept_id')) {
-                    $table->dropColumn('concept_id');
-                }
+                if (Schema::hasColumn('utxvj_pm_submission_csf', 'updated_at')) $table->dropColumn('updated_at');
+                if (Schema::hasColumn('utxvj_pm_submission_csf', 'created_at')) $table->dropColumn('created_at');
+                if (Schema::hasColumn('utxvj_pm_submission_csf', 'concept_id')) $table->dropColumn('concept_id');
             });
         }
 
-        // #5 rollback
         if (Schema::hasTable('utxvj_pm_submission_messages')) {
             Schema::table('utxvj_pm_submission_messages', function (Blueprint $table) {
                 if (Schema::hasColumn('utxvj_pm_submission_messages', 'submission_id')) {
@@ -264,31 +295,19 @@ return new class extends Migration
             });
 
             Schema::table('utxvj_pm_submission_messages', function (Blueprint $table) {
-                if (Schema::hasColumn('utxvj_pm_submission_messages', 'updated_at')) {
-                    $table->dropColumn('updated_at');
-                }
-                if (Schema::hasColumn('utxvj_pm_submission_messages', 'created_at')) {
-                    $table->dropColumn('created_at');
-                }
-                if (Schema::hasColumn('utxvj_pm_submission_messages', 'concept_id')) {
-                    $table->dropColumn('concept_id');
-                }
+                if (Schema::hasColumn('utxvj_pm_submission_messages', 'updated_at')) $table->dropColumn('updated_at');
+                if (Schema::hasColumn('utxvj_pm_submission_messages', 'created_at')) $table->dropColumn('created_at');
+                if (Schema::hasColumn('utxvj_pm_submission_messages', 'concept_id')) $table->dropColumn('concept_id');
             });
         }
 
-        // #4 rollback
         if (Schema::hasTable('utxvj_pm_submission_statuses')) {
             Schema::table('utxvj_pm_submission_statuses', function (Blueprint $table) {
-                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'updated_at')) {
-                    $table->dropColumn('updated_at');
-                }
-                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'created_at')) {
-                    $table->dropColumn('created_at');
-                }
+                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'updated_at')) $table->dropColumn('updated_at');
+                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'created_at')) $table->dropColumn('created_at');
             });
         }
 
-        // #3 rollback (best-effort; can fail if NULLs exist)
         if (Schema::hasTable('utxvj_pm_submission_implementation_sites')) {
             DB::statement("
                 ALTER TABLE utxvj_pm_submission_implementation_sites
@@ -307,7 +326,6 @@ return new class extends Migration
             ");
         }
 
-        // #2 rollback (user_data, educations)
         if (Schema::hasTable('utxvj_pm_user_data') && Schema::hasColumn('utxvj_pm_user_data', 'institution_other')) {
             Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
                 $table->string('institution_other', 255)->nullable(false)->default('')->change();
@@ -320,7 +338,6 @@ return new class extends Migration
             });
         }
 
-        // #1 rollback (middle/suffix + title_id type)
         if (Schema::hasTable('utxvj_pm_user_data')) {
             Schema::table('utxvj_pm_user_data', function (Blueprint $table) {
                 if (Schema::hasColumn('utxvj_pm_user_data', 'middle_name')) {
@@ -330,13 +347,11 @@ return new class extends Migration
                     $table->string('suffix_name', 50)->default('')->nullable(false)->change();
                 }
                 if (Schema::hasColumn('utxvj_pm_user_data', 'title_id')) {
-                    // revert to old v1-ish assumption (adjust if your original is different)
                     $table->unsignedInteger('title_id')->nullable(false)->change();
                 }
             });
         }
 
-        // NOTE: #2 rollback for utxvj_pm_user_data_projects was nullable in both up/down in your original.
-        // We keep it as-is to avoid failures when NULLs exist.
+        // NOTE: We keep utxvj_pm_user_data_projects rollback minimal to avoid failing when NULLs exist.
     }
 };
