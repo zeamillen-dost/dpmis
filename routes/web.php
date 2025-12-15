@@ -68,6 +68,8 @@ use App\Models\Titles;
 use App\Http\Controllers\fetchProponentRoles;
 use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\PasswordResetLinkController;
+use App\Http\Controllers\FinancialReportController;
+
 
 
 
@@ -440,6 +442,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     ->name('ajax.concept.status');
 
     Route::post('/editor-image-upload', [FullBlownSubmissionsController::class, 'uploadImageTinyEditor']);
+
+    Route::middleware(['auth'])->group(function () {
+    Route::get('/finance-releases', [FinancialReportController::class, 'index'])
+            ->name('finance-releases.index');
+    });
 
 
     // Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])

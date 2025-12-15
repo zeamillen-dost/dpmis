@@ -743,18 +743,32 @@ class ConceptSubmissionsController extends Controller
                         ]);
 
                 $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
-                $salutation     = $concept->user->salutation ?? 'Mr./Ms.';
-                $surname        = $concept->user->surname ?? ($concept->user->name ?? 'Proponent');
-                $proponentEmail = $concept->user->email ?? null;
-                $proponentName = trim(($submission->user->first_name ?? '') . ' ' . ($submission->user->last_name ?? ''));
+                $user = $concept->user;
+
+                $salutation = $user?->salutation ?? $user?->title ?? 'Mr./Ms.';
+
+                $proponentName = trim(implode(' ', array_filter([
+                    $user?->first_name ?? null,
+                    $user?->middle_name ?? null,
+                    $user?->last_name ?? null,
+                ])));
+
+                // fallback if your users table uses single "name" / "surname" fields
+                if ($proponentName === '') {
+                    $proponentName = trim(($user?->name ?? '') . ' ' . ($user?->surname ?? ''));
+                }
+
+                $proponentEmail = $user?->email ?? null;
 
                 $params = [
                     '{$salutation}'    => $salutation,
-                    '{$name}'          => $surname,
+                    '{$name}'          => $proponentName ?: 'Proponent',   // ✅ full name for Dear line
                     '{$proposal_code}' => $proposal_code,
                     '{$title}'         => $concept->public_title,
-                    '{$proponent}'     => $proponentName ?: 'N/A',
+                    '{$proponent}'     => $proponentName ?: 'N/A',         // ✅ Proponent label in staff email
                 ];
+
+
 
                 // Status: 2 (New), then 3 (Received)
                 $this->saveSubmissionStatus(new Request([
@@ -877,9 +891,9 @@ class ConceptSubmissionsController extends Controller
             'date_added' => now(),
         ]);
         \Log::info('Queued concept for API sending', [
-    'concept_id' => $conceptId,
-    'agency_id'  => $agencyId,
-]);
+            'concept_id' => $conceptId,
+            'agency_id'  => $agencyId,
+        ]);
     }
     private function generateProposalCode($callProposalId, $proposalType, $conceptId)
     {
