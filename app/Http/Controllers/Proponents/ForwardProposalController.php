@@ -85,16 +85,16 @@ class ForwardProposalController extends Controller
             return response()->json(['message' => 'Unknown or disabled council'], 422);
         }
 
-        // 1️⃣ Get token from PRODUCTION API (https://api.pchrd.dost.gov.ph)
+        // get token from PRODUCTION API (https://api.pchrd.dost.gov.ph)
         $token = $this->tokens->getAccessToken($api);
 
-        // 2️⃣ Decide base URI for SENDING THE CONCEPT
+        //  Decide base URI for SENDING THE CONCEPT
         $endpointPath = $api->endpoint_concept ?: 'v1/concept';
 
         // default: use the same URI from table
         $baseUri = rtrim($api->uri, '/');
 
-        // 🔥 OVERRIDE ONLY FOR PCHRD TO USE DEV API FOR CONCEPTS
+        // OVERRIDE ONLY FOR PCHRD TO USE DEV API FOR CONCEPTS
         if ($api->agency_id == 4387) { // PCHRD
             // you can also put this in .env later
             $baseUri = 'https://api-dev.pchrd.dost.gov.ph';

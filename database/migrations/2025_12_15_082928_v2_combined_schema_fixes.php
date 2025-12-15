@@ -337,6 +337,34 @@ return new class extends Migration
                 });
             }
         }
+
+        /**
+         * #9 - utxvj_pm_api: add endpoint_concept + default value
+         * endpoint_concept = /v1/concept
+         */
+        if (Schema::hasTable('utxvj_pm_api')) {
+
+            // add column if missing
+            if (!Schema::hasColumn('utxvj_pm_api', 'endpoint_concept')) {
+                $hasUri = Schema::hasColumn('utxvj_pm_api', 'uri');
+
+                Schema::table('utxvj_pm_api', function (Blueprint $table) use ($hasUri) {
+                    $col = $table->string('endpoint_concept', 255)->nullable();
+
+                    // place after uri if it exists
+                    if ($hasUri) {
+                        $col->after('uri');
+                    }
+                });
+            }
+
+            // populate existing rows (only if empty/null)
+            DB::table('utxvj_pm_api')
+                ->whereNull('endpoint_concept')
+                ->orWhere('endpoint_concept', '')
+                ->update(['endpoint_concept' => '/v1/concept']);
+        }
+
     }
 
     public function down(): void
@@ -377,6 +405,12 @@ return new class extends Migration
             // ✅ now safe to change submission_id to nullable if you need it
             DB::statement("ALTER TABLE utxvj_pm_submission_statuses MODIFY submission_id INT UNSIGNED NULL");
 
+        }
+
+        if (Schema::hasTable('utxvj_pm_api') && Schema::hasColumn('utxvj_pm_api', 'endpoint_concept')) {
+            Schema::table('utxvj_pm_api', function (Blueprint $table) {
+                $table->dropColumn('endpoint_concept');
+            });
         }
 
     }
