@@ -209,9 +209,23 @@ return new class extends Migration
         }
 
         /**
-         * #4 - utxvj_pm_submission_statuses timestamps (safe after placement)
+         * #4 - utxvj_pm_submission_statuses timestamps + concept_id
+         * FIX: add concept_id column (nullable) to match localhost and stop insert error
          */
         if (Schema::hasTable('utxvj_pm_submission_statuses')) {
+            $hasConceptId = Schema::hasColumn('utxvj_pm_submission_statuses', 'concept_id');
+            $hasSubmissionId = Schema::hasColumn('utxvj_pm_submission_statuses', 'submission_id');
+
+            // ✅ Add concept_id if missing
+            Schema::table('utxvj_pm_submission_statuses', function (Blueprint $table) use ($hasConceptId, $hasSubmissionId) {
+                if (!$hasConceptId) {
+                    $hasSubmissionId
+                        ? $table->integer('concept_id')->nullable()->after('submission_id')
+                        : $table->integer('concept_id')->nullable();
+                }
+            });
+
+            // ✅ Existing timestamps logic
             $hasCreatedAt = Schema::hasColumn('utxvj_pm_submission_statuses', 'created_at');
             $hasUpdatedAt = Schema::hasColumn('utxvj_pm_submission_statuses', 'updated_at');
             $hasAfterCol  = Schema::hasColumn('utxvj_pm_submission_statuses', 'is_council_notified');
@@ -353,6 +367,9 @@ return new class extends Migration
 
         if (Schema::hasTable('utxvj_pm_submission_statuses')) {
             Schema::table('utxvj_pm_submission_statuses', function (Blueprint $table) {
+                // ✅ rollback concept_id too
+                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'concept_id')) $table->dropColumn('concept_id');
+
                 if (Schema::hasColumn('utxvj_pm_submission_statuses', 'updated_at')) $table->dropColumn('updated_at');
                 if (Schema::hasColumn('utxvj_pm_submission_statuses', 'created_at')) $table->dropColumn('created_at');
             });
