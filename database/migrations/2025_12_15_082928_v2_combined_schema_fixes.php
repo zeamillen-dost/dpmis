@@ -366,13 +366,18 @@ return new class extends Migration
         }
 
         if (Schema::hasTable('utxvj_pm_submission_statuses')) {
-            Schema::table('utxvj_pm_submission_statuses', function (Blueprint $table) {
-                // ✅ rollback concept_id too
-                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'concept_id')) $table->dropColumn('concept_id');
 
-                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'updated_at')) $table->dropColumn('updated_at');
-                if (Schema::hasColumn('utxvj_pm_submission_statuses', 'created_at')) $table->dropColumn('created_at');
-            });
+            // ✅ CLEAN ZERO DATETIME VALUES FIRST (STRICT MODE SAFE)
+            DB::statement("UPDATE utxvj_pm_submission_statuses SET date_modified = NULL WHERE CAST(date_modified AS CHAR) LIKE '0000-00-00%'");
+            DB::statement("UPDATE utxvj_pm_submission_statuses SET date_actual = NULL WHERE CAST(date_actual AS CHAR) LIKE '0000-00-00%'");
+            DB::statement("UPDATE utxvj_pm_submission_statuses SET date_created = NULL WHERE CAST(date_created AS CHAR) LIKE '0000-00-00%'");
+            DB::statement("UPDATE utxvj_pm_submission_statuses SET created_at = NULL WHERE CAST(created_at AS CHAR) LIKE '0000-00-00%'");
+            DB::statement("UPDATE utxvj_pm_submission_statuses SET updated_at = NULL WHERE CAST(updated_at AS CHAR) LIKE '0000-00-00%'");
+
+            // ✅ now safe to change submission_id to nullable if you need it
+            DB::statement("ALTER TABLE utxvj_pm_submission_statuses MODIFY submission_id INT UNSIGNED NULL");
+
         }
+
     }
 };
