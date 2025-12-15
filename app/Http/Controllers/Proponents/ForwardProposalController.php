@@ -576,6 +576,12 @@ class ForwardProposalController extends Controller
             ]);
 
             $response = $this->store($req); // CALL YOUR EXISTING FORWARD FUNCTION
+Log::info('Council HTTP result', [
+  'concept_id' => $row->concept_id,
+  'endpoint'   => $endpointUrl ?? null,
+  'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
+  'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 500),
+]);
 
             // Log result
             DB::table('utxvj_pm_api_concept_logs')->insert([
