@@ -316,6 +316,12 @@ class ForwardProposalController extends Controller
             ], 200, [], JSON_PRETTY_PRINT);
         }
 
+        Log::info('About to send to council', [
+            'endpoint' => $endpointUrl,
+            'token_len' => strlen((string)$token),
+            'token_prefix' => substr((string)$token, 0, 12),
+        ]);
+
         $response = Http::withToken($token)
             ->acceptJson()
             ->post($endpointUrl, $combinedPayload);
