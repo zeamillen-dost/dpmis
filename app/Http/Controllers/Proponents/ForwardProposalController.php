@@ -316,15 +316,29 @@ class ForwardProposalController extends Controller
             ], 200, [], JSON_PRETTY_PRINT);
         }
 
-        Log::info('About to send to council', [
-            'endpoint' => $endpointUrl,
-            'token_len' => strlen((string)$token),
-            'token_prefix' => substr((string)$token, 0, 12),
-        ]);
+Log::info('Outgoing request', [
+    'url' => $endpointUrl,
+    'headers' => [
+        'accept' => 'application/json',
+        'content_type' => 'application/json',
+        'auth_prefix' => substr((string) $token, 0, 12),
+    ],
+    'payload_keys' => array_keys($combinedPayload),
+    'concept_id' => data_get($combinedPayload, 'project.concept.concept_id')
+        ?? data_get($combinedPayload, 'program.concept.concept_id'),
+]);
 
-        $response = Http::withToken($token)
-            ->acceptJson()
-            ->post($endpointUrl, $combinedPayload);
+$response = Http::withToken($token)
+    ->acceptJson()
+    ->contentType('application/json')
+    ->post($endpointUrl, $combinedPayload);
+
+Log::info('Council response', [
+    'url'    => $endpointUrl,
+    'http'   => $response->status(),
+    'body'   => substr($response->body(), 0, 1000),
+]);
+
 
         if (!$response->successful()) {
             return response()->json([
@@ -576,11 +590,10 @@ class ForwardProposalController extends Controller
             ]);
 
             $response = $this->store($req); // CALL YOUR EXISTING FORWARD FUNCTION
-Log::info('Council HTTP result', [
-  'concept_id' => $row->concept_id,
-  'endpoint'   => $endpointUrl ?? null,
-  'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
-  'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 500),
+Log::info('Council HTTP result (cron)', [
+    'concept_id' => $row->concept_id,
+    'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
+    'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 1000),
 ]);
 
             // Log result
