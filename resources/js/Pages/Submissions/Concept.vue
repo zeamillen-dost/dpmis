@@ -22,6 +22,15 @@ const props = defineProps({
 });
 
 const page = usePage();
+const basePath = computed(() => {
+  // If you opened the page via /concept/edit/... keep it edit
+  return page.url.startsWith('/concept/edit') ? '/concept/edit' : '/concept/add';
+});
+
+function syncUrl(step) {
+  if (!conceptId.value) return;
+  window.history.replaceState({}, '', `${basePath.value}/${conceptId.value}?step=${step}`);
+}
 const conceptId = ref(Number(page.props.concept?.concept_id) || null);
 
 // --- Step state ---
@@ -35,10 +44,9 @@ watch(mainStep, (step) => {
 
 // Keep URL in sync (single watcher, not inside functions)
 watch(mainStep, (newStep) => {
-  if (conceptId.value) {
-    window.history.replaceState({}, '', `/concept/add/${conceptId.value}?step=${newStep}`);
-  }
+  syncUrl(newStep);
 });
+
 const estimatedBudgetsLocal = ref([...props.estimatedBudgets]);
 // --- Text helpers ---
 function computeWordCount(text) {
@@ -116,6 +124,36 @@ const leader = ref({
   email: '',
 });
 
+function hydrateLeaderFromUser(user, keepDepartment = true) {
+  const d = user?.user_data;
+  if (!d) return;
+
+  leader.value.firstName = d.first_name || '';
+  leader.value.middleName = d.middle_name || '';
+  leader.value.lastName = d.last_name || '';
+  leader.value.suffix = d.suffix_name || '';
+  leader.value.position = d.designation || '';
+  leader.value.organization = d.institution?.title || '';
+  leader.value.phone = d.mobile || '';
+  leader.value.email = user?.email || '';
+
+  // keep department from concept if you already set it
+  if (!keepDepartment) {
+    leader.value.department = d.department || '';
+  } else {
+    leader.value.department = leader.value.department || d.department || '';
+  }
+}
+
+
+// ✅ IMPORTANT: run on first load AND when Inertia updates props without remounting
+watch(
+  () => props.userInfo,
+  (u) => hydrateLeaderFromUser(u),
+  { immediate: true, deep: true }
+);
+
+
 const descriptiveSummary = ref(''); // For Descriptive Summary
 const programResearchQuestion = ref(''); // For Program Principal Research Question
 
@@ -157,6 +195,9 @@ async function hydrateStep2(c) {
 
   if (!leader.value) leader.value = {};
   leader.value.department = c.user_department || '';
+  hydrateLeaderFromUser(c?.user || props.userInfo, true);
+
+
 
   if (!form.value) form.value = {};
   form.value.agency_role_description = c.user_role_responsibility || '';
@@ -230,6 +271,20 @@ async function hydrateStep2(c) {
     calculateYears();
   }
 }
+
+watch(
+  () => props.concept?.concept_id,
+  async (newId, oldId) => {
+    if (!newId) return;
+
+    conceptId.value = Number(newId);
+
+    await nextTick();
+    await hydrateStep2(props.concept);
+  },
+  { immediate: true }
+);
+
 
 // --- Agencies / roles / other refs ---
 const agencies = ref([]);
@@ -501,6 +556,8 @@ async function goToMainStep(step) {
     await nextTick();                     // ← render DOM for Step 2 first
     const fresh = await fetchConceptIfNeeded();  // ← get the latest concept (or reuse props.concept)
     await hydrateStep2(fresh || props.concept);  // ← populate fields (dates/department/pareas/sites)
+    hydrateLeaderFromUser(props.userInfo);
+
   }
 }
 const isComponentProjectsLoading = ref(false);
@@ -564,7 +621,7 @@ async function handlePrevious() {
     await hydrateStep2(props.concept);
   }
   if (conceptId.value) {
-    window.history.replaceState({}, '', `/concept/add/${conceptId.value}?step=${mainStep.value}`);
+   syncUrl(mainStep.value);
   }
 }
 
@@ -615,19 +672,6 @@ onMounted(async () => {
     }
   }
 
-  if (d) {
-    leader.value.firstName = d.first_name || '';
-    leader.value.middleName = d.middle_name || '';
-    leader.value.lastName = d.last_name || '';
-    leader.value.suffix = d.suffix_name || '';
-    leader.value.position = d.designation || '';
-    leader.value.organization = d.institution?.title || '';
-    if (!leader.value.department) {
-      leader.value.department = d.department || '';
-    }
-    leader.value.phone = d.mobile || '';
-    leader.value.email = u.email || '';
-  }
 
   // Roles + ongoing projects transform
   try {
@@ -694,6 +738,21 @@ watch(selectedCountry, (id) => {
     barangays.value = [];
   });
 });
+
+watch(
+  () => props.concept?.concept_id,
+  async (newId, oldId) => {
+    if (!newId) return;
+
+    // only re-hydrate when changing draft OR when leader is still empty
+    if (newId === oldId && (leader.value.firstName || leader.value.lastName)) return;
+
+    await nextTick();
+    await hydrateStep2(props.concept);
+  },
+  { immediate: true }
+);
+
 
 async function onRegionChange(site) {
   site.province = '';
@@ -786,7 +845,7 @@ async function saveConceptProposal(status = 1) {
         conceptId.value = data.concept_id;
       }
       if (conceptId.value) {
-        window.history.replaceState({}, '', `/concept/add/${conceptId.value}?step=${step}`);
+       syncUrl(step);
       }
     } else {
       return false;

@@ -1513,7 +1513,7 @@ class ConceptSubmissionsController extends Controller
                 'site_of_implementations' => $sites,
                 'user_id' => $r->user_id,
                 'full_name' => $r->full_name,
-                 'c.type_of_project', 
+                'type_of_project' => (int) $r->type_of_project,
             ];
         }
 
@@ -1585,21 +1585,7 @@ class ConceptSubmissionsController extends Controller
 
     public function edit($id): Response
     {
-        $user    = auth()->user();
-        $concept = ConceptProposal::with(['user.userData', 'cooperatingAgency', 'callProposal'])
-            ->findOrFail($id);
-
-        // If you already have all this in add(), you can also just: return $this->add($id);
-        return Inertia::render('Submissions/Concept', [
-            'userInfo'         => $user,              // match what add() uses
-            'allUsers'         => [],                 // or real data
-            'errors'           => (object) [],
-            'auth'             => ['user' => $user],
-            'impersonator_id'  => session('impersonator_id'),
-            'concept'          => $concept,
-            'estimatedBudgets' => [],                 // or fetch actual budgets
-            'componentProjects'=> [],                 // or fetch actual components
-        ]);
+        return $this->add($id);
     }
 
     public function getConceptDetails($conceptId)

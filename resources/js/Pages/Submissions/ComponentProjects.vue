@@ -48,7 +48,7 @@ watchEffect(() => {
 
 
 const isReadyToShowProjects = ref(false)
-    const allUsers = ref(props.allUsers || []);
+    const allUsers = computed(() => Array.isArray(props.allUsers) ? props.allUsers : []);
 
     const showSaveNextButton = computed(() => componentProjects.value.length >= 2);
 
@@ -76,6 +76,7 @@ const isReadyToShowProjects = ref(false)
       selectedPillar: '',
       selectedThemes: '',
       selectedUserId: '',
+      selectedUser: null, // ✅ ADD THIS
       position: '',
       organization: '',
       department: '',
@@ -83,6 +84,44 @@ const isReadyToShowProjects = ref(false)
       email: '',
       ongoingProjects: []
     });
+
+    function hydrateLeaderFromUser(user) {
+      if (!user) return;
+
+      const ud = user.user_data ?? user; // depends sa shape ng allUsers payload
+
+      form.value.selectedUserId = user.id ?? form.value.selectedUserId;
+
+      form.value.position = ud.position ?? user.position ?? '';
+      form.value.organization = ud.organization ?? user.organization ?? '';
+      form.value.department = ud.department ?? user.department ?? '';
+      form.value.phone = ud.contact_number ?? user.phone ?? '';
+      form.value.email = user.email ?? ud.email ?? '';
+      form.value.ongoingProjects = user.ongoing_projects ?? user.ongoingProjects ?? [];
+    }
+
+    // when user is picked from multiselect
+    watch(
+      () => form.value.selectedUser,
+      (u) => hydrateLeaderFromUser(u)
+    );
+
+    // ✅ IMPORTANT: if editing sets selectedUserId first while options are still loading,
+    // this watcher backfills selectedUser once options are available
+    watch(
+      [() => form.value.selectedUserId, allUsers],
+      ([id, users]) => {
+        if (!id) return;
+        if (form.value.selectedUser && Number(form.value.selectedUser.id) === Number(id)) return;
+
+        const u = users.find(x => Number(x.id) === Number(id));
+        if (u) {
+          form.value.selectedUser = u;
+          hydrateLeaderFromUser(u);
+        }
+      },
+      { immediate: true }
+    );
 
     const selectedProposalClassification = ref('1');
     const selectedPillar = ref('');
@@ -509,6 +548,7 @@ const isReadyToShowProjects = ref(false)
         selectedPillar: '',
         selectedThemes: '',
         selectedUserId: '',
+        selectedUser: null, // ✅ ADD THIS
         position: '',
         organization: '',
         department: '',
@@ -618,7 +658,10 @@ const isReadyToShowProjects = ref(false)
       estimatedBudget.value = proj.amount || 0;
 
       form.value.selectedUserId = proj.user_id || proj.selectedUserId || null;
-      const fallbackUser = allUsers.value.find(u => u.id === form.value.selectedUserId);
+      const fallbackUser = allUsers.value.find(u => Number(u.id) === Number(form.value.selectedUserId));
+      form.value.selectedUser = fallbackUser || null;
+      hydrateLeaderFromUser(fallbackUser);
+
       form.value.selectedUser = fallbackUser || null;
       form.value.position = proj.position || fallbackUser?.position || '';
       form.value.organization = proj.organization || fallbackUser?.organization || '';
