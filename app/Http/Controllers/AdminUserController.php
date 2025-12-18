@@ -674,19 +674,18 @@ class AdminUserController extends Controller
         $type = $request->query('type');
         $user = Auth::user();
 
-        // \Log::info('🧩 ADMIN VIEW triggered', [
-        //     'type' => $type,
-        //     'user_id' => $user->id,
-        //     'role' => $user->roles->pluck('title'),
-        // ]);
+        // ✅ Role checks
+        $roleIds = $user->roles->pluck('role_id')->unique()->values()->toArray();
 
-        // 🧩 Role checks
-        $roleIds = $user->roles->pluck('role_id')->toArray();
-        $isAdmin = in_array(1, $roleIds);
-        $isSPDRecordsStaff = in_array(3, $roleIds);
-        $isProponent = in_array(2, $roleIds);
+        $hasProponentRole = in_array(2, $roleIds, true);
 
-        // 🧩 Base query
+        // ✅ PURE Proponent = ONLY role_id 2 (no other roles)
+        $isPureProponent = $hasProponentRole && count(array_diff($roleIds, [2])) === 0;
+
+        // ✅ Only pure proponents are restricted
+        $restrictToUser = $isPureProponent;
+
+        // 🧩 Base query (fullblown submissions)
         $query = DB::table('utxvj_pm_submissions as a')
             ->select(
                 'a.submission_id',
@@ -721,7 +720,9 @@ class AdminUserController extends Controller
                 break;
 
             case 'new-concept-received':
-                $query = $this->buildConceptQuery($type, $isProponent);
+                // ✅ DO NOT PASS $isProponent HERE
+                // because proponent+staff should still see admin side
+                $query = $this->buildConceptQuery($type);
                 break;
 
             case 'council-cfp':
@@ -825,7 +826,6 @@ class AdminUserController extends Controller
                 break;
 
             case 'advanced-search':
-                // Placeholder for your custom join-heavy advanced search
                 $query->where('a.current_status', '>', 1);
                 break;
 
@@ -858,47 +858,26 @@ class AdminUserController extends Controller
                     ->where('a.current_status', '>', 1);
                 break;
 
-
-
-            
-
-            // --- DEFAULT / ALL ---
+            // --- CONCEPT ENDORSEMENT LISTS ---
             case 'endorsed-by-the-council':
             case 'not-endorsed-by-the-council':
-                $query = $this->buildConceptQuery($type, $isProponent);
+                $query = $this->buildConceptQuery($type);
                 break;
 
+            // --- DEFAULT / ALL ---
             default:
                 $query->where('a.current_status', '>', 1)
                     ->whereNull('a.program_id');
                 break;
         }
 
-        // 🧩 Role-based restriction for proponents
-        if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
-            if (str_contains($type, 'concept')) {
-                $query->where(function ($q) use ($user) {
-                    $q->where('c.user_id', $user->id)
-                    ->orWhereIn('c.reference_id', function ($sub) use ($user) {
-                        $sub->select('concept_id')
-                            ->from('utxvj_pm_submissions_conceptproposal')
-                            ->where('user_id', $user->id);
-                    });
-                });
-            } else {
-                $query->where('a.user_id', $user->id);
-            }
-        }
+        // ✅ Detect if the current query is concept-based or fullblown-based
+        $firstTable = $query->from;
+        $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
 
-        // 🧩 Debug logging
-        // \Log::info('🧩 SQL Preview', [
-        //     'sql' => $query->toSql(),
-        //     'bindings' => $query->getBindings(),
-        // ]);
-
-        // 🧩 Role-based restriction for proponents
-        if ($isProponent && !$isAdmin && !$isSPDRecordsStaff) {
-            if (str_contains($type, 'concept')) {
+        // ✅ PURE Proponent restriction (only when user has ONLY role_id 2)
+        if ($restrictToUser) {
+            if ($isConceptQuery) {
                 $query->where(function ($q) use ($user) {
                     $q->where('c.user_id', $user->id)
                     ->orWhereIn('c.reference_id', function ($sub) use ($user) {
@@ -916,10 +895,6 @@ class AdminUserController extends Controller
         $sortBy = $request->input('sortBy', 'date_submitted');
         $sortDir = $request->input('sortDir', 'desc');
 
-        $firstTable = $query->from;
-        $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
-
-        // Map safe columns
         $sortable = [
             'proposal_code' => $isConceptQuery ? 'c.proposal_code' : 'sd.proposal_code',
             'project_title' => $isConceptQuery ? 'c.public_title' : 'sd.public_title',
@@ -927,24 +902,17 @@ class AdminUserController extends Controller
         ];
         $column = $sortable[$sortBy] ?? ($isConceptQuery ? 'c.date_submitted' : 'sd.date_submitted');
 
-        // --- Actual sorting ---
         $query->orderByRaw("CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END")
             ->orderBy($column, $sortDir);
 
         if ($isConceptQuery) {
-            // ✅ FIXED: Ensure date_submitted truly drives order
-            $query->orderByRaw('CASE WHEN c.reference_id IS NULL THEN 1 ELSE 2 END') // Programs after Projects
+            $query->orderByRaw('CASE WHEN c.reference_id IS NULL THEN 1 ELSE 2 END')
                 ->orderByDesc('c.concept_id');
         } else {
             $query->orderBy('a.proposal_type', 'asc')
                 ->orderByDesc('a.submission_id');
         }
 
-
-
-
-
-        
         $submissions = $query->paginate($request->input('perPage', 10));
 
         if ($request->wantsJson()) {
@@ -957,13 +925,9 @@ class AdminUserController extends Controller
         ]);
     }
 
-
-
-    private function buildConceptQuery($type, $isProponent)
+    private function buildConceptQuery($type)
     {
-        $userId = Auth::id();
-
-        //  Base query: still a Query Builder (no get() yet!)
+        // Base query: still a Query Builder (no get() yet!)
         $query = DB::table('utxvj_pm_submissions_conceptproposal as c')
             ->select(
                 'c.concept_id',
@@ -986,7 +950,7 @@ class AdminUserController extends Controller
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status');
 
-        //  Filter by type
+        // Filter by type
         if ($type === 'endorsed-by-the-council') {
             $query->where('c.current_status', 53);
         } elseif ($type === 'not-endorsed-by-the-council') {
@@ -995,22 +959,9 @@ class AdminUserController extends Controller
             $query->where('c.current_status', 3);
         }
 
-        //  Restrict to logged-in proponent’s items
-        if ($isProponent) {
-            $query->where(function($q) use ($userId) {
-                $q->where('c.user_id', $userId)
-                ->orWhereIn('c.reference_id', function($sub) use ($userId) {
-                    $sub->select('concept_id')
-                        ->from('utxvj_pm_submissions_conceptproposal')
-                        ->where('user_id', $userId);
-                });
-            });
-        }
-
-        //  Return builder (NOT ->get())
         return $query;
-
     }
+
 
 
 

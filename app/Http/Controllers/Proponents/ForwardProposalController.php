@@ -590,11 +590,11 @@ Log::info('Council response', [
             ]);
 
             $response = $this->store($req); // CALL YOUR EXISTING FORWARD FUNCTION
-Log::info('Council HTTP result (cron)', [
-    'concept_id' => $row->concept_id,
-    'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
-    'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 1000),
-]);
+            Log::info('Council HTTP result (cron)', [
+                'concept_id' => $row->concept_id,
+                'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
+                'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 1000),
+            ]);
 
             // Log result
             DB::table('utxvj_pm_api_concept_logs')->insert([

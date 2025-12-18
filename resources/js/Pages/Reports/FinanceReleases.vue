@@ -41,35 +41,6 @@ const toggleSection = (section) => {
 
   <div class="w-full">
     <!-- Top 4 tabs (Progress / ORS-DV / Financial Report / Equipment) -->
-    <div class="flex w-full text-xs font-semibold border border-black">
-      <div class="flex-1 text-center border-r border-black">
-        <div class="flex items-center justify-center h-10">
-          <span class="mr-1">📈</span>
-          <span>PROGRESS REPORT</span>
-        </div>
-      </div>
-
-      <div class="flex-1 text-center border-r border-black">
-        <div class="flex items-center justify-center h-10">
-          <span class="mr-1">📘</span>
-          <span>ORS/DV</span>
-        </div>
-      </div>
-
-      <div class="flex-1 text-center border-r border-black bg-gray-800 text-white">
-        <div class="flex items-center justify-center h-10">
-          <span class="mr-1">$</span>
-          <span>FINANCIAL REPORT</span>
-        </div>
-      </div>
-
-      <div class="flex-1 text-center">
-        <div class="flex items-center justify-center h-10">
-          <span class="mr-1">⚙️</span>
-          <span>EQUIPMENT</span>
-        </div>
-      </div>
-    </div>
 
     <div class="mt-6 px-4 pb-10">
       <!-- Page title -->

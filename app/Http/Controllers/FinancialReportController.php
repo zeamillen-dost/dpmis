@@ -110,7 +110,7 @@ class FinancialReportController extends Controller
             ],
         ];
 
-        return Inertia::render('Finance/FinanceReleases', [
+        return Inertia::render('Reports/FinanceReleases', [
             'projectYears'            => $projectYears,
             'agencies'                => $agencies,
             'budgetAllocationSummary' => $budgetAllocationSummary,
