@@ -795,7 +795,7 @@ class ConceptSubmissionsController extends Controller
                 // ---------- Submission_New (to staff) ----------
                 $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
                 if ($newTemplate) {
-                    $toStaff = 'pmis.dost.gov.ph';
+                    $toStaff = 'pmis@dost.gov.ph';
                     $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
                     $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 

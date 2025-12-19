@@ -589,7 +589,7 @@ class ForwardProposalController extends Controller
            $statusRequest = new Request([
                 'concept_id'         => $row->concept_id,
                 'status_id'          => 40,
-                'remarks'            => 'Forwarded to Council (Auto Cron)',
+                'remarks'            => 'Forwarded to Council',
                 'user_id'            => 0,
                 'agency_status_name' => 'Forwarded to Council',
                 'agency_status_type' => 1,
