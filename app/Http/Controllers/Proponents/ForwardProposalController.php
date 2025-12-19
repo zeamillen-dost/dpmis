@@ -261,100 +261,71 @@ class ForwardProposalController extends Controller
         }
 
 
-                // =======================================================================
-        // BUILD FINAL COMBINED PAYLOAD (PROGRAM vs PROJECT)
+        // =======================================================================
+        // BUILD FINAL PAYLOAD (NO program/project wrapper)
+        // Keep ALL keys: concept + status + call_proposal + pillars + etc.
         // =======================================================================
 
-        // Determine type: check FIRST raw payload
         $mainPayload = $rawPayloads[0] ?? null;
-        $mainType    = $mainPayload['concept']['proposal_type'] ?? null;
 
-        // Program types → 1,3,5
-        $isProgram = in_array($proposal->proposal_type, [1,3,5]);
-
-        // Project types → 2,4,6
-        $isProject = in_array($proposal->proposal_type, [2,4,6]);
-
-        $combinedPayload = [];
-
-        if ($isProgram) {
-            // Separate program + components
-            $program = null;
-            $components = [];
-
-            foreach ($rawPayloads as $p) {
-                if (empty($p['concept']['reference_id'])) {
-                    $program = $p; // main program
-                } else {
-                    $components[] = $p; // child project
-                }
-            }
-
-            $combinedPayload = [
-                'program'    => $program,
-                'components' => $components,
-            ];
+        if (!$mainPayload || empty($mainPayload['concept'])) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'No concept payload built.',
+            ], 422);
         }
 
-        if ($isProject) {
-            // For projects, send ONE object only
-            $combinedPayload = [
-                'project' => $rawPayloads[0]
-            ];
-        }
-
-
-        // =======================================================================
-        // SEND ONE SINGLE PAYLOAD TO COUNCIL
-        // =======================================================================
+        // ✅ Send as-is (flat), not wrapped by program/project.
+        // This keeps: concept, status, call_proposal, dostpillars, priority_areas, etc.
+        $payloadToSend = $mainPayload;
 
         if ($isDebug) {
             return response()->json([
-                'debug'        => true,
-                'endpoint'     => $endpointUrl,
-                'payload_sent' => $combinedPayload
+                'debug'    => true,
+                'endpoint' => $endpointUrl,
+                // keep if you still want debug visibility
+                'payload_sent' => $payloadToSend,
             ], 200, [], JSON_PRETTY_PRINT);
         }
 
-Log::info('Outgoing request', [
-    'url' => $endpointUrl,
-    'headers' => [
-        'accept' => 'application/json',
-        'content_type' => 'application/json',
-        'auth_prefix' => substr((string) $token, 0, 12),
-    ],
-    'payload_keys' => array_keys($combinedPayload),
-    'concept_id' => data_get($combinedPayload, 'project.concept.concept_id')
-        ?? data_get($combinedPayload, 'program.concept.concept_id'),
-]);
+        Log::info('Outgoing request', [
+            'url' => $endpointUrl,
+            'headers' => [
+                'accept' => 'application/json',
+                'content_type' => 'application/json',
+                'auth_prefix' => substr((string) $token, 0, 12),
+            ],
+            'payload_keys' => array_keys($payloadToSend),
+            'concept_id'   => data_get($payloadToSend, 'concept.concept_id'),
+        ]);
 
-$response = Http::withToken($token)
-    ->acceptJson()
-    ->contentType('application/json')
-    ->post($endpointUrl, $combinedPayload);
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->contentType('application/json')
+            ->post($endpointUrl, $payloadToSend);
 
-Log::info('Council response', [
-    'url'    => $endpointUrl,
-    'http'   => $response->status(),
-    'body'   => substr($response->body(), 0, 1000),
-]);
-
+        Log::info('Council response', [
+            'url'  => $endpointUrl,
+            'http' => $response->status(),
+            'body' => substr($response->body(), 0, 1000),
+        ]);
 
         if (!$response->successful()) {
             return response()->json([
-                'ok'            => false,
-                'endpoint'      => $endpointUrl,
-                'payload_sent'  => $combinedPayload,
-                'error'         => $response->body()
+                'ok'       => false,
+                'endpoint' => $endpointUrl,
+                // ✅ remove payload_sent if ayaw mo na
+                'error'    => $response->body(),
             ], 500, [], JSON_PRETTY_PRINT);
         }
 
+        // ✅ remove payload_sent if ayaw mo na
         return response()->json([
             'ok'              => true,
             'endpoint'        => $endpointUrl,
-            'payload_sent'    => $combinedPayload,
-            'council_response'=> $response->json()
+            'council_response'=> $response->json(),
         ], 200, [], JSON_PRETTY_PRINT);
+
     }
 
 
