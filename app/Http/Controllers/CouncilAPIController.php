@@ -303,7 +303,7 @@ class CouncilAPIController extends Controller
 
         $statusFilter = [16, 22, 38, 46, 50];
 
-        $base = \App\Models\Submissions::query()
+        $base = Submissions::query()
             ->from('utxvj_pm_submissions as s')
             ->join('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
             ->leftJoin('utxvj_pm_submission_data as sd_program', 'sd_program.submission_id', '=', 's.program_id')
@@ -381,7 +381,7 @@ class CouncilAPIController extends Controller
         /** -------------------------
          * COUNT (with identical filters)
          * ------------------------ */
-        $totalQ = \App\Models\SubmissionLibItems::query()
+        $totalQ = SubmissionLibItems::query()
             ->from('utxvj_pm_submission_lib_items as lb')
             ->join('utxvj_pm_submission_lib as lib', 'lib.lib_id', '=', 'lb.lib_id')
             ->join('utxvj_pm_submissions as sub', 'sub.submission_id', '=', 'lib.submission_id')
@@ -436,7 +436,7 @@ class CouncilAPIController extends Controller
         $sortCol = $sortMap[$sortBy] ?? 'lb.co_description';
         $sortDir = strtolower($sortDir) === 'desc' ? 'desc' : 'asc';
 
-        $rows = \App\Models\SubmissionLibItems::query()
+        $rows = SubmissionLibItems::query()
             ->from('utxvj_pm_submission_lib_items as lb')
             ->with([
                 // 'agency:agency_id,title', // keep only if you have the relation
@@ -571,13 +571,13 @@ class CouncilAPIController extends Controller
                     $programId = $submission->submission_id;
 
                     $programPayload = $this->getAPIProgramData($programId);$submit = $this->forwardData(
-    $programPayload,
-    $token,
-    $endpointProgram,
-    $api,
-    $programId,      // reference in message
-    $programId       // submission_id in api_logs
-);
+                        $programPayload,
+                        $token,
+                        $endpointProgram,
+                        $api,
+                        $programId,      // reference in message
+                        $programId       // submission_id in api_logs
+                    );
                     if ($submit) {
                         $failed = false;
 
@@ -585,13 +585,13 @@ class CouncilAPIController extends Controller
                         $endpointFile = rtrim($api->uri, '/') . $api->endpoint_file;
                         foreach ($this->getAPIFilesData($programId) as $filePayload) {
                            $ok = $this->forwardData(
-    $filePayload,
-    $token,
-    $endpointFile,
-    $api,
-    $filePayload['doc_id'] ?? null,  // reference = doc_id
-    $programId                       // log under program submission_id
-);
+                                $filePayload,
+                                $token,
+                                $endpointFile,
+                                $api,
+                                $filePayload['doc_id'] ?? null,  // reference = doc_id
+                                $programId                       // log under program submission_id
+                            );
 
                             if (!$ok) {
                                 $this->saveFileLog(['file_id' => $filePayload['doc_id'] ?? null]);
@@ -1700,6 +1700,396 @@ private function guessMimeFromExtension(?string $ext): ?string
     {
         return preg_replace('/id/', $proposalCode, $endpointLib, 1);
     }
+
+
+    public function searchProjectsDetailed(Request $request)
+    {
+        // Validate like your existing searchProjects(), but allow larger per_page if you want
+        $validated = $request->validate([
+            'search'   => ['nullable','string'],
+            'page'     => ['nullable','integer','min:1'],
+            'per_page' => ['nullable','integer','min:1','max:200'],
+            'sort_by'  => ['nullable','in:proposal_code,submission_id'],
+            'sort'     => ['nullable','in:asc,desc'],
+        ]);
+
+        $search  = trim((string)($validated['search'] ?? ''));
+        $page    = (int)($validated['page'] ?? 1);
+        $perPage = (int)($validated['per_page'] ?? 10);
+        $offset  = ($page - 1) * $perPage;
+
+        // Sort whitelist -> map to real columns (avoid SQL injection)
+        $sortMap = [
+            'proposal_code' => 'sd.proposal_code',
+            'submission_id' => 's.submission_id',
+        ];
+        $sortBy = $sortMap[$validated['sort_by'] ?? 'proposal_code'] ?? 'sd.proposal_code';
+        $sortDir = strtolower($validated['sort'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
+
+        // Apigility excludes these statuses (keep same list)
+        $excludedStatuses = [1,8,15,19,21,23,26,28,31,48,49,11]; // includes 11 in main query :contentReference[oaicite:5]{index=5} :contentReference[oaicite:6]{index=6}
+
+        // -------- COUNT (DISTINCT sd.submission_id) --------
+        $countQ = DB::table('utxvj_pm_submission_data as sd')
+            ->leftJoin('utxvj_pm_submissions as s', 'sd.submission_id', '=', 's.submission_id')
+            ->whereNotIn('s.current_status', $excludedStatuses);
+
+        if ($search !== '') {
+            $countQ->whereRaw('TRIM(LOWER(sd.public_title)) LIKE TRIM(LOWER(?))', ['%'.$search.'%']);
+        }
+
+        $totalRecords = (int) $countQ->distinct('sd.submission_id')->count('sd.submission_id');
+        $totalPages   = (int) max(1, ceil($totalRecords / max(1, $perPage)));
+
+        // -------- MAIN QUERY --------
+        // Mirrors your Apigility SELECT + joins + SUM buckets :contentReference[oaicite:7]{index=7}
+        $base = DB::table('utxvj_pm_submission_data as sd')
+            ->leftJoin('utxvj_pm_submissions as s', 'sd.submission_id', '=', 's.submission_id')
+            ->leftJoin('utxvj_pm_submission_data as sd_program', 'sd_program.submission_id', '=', 's.program_id')
+            ->leftJoin('utxvj_pm_submission_lib as lib', function ($j) {
+                $j->on('sd.submission_id', '=', 'lib.submission_id')
+                ->whereNotNull('lib.submission_id');
+            })
+            ->leftJoin('utxvj_pm_submission_lib_items as libitem', function ($j) {
+                $j->on('lib.lib_id', '=', 'libitem.lib_id')
+                ->whereNotNull('lib.lib_id');
+            })
+            ->leftJoin('utxvj_pm_agencies as agencies', 'agencies.agency_id', '=', 'sd.implementing_agency_id')
+            ->leftJoin('utxvj_pm_statuses as statuses', 'statuses.status_id', '=', 's.current_status')
+            ->leftJoin('utxvj_pm_personal_service_items as psi', 'libitem.ps_item_id', '=', 'psi.ps_item_id')
+            ->leftJoin('utxvj_pm_personal_services as ps', 'psi.ps_id', '=', 'ps.ps_id')
+            ->whereNotIn('s.current_status', $excludedStatuses);
+
+        if ($search !== '') {
+            $base->whereRaw('TRIM(LOWER(sd.public_title)) LIKE TRIM(LOWER(?))', ['%'.$search.'%']);
+        }
+
+        $rows = $base
+        ->selectRaw("
+            sd.submission_id AS submission_id,
+
+            MAX(sd.proposal_code) AS proposal_code,
+            MAX(sd_program.public_title) AS program_title,
+            MAX(sd.public_title) AS project_title,
+            MAX(sd.objectives) AS objectives,
+            MAX(sd.description) AS description,
+            MAX(sd.economic_impact) AS economic_impact,
+            MAX(statuses.title) AS current_status,
+            MAX(agencies.title) AS implementing_agency,
+
+            lib.lib_id AS lib_id,
+            MAX(lib.cyear) AS cyear,
+
+            libitem.counterpart_agency_id AS counterpart_agency_id,
+
+            SUM(CASE WHEN libitem.item = 2 THEN COALESCE(libitem.amount, 0) ELSE 0 END) AS total_mooe,
+            SUM(COALESCE(libitem.co_amount, 0)) AS total_co,
+            SUM(
+                COALESCE(libitem.ps_quantity, 0) *
+                COALESCE(libitem.ps_num_duration, 0) *
+                COALESCE(psi.salary, 0)
+            ) AS total_ps
+        ")
+        ->groupBy('sd.submission_id', 'lib.lib_id', 'libitem.counterpart_agency_id')
+        ->orderByRaw($sortBy.' '.$sortDir)
+        ->offset($offset)
+        ->limit($perPage)
+        ->get();
+
+
+        // -------- POST-PROCESS (same as Apigility grouping) -------- :contentReference[oaicite:8]{index=8}
+        $projects = [];
+
+        foreach ($rows as $row) {
+            $submissionId = (string)($row->submission_id ?? '');
+            $libId = $row->lib_id; // can be null
+            $key = $submissionId . '_' . (string)$libId;
+
+            if (!isset($projects[$key])) {
+                $projects[$key] = [
+                    'submission_id' => $submissionId,
+                    'details' => [
+                        'proposal_code'        => $row->proposal_code,
+                        'program_title'        => $row->program_title,
+                        'project_title'        => $row->project_title,
+                        'objectives'           => $row->objectives,
+                        'description'          => $row->description,
+                        'economic_impact'      => $row->economic_impact,
+                        'current_status'       => $row->current_status,
+                        'implementing_agency'  => $row->implementing_agency,
+                    ],
+                    'lib' => [
+                        'lib_id'        => $row->lib_id,
+                        'submission_id' => $row->submission_id,
+                        'cyear'         => $row->cyear,
+                    ],
+                    'amount_summary' => [
+                        'dost'        => null,
+                        'counterpart' => [],
+                    ],
+                ];
+            }
+
+            $amountSummary = [
+                'counterpart_agency_id' => $row->counterpart_agency_id,
+                'total_ps'   => (float) $row->total_ps,
+                'total_mooe' => (float) $row->total_mooe,
+                'total_co'   => (float) $row->total_co,
+            ];
+
+            if ((int)$row->counterpart_agency_id === 0) {
+                $projects[$key]['amount_summary']['dost'] = $amountSummary;
+            } else {
+                $projects[$key]['amount_summary']['counterpart'][] = $amountSummary;
+            }
+        }
+
+        $projects = array_values($projects);
+
+        return response()->json([
+            'data' => $projects,
+            'pagination' => [
+                'current_page'      => $page,
+                'per_page'          => $perPage,
+                'total_records'     => $totalRecords,
+                'total_pages'       => $totalPages,
+                'has_next_page'     => $page < $totalPages,
+                'has_previous_page' => $page > 1,
+            ],
+        ]);
+    }
+
+    public function budgetHearing(Request $request)
+    {
+        // Accept JSON body like Apigility (POST) and also query params (GET)
+        $input = $request->all();
+
+        $page    = max(1, (int)($input['page'] ?? 1));
+        $perPage = max(1, (int)($input['per_page'] ?? 10));
+        $perPage = min($perPage, 200);
+        $offset  = ($page - 1) * $perPage;
+
+        $debug   = !empty($input['debug']);
+
+        $yearFrom = (int)($input['year_from'] ?? 2022);
+        $yearTo   = (int)($input['year_to']   ?? 2025);
+
+        $statuses = $input['statuses'] ?? [53, 50, 16, 22];
+        $statuses = is_array($statuses) ? array_values(array_filter(array_map('intval', $statuses))) : [53, 50, 16, 22];
+        if (empty($statuses)) $statuses = [53, 50, 16, 22];
+
+        $allowedSortColumns = [
+            'submission_id', 'project_title', 'program_title', 'date_status_modified',
+            'implementing_agency_title', 'country_title', 'region_title', 'province_title',
+            'municipality_title', 'barangay_title',
+            'lib_id', 'project_year', 'projectyear_amount',
+        ];
+
+        $sortBy  = in_array(($input['sort_by'] ?? ''), $allowedSortColumns, true)
+            ? $input['sort_by']
+            : 'date_status_modified';
+
+        $sortDir = (strtolower((string)($input['sort'] ?? 'desc')) === 'asc') ? 'asc' : 'desc';
+
+        // Map sort aliases -> real SQL columns (avoid injection)
+        $sortMap = [
+            'submission_id'              => 'sd.submission_id',
+            'program_title'              => 'sd_program.public_title',
+            'project_title'              => 'sd.public_title',
+            'date_status_modified'       => 's.date_status_modified',
+            'implementing_agency_title'  => 'ia.title',
+            'country_title'              => 'countries.title',
+            'region_title'               => 'reg.title',
+            'province_title'             => 'prov.title',
+            'municipality_title'         => 'muni.title',
+            'barangay_title'             => 'brgy.title',
+            'lib_id'                     => 'lib.lib_id',
+            'project_year'               => 'prog.project_year',
+            'projectyear_amount'         => 'prog.total_amount',
+        ];
+        $orderCol = $sortMap[$sortBy] ?? 's.date_status_modified';
+
+        // ---------- COUNT ----------
+        // Count distinct (submission_id, site_id) like your mapper :contentReference[oaicite:2]{index=2}
+        $countSub = DB::table('utxvj_pm_submission_data as sd')
+            ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
+            ->leftJoin('utxvj_pm_submission_implementation_sites as site', 'site.submission_id', '=', 'sd.submission_id')
+            ->whereIn('s.current_status', $statuses)
+            ->whereBetween(DB::raw('YEAR(s.date_status_modified)'), [$yearFrom, $yearTo])
+            ->selectRaw('sd.submission_id, COALESCE(site.site_id, 0) as _site_id')
+            ->distinct();
+
+        $totalRecords = (int) DB::query()->fromSub($countSub, 'x')->count();
+
+        $totalPages  = (int) max(1, ceil(max($totalRecords, 1) / max($perPage, 1)));
+        $hasNextPage = $page < $totalPages;
+        $hasPrevPage = $page > 1;
+
+        // ---------- MAIN ----------
+        // Mirrors your mapper SQL :contentReference[oaicite:3]{index=3}
+        $q = DB::table('utxvj_pm_submission_data as sd')
+            ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
+            ->leftJoin('utxvj_pm_submission_data as sd_program', 'sd_program.submission_id', '=', 's.program_id')
+
+            // progress count
+            ->leftJoinSub(
+                DB::table('utxvj_pm_ftm_progress')
+                    ->selectRaw('submission_id, COUNT(*) as progress_cnt')
+                    ->groupBy('submission_id'),
+                'ps',
+                fn($j) => $j->on('ps.submission_id', '=', 'sd.submission_id')
+            )
+
+            // site count
+            ->leftJoinSub(
+                DB::table('utxvj_pm_submission_implementation_sites')
+                    ->selectRaw('submission_id, COUNT(*) as site_cnt')
+                    ->groupBy('submission_id'),
+                'si_cnt',
+                fn($j) => $j->on('si_cnt.submission_id', '=', 'sd.submission_id')
+            )
+
+            // site detail
+            ->leftJoin('utxvj_pm_submission_implementation_sites as site', 'site.submission_id', '=', 'sd.submission_id')
+
+            // lib header
+            ->leftJoin('utxvj_pm_submission_lib as lib', 'lib.submission_id', '=', 's.submission_id')
+
+            // per-lib_id per-ProjectYear SUM(amount) (note: uses ftm_progress.ProjectYear) :contentReference[oaicite:4]{index=4}
+            ->leftJoinSub(
+                DB::table('utxvj_pm_submission_lib_items as li')
+                    ->join('utxvj_pm_ftm_progress as p', 'p.lib_id', '=', 'li.lib_id')
+                    ->selectRaw('li.lib_id, p.ProjectYear as project_year, SUM(COALESCE(li.amount,0)) as total_amount')
+                    ->groupBy('li.lib_id', 'p.ProjectYear'),
+                'prog',
+                fn($j) => $j->on('prog.lib_id', '=', 'lib.lib_id')
+            )
+
+            // implementing agency
+            ->leftJoin('utxvj_pm_agencies as ia', 'ia.agency_id', '=', 'sd.implementing_agency_id')
+
+            // cooperating agencies titles (CSV -> titles) :contentReference[oaicite:5]{index=5}
+            ->leftJoinSub(
+                DB::table('utxvj_pm_submission_data as sd2')
+                    ->join('utxvj_pm_agencies as a', DB::raw("
+                        FIND_IN_SET(
+                            a.agency_id,
+                            REPLACE(REPLACE(sd2.cooperating_agencies, '\"', ''), ' ', '')
+                        ) > 0
+                    "), DB::raw('1'), DB::raw('1'))
+                    ->selectRaw("
+                        sd2.submission_id,
+                        GROUP_CONCAT(DISTINCT a.title ORDER BY a.title SEPARATOR ', ') as cooperating_agency_titles
+                    ")
+                    ->groupBy('sd2.submission_id'),
+                'coop',
+                fn($j) => $j->on('coop.submission_id', '=', 'sd.submission_id')
+            )
+
+            // geo lookups
+            ->leftJoin('utxvj_pm_countries as countries', 'site.country_id', '=', 'countries.country_id')
+            ->leftJoin('utxvj_pm_municipalities as muni', 'site.municipality_id', '=', 'muni.municipality_id')
+            ->leftJoin('utxvj_pm_provinces as prov', 'muni.province_id', '=', 'prov.province_id')
+            ->leftJoin('utxvj_pm_regions as reg', 'muni.region_id', '=', 'reg.region_id')
+            ->leftJoin('utxvj_pm_barangays as brgy', 'site.barangay_id', '=', 'brgy.barangay_id')
+
+            ->whereIn('s.current_status', $statuses)
+            ->whereBetween(DB::raw('YEAR(s.date_status_modified)'), [$yearFrom, $yearTo]);
+
+        $select = "
+            sd.submission_id,
+            sd_program.public_title AS program_title,
+            sd.public_title AS project_title,
+            s.date_status_modified,
+
+            sd.implementing_agency_id,
+            sd.cooperating_agencies,
+
+            ia.title AS implementing_agency_title,
+            coop.cooperating_agency_titles,
+
+            countries.title AS country_title,
+            reg.title AS region_title,
+            prov.title AS province_title,
+            muni.title AS municipality_title,
+            brgy.title AS barangay_title,
+            muni.district,
+
+            lib.lib_id,
+            prog.project_year,
+            prog.total_amount AS projectyear_amount,
+
+            COALESCE(ps.progress_cnt, 0) AS progress_count,
+            COALESCE(si_cnt.site_cnt, 0) AS site_count
+        ";
+
+        if ($debug) {
+            $select .= ", site.site_id AS _debug_site_id";
+        }
+
+        $rows = $q->selectRaw($select)
+            ->orderByRaw($orderCol . ' ' . $sortDir)
+            ->offset($offset)
+            ->limit($perPage)
+            ->get();
+
+        // Output formatting exactly like mapper :contentReference[oaicite:6]{index=6}
+        $data = $rows->map(function ($r) use ($debug) {
+            $item = [
+                'submission_id'              => isset($r->submission_id) ? (int)$r->submission_id : null,
+
+                'program_title'              => $r->program_title ?? null,
+                'project_title'              => $r->project_title ?? null,
+                'date_status_modified'       => $r->date_status_modified ?? null,
+
+                'implementing_agency_id'     => isset($r->implementing_agency_id) ? (int)$r->implementing_agency_id : null,
+                'cooperating_agencies'       => $r->cooperating_agencies ?? null,
+
+                'implementing_agency_title'  => $r->implementing_agency_title ?? null,
+                'cooperating_agency_titles'  => $r->cooperating_agency_titles ?? null,
+
+                'country_title'              => $r->country_title ?? null,
+                'region_title'               => $r->region_title ?? null,
+                'province_title'             => $r->province_title ?? null,
+                'municipality_title'         => $r->municipality_title ?? null,
+                'barangay_title'             => $r->barangay_title ?? null,
+                'district'                   => $r->district ?? null,
+
+                'lib_id'                     => isset($r->lib_id) ? (int)$r->lib_id : null,
+                'project_year'               => isset($r->project_year) ? (int)$r->project_year : null,
+                'projectyear_amount'         => isset($r->projectyear_amount) ? (float)$r->projectyear_amount : null,
+
+                'progress_count'             => isset($r->progress_count) ? (int)$r->progress_count : 0,
+                'site_count'                 => isset($r->site_count) ? (int)$r->site_count : 0,
+            ];
+
+            if ($debug) {
+                $item['_debug_site_id'] = $r->_debug_site_id ?? null;
+            }
+
+            return $item;
+        })->values();
+
+        return response()->json([
+            'data' => $data,
+            'pagination' => [
+                'current_page'      => $page,
+                'per_page'          => $perPage,
+                'total_records'     => $totalRecords,
+                'total_pages'       => $totalPages,
+                'has_next_page'     => $hasNextPage,
+                'has_previous_page' => $hasPrevPage,
+            ],
+            'filters' => [
+                'year_from' => $yearFrom,
+                'year_to'   => $yearTo,
+                'statuses'  => $statuses,
+                'sort_by'   => $sortBy,
+                'sort'      => strtoupper($sortDir),
+            ],
+        ]);
+    }
+
 
 
 

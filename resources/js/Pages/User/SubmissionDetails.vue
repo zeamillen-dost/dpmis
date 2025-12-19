@@ -10,6 +10,8 @@ import Modal from '@/Components/Modal.vue'
 import Swal from 'sweetalert2';
 import ORSView from '@/Pages/Submissions/ORSView.vue'
 import RevisionDiffModal from "../Submissions/FullBlownSteps/RevisionDiffModal.vue";
+import EquipmentTab from '@/Pages/Submissions/Tabs/EquipmentTab.vue'
+
 
 
 
@@ -698,6 +700,18 @@ const openRevisionModal = async (revisionId) => {
 
   isLoading.value = false
 }
+
+const submissionId = computed(() => submission.value?.submission_id)
+
+// use whatever field you already have for agency_id:
+// (most systems store it as implementing_agency or implementing_agency_id)
+const implementingAgencyId = computed(() =>
+  submission.value?.implementing_agency_id ??
+  submission.value?.implementing_agency ??
+  submission.value?.agency_id ??
+  null
+)
+
 
 
 </script>
@@ -1587,6 +1601,17 @@ const openRevisionModal = async (revisionId) => {
             </tbody>
           </table>
         </div>
+        <div v-else-if="activeTab === 'EQUIPMENT'" class="max-w-7xl mx-auto mt-4 px-4">
+          <EquipmentTab
+            :submission-id="submissionId"
+            :implementing-agency-id="implementingAgencyId"
+            :user-role-ids="userRoleIds"
+          />
+        </div>
+
+
+
+
         <!-- Edit Status Modal -->
         <Modal :show="showEditModal" @close="showEditModal = false">
 

@@ -69,6 +69,7 @@ use App\Http\Controllers\fetchProponentRoles;
 use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\FinancialReportController;
+use App\Http\Controllers\EquipmentReportController;
 
 
 
@@ -446,6 +447,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['auth'])->group(function () {
     Route::get('/finance-releases', [FinancialReportController::class, 'index'])
             ->name('finance-releases.index');
+    Route::get('/reports/equipment', [EquipmentReportController::class, 'index'])
+        ->name('reports.equipment');
+     Route::get('/submissions/{submission}/equipment', [EquipmentReportController::class, 'show'])
+        ->name('submissions.equipment');
+     Route::get('/v1/submissions/{submission}/equipment', [EquipmentReportController::class, 'apiIndex']);
     });
 
 
