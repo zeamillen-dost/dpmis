@@ -725,6 +725,12 @@ class AdminUserController extends Controller
                 $query = $this->buildConceptQuery($type);
                 break;
 
+            case 'forwarded-concept':
+                // ✅ DO NOT PASS $isProponent HERE
+                // because proponent+staff should still see admin side
+                $query = $this->buildConceptQuery($type);
+                break;
+
             case 'council-cfp':
                 $query->where('a.current_status', 3)
                     ->whereNull('a.program_id')
@@ -957,7 +963,10 @@ class AdminUserController extends Controller
             $query->where('c.current_status', 54);
         } elseif ($type === 'new-concept-received') {
             $query->where('c.current_status', 3);
+        } elseif ($type === 'forwarded-concept') {
+            $query->where('c.current_status', 40);
         }
+        
 
         return $query;
     }
