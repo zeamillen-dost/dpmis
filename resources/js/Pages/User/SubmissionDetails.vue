@@ -10,7 +10,8 @@ import Modal from '@/Components/Modal.vue'
 import Swal from 'sweetalert2';
 import ORSView from '@/Pages/Submissions/ORSView.vue'
 import RevisionDiffModal from "../Submissions/FullBlownSteps/RevisionDiffModal.vue";
-import EquipmentTab from '@/Pages/Users/Tabs/EquipmentTab.vue'
+import EquipmentTab from '@/Pages/User/FullblownTabs/EquipmentTab.vue'
+
 
 
 
