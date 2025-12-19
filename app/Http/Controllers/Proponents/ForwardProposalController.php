@@ -319,11 +319,10 @@ class ForwardProposalController extends Controller
             ], 500, [], JSON_PRETTY_PRINT);
         }
 
-        // ✅ remove payload_sent if ayaw mo na
         return response()->json([
             'ok'              => true,
             'endpoint'        => $endpointUrl,
-            'council_response'=> $response->json(),
+            'payload'=> $response->json(),
         ], 200, [], JSON_PRETTY_PRINT);
 
     }
@@ -529,7 +528,7 @@ class ForwardProposalController extends Controller
         ]);
     }
 
-    public function autoForwardPending()
+   public function autoForwardPending()
     {
         $pending = DB::table('utxvj_pm_api_concept_tmp_logs')
             ->where('sending', 0)
@@ -556,44 +555,60 @@ class ForwardProposalController extends Controller
             $req = new Request([
                 'concept_id' => $row->concept_id,
                 'council'    => $councilCode,
-                'remarks'    => 'Auto forward (cronjob)',
+                'remarks'    => 'Auto forward',
                 'debug'      => false,
             ]);
 
-            $response = $this->store($req); // CALL YOUR EXISTING FORWARD FUNCTION
+            $response = $this->store($req);
+
+            $httpCode = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+            $body     = method_exists($response, 'getContent') ? $response->getContent() : '';
+
             Log::info('Council HTTP result (cron)', [
                 'concept_id' => $row->concept_id,
-                'http'       => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
-                'body'       => substr(method_exists($response, 'getContent') ? $response->getContent() : '', 0, 1000),
+                'http'       => $httpCode,
+                'body'       => substr((string) $body, 0, 1000),
             ]);
 
             // Log result
             DB::table('utxvj_pm_api_concept_logs')->insert([
                 'api_id'     => $row->agency_id,
                 'concept_id' => $row->concept_id,
-                'status'     => $response->getStatusCode() === 200 ? 1 : 0,
-                'remarks'    => $response->getContent(),
+                'status'     => $httpCode === 200 ? 1 : 0,
+                'remarks'    => (string) $body,
             ]);
 
-            // Update temp → processed
-            DB::table('utxvj_pm_api_concept_tmp_logs')
-                ->where('api_concept_log_id', $row->api_concept_log_id)
-                ->update(['sending' => 1]);
+            $isSuccess = ($httpCode === 200);
 
-           $statusRequest = new Request([
-                'concept_id'         => $row->concept_id,
-                'status_id'          => 40,
-                'remarks'            => 'Forwarded to Council (Auto Cron)',
-                'user_id'            => 0,
-                'agency_status_name' => 'Forwarded to Council',
-                'agency_status_type' => 1,
-            ]);
+            if ($isSuccess) {
+                // ✅ success -> remove from queue
+                DB::table('utxvj_pm_api_concept_tmp_logs')
+                    ->where('api_concept_log_id', $row->api_concept_log_id)
+                    ->delete();
 
-            (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+                // ✅ ONLY set forwarded status if success
+                $statusRequest = new Request([
+                    'concept_id'         => $row->concept_id,
+                    'status_id'          => 40,
+                    'remarks'            => 'Forwarded to Council',
+                    'user_id'            => 0,
+                    'agency_status_name' => 'Forwarded to Council',
+                    'agency_status_type' => 1,
+                ]);
+
+                (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+
+            } else {
+                // ❌ failed -> retain for manual resend, mark as 1
+                DB::table('utxvj_pm_api_concept_tmp_logs')
+                    ->where('api_concept_log_id', $row->api_concept_log_id)
+                    ->update(['sending' => 1]);
+            }
         }
 
         return "Cron processed " . count($pending) . " proposals.\n";
     }
+
 
     private function mapAgencyToCouncil($agencyId)
     {

@@ -92,6 +92,9 @@ public function index(Request $request): Response
         'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')
             ->where('current_status', 3)
             ->count(),
+        'forwarded_concept' => DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('current_status', 40)
+            ->count(),
         'council_cfp' => DB::table('utxvj_pm_submissions')
             ->where('current_status', 3)
             ->whereNull('program_id')

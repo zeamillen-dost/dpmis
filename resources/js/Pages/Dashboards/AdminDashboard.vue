@@ -23,6 +23,7 @@ const menus = ref([
             { divider: true, title: '🟢 NEW & RECEIVED PROPOSALS' },
             { name: 'New Submitted Fullblown Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
             { name: 'New Submitted Concept Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
+            { name: 'Forwarded Concept Proposals', link: '/admin/proposals/view?type=forwarded-concept', icon: 'folder-open', color: 'bg-green-100' },
             { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
             { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
             { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
