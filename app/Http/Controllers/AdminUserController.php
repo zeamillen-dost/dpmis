@@ -933,7 +933,6 @@ class AdminUserController extends Controller
 
     private function buildConceptQuery($type)
     {
-        // Base query: still a Query Builder (no get() yet!)
         $query = DB::table('utxvj_pm_submissions_conceptproposal as c')
             ->select(
                 'c.concept_id',
@@ -946,13 +945,26 @@ class AdminUserController extends Controller
                 'puser.name as program_leader_name',
                 'cp.title as call_proposal_title',
                 'stat.title as current_status_title',
-                'a.title as implementing_agency_title',
+
+                // ✅ use user's institution as implementing agency
+                'inst.title as implementing_agency_title',
+
                 'p.public_title as program_title'
             )
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
+
+            // ✅ join user_data (for institution_id)
+            ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'u.id')
+
+            // ✅ join agencies using institution_id
+            ->leftJoin('utxvj_pm_agencies as inst', 'inst.agency_id', '=', 'ud.institution_id')
+
             ->leftJoin('utxvj_pm_submissions_conceptproposal as p', 'p.concept_id', '=', 'c.reference_id')
             ->leftJoin('users as puser', 'puser.id', '=', 'p.user_id')
-            ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'c.cooperating_agency_id')
+
+            // (keep if you still need cooperating agency for other columns)
+            // ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'c.cooperating_agency_id')
+
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status');
 
@@ -966,10 +978,10 @@ class AdminUserController extends Controller
         } elseif ($type === 'forwarded-concept') {
             $query->where('c.current_status', 40);
         }
-        
 
         return $query;
     }
+
 
 
 

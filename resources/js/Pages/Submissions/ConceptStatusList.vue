@@ -256,8 +256,8 @@ const selectCouncil = async (council) => {
 
 
 
-console.log('📦 page.props:', page.props);
-console.log('📄 proposals:', page.props.proposals);
+// console.log('📦 page.props:', page.props);
+// console.log('📄 proposals:', page.props.proposals);
 </script>
 
 <template>
