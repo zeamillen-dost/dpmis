@@ -9,7 +9,7 @@ import Swal from 'sweetalert2';
 const page = usePage();
 const initialProposals = page.props.proposals || [];
 // console.log('🔍 Props from Laravel:', page.props)
-// console.log('🔍 initialProposals from Laravel:', page.initialProposals)
+//console.log('🔍 initialProposals from Laravel:', page.initialProposals)
 
 const proposals = ref(page.props.proposals || []);
 
@@ -256,7 +256,8 @@ const selectCouncil = async (council) => {
 
 
 
-
+console.log('📦 page.props:', page.props);
+console.log('📄 proposals:', page.props.proposals);
 </script>
 
 <template>
@@ -407,7 +408,7 @@ const selectCouncil = async (council) => {
 
 
 
-          <td class="px-4 py-2">{{ proposal.cooperating_agency?.title ?? '-' }}</td>
+          <td class="px-4 py-2">  {{ proposal.user?.user_data?.institution?.title ?? '—' }}</td>
           <td class="px-4 py-2">{{ proposal.call_proposal?.title ?? '-' }}</td>
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
           <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>

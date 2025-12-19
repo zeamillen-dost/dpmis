@@ -122,7 +122,9 @@ class ConceptSubmissionsController extends Controller
                 'program.user.userData',
                 'cooperatingAgency',
                 'callProposal',
-                'user.userData',
+                 'user.userData.institution',
+                
+                
             ])
             ->when(!$isAdmin, function ($query) use ($userId) {
                 $query->where(function ($q) use ($userId) {
@@ -1120,7 +1122,7 @@ class ConceptSubmissionsController extends Controller
                     'cooperatingAgency',
                     'callProposal',
                     'status',
-                    'user.userData',
+                    'user.userData.institution',
                 ])
                 ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
                 ->when(!$isAdmin, function ($query) use ($userId) {
@@ -1174,7 +1176,7 @@ class ConceptSubmissionsController extends Controller
         'cooperatingAgency',
         'callProposal',
         'status',
-        'user.userData',
+        'user.userData.institution',
         ])
         ->where('current_status', $status->status_id)
         ->when(!$isAdmin, function ($query) use ($userId) {
