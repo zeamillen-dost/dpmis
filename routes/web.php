@@ -69,7 +69,11 @@ use App\Http\Controllers\fetchProponentRoles;
 use App\Http\Controllers\CallProposalsController;
 use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\FinancialReportController;
-use App\Http\Controllers\EquipmentReportController;
+use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\OrsDvController;
+
+
+
 
 
 
@@ -136,6 +140,7 @@ Route::get('/access-denied', function () {
 
 Route::post('/getSubmissionStatuses', [GuessController::class, 'getSubmissionStatuses'])->name('submission.statuses');
 Route::get('/getCallForProposals', [GuessController::class, 'getCallForProposals'])->name('call_for_proposals');
+Route::get('/concept-proposal-export-to-pdf',[ConceptSubmissionsController::class, 'export'])->name('concept.pdf.public');
 
 Route::middleware(['auth', 'verified'])->group(function () {
 
@@ -445,40 +450,79 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/editor-image-upload', [FullBlownSubmissionsController::class, 'uploadImageTinyEditor']);
 
     Route::middleware(['auth'])->group(function () {
-    Route::get('/finance-releases', [FinancialReportController::class, 'index'])
-            ->name('finance-releases.index');
-    Route::get('/reports/equipment', [EquipmentReportController::class, 'index'])
-        ->name('reports.equipment');
-     Route::get('/submissions/{submission}/equipment', [EquipmentReportController::class, 'show'])
-        ->name('submissions.equipment');
-     Route::get('/v1/submissions/{submission}/equipment', [EquipmentReportController::class, 'apiIndex']);
+    // Route::get('/finance-releases', [FinancialReportController::class, 'index'])
+    //         ->name('finance-releases.index');
+    // });
+
+    
+    Route::middleware(['auth'])->prefix('equipment')->group(function () {
+
+        // EQUIPMENT / AEP
+        Route::post('/items', [EquipmentController::class, 'addEquipment']);
+        Route::put('/items/{subequip}', [EquipmentController::class, 'editEquipment']);
+        Route::delete('/items/{subequip}', [EquipmentController::class, 'deleteEquipment']);
+
+        // SUPPLEMENTARIES
+        Route::post('/supplementaries/upload', [EquipmentController::class, 'uploadSupplementary']);
+        Route::post('/supplementaries/list', [EquipmentController::class, 'getUploadedSupplementariesByLib']);
+
+        // LIB / LISTING
+        Route::post('/lib/years', [EquipmentController::class, 'getLibYears']);
+        Route::post('/lib/items', [EquipmentController::class, 'getLibItemsCo']);
+        Route::post('/aep/list', [EquipmentController::class, 'getActualEquipmentList']);
+
+        // STATUS / VERIFY
+        Route::post('/status', [EquipmentController::class, 'getSubEquipStatus']);
+        Route::post('/returned-for-revision', [EquipmentController::class, 'getReturnedForRevisionData']);
+        Route::post('/lep/verify', [EquipmentController::class, 'verifySubmissionOfLEP']);
+
+        // SUBMIT LEP
+        Route::post('/lep/submit', [EquipmentController::class, 'submitLEP']);
+
+        // REVISION HISTORY
+        Route::post('/revision-history', [EquipmentController::class, 'getRevisionHistory']);
+        Route::post('/revision-history/by-date', [EquipmentController::class, 'getRevisionHistoryByDate']);
+
+        // EXPORT
+        Route::get('/export/lep', [EquipmentController::class, 'exportLEP']);
+        Route::get('/export/revision-history', [EquipmentController::class, 'exportRevisionHistoryList']);
+        Route::get('/supplementaries', [EquipmentController::class, 'getSupplementaryTypes']);
+        Route::post('/agencies', [EquipmentController::class, 'getEquipmentAgencies']);
     });
+    Route::middleware(['auth'])->prefix('orsdv')->group(function () {
 
+        // LIB YEARS (project years)
+        Route::post('/lib/years', [OrsDvController::class, 'getLibYears']);
 
+        // AGENCIES (dropdown: implementing + co-implementing + "All Agencies")
+        Route::post('/agencies', [OrsDvController::class, 'getAgencies']);
+
+        // SUMMARY TABLE (Agency / Approved / Unobligated / Obligated)
+        Route::post('/summary', [OrsDvController::class, 'getOrsSummaryByYear']);
+
+        // OBLIGATIONS TABLE
+        Route::post('/obligations/list', [OrsDvController::class, 'getObligationsByYear']);
+
+        // MODAL: agency details (prefill payee + unobligated)
+        Route::post('/agency/details', [OrsDvController::class, 'getAgencyDetails']);
+
+        // SUBMIT ORS (obligate)
+        Route::post('/obligations/create', [OrsDvController::class, 'createObligation']);
+
+        // MODAL: obligation details (prefill DV modal)
+        Route::post('/obligations/details', [OrsDvController::class, 'getObligationDetails']);
+
+        // SUBMIT DV (release/disburse)
+        Route::post('/dv/create', [OrsDvController::class, 'createDisbursement']);
+
+        // EXPORTS
+        Route::get('/export/ors/{ors}', [OrsDvController::class, 'exportORS']);
+        Route::get('/export/dv/{dv}', [OrsDvController::class, 'exportDV']);
+    });
+    });
     // Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
     // ->middleware('guest')
     // ->name('password.email');
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 });

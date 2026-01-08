@@ -30,6 +30,8 @@ use App\Models\Submissions;
 use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Component\Mime\Email;
 use Mail;
+use Barryvdh\DomPDF\Facade\Pdf;
+
 
 class ConceptSubmissionsController extends Controller
 {
@@ -1818,6 +1820,113 @@ class ConceptSubmissionsController extends Controller
     }
 
 
+    public function export(Request $request)
+    {
+        $conceptId = (int) $request->query('id');
+        abort_if(!$conceptId, 404, 'Missing concept id');
+
+        $concept = ConceptProposal::with([
+            'user.userData.institution',
+            'program.user.userData.institution',
+            'callProposal',
+            'cooperatingAgency',
+            'siteOfImplementations.country',
+            'siteOfImplementations.region',
+            'siteOfImplementations.province',
+            'siteOfImplementations.municipality',
+            'siteOfImplementations.barangay',
+        ])->findOrFail($conceptId);
+
+        $allowed = [40, 53];
+        $statusId = (int) ($concept->status_id ?? $concept->current_status ?? 0);
+
+        abort_if(!in_array($statusId, $allowed, true),403,'Export is only allowed when the proposal is Forwarded to Council or Endorsed.');
+
+
+        // Masterlists (for mapping / fallback)
+        $countries = Country::select('country_id', 'title')->get();
+        $regions = Region::select('region_id', 'title')->get();
+        $provinces = Province::select('province_id', 'title')->get();
+        $municipalities = Municipality::select('municipality_id', 'title')->get();
+        $barangays = Barangay::select('barangay_id', 'title')->get();
+
+        // Same as Concept view()
+        $estimatedBudgetary = EstimatedBudgetary::where('concept_id', $concept->concept_id)->get();
+        $totalEstimatedBudget = (float) $estimatedBudgetary->sum('eb_amount');
+
+        // COMPONENT PROJECTS for PROGRAM (reference_id = parent concept_id)
+        $componentProjects = ConceptProposal::with(['user.userData.institution', 'user.userData.title'])
+            ->where('reference_id', $concept->concept_id)
+            ->get()
+            ->map(function ($proj) {
+                return [
+                    'proposal_type' => $proj->proposal_type,
+                    'concept_id'    => $proj->concept_id,
+                    'title'         => $proj->public_title,
+                    'leader'        => $proj->user?->userData ? implode(' ', array_filter([
+                        optional($proj->user->userData->title)->title,
+                        $proj->user->userData->first_name,
+                        $proj->user->userData->middle_name,
+                        $proj->user->userData->last_name,
+                        $proj->user->userData->suffix_name,
+                    ])) : ($proj->user?->name ?? '—'),
+                    'designation'   => optional($proj->user?->userData)->designation,
+                    'institution'   => optional($proj->user?->userData?->institution)->title,
+                    'amount'        => (float) EstimatedBudgetary::where('concept_id', $proj->concept_id)->sum('eb_amount'),
+                ];
+            });
+
+        // PROGRAM TOTAL = sum of component budgets
+        $totalProgramBudget = 0.0;
+        if (in_array((int) $concept->proposal_type, [1, 3, 5])) {
+            $componentIds = ConceptProposal::where('reference_id', $concept->concept_id)->pluck('concept_id');
+            $totalProgramBudget = (float) EstimatedBudgetary::whereIn('concept_id', $componentIds)->sum('eb_amount');
+        } else {
+            $totalProgramBudget = (float) EstimatedBudgetary::where('concept_id', $concept->concept_id)->sum('eb_amount');
+        }
+
+        $user = User::with([
+            'userData.institution',
+            'userProjects.fundingAgency',
+            'userProjects.proponentRole',
+        ])->find($concept->user_id);
+
+        $userInfo = [
+            'id' => $user->id,
+            'name' => $user->userData?->first_name . ' ' . $user->userData?->last_name,
+            'position' => $user->userData?->designation,
+            'institution' => $user->userData?->institution?->title,
+            'department' => $user->userData?->department,
+            'email' => $user->email,
+            'phone' => $user->userData?->mobile,
+            'userProjects' => $user->userProjects->map(function ($p) {
+                return [
+                    'title' => $p->title,
+                    'funding_agency' => ['title' => optional($p->fundingAgency)->title],
+                    'proponent_role' => ['title' => optional($p->proponentRole)->title],
+                ];
+            })->values()->all(),
+        ];
+
+
+        $filename = 'ConceptProposal-' . ($concept->proposal_code ?? $concept->concept_id) . '.pdf';
+
+        $pdf = Pdf::loadView('pdf.concept-proposal', [
+            'concept'              => $concept,
+            'userInfo'             => $userInfo, // if you really have this accessor
+            'componentProjects'    => $componentProjects,
+            'estimatedBudgetary'   => $estimatedBudgetary,
+            'totalEstimatedBudget' => $totalEstimatedBudget,
+            'totalProgramBudget'   => $totalProgramBudget,
+            'countries'            => $countries,
+            'regions'              => $regions,
+            'provinces'            => $provinces,
+            'municipalities'       => $municipalities,
+            'barangays'            => $barangays,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream($filename);
+    }
 
 
 

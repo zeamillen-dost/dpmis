@@ -41,7 +41,7 @@ const fetchSubmissions = async () => {
       }
     });
 
-       console.log('[DEBUG] Fetched submissions:', response.data); // 👈 Add this line
+      ///console.log('[DEBUG] Fetched submissions:', response.data); // 👈 Add this line
     submissionLists.value = response.data.data;
     pagination.value = {
       ...response.data,

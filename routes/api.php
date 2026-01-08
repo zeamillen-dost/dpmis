@@ -30,7 +30,6 @@ use Illuminate\Support\Facades\Log;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
-use App\Http\Controllers\EquipmentReportController;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
@@ -382,23 +381,3 @@ Route::post('/fake-partner/programs',          [FakePartnerController::class, 'p
 Route::post('/fake-partner/projects',          [FakePartnerController::class, 'projects']);
 Route::post('/fake-partner/files',             [FakePartnerController::class, 'files']);
 Route::post('/fake-partner/lib/{proposalCode}',[FakePartnerController::class, 'lib']);
-
-Route::prefix('equipment')->group(function () {
-    Route::get('/lib-years/{submissionId}', [EquipmentReportController::class, 'libYears']);
-    Route::get('/lib-items/{libId}', [EquipmentReportController::class, 'libItems']);
-
-    Route::get('/aep', [EquipmentReportController::class, 'aepList']); 
-    // expects: submission_id, lib_id, impl_agency
-
-    Route::post('/aep', [EquipmentReportController::class, 'saveAep']); 
-    // create/update depending on presence of subequip_id
-
-    Route::post('/submit', [EquipmentReportController::class, 'submitLep']); 
-    // submission_id, lib_id, year, impl_agency
-
-    Route::get('/supplementaries', [EquipmentReportController::class, 'supplementaryTypes']);
-    Route::get('/supplementaries/uploaded', [EquipmentReportController::class, 'uploadedSupplementaries']);
-    Route::post('/supplementaries/upload', [EquipmentReportController::class, 'uploadSupplementary']);
-
-    Route::get('/user-roles', [EquipmentReportController::class, 'userRoles']);
-});

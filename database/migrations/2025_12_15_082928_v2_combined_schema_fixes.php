@@ -365,6 +365,61 @@ return new class extends Migration
                 ->update(['endpoint_concept' => '/v1/concept']);
         }
 
+              if (!Schema::hasTable('utxvj_pm_submission_lib_equipments')) {
+            Schema::create('utxvj_submission_lib_equipments', function (Blueprint $table) {
+                $table->bigIncrements('subequip_id');
+                $table->unsignedBigInteger('submission_id');
+                $table->unsignedBigInteger('lib_id');
+                $table->unsignedBigInteger('lib_item_id');
+                $table->unsignedBigInteger('implementing_agency');
+                $table->unsignedBigInteger('location_equipment');
+                $table->decimal('aep_quantity', 12, 2)->nullable();
+                $table->text('aep_description')->nullable();
+                $table->decimal('aa_unitcost', 18, 2)->nullable();
+                $table->decimal('aa_totalcost', 18, 2)->nullable();
+                $table->string('serial_number')->nullable();
+                $table->date('date_acquired')->nullable();
+                $table->string('inv_controlno')->nullable();
+                $table->string('item_condition')->nullable();
+                $table->unsignedInteger('equipment_status')->default(1);
+                $table->text('equipment_remarks')->nullable();
+                $table->unsignedBigInteger('user_id')->nullable();
+                $table->dateTime('datemodified')->nullable();
+            });
+        }
+
+        if (!Schema::hasTable('utxvj_pm_submission_equipment_supplementaries')) {
+            Schema::create('utxvj_submission_equipment_supplementaries', function (Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->unsignedBigInteger('submission_id');
+                $table->unsignedBigInteger('supplementary_id');
+                $table->unsignedBigInteger('lib_id');
+                $table->unsignedBigInteger('implementing_agency');
+                $table->string('filename');
+                $table->unsignedBigInteger('size')->nullable();
+                $table->string('filetype', 20)->nullable();
+                $table->unsignedInteger('status_id')->default(1);
+                $table->text('remarks')->nullable();
+                $table->unsignedBigInteger('user_id')->nullable();
+                $table->dateTime('date_uploaded')->nullable();
+                $table->dateTime('datemodified')->nullable();
+            });
+        }
+
+        if (!Schema::hasTable('utxvj_pm_equipment_revision_logs')) {
+            Schema::create('utxvj_equipment_revision_logs', function (Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->unsignedBigInteger('submission_id');
+                $table->unsignedBigInteger('lib_id');
+                $table->unsignedBigInteger('implementing_agency');
+                $table->unsignedInteger('action');
+                $table->string('description')->nullable();
+                $table->unsignedBigInteger('user_id');
+                $table->longText('jsondata');
+                $table->dateTime('date_created');
+            });
+        }
+
     }
 
     public function down(): void
@@ -412,6 +467,9 @@ return new class extends Migration
                 $table->dropColumn('endpoint_concept');
             });
         }
+        Schema::dropIfExists('utxvj_pm_equipment_revision_logs');
+        Schema::dropIfExists('utxvj_pm_submission_equipment_supplementaries');
+        Schema::dropIfExists('utxvj_pm_submission_lib_equipments');
 
     }
 };

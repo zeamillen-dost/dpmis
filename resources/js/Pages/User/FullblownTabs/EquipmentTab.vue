@@ -85,49 +85,56 @@ const submitHidden = computed(() => {
  * Fetchers
  */
 async function fetchLibYears() {
-  const { data } = await axios.get(`/api/equipment/lib-years/${props.submissionId}`)
+  const { data } = await axios.post(`/equipment/lib/years`, {
+    submission_id: props.submissionId,
+  })
   libYears.value = data?.submission_lib || []
-
   if (!selectedLibId.value && libYears.value.length) {
     selectedLibId.value = libYears.value[0].lib_id
   }
 }
 
+
+
 async function fetchLibItems() {
   if (!selectedLibId.value) return
-  const { data } = await axios.get(`/api/equipment/lib-items/${selectedLibId.value}`)
+  const { data } = await axios.post(`/equipment/lib/items`, {
+    lib_id: Number(selectedLibId.value),
+    impl_agency: Number(selectedAgencyId.value),
+    submission_id: Number(props.submissionId),
+    })
+
   libItems.value = data?.libitemlist || []
 }
+
+
 
 async function fetchAepList() {
   if (!selectedLibId.value) return
 
-  const { data } = await axios.get(`/api/equipment/aep`, {
-    params: {
-      submission_id: props.submissionId,
-      lib_id: selectedLibId.value,
-      impl_agency: props.implementingAgencyId,
-    },
+  const { data } = await axios.post(`/equipment/aep/list`, {
+    submission_id: Number(props.submissionId),
+    lib_id: Number(selectedLibId.value),
+    impl_agency: Number(selectedAgencyId.value),
   })
 
   aepList.value = data?.aep_list || []
   equipmentStatus.value = data?.subequip_status || null
 }
 
+
 async function fetchSupplTypes() {
-  const { data } = await axios.get(`/api/equipment/supplementaries`)
+  const { data } = await axios.get(`/equipment/supplementaries`)
   supplTypes.value = data || []
 }
 
 async function fetchUploadedSuppl() {
   if (!selectedLibId.value) return
 
-  const { data } = await axios.get(`/api/equipment/supplementaries/uploaded`, {
-    params: {
-      submission_id: props.submissionId,
-      lib_id: selectedLibId.value,
-      impl_agency: props.implementingAgencyId,
-    },
+  const { data } = await axios.post(`/equipment/supplementaries/list`, {
+    submission_id: Number(props.submissionId),
+    lib_id: Number(selectedLibId.value),
+    impl_agency: Number(selectedAgencyId.value),
   })
 
   uploadedSuppl.value = data?.uploaded_list || []
@@ -136,7 +143,7 @@ async function fetchUploadedSuppl() {
 async function refreshAll() {
   loading.value = true
   try {
-    await fetchLibYears()
+    await fetchLibYears()      // this sets selectedLibId
     await fetchSupplTypes()
     await fetchLibItems()
     await fetchAepList()
@@ -145,6 +152,8 @@ async function refreshAll() {
     loading.value = false
   }
 }
+
+
 
 /**
  * Add/Edit Equipment Modal helpers
@@ -196,23 +205,16 @@ function openEdit(row) {
 }
 
 async function saveEquipment() {
-  // basic validation (mirrors legacy required checks)
   if (!equipForm.value.location_equipment || !equipForm.value.person_accountable || !equipForm.value.aep_description) {
     await Swal.fire('Missing Fields', 'Location, Accountable Person, and Description are required.', 'warning')
     return
   }
-  if (Number(equipForm.value.aep_quantity) <= 0 || Number(equipForm.value.aa_unitcost) <= 0 || Number(equipForm.value.aa_totalcost) <= 0) {
-    await Swal.fire('Invalid Values', 'Quantity/Costs must be greater than zero.', 'warning')
-    return
-  }
 
   const payload = {
-    subequip_id: isEditing.value ? editingSubequipId.value : null,
     submission_id: Number(props.submissionId),
     lib_id: Number(selectedLibId.value),
     implementing_agency: Number(props.implementingAgencyId),
     lib_item_id: Number(equipForm.value.lib_item_id),
-
     location_equipment: equipForm.value.location_equipment,
     person_accountable: equipForm.value.person_accountable,
     aep_quantity: Number(equipForm.value.aep_quantity),
@@ -226,9 +228,14 @@ async function saveEquipment() {
     equipment_remarks: equipForm.value.equipment_remarks,
   }
 
-  const { data } = await axios.post(`/api/equipment/aep`, payload)
+  let res
+  if (!isEditing.value) {
+    res = await axios.post(`/equipment/items`, payload)
+  } else {
+    res = await axios.put(`/equipment/items/${editingSubequipId.value}`, payload)
+  }
 
-  // legacy: backend may return not_allowed
+  const data = res?.data
   if (data?.not_allowed === 'not allowed') {
     await Swal.fire('Not Allowed', 'Acquisition is already completed!', 'error')
     return
@@ -237,6 +244,7 @@ async function saveEquipment() {
   showEquipModal.value = false
   await fetchAepList()
 }
+
 
 /**
  * Upload supplementary
@@ -277,7 +285,7 @@ async function uploadSupplementary() {
   fd.append('impl_agency', String(props.implementingAgencyId))
   fd.append('submission_id', String(props.submissionId))
 
-  await axios.post(`/api/equipment/supplementaries/upload`, fd, {
+  await axios.post(`/equipment/supplementaries/upload`, fd, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 
@@ -303,62 +311,106 @@ async function submitLEP() {
 
   const yearLabel = libYears.value.find(y => Number(y.lib_id) === Number(selectedLibId.value))?.cyear ?? ''
 
-  await axios.post(`/api/equipment/submit`, {
+  await axios.post(`/equipment/submit`, {
     submission_id: Number(props.submissionId),
     lib_id: Number(selectedLibId.value),
     year: String(yearLabel),
-    impl_agency: Number(props.implementingAgencyId),
+    impl_agency: Number(selectedAgencyId.value),
   })
 
   await fetchAepList()
   await Swal.fire('Submitted', 'LEP successfully submitted.', 'success')
 }
 
+const agencies = ref([])                 // dropdown list
+const selectedAgencyId = ref(Number(props.implementingAgencyId) || 0)
+
+async function fetchAgencies() {
+  if (!selectedLibId.value) return
+
+const { data } = await axios.post(`/equipment/agencies`, {
+  submission_id: Number(props.submissionId),
+})
+
+
+  agencies.value = data?.agencies || []
+
+  // if current selected not in list, reset to 0
+  const exists = agencies.value.some(a => Number(a.id) === Number(selectedAgencyId.value))
+  if (!exists) selectedAgencyId.value = 0
+}
+
+
 /**
  * Watch year change
  */
 watch(selectedLibId, async () => {
+  await fetchAgencies()
+  await fetchLibItems()
+  await fetchAepList()
+  await fetchUploadedSuppl()
+})
+
+watch(selectedAgencyId, async () => {
   await fetchLibItems()
   await fetchAepList()
   await fetchUploadedSuppl()
 })
 
 onMounted(refreshAll)
+
+
 </script>
 
 <template>
   <div class="space-y-6">
     <!-- Header row -->
     <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
-      <div class="w-full md:w-72">
+    <!-- Year -->
+    <div class="w-full md:w-72">
         <label class="block text-sm font-semibold text-gray-700">Select Year (LIB)</label>
         <select
-          v-model="selectedLibId"
-          class="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-sm px-3 py-2"
+        v-model="selectedLibId"
+        class="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-sm px-3 py-2"
         >
-          <option v-for="y in libYears" :key="y.lib_id" :value="y.lib_id">
+        <option v-for="y in libYears" :key="y.lib_id" :value="y.lib_id">
             {{ y.cyear ?? ('LIB ' + y.lib_id) }}
-          </option>
+        </option>
         </select>
-      </div>
-
-      <div class="flex gap-2">
-        <button
-          class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-md shadow"
-          @click="openUpload"
-        >
-          Upload Supplementary
-        </button>
-
-        <button
-          v-if="!submitHidden"
-          class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded-md shadow"
-          @click="submitLEP"
-        >
-          Submit LEP
-        </button>
-      </div>
     </div>
+
+    <!-- Implementing Agency -->
+    <div class="w-full md:w-96">
+        <label class="block text-sm font-semibold text-gray-700">Implementing Agency/Institution</label>
+        <select
+        v-model="selectedAgencyId"
+        class="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-sm px-3 py-2"
+        >
+        <option v-for="a in agencies" :key="a.id" :value="a.id">
+            {{ a.title }}
+        </option>
+        </select>
+    </div>
+
+    <!-- Buttons -->
+    <div class="flex gap-2 md:ml-auto">
+        <button
+        class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-md shadow"
+        @click="openUpload"
+        >
+        Upload Supplementary
+        </button>
+
+        <button
+        v-if="!submitHidden"
+        class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded-md shadow"
+        @click="submitLEP"
+        >
+        Submit LEP
+        </button>
+    </div>
+    </div>
+
 
     <!-- LIB Items -->
     <div class="border rounded-lg overflow-hidden">

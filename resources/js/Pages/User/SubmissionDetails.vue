@@ -11,6 +11,10 @@ import Swal from 'sweetalert2';
 import ORSView from '@/Pages/Submissions/ORSView.vue'
 import RevisionDiffModal from "../Submissions/FullBlownSteps/RevisionDiffModal.vue";
 import EquipmentTab from '@/Pages/User/FullblownTabs/EquipmentTab.vue'
+import FinancialReportTab from '@/Pages/User/FullblownTabs/FinancialReportTab.vue'
+import OrsDvTab from '@/Pages/User/FullblownTabs/OrsDvTab.vue'
+
+
 
 
 
@@ -68,12 +72,12 @@ async function fetchAvailableActions() {
       params: { submission_id: currentSubmissionId },
     });
 
-    if (res.data.ok) {
-      availableActions.value = res.data.actions;
-      console.log('🔄 Refreshed actions:', availableActions.value);
-    } else {
-      console.warn('⚠️ Failed to load actions:', res.data.message);
-    }
+    // if (res.data.ok) {
+    //   availableActions.value = res.data.actions;
+    //   console.log('🔄 Refreshed actions:', availableActions.value);
+    // } else {
+    //   console.warn('⚠️ Failed to load actions:', res.data.message);
+    // }
   } catch (err) {
     console.error('❌ Error fetching actions:', err);
   }
@@ -111,6 +115,7 @@ const allTabs = [
   { name: 'ORS/DV', icon: 'fa-solid fa-receipt' },
   { name: 'FINANCIAL REPORT', icon: 'fa-solid fa-chart-line' },
   { name: 'EQUIPMENT', icon: 'fa-solid fa-tools' },
+  
 ];
 
 
@@ -130,7 +135,7 @@ const loggedInUser = computed(() => page.props.auth?.user);
 // Check role IDs
 const userRoleIds = computed(() => loggedInUser.value?.roles?.map(r => r.role_id) || []);
 
-console.log("userrole_id" , userRoleIds)
+//console.log("userrole_id" , userRoleIds)
 const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3, 8].includes(id)));
 // Modal trigger (optional)
 const showCouncilModal = ref(false);
@@ -1609,6 +1614,13 @@ const implementingAgencyId = computed(() =>
             :user-role-ids="userRoleIds"
           />
         </div>
+        <div v-else-if="activeTab === 'FINANCIAL REPORT'" class="max-w-7xl mx-auto mt-4 px-4">
+          <FinancialReportTab
+            :submission-id="submissionId"
+            :implementing-agency-id="implementingAgencyId ?? 0"
+            :user-role-ids="userRoleIds"
+          />
+        </div>
 
 
 
@@ -1656,8 +1668,13 @@ const implementingAgencyId = computed(() =>
 
         </Modal>
         <div v-if="activeTab === 'ORS/DV' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
-          <ORSView :submissionId="submissionId" />
+          <OrsDvTab
+            :submission-id="submissionId"
+            :implementing-agency-id="submissionData?.implementing_agency_id ?? 0"
+            :user-role-ids="userRoleIds"
+          />
         </div>
+
 
 
 

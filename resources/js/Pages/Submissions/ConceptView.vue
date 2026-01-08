@@ -265,6 +265,19 @@ async function autoForwardToCouncil() {
     );
   }
 }
+const projectDurationMonths = computed(() => {
+  const c = concept.value;
+
+  if (!c?.target_start_date || !c?.target_completion_date) return null;
+
+  const start = new Date(c.target_start_date);
+  const end = new Date(c.target_completion_date);
+
+  const years = end.getFullYear() - start.getFullYear();
+  const months = end.getMonth() - start.getMonth();
+
+  return years * 12 + months + 1; // inclusive
+});
 
 
   </script>
@@ -439,7 +452,15 @@ async function autoForwardToCouncil() {
               </tr>
               <tr class="border border-black">
                 <td class="font-bold border-r border-black p-2">2. Project Duration <span class="italic">(in months)</span></td>
-                <td class="p-2">{{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}</td>
+                <td class="p-2">
+                  <span v-if="projectDurationMonths !== null">
+                    {{ projectDurationMonths }} {{ projectDurationMonths === 1 ? 'month' : 'months' }}
+                  </span>
+                  <span v-else>—</span>
+                </td>
+
+
+
               </tr>
               <tr class="border border-black">
                 <td class="font-bold border-r border-black p-2">
@@ -449,59 +470,86 @@ async function autoForwardToCouncil() {
               </tr>
             </table>
           </div>
-              <!-- II. Project Leader Profile -->
+          <!-- II. Project Leader Profile -->
           <div>
             <h2 class="font-bold text-lg mb-2">II. PROJECT LEADER PROFILE</h2>
-            <table class="table-auto w-full border border-black">
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2 w-1/5">1) Name</td>
-                <td class="p-2">{{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}</td>
+
+            <table class="w-full border border-black table-fixed">
+              <!-- Header row -->
+              <tr>
+                <th class="border border-black p-2 text-left w-[20%]">1) Name</th>
+                <th class="border border-black p-2 text-left w-[20%]">2) Position</th>
+                <th class="border border-black p-2 text-left w-[20%]">3) Organization</th>
+                <th class="border border-black p-2 text-left w-[20%]">4) Department / Division</th>
+                <th class="border border-black p-2 text-left w-[20%]">
+                  5) Contact Details<br />
+                  <span class="italic text-xs">(telephone number, email)</span>
+                </th>
               </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">2) Position</td>
-                <td class="p-2">{{ concept.user?.user_data?.designation }}</td>
+
+              <!-- Values row -->
+              <tr>
+                <td class="border border-black p-2 break-words">
+                  {{ concept.user?.user_data?.first_name }}
+                  {{ concept.user?.user_data?.last_name }}
+                </td>
+                <td class="border border-black p-2 break-words">
+                  {{ concept.user?.user_data?.designation ?? '—' }}
+                </td>
+                <td class="border border-black p-2 break-words">
+                  {{ concept.user?.user_data?.institution?.title ?? '—' }}
+                </td>
+                <td class="border border-black p-2 break-words">
+                  {{ concept.user_department ?? '—' }}
+                </td>
+                <td class="border border-black p-2 break-words">
+                  {{ concept.user?.user_data?.mobile ?? '—' }}<br />
+                  {{ concept.user?.email ?? '—' }}
+                </td>
               </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">3) Organization</td>
-                <td class="p-2">{{ concept.user?.user_data?.institution?.title }}</td>
+
+              <!-- Section 6 header -->
+              <tr>
+                <td colspan="4" class="border border-black p-2 font-bold">
+                  6) Other Ongoing Projects Being Handled by the Project Leader:
+                </td>
+                <td class="border border-black p-2 text-center">
+                  {{ userInfo.userProjects.length }}
+                </td>
               </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">4) Department / Division</td>
-                <td class="p-2">{{ concept.user_department }}</td>
+
+              <!-- Ongoing projects header -->
+              <tr class="bg-gray-100">
+                <th class="border border-black p-2 text-left">Title of the Project</th>
+                <th colspan="2" class="border border-black p-2 text-left">Funding Agency</th>
+                <th colspan="2" class="border border-black p-2 text-left">Involvement in the Project</th>
               </tr>
-              <tr class="border border-black">
-                <td class="font-bold border-r border-black p-2">5) Contact Details</td>
-                <td class="p-2">{{ concept.user?.email }}</td>
+
+              <!-- No projects -->
+              <tr v-if="userInfo.userProjects.length === 0">
+                <td colspan="5" class="border border-black p-2 text-center italic">
+                  No ongoing projects found
+                </td>
+              </tr>
+
+              <!-- Project rows -->
+              <tr
+                v-for="(proj, index) in userInfo.userProjects"
+                :key="index"
+              >
+                <td class="border border-black p-2 break-words">
+                  {{ proj.title }}
+                </td>
+                <td colspan="2" class="border border-black p-2 break-words">
+                  {{ proj.funding_agency?.title ?? '—' }}
+                </td>
+                <td colspan="2" class="border border-black p-2 break-words">
+                  {{ proj.proponent_role?.title ?? '—' }}
+                </td>
               </tr>
             </table>
-              <!-- Ongoing Projects -->
-            <div class="mt-8">
-                <div class="font-bold text-[16px] mb-2">
-                    6) Other Ongoing Projects Being Handled by the Project Leader:
-                    <span class="font-normal">{{ userInfo.userProjects.length }} Projects </span>
-                </div>
-
-                <table class="table-auto w-full border border-black text-sm">
-                    <thead class="bg-gray-100">
-                    <tr>
-                        <th class="border border-black p-2 text-left">Title of the Project</th>
-                        <th class="border border-black p-2 text-left">Funding Agency</th>
-                        <th class="border border-black p-2 text-left">Involvement in the Project</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr v-if="userInfo.userProjects.length === 0">
-                        <td colspan="3" class="border border-black p-2 text-center">No ongoing projects found</td>
-                    </tr>
-                    <tr v-for="(proj, index) in userInfo.userProjects" :key="index">
-                        <td class="border border-black p-2">{{ proj.title }}</td>
-                        <td class="border border-black p-2">{{ proj.funding_agency?.title ?? '—' }}</td>
-                        <td class="border border-black p-2">{{ proj.proponent_role?.title ?? '—' }}</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
           </div>
+
               <!-- III. Project Profile -->
           <div>
             <h2 class="font-bold text-lg mb-2">III. PROJECT PROFILE</h2>
@@ -702,8 +750,11 @@ async function autoForwardToCouncil() {
             </tr>
             <tr class="border border-black">
               <td class="font-bold border border-black p-2">2. Program Duration <span class="italic">(in months)</span></td>
-              <td class="border border-black p-2">
-                {{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}
+              <td class="p-2">
+                <span v-if="projectDurationMonths !== null">
+                  {{ projectDurationMonths }} {{ projectDurationMonths === 1 ? 'month' : 'months' }}
+                </span>
+                <span v-else>—</span>
               </td>
             </tr>
             <tr class="border border-black">
@@ -919,7 +970,13 @@ async function autoForwardToCouncil() {
                 </tr>
                 <tr class="border border-black">
                   <td class="font-bold border-r border-black p-2">2. Project Duration <span class="italic">(in months)</span></td>
-                  <td class="p-2">{{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}</td>
+                 <td class="p-2">
+                  <span v-if="projectDurationMonths !== null">
+                    {{ projectDurationMonths }} {{ projectDurationMonths === 1 ? 'month' : 'months' }}
+                  </span>
+                  <span v-else>—</span>
+                </td>
+
                 </tr>
                 <tr class="border border-black">
                   <td class="font-bold border-r border-black p-2">3. Estimated Budgetary Requirement</td>
@@ -933,58 +990,84 @@ async function autoForwardToCouncil() {
                 </tr>
               </table>
             </div>
-                <!-- II. Project Leader Profile -->
+            <!-- II. Project Leader Profile -->
             <div>
               <h2 class="font-bold text-lg mb-2">II. PROJECT LEADER PROFILE</h2>
-              <table class="table-auto w-full border border-black">
-                <tr class="border border-black">
-                  <td class="font-bold border-r border-black p-2 w-1/5">1) Name</td>
-                  <td class="p-2">{{ concept.user?.user_data?.first_name }} {{ concept.user?.user_data?.last_name }}</td>
+
+              <table class="w-full border border-black table-fixed">
+                <!-- Header row -->
+                <tr>
+                  <th class="border border-black p-2 text-left w-[20%]">1) Name</th>
+                  <th class="border border-black p-2 text-left w-[20%]">2) Position</th>
+                  <th class="border border-black p-2 text-left w-[20%]">3) Organization</th>
+                  <th class="border border-black p-2 text-left w-[20%]">4) Department / Division</th>
+                  <th class="border border-black p-2 text-left w-[20%]">
+                    5) Contact Details<br />
+                    <span class="italic text-xs">(telephone number, email)</span>
+                  </th>
                 </tr>
-                <tr class="border border-black">
-                  <td class="font-bold border-r border-black p-2">2) Position</td>
-                  <td class="p-2">{{ concept.user?.user_data?.designation }}</td>
+
+                <!-- Values row -->
+                <tr>
+                  <td class="border border-black p-2 break-words">
+                    {{ concept.user?.user_data?.first_name }}
+                    {{ concept.user?.user_data?.last_name }}
+                  </td>
+                  <td class="border border-black p-2 break-words">
+                    {{ concept.user?.user_data?.designation ?? '—' }}
+                  </td>
+                  <td class="border border-black p-2 break-words">
+                    {{ concept.user?.user_data?.institution?.title ?? '—' }}
+                  </td>
+                  <td class="border border-black p-2 break-words">
+                    {{ concept.user_department ?? '—' }}
+                  </td>
+                  <td class="border border-black p-2 break-words">
+                    {{ concept.user?.user_data?.mobile ?? '—' }}<br />
+                    {{ concept.user?.email ?? '—' }}
+                  </td>
                 </tr>
-                <tr class="border border-black">
-                  <td class="font-bold border-r border-black p-2">3) Organization</td>
-                  <td class="p-2">{{ concept.user?.user_data?.institution?.title }}</td>
+
+                <!-- Section 6 header -->
+                <tr>
+                  <td colspan="4" class="border border-black p-2 font-bold">
+                    6) Other Ongoing Projects Being Handled by the Project Leader:
+                  </td>
+                  <td class="border border-black p-2 text-center">
+                    {{ userInfo.userProjects.length }}
+                  </td>
                 </tr>
-                <tr class="border border-black">
-                  <td class="font-bold border-r border-black p-2">4) Department / Division</td>
-                  <td class="p-2">{{ concept.user_department }}</td>
+
+                <!-- Ongoing projects header -->
+                <tr class="bg-gray-100">
+                  <th class="border border-black p-2 text-left">Title of the Project</th>
+                  <th colspan="2" class="border border-black p-2 text-left">Funding Agency</th>
+                  <th colspan="2" class="border border-black p-2 text-left">Involvement in the Project</th>
                 </tr>
-                <tr class="border border-black">
-                  <td class="font-bold border-r border-black p-2">5) Contact Details</td>
-                  <td class="p-2">{{ concept.user?.email }}</td>
+
+                <!-- No projects -->
+                <tr v-if="userInfo.userProjects.length === 0">
+                  <td colspan="5" class="border border-black p-2 text-center italic">
+                    No ongoing projects found
+                  </td>
+                </tr>
+
+                <!-- Project rows -->
+                <tr
+                  v-for="(proj, index) in userInfo.userProjects"
+                  :key="index"
+                >
+                  <td class="border border-black p-2 break-words">
+                    {{ proj.title }}
+                  </td>
+                  <td colspan="2" class="border border-black p-2 break-words">
+                    {{ proj.funding_agency?.title ?? '—' }}
+                  </td>
+                  <td colspan="2" class="border border-black p-2 break-words">
+                    {{ proj.proponent_role?.title ?? '—' }}
+                  </td>
                 </tr>
               </table>
-                <!-- Ongoing Projects -->
-              <div class="mt-8">
-                  <div class="font-bold text-[16px] mb-2">
-                      6) Other Ongoing Projects Being Handled by the Project Leader:
-                      <span class="font-normal">{{ userInfo.userProjects.length }} Projects </span>
-                  </div>
-
-                  <table class="table-auto w-full border border-black text-sm">
-                      <thead class="bg-gray-100">
-                      <tr>
-                          <th class="border border-black p-2 text-left">Title of the Project</th>
-                          <th class="border border-black p-2 text-left">Funding Agency</th>
-                          <th class="border border-black p-2 text-left">Involvement in the Project</th>
-                      </tr>
-                      </thead>
-                      <tbody>
-                      <tr v-if="userInfo.userProjects.length === 0">
-                          <td colspan="3" class="border border-black p-2 text-center">No ongoing projects found</td>
-                      </tr>
-                      <tr v-for="(proj, index) in userInfo.userProjects" :key="index">
-                          <td class="border border-black p-2">{{ proj.title }}</td>
-                          <td class="border border-black p-2">{{ proj.funding_agency?.title ?? '—' }}</td>
-                          <td class="border border-black p-2">{{ proj.proponent_role?.title ?? '—' }}</td>
-                      </tr>
-                      </tbody>
-                  </table>
-              </div>
             </div>
                 <!-- III. Project Profile -->
             <div>
@@ -1175,7 +1258,6 @@ async function autoForwardToCouncil() {
           <!-- Export-only message -->
           <div v-if="isExporting" class="mb-6 text-sm leading-relaxed text-justify px-6">
             <br /><br />
-              <p class="font-semibold text-center mb-1">DOST Form __</p>
               <h2 class="text-center font-bold text-lg uppercase leading-tight">PROGRAM CONCEPT PROPOSAL</h2>
               <p class="text-center text-sm leading-tight">(For the Whole Program)</p>
               <p class="text-center text-sm leading-tight">(To be accomplished by the researcher)</p>
@@ -1200,8 +1282,11 @@ async function autoForwardToCouncil() {
               </tr>
               <tr class="border border-black">
                 <td class="font-bold border border-black p-2">2. Program Duration <span class="italic">(in months)</span></td>
-                <td class="border border-black p-2">
-                  {{ concept.target_start_date.slice(0, 10) }} to {{ concept.target_completion_date.slice(0, 10) }}
+                <td class="p-2">
+                  <span v-if="projectDurationMonths !== null">
+                    {{ projectDurationMonths }} {{ projectDurationMonths === 1 ? 'month' : 'months' }}
+                  </span>
+                  <span v-else>—</span>
                 </td>
               </tr>
               <tr class="border border-black">
@@ -1307,9 +1392,23 @@ async function autoForwardToCouncil() {
   break-inside: avoid;
 }
 
-table, tr, td, th {
-  page-break-inside: avoid !important;
-  break-inside: avoid !important;
+table{
+  table-layout: fixed;   /* forces cells to respect width */
+  width: 100%;
+}
+
+td, th{
+  white-space: normal !important;
+  word-break: break-word;     /* breaks long words */
+  overflow-wrap: anywhere;    /* breaks long emails/strings safely */
+  vertical-align: top;
+}
+
+/* optional: make long emails look nicer */
+.wrap-text{
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 div, section {

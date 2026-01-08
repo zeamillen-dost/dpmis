@@ -176,7 +176,7 @@ const canStaffAdminMenus = computed(() => {
                     </button>
                     <div v-show="openSections.reports" class="flex flex-col ml-6 mt-1 text-white">
                         <NavLink :href="route('csf.reports')"  class="block text-white font-semibold px-2 py-1">CSF Reports</NavLink>
-                        <NavLink :href="route('finance-releases.index')" :active="route().current('finance-releases.index')" class="block text-white font-semibold px-2 py-1">Financial Report</NavLink>
+                        <!-- <NavLink :href="route('finance-releases.index')" :active="route().current('finance-releases.index')" class="block text-white font-semibold px-2 py-1">Financial Report</NavLink> -->
                         <!-- <NavLink :href="route('reports.equipment')" class="block text-white font-semibold px-2 py-1"> Equipments Reports </NavLink> -->
 
                     </div>
