@@ -525,7 +525,7 @@ class StatusController extends Controller
             'project_id'       => ['required','string','max:255'], // can be "123-456-789"
             'status_id'        => ['required','integer'],
             'status_name'      => ['required','string','max:255'],
-            'status_type'      => ['required','integer', Rule::in([1,2,3,4,5,6,7,8,9,10,11,12,13,15,53])],
+            'status_type'      => ['required','integer', Rule::in([1,2,3,4,5,6,7,8,9,10,11,12,13,15,53,54,40])],
             'remarks'          => ['nullable','string'],
             'date_created'     => ['nullable','date'],
             'created_by'       => ['nullable','string','max:255'],
