@@ -976,7 +976,7 @@ class AdminUserController extends Controller
         } elseif ($type === 'new-concept-received') {
             $query->where('c.current_status', 3);
         } elseif ($type === 'forwarded-concept') {
-            $query->where('c.current_status', 40);
+            $query->whereIn('c.current_status', [40, 45]);
         }
 
         return $query;
