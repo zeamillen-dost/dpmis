@@ -95,10 +95,10 @@ class ForwardProposalController extends Controller
         $baseUri = rtrim($api->uri, '/');
 
         // OVERRIDE ONLY FOR PCHRD TO USE DEV API FOR CONCEPTS
-        if ($api->agency_id == 4387) { // PCHRD
-            // you can also put this in .env later
-            $baseUri = 'https://api-dev.pchrd.dost.gov.ph';
-        }
+        // if ($api->agency_id == 4387) { // PCHRD
+        //     // you can also put this in .env later
+        //     $baseUri = 'https://api-dev.pchrd.dost.gov.ph';
+        // }
 
         $endpointUrl = $baseUri . '/' . ltrim($endpointPath, '/');
 
@@ -621,6 +621,214 @@ class ForwardProposalController extends Controller
             0 => 'DOST GIA'
         };
     }
+
+public function payloadPreview(Request $req)
+{
+    $data = $req->validate([
+        'concept_id'     => 'nullable|integer',
+        'concept_ids'    => 'nullable|array',
+        'concept_ids.*'  => 'integer',
+    ]);
+
+    // Normalize concept IDs
+    $conceptIds = [];
+    if (!empty($data['concept_id'])) {
+        $conceptIds = [$data['concept_id']];
+    } elseif (!empty($data['concept_ids'])) {
+        $conceptIds = $data['concept_ids'];
+    }
+
+    if (empty($conceptIds)) {
+        return response()->json([
+            'message' => 'concept_id or concept_ids is required',
+        ], 422);
+    }
+
+    // Include component projects automatically (program → components)
+    $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
+        ->whereIn(DB::raw("TRIM(CAST(reference_id AS CHAR))"), array_map('strval', $conceptIds))
+        ->whereNotNull('reference_id')
+        ->pluck('concept_id')
+        ->toArray();
+
+    $allConceptIds = array_values(array_unique(
+        array_merge($conceptIds, $componentConceptIds)
+    ));
+
+    $rawPayloads = [];
+
+    foreach ($allConceptIds as $conceptId) {
+
+        $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('concept_id', $conceptId)
+            ->first();
+
+        if (!$proposal) continue;
+
+        // ===== USER INFO =====
+        $user = User::find($proposal->user_id);
+        $userInfo = $user ? [
+            'name'  => trim(($user->name ?? '')
+                ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
+            'email' => $user->email,
+        ] : null;
+
+        // ===== ENUM MAPS =====
+        $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
+        $programAreaMap    = [
+            1 => 'Agriculture',
+            2 => 'Health',
+            3 => 'Industry, Energy and Emerging Technology',
+            4 => 'Disaster Risk Reduction and Climate Change Adaptation'
+        ];
+        $typeOfProjectMap  = [
+            1 => 'Research and Development',
+            2 => 'R&D Results Utilization',
+            3 => 'Innovative Human Resource Development',
+            4 => 'Provision of Quality S&T Service'
+        ];
+
+        // ===== CALL PROPOSAL =====
+        $call = CallProposals::find($proposal->call_proposal_id);
+
+        // ===== STATUS =====
+        $status = Statuses::whereIn(
+            'status_id', explode(',', $proposal->current_status ?? '')
+        )->get(['status_id', 'title'])
+            ->map(fn($s) => [
+                'status_id' => $s->status_id,
+                'status_id_title' => $s->title
+            ]);
+
+        // ===== PILLARS =====
+        $pillars = DostPillars::whereIn(
+            'pillars_id', explode(',', $proposal->pillars_id ?? '')
+        )->get(['pillars_id', 'title'])
+            ->map(fn($p) => [
+                'pillars_id' => $p->pillars_id,
+                'pillars_title' => $p->title
+            ]);
+
+        // ===== PRIORITY AREAS =====
+        $pareas = PriorityAreas::whereIn(
+            'pareas_id', explode(',', $proposal->pareas_id ?? '')
+        )->get(['pareas_id', 'title'])
+            ->map(fn($a) => [
+                'pareas_id' => $a->pareas_id,
+                'pareas_title' => $a->title
+            ]);
+
+        // ===== COOPERATING AGENCY =====
+        $agency = Agencies::find($proposal->cooperating_agency_id);
+        $cooperatingAgency = $agency ? [[
+            'agency_id' => $agency->agency_id,
+            'name'      => $agency->title,
+            'acronym'   => $agency->acronym,
+        ]] : [];
+
+        // ===== SITES =====
+        $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
+            ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
+            ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
+            ->leftJoin('utxvj_pm_provinces as p', 's.province_id', '=', 'p.province_id')
+            ->leftJoin('utxvj_pm_municipalities as m', 's.municipality_id', '=', 'm.municipality_id')
+            ->leftJoin('utxvj_pm_barangays as b', 's.barangay_id', '=', 'b.barangay_id')
+            ->where('s.concept_id', $proposal->concept_id)
+            ->get([
+                's.site_id',
+                's.site as implementation_sites',
+                's.municipality_id', 'm.title as municipality',
+                's.province_id', 'p.title as province',
+                's.region_id', 'r.title as region',
+                's.barangay_id', 'b.title as barangay',
+                's.foreign_barangay',
+                's.foreign_municipality',
+                's.foreign_district',
+                's.foreign_province',
+                's.foreign_region',
+                's.country_id', 'c.title as country',
+            ]);
+
+        // ===== ESTIMATED BUDGET =====
+        $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
+            ->where('concept_id', $proposal->concept_id)
+            ->get(['concept_lib', 'eb_amount', 'created_at'])
+            ->map(fn($b) => [
+                'concept_lib' => $b->concept_lib,
+                'amount'      => (float) $b->eb_amount,
+                'created'     => $b->created_at,
+            ]);
+
+        $rawPayloads[] = [
+            'concept' => [
+                'concept_id'              => $proposal->concept_id,
+                'reference_id'            => $proposal->reference_id,
+                'proposal_code'           => $proposal->proposal_code,
+                'public_title'            => $proposal->public_title,
+                'descriptive_summary'     => $proposal->descriptive_summary,
+                'overall_summary'         => $proposal->overall_summary,
+                'principal_research'      => $proposal->prqa_byProgram,
+                'date_submitted'          => $proposal->date_submitted,
+                'start_date'              => $proposal->target_start_date,
+                'end_date'                => $proposal->target_completion_date,
+                'created_at'              => $proposal->created_at,
+                'updated_at'              => $proposal->updated_at,
+                'user'                    => $userInfo,
+                'proposal_type'           => (int) $proposal->proposal_type,
+                'proposal_classification' => (int) $proposal->proposal_classification,
+                'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
+                'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
+                'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
+            ],
+            'status'              => $status,
+            'call_proposal'       => $call ? [
+                'call_id'   => $call->call_proposal_id,
+                'call_name' => $call->title
+            ] : null,
+            'dostpillars'         => $pillars,
+            'priority_areas'      => $pareas,
+            'cooperating_agency'  => $cooperatingAgency,
+            'sites'               => $sites,
+            'estimated_budgetary' => ['rows' => $budgetRows],
+        ];
+    }
+
+    // ======================================================
+    // ✅ GROUP: program + components (only if program exists)
+    // ======================================================
+    $programPayload = collect($rawPayloads)->first(function ($p) {
+        $ref = data_get($p, 'concept.reference_id');
+        return empty($ref); // null, 0, '' => program
+    });
+
+    // If no program found, behave like before
+    if (!$programPayload) {
+        return response()->json([
+            'project' => count($rawPayloads) === 1 ? $rawPayloads[0] : $rawPayloads
+        ], 200, [], JSON_PRETTY_PRINT);
+    }
+
+    $programConceptId = (int) data_get($programPayload, 'concept.concept_id');
+
+    $components = collect($rawPayloads)
+        ->filter(fn($p) => (int) data_get($p, 'concept.reference_id') === $programConceptId)
+        ->values()
+        ->all();
+
+    // If there are no components, still return single payload (project-like)
+    if (empty($components)) {
+        return response()->json([
+            'project' => $programPayload
+        ], 200, [], JSON_PRETTY_PRINT);
+    }
+
+    // ✅ Final grouped output
+    return response()->json([
+        'program'    => $programPayload,
+        'components' => $components,
+    ], 200, [], JSON_PRETTY_PRINT);
+}
+
 
 
 

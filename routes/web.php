@@ -533,3 +533,9 @@ require __DIR__.'/auth.php';
 Route::middleware(['auth', 'verified'])
     ->post('/agenda/{slug?}', [AgendaController::class, 'store'])
     ->name('agenda.store');
+
+
+Route::middleware(['auth'])->get(
+    '/proponent/council/payload-preview',
+    [ForwardProposalController::class, 'payloadPreview']
+)->name('council.payload.preview');
