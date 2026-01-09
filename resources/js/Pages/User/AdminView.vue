@@ -189,6 +189,38 @@ async function autoForwardSelected() {
   }
 }
 
+function hexToRgb(hex) {
+  if (!hex) return null
+  let h = hex.replace('#', '').trim()
+  if (h.length === 3) h = h.split('').map(c => c + c).join('')
+  if (h.length !== 6) return null
+  const num = parseInt(h, 16)
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 }
+}
+
+function getTextColor(bgHex) {
+  const rgb = hexToRgb(bgHex)
+  if (!rgb) return '#111827' // gray-900
+  // relative luminance / contrast heuristic
+  const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255
+  return luminance > 0.55 ? '#111827' : '#FFFFFF'
+}
+
+function statusStyle(submission) {
+  const bg = submission.current_status_legend || '#E5E7EB' // gray-200
+  return {
+    backgroundColor: bg,
+    color: getTextColor(bg),
+    padding: '4px 10px',
+    borderRadius: '9999px',
+    fontWeight: '600',
+    display: 'inline-block',
+    lineHeight: '1.2',
+    fontSize: '0.95rem',
+  }
+}
+
+
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -338,7 +370,9 @@ async function autoForwardSelected() {
 
           <!-- Current Status -->
           <td class="px-4 py-2 text-lg">
-            {{ submission.current_status_title ?? '-' }}
+            <span :style="statusStyle(submission)">
+              {{ submission.current_status_title ?? '-' }}
+            </span>
           </td>
           <!-- Action -->
           <td class="px-4 py-2 text-lg">

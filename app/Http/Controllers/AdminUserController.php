@@ -692,6 +692,7 @@ class AdminUserController extends Controller
                 'a.reference_id',
                 'a.proposal_type',
                 'stat.title as current_status_title',
+                'stat.legend as current_status_legend',
                 'cp.title as call_proposal_title',
                 'sd.proposal_code',
                 'sd.public_title as project_title',
@@ -945,6 +946,7 @@ class AdminUserController extends Controller
                 'puser.name as program_leader_name',
                 'cp.title as call_proposal_title',
                 'stat.title as current_status_title',
+                'stat.legend as current_status_legend',
 
                 // ✅ use user's institution as implementing agency
                 'inst.title as implementing_agency_title',
