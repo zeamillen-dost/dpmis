@@ -93,7 +93,7 @@ public function index(Request $request): Response
             ->where('current_status', 3)
             ->count(),
         'forwarded_concept' => DB::table('utxvj_pm_submissions_conceptproposal')
-            ->where('current_status', 40)
+             ->whereIn('current_status', [40, 45])
             ->count(),
         'council_cfp' => DB::table('utxvj_pm_submissions')
             ->where('current_status', 3)
