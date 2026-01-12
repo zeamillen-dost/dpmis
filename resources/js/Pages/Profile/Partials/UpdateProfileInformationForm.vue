@@ -703,7 +703,7 @@ const removeEducation = async (index, edu) => {
                         </select>
                       </div>
                       <div v-else>
-                        {{ proj.project_status === 22 ? 'Completed' : 'Ongoing' }}
+                       {{ Number(proj.project_status) === 22 ? 'Completed' : 'Ongoing' }}
                       </div>
                     </td>
 
