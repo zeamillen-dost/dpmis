@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
+import { router } from '@inertiajs/vue3'
 import { useAttrs } from 'vue'
 
 const users = ref({ data: [] })
@@ -68,6 +69,15 @@ const isRecent = (dateString) => {
   return diff < 30 * 24 * 60 * 60 * 1000
 }
 
+
+const viewProfile = (id) => {
+  router.visit(`/admin/users/${id}`, {
+    data: { back: '/admin/proponent-activation-accounts' },
+    preserveState: true,
+  })
+}
+
+
 </script>
 
 <template>
@@ -95,10 +105,28 @@ const isRecent = (dateString) => {
           <td class="px-4 py-2 text-center">{{ user.email_verified_at ? 'Yes' : 'No' }}</td>
           <td class="px-4 py-2 text-center">{{ user.username }}</td>
           <td class="px-4 py-2 text-center">
-            <button @click="activateUser(user.id)"
-                    class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm">
-              Activate
-            </button>
+            <div class="flex items-center justify-center gap-2">
+              <!-- View profile (icon-only, neutral) -->
+              <button
+                @click="viewProfile(user.id)"
+                class="inline-flex items-center justify-center w-9 h-9 rounded-md
+                      bg-blue-100 text-blue-700 hover:bg-blue-200 transition"
+                title="View Profile"
+              >
+                <font-awesome-icon icon="eye" />
+              </button>
+
+              <!-- Activate (primary action) -->
+              <button
+                @click="activateUser(user.id)"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md
+                      bg-green-600 text-white text-sm font-medium
+                      hover:bg-green-700 transition shadow-sm"
+              >
+                <font-awesome-icon icon="check" />
+                Activate
+              </button>
+            </div>
           </td>
         </tr>
         <tr v-if="recentUsers.length === 0">
@@ -130,11 +158,32 @@ const isRecent = (dateString) => {
           <td class="px-4 py-2 text-center">{{ user.email_verified_at ? 'Yes' : 'No' }}</td>
           <td class="px-4 py-2 text-center">{{ user.username }}</td>
           <td class="px-4 py-2 text-center">
-            <button @click="activateUser(user.id)"
-                    class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm">
-              Activate
-            </button>
+            <div class="flex items-center justify-center gap-2">
+
+              <!-- View profile (icon-only, neutral) -->
+              <button
+                @click="viewProfile(user.id)"
+                class="inline-flex items-center justify-center w-9 h-9 rounded-md
+                      bg-blue-100 text-blue-700 hover:bg-blue-200 transition"
+                title="View Profile"
+              >
+                <font-awesome-icon icon="eye" />
+              </button>
+
+              <!-- Activate (primary action) -->
+              <button
+                @click="activateUser(user.id)"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md
+                      bg-green-600 text-white text-sm font-medium
+                      hover:bg-green-700 transition shadow-sm"
+              >
+                <font-awesome-icon icon="check" />
+                Activate
+              </button>
+
+            </div>
           </td>
+
         </tr>
         <tr v-if="oldUsers.data.length === 0">
           <td colspan="5" class="px-4 py-4 text-center text-gray-500">

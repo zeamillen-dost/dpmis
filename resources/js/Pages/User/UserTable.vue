@@ -19,9 +19,12 @@
   const roleFilter = ref('')
   const roles = ref([]) 
 
-  const viewProfile = (id) => {
-    router.visit(`/admin/users/${id}`)
-  }
+const viewProfile = (id) => {
+  router.visit(`/admin/users/${id}`, {
+    data: { back: '/admin/users-management' },
+    preserveState: true,
+  })
+}
 
   const loginAs = (id) => {
     if (confirm('Are you sure you want to login as this user?')) {
@@ -338,23 +341,27 @@ const deleteSelectedUsers = async () => {
                 <td class="px-4 py-2">{{ user.roles.map(role => role.title).join(', ') }}</td>
                 <td class="px-4 py-2">{{ formatDate(user.registerDate) }}</td>
                 <td class="px-4 py-2">
-                  <button @click="viewProfile(user.id)" class="bg-green-600 text-white p-2 rounded hover:bg-green-700 transition" title="View Profile">
-                    <!-- <i class="fas fa-eye h-5 w-5"></i> -->
-                    <font-awesome-icon  icon="eye"/> 
-                  </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
-                    <font-awesome-icon  icon="sign-in-alt"/> 
-                  </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="toggleBlockUser(user)" :class="[ user.block ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-red-600 hover:bg-red-700','text-white p-2 rounded transition']" :title="user.block ? 'Enable User' : 'Block User'">
-                    <!-- <i class="fas fa-user-slash h-5 w-5"></i> -->
-                     <font-awesome-icon  icon="fa-user-slash"/> 
-                  </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
-                    <font-awesome-icon  icon="fa-envelope"/> 
-                  </button>
-                  <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
-                    <font-awesome-icon  icon="fa-edit"/> 
-                  </button>
+                  <div class="flex items-center gap-1.5">
+
+                    <button @click="viewProfile(user.id)" class="bg-green-600 text-white p-2 rounded hover:bg-green-700 transition" title="View Profile">
+                      <!-- <i class="fas fa-eye h-5 w-5"></i> -->
+                      <font-awesome-icon  icon="eye"/> 
+                    </button>
+                    <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
+                      <font-awesome-icon  icon="sign-in-alt"/> 
+                    </button>
+                    <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="toggleBlockUser(user)" :class="[ user.block ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-red-600 hover:bg-red-700','text-white p-2 rounded transition']" :title="user.block ? 'Enable User' : 'Block User'">
+                      <!-- <i class="fas fa-user-slash h-5 w-5"></i> -->
+                      <font-awesome-icon  icon="fa-user-slash"/> 
+                    </button>
+                    <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
+                      <font-awesome-icon  icon="fa-envelope"/> 
+                    </button>
+                    <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
+                      <font-awesome-icon  icon="fa-edit"/> 
+                    </button>
+                  </div>
+
                 </td>
               </tr>
           </tbody>

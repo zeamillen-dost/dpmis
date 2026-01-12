@@ -1,6 +1,8 @@
 <script setup>
-import { ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { ref,computed  } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
+
+const page = usePage()
 
 
 // receive props from the controller
@@ -9,6 +11,18 @@ const props = defineProps({
 })
 
 const userDetails = ref(props.user)
+
+const backUrl = computed(() => {
+  const params = new URLSearchParams(window.location.search)
+  return decodeURIComponent(params.get('back') || '/admin/users-management')
+})
+
+const exitLabel = computed(() => {
+  return backUrl.value.includes('proponent-activation-accounts')
+    ? '← Exit to Proponent Activation Accounts'
+    : '← Exit to User Management'
+})
+
 
 // helper values (optional)
 const titleOptions = {
@@ -31,7 +45,12 @@ console.log('UserDetails:', userDetails.value)
 <template>
     <section class="w-full px-6 py-4 mx-auto max-w-screen-2xl bg-blue-50">
         <div class="w-full flex justify-end mb-4">
-            <button @click="router.visit('/admin/users-management')" class="px-2 py-2 bg-red-300 text-gray-800 rounded hover:bg-gray-400 transition">← Exit to User Management </button>
+        <button
+            @click="router.visit(backUrl)"
+            class="px-2 py-2 bg-red-300 text-gray-800 rounded hover:bg-gray-400 transition"
+        >
+            {{ exitLabel }}
+        </button>
         </div>
         <div>
         <div class="space-y-8">
