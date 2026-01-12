@@ -853,8 +853,9 @@ watch(showModal, (newVal) => {
       const libPayload = {
         concept_id: conceptId,
         submission_id: props.userInfo.submission_id,
-        estimated_budgetary_years: libEntries.value.map(entry => ({
-          eb_amount: entry.estimatedBudget,
+        estimated_budgetary_years: libEntries.value.map((entry, index) => ({
+          year: entry.year ?? (index + 1), // ✅ send year for year_no
+          eb_amount: parseFloat(entry.estimatedBudget || 0),
         }))
       };
 

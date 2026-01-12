@@ -420,6 +420,22 @@ return new class extends Migration
             });
         }
 
+        $ebTable = 'utxvj_pm_submissions_estimatedbudgetary';
+        if (Schema::hasTable($ebTable)) {
+            if (!Schema::hasColumn($ebTable, 'year_no')) {
+                $hasConceptLib = Schema::hasColumn($ebTable, 'concept_lib');
+
+                Schema::table($ebTable, function (Blueprint $table) use ($hasConceptLib) {
+                    $col = $table->unsignedInteger('year_no')->nullable();
+
+                    // place after concept_lib if it exists
+                    if ($hasConceptLib) {
+                        $col->after('concept_lib');
+                    }
+                });
+            }
+        }
+
     }
 
     public function down(): void
@@ -467,6 +483,14 @@ return new class extends Migration
                 $table->dropColumn('endpoint_concept');
             });
         }
+
+        if (Schema::hasTable('utxvj_pm_submissions_estimatedbudgetary')
+            && Schema::hasColumn('utxvj_pm_submissions_estimatedbudgetary', 'year_no')) {
+            Schema::table('utxvj_pm_submissions_estimatedbudgetary', function (Blueprint $table) {
+                $table->dropColumn('year_no');
+            });
+        }
+
         Schema::dropIfExists('utxvj_pm_equipment_revision_logs');
         Schema::dropIfExists('utxvj_pm_submission_equipment_supplementaries');
         Schema::dropIfExists('utxvj_pm_submission_lib_equipments');

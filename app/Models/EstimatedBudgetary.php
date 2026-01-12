@@ -20,7 +20,7 @@ class EstimatedBudgetary extends Model
         'concept_id',
         'lib_id',
         'submission_id',
-        'concept_id',
+        'year_no',     // ✅ add this
         'eb_amount',
     ];
 }

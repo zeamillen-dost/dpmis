@@ -680,28 +680,28 @@ class ConceptSubmissionsController extends Controller
         }
 
 
-        // Step 3: Project - Estimated Budget | Program - Component Projects handled separately
         if ($step == 3) {
             $concept_id = $request->input('concept_id');
             $submission_id = $request->input('submission_id');
 
             // PROJECT types: Save Estimated Budget
             if (!in_array($proposal_type, [1, 3, 5])) {
+
                 EstimatedBudgetary::where('concept_id', $concept_id)->delete();
 
                 foreach ($request->input('estimated_budgetary_years', []) as $budget) {
                     EstimatedBudgetary::create([
-                        'concept_id' => $concept_id,
-                        'lib_id' => null,
+                        'concept_id'    => $concept_id,
+                        'lib_id'        => null,
                         'submission_id' => $submission_id,
-                        'eb_amount' => $budget['eb_amount'] ?? 0,
+                        'year_no'       => (int) ($budget['year'] ?? 0),       // ✅ NEW
+                        'eb_amount'     => (float) ($budget['eb_amount'] ?? 0),
                     ]);
                 }
 
                 return response()->json(['success' => true]);
             }
 
-            // PROGRAM types: Step 3 handled on front-end using /api/component-project/save and /saveComponentLIB
             return response()->json(['success' => true]);
         }
 
@@ -1353,6 +1353,7 @@ class ConceptSubmissionsController extends Controller
             'concept_id' => 'required|integer',
             'submission_id' => 'nullable|integer',
             'estimated_budgetary_years' => 'required|array',
+            'estimated_budgetary_years.*.year' => 'required|integer|min:1',
         ]);
 
         $concept_id = (int) $request->input('concept_id');
@@ -1371,6 +1372,7 @@ class ConceptSubmissionsController extends Controller
                 'concept_id'   => $concept_id,
                 'lib_id'       => null,
                 'submission_id'=> $submission_id,
+                'year_no'       => (int) $budget['year'], 
                 'eb_amount'    => $budget['eb_amount'] ?? 0,
                 'created_at'     => $now,  
             ];

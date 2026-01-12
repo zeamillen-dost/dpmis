@@ -28,7 +28,6 @@ return new class extends Migration
             $table->string('user_department', 255)->nullable();
             $table->string('user_role_responsibility', 255)->nullable();
             $table->unsignedBigInteger('cooperating_agency_id')->nullable();
-            $table->unsignedBigInteger('utxvj_pm_submissions_conceptproposal')->nullable();
             $table->unsignedBigInteger('site_of_implementation_id')->nullable();
             $table->unsignedInteger('program_id')->nullable()->comment('1=Basic; 2=Applied;');
             $table->unsignedInteger('program_type')->nullable()->comment('agriculture: 1, health: 2, industry: 3, disaster: 4');

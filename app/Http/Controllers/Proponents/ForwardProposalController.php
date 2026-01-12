@@ -167,13 +167,13 @@ class ForwardProposalController extends Controller
             ]);
 
             // Status
-            $status = Statuses::whereIn(
-                'status_id', explode(',', $proposal->current_status ?? '')
-            )->get(['status_id', 'title'])
-            ->map(fn($s) => [
-                'status_id' => $s->status_id,
-                'status_id_title' => $s->title
-            ]);
+            // $status = Statuses::whereIn(
+            //     'status_id', explode(',', $proposal->current_status ?? '')
+            // )->get(['status_id', 'title'])
+            // ->map(fn($s) => [
+            //     'status_id' => $s->status_id,
+            //     'status_id_title' => $s->title
+            // ]);
 
             // Priority Areas
             $pareas = PriorityAreas::whereIn(
@@ -221,6 +221,7 @@ class ForwardProposalController extends Controller
                 ->get(['concept_lib', 'lib_id', 'eb_amount', 'created_at'])
                 ->map(fn($b) => [
                     'concept_lib' => $b->concept_lib,
+                    'year'        => (int) $b->year_no,
                     'amount'      => (float) $b->eb_amount,
                     'created'     => $b->created_at,
                 ]);
@@ -247,7 +248,7 @@ class ForwardProposalController extends Controller
                     'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
                     'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
                 ],
-                'status'               => $status,
+               // 'status'               => $status,
                 'call_proposal'        => $call ? [
                     'call_id'   => $call->call_proposal_id,
                     'call_name' => $call->title
@@ -692,13 +693,13 @@ public function payloadPreview(Request $req)
         $call = CallProposals::find($proposal->call_proposal_id);
 
         // ===== STATUS =====
-        $status = Statuses::whereIn(
-            'status_id', explode(',', $proposal->current_status ?? '')
-        )->get(['status_id', 'title'])
-            ->map(fn($s) => [
-                'status_id' => $s->status_id,
-                'status_id_title' => $s->title
-            ]);
+        // $status = Statuses::whereIn(
+        //     'status_id', explode(',', $proposal->current_status ?? '')
+        // )->get(['status_id', 'title'])
+        //     ->map(fn($s) => [
+        //         'status_id' => $s->status_id,
+        //         'status_id_title' => $s->title
+        //     ]);
 
         // ===== PILLARS =====
         $pillars = DostPillars::whereIn(
@@ -755,6 +756,7 @@ public function payloadPreview(Request $req)
             ->get(['concept_lib', 'eb_amount', 'created_at'])
             ->map(fn($b) => [
                 'concept_lib' => $b->concept_lib,
+                'year'        => (int) $b->year_no,
                 'amount'      => (float) $b->eb_amount,
                 'created'     => $b->created_at,
             ]);
@@ -780,7 +782,7 @@ public function payloadPreview(Request $req)
                 'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
                 'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
             ],
-            'status'              => $status,
+           // 'status'              => $status,
             'call_proposal'       => $call ? [
                 'call_id'   => $call->call_proposal_id,
                 'call_name' => $call->title

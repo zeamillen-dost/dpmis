@@ -804,9 +804,11 @@ async function saveConceptProposal(status = 1) {
       target_completion_date: isProgramType.value ? programEndDate.value : projectEndDate.value,
       type_of_project: selectedProjectType.value,
       estimated_budgetary_years: libEntries.value.map((entry, index) => ({
-        lib_id: entry.lib_id || index + 1,
+        lib_id: entry.lib_id || null,
+        year: entry.year ?? (index + 1), // ✅ send explicit year for year_no
         eb_amount: parseFloat(entry.estimatedBudget || 0),
       })),
+
       descriptive_summary: isProgramType.value ? programResearchQuestion.value : descriptiveSummary.value,
       prqa_byProgram: isProgramType.value ? programResearchQuestion.value : null,
       program_id: categoryMap[selectedProgram.value?.category] || null,
