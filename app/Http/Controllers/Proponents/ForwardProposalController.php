@@ -217,15 +217,16 @@ class ForwardProposalController extends Controller
 
             // Estimated Budget
             $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
-            ->where('concept_id', $proposal->concept_id)
-            ->orderBy('year_no', 'asc') // ✅ keeps Year 1,2,3 correct
-            ->get(['concept_lib', 'year_no', 'lib_id', 'eb_amount', 'created_at'])
-            ->map(fn($b) => [
-                'concept_lib' => (int) $b->concept_lib,
-                'year'        => (int) ($b->year_no ?? 0),
-                'amount'      => (float) $b->eb_amount,
-                'created'     => $b->created_at,
-            ]);
+                ->where('concept_id', $proposal->concept_id)
+                ->orderBy('year_no', 'asc')
+                ->get(['concept_lib', 'year_no', 'eb_amount', 'created_at']) // ✅ include year_no
+                ->map(fn($b) => [
+                    'concept_lib' => (int) $b->concept_lib,
+                    'year'        => (int) $b->year_no, // ✅ now it will be 1,2,3
+                    'amount'      => (float) $b->eb_amount,
+                    'created'     => $b->created_at,
+                ]);
+
 
 
             // Build raw payload for this concept
@@ -755,13 +756,15 @@ public function payloadPreview(Request $req)
         // ===== ESTIMATED BUDGET =====
         $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
             ->where('concept_id', $proposal->concept_id)
-            ->get(['concept_lib', 'eb_amount', 'created_at'])
+            ->orderBy('year_no', 'asc')
+            ->get(['concept_lib', 'year_no', 'eb_amount', 'created_at']) // ✅ include year_no
             ->map(fn($b) => [
-                'concept_lib' => $b->concept_lib,
-                'year'        => (int) ($b->year_no ?? 0),
+                'concept_lib' => (int) $b->concept_lib,
+                'year'        => (int) $b->year_no, // ✅ now it will be 1,2,3
                 'amount'      => (float) $b->eb_amount,
                 'created'     => $b->created_at,
             ]);
+
 
 
         $rawPayloads[] = [
