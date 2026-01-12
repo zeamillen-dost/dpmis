@@ -341,11 +341,12 @@ const isReadyToShowProjects = ref(false)
           })),
           pillars_id: selectedPillar.value,
           pareas_id: selectedThemes.value,
-          overall_summary: form.value.projectSummary,
+          overall_summary: proposalSummary.value,
           program_id: categoryMap[programData.category] || null,
           program_type: typeMap[programData.type] || null,
           current_status: 1,
-          type_of_project: selectedProjectType.value,
+          type_of_project: selectedProjectType.value != null ? Number(selectedProjectType.value) : null,
+
         };
 
         const postRes = await axios.post('/api/component-project/save', payload);
@@ -374,7 +375,7 @@ const isReadyToShowProjects = ref(false)
 
           // clear editing state
           isEditingComponent.value = false;
-          currentEditConceptId.value = null;
+          currentEditConceptId.value = savedConceptId.value;
         }
       } catch (error) {
         console.error('Error saving component project:', error);
@@ -564,6 +565,7 @@ const isReadyToShowProjects = ref(false)
       projectSummary.value = '';
       selectedPillar.value = '';
       selectedThemes.value = '';
+      proposalSummary.value = '';
       sitesOfImplementation.value = [{
         country: 177, region: '', province: '', municipality: '', barangay: '',
         provinces: [], municipalities: [], barangays: [],
@@ -628,163 +630,208 @@ const isReadyToShowProjects = ref(false)
     watch(() => form.value.selectedThemes, (val) => {
       selectedThemes.value = val;
     });
+    const proposalSummary = ref('');
+async function editProject(index) {
+  const proj = componentProjects.value[index];
 
-    async function editProject(index) {
-      const proj = componentProjects.value[index]; 
+  if (!proj) return;
 
-      if (!proj) {
-        return;
-      }
-      currentEditConceptId.value = proj.concept_id ?? proj.id ?? savedConceptId.value ?? null;
-      savedConceptId.value = currentEditConceptId.value;
+  currentEditConceptId.value = proj.concept_id ?? proj.id ?? savedConceptId.value ?? null;
+  savedConceptId.value = currentEditConceptId.value;
+  isEditingComponent.value = true;
 
-      //console.log('Editing project:', proj);
-      isEditingComponent.value = true;
-      
-      const toDateOnly = (v) => (v ? String(v).split(/[T ]/)[0] : '');
-      const summary = proj.proposalSummary ?? proj.overall_summary ?? proj.projectSummary ?? proj.descriptiveSummary ?? '';
+  const toDateOnly = (v) => (v ? String(v).split(/[T ]/)[0] : '');
 
-      form.value.title = proj.title || '';
-      form.value.startDate = toDateOnly(proj.startDate);
-      form.value.endDate = toDateOnly(proj.endDate);
-      form.value.amount = proj.amount || 0;
-      form.value.projectSummary = summary;
-      form.value.institution_id = proj.institution_id || null;
-      form.value.agency_role_description = proj.agency_role_responsibility || proj.user_role_responsibility || '';
-      
-      projectTitle.value = proj.title || '';
-      projectStartDate.value = toDateOnly(proj.startDate);
-      projectEndDate.value = toDateOnly(proj.endDate);
-      estimatedBudget.value = proj.amount || 0;
+  // ✅ capture saved values FIRST (so we can re-apply after watchers/hydration)
+  const savedDept = String(
+    proj.department ?? proj.user_department ?? ''
+  ).trim();
 
-      form.value.selectedUserId = proj.user_id || proj.selectedUserId || null;
-      const fallbackUser = allUsers.value.find(u => Number(u.id) === Number(form.value.selectedUserId));
-      form.value.selectedUser = fallbackUser || null;
-      hydrateLeaderFromUser(fallbackUser);
+  const savedTypeRaw = proj.type_of_project ?? null;
+  const savedType = (savedTypeRaw !== null && savedTypeRaw !== undefined)
+    ? Number(savedTypeRaw)
+    : null;
 
-      form.value.selectedUser = fallbackUser || null;
-      form.value.position = proj.position || fallbackUser?.position || '';
-      form.value.organization = proj.organization || fallbackUser?.organization || '';
-      form.value.department = proj.department || fallbackUser?.department || '';
-      form.value.phone = proj.phone || fallbackUser?.phone || '';
-      form.value.email = proj.email || fallbackUser?.email || '';
-      form.value.ongoingProjects = proj.ongoingProjects || fallbackUser?.ongoing_projects || [];
-      selectedProjectType.value = proj.type_of_project || null;
+  // ✅ always read from the keys your API returns
+  const descriptive =
+    proj.descriptive_summary ??
+    proj.descriptiveSummary ??
+    proj.projectSummary ??
+    '';
 
-      if (!agencies.value?.length) {
-        const agencyRes = await axios.get('/api/agencies');
-        agencies.value = agencyRes.data;
-      }
-      selectedAgency.value = form.value.institution_id
-        ? (agencies.value.find(a => a.agency_id === form.value.institution_id) || null)
-        : null;
+  const overall =
+    proj.overall_summary ??
+    proj.proposalSummary ??
+    '';
 
-      const normalizePillar = (v) => (v === undefined || v === null || v === '' ? '' : String(v));
-      const normalizeThemes = (v) => (Array.isArray(v) ? String(v[0] ?? '') : (v ?? '') + '');
-      const pillar = normalizePillar(proj.pillars_id ?? proj.selectedPillar ?? '');
-      const themes = normalizeThemes(proj.pareas_id ?? proj.selectedThemes ?? '');
-      selectedPillar.value = pillar;
-      selectedThemes.value = themes;
-      form.value.selectedPillar = pillar;
-      form.value.selectedThemes = themes;
+  // ✅ set BOTH editors first
+  form.value.projectSummary = descriptive; // Principal Research Question (100 words)
+  proposalSummary.value = overall;         // Project Summary editor
 
-      selectedProgram.value = {
-        category: Object.keys(categoryMap).find(k => categoryMap[k] === proj.program_id) || '',
-        type: Object.keys(typeMap).find(k => typeMap[k] === proj.program_type) || ''
-      };
+  // ✅ basic fields
+  form.value.title = proj.title || '';
+  form.value.startDate = toDateOnly(proj.startDate);
+  form.value.endDate = toDateOnly(proj.endDate);
+  form.value.amount = proj.amount || 0;
+  form.value.institution_id = proj.institution_id || null;
+  form.value.agency_role_description =
+    proj.agency_role_responsibility || proj.user_role_responsibility || '';
 
-      const sitesSrc = proj.sitesOfImplementation ?? proj.site_of_implementations ?? [];
-      let incomingSites = [];
+  projectTitle.value = proj.title || '';
+  projectStartDate.value = toDateOnly(proj.startDate);
+  projectEndDate.value = toDateOnly(proj.endDate);
+  estimatedBudget.value = proj.amount || 0;
 
-      if (Array.isArray(sitesSrc) && sitesSrc.length) {
-        incomingSites = sitesSrc.map(s => ({
-          country: s.country_id ?? s.country ?? 177,
-          region: s.region_id ?? s.region ?? '',
-          province: s.province_id ?? s.province ?? '',
-          municipality: s.municipality_id ?? s.municipality ?? '',
-          barangay: s.barangay_id ?? s.barangay ?? '',
-          foreign_region: s.foreign_region ?? '',
-          foreign_province: s.foreign_province ?? '',
-          foreign_municipality: s.foreign_municipality ?? '',
-          foreign_barangay: s.foreign_barangay ?? '',
-          // foreign_district: s.foreign_district ?? '',
-          provinces: [], municipalities: [], barangays: [],
-        }));
-      }
+  // ✅ leader
+  form.value.selectedUserId = proj.user_id || proj.selectedUserId || null;
+  const fallbackUser =
+    allUsers.value.find(u => Number(u.id) === Number(form.value.selectedUserId)) || null;
 
-      sitesOfImplementation.value = incomingSites.length ? incomingSites : [{
-        country: 177, region: '', province: '', municipality: '', barangay: '',
-        provinces: [], municipalities: [], barangays: [],
-        foreign_region: '', foreign_province: '', foreign_municipality: '',
-        foreign_barangay: '', 
-        // foreign_district: ''
-      }];
+  form.value.selectedUser = fallbackUser;
+  hydrateLeaderFromUser(fallbackUser); // ⚠️ may overwrite department via user_data
 
-      for (const site of sitesOfImplementation.value) {
-        await hydratePhListsForSite(site);
-      }
+  // ✅ override AFTER hydrateLeaderFromUser so saved project values win (first pass)
+  form.value.position = proj.position || fallbackUser?.position || '';
+  form.value.organization = proj.organization || fallbackUser?.organization || '';
+  form.value.department =
+    savedDept || form.value.department || fallbackUser?.department || '';
+  form.value.phone = proj.phone || fallbackUser?.phone || '';
+  form.value.email = proj.email || fallbackUser?.email || '';
+  form.value.ongoingProjects = proj.ongoingProjects || fallbackUser?.ongoing_projects || [];
 
-      await nextTick();
+  // ✅ type of project (radio is 1..4; DB sometimes stores 0)
+  selectedProjectType.value =
+    (savedType >= 1 && savedType <= 4) ? savedType : null;
 
-      let rows = getEstimatedBudgetRows(proj);
+  // ✅ agencies
+  if (!agencies.value?.length) {
+    const agencyRes = await axios.get('/api/agencies');
+    agencies.value = agencyRes.data;
+  }
+  selectedAgency.value = form.value.institution_id
+    ? (agencies.value.find(a => a.agency_id === form.value.institution_id) || null)
+    : null;
 
-      if (!rows.length && proj.concept_id) {
-        try {
-          const { data } = await axios.get(`/api/component-project/${proj.concept_id}/lib`, {
-            params: { _: Date.now() }
-          });
-          rows = data.estimatedBudgetary || [];
-          proj.estimatedBudgetary = rows;
-          proj.computedAmount = data.computedAmount;
-        } catch (e) {
-          console.error('Failed to fetch LIB rows:', e);
-        }
-      }
+  // ✅ pillars/themes
+  const normalizePillar = (v) => (v === undefined || v === null || v === '' ? '' : String(v));
+  const normalizeThemes = (v) => (Array.isArray(v) ? String(v[0] ?? '') : (v ?? '') + '');
+  const pillar = normalizePillar(proj.pillars_id ?? proj.selectedPillar ?? '');
+  const themes = normalizeThemes(proj.pareas_id ?? proj.selectedThemes ?? '');
 
-      if (rows.length) {
-        libEntries.value = rows.map((r, i) => ({
-          yearLabel: `Year ${i + 1}`,
-          yearValue: '',
-          estimatedBudget: toNumber(r.eb_amount),
-        }));
-      } else {
-        calculateYears();
-      }
+  selectedPillar.value = pillar;
+  selectedThemes.value = themes;
+  form.value.selectedPillar = pillar;
+  form.value.selectedThemes = themes;
 
-      modalTab.value = 'details';
-      showModal.value = true;
+  // ✅ program selection
+  selectedProgram.value = {
+    category: Object.keys(categoryMap).find(k => categoryMap[k] === proj.program_id) || '',
+    type: Object.keys(typeMap).find(k => typeMap[k] === proj.program_type) || ''
+  };
+
+  // ✅ sites
+  const sitesSrc = proj.sitesOfImplementation ?? proj.site_of_implementations ?? [];
+  let incomingSites = [];
+
+  if (Array.isArray(sitesSrc) && sitesSrc.length) {
+    incomingSites = sitesSrc.map(s => ({
+      country: s.country_id ?? s.country ?? 177,
+      region: s.region_id ?? s.region ?? '',
+      province: s.province_id ?? s.province ?? '',
+      municipality: s.municipality_id ?? s.municipality ?? '',
+      barangay: s.barangay_id ?? s.barangay ?? '',
+      foreign_region: s.foreign_region ?? '',
+      foreign_province: s.foreign_province ?? '',
+      foreign_municipality: s.foreign_municipality ?? '',
+      foreign_barangay: s.foreign_barangay ?? '',
+      provinces: [], municipalities: [], barangays: [],
+    }));
+  }
+
+  sitesOfImplementation.value = incomingSites.length ? incomingSites : [{
+    country: 177, region: '', province: '', municipality: '', barangay: '',
+    provinces: [], municipalities: [], barangays: [],
+    foreign_region: '', foreign_province: '', foreign_municipality: '',
+    foreign_barangay: '',
+  }];
+
+  for (const site of sitesOfImplementation.value) {
+    await hydratePhListsForSite(site);
+  }
+
+  await nextTick();
+
+  // ✅ FINAL OVERRIDE (wins vs watchers + DOM patch timing)
+  form.value.department = savedDept || form.value.department || '';
+  selectedProjectType.value = (savedType >= 1 && savedType <= 4) ? savedType : null;
+
+  // ✅ LIB
+  let rows = getEstimatedBudgetRows(proj);
+
+  if (!rows.length && proj.concept_id) {
+    try {
+      const { data } = await axios.get(`/api/component-project/${proj.concept_id}/lib`, {
+        params: { _: Date.now() }
+      });
+      rows = data.estimatedBudgetary || [];
+      proj.estimatedBudgetary = rows;
+      proj.computedAmount = data.computedAmount;
+    } catch (e) {
+      console.error('Failed to fetch LIB rows:', e);
     }
+  }
+
+  if (rows.length) {
+    libEntries.value = rows.map((r, i) => ({
+      yearLabel: `Year ${i + 1}`,
+      yearValue: '',
+      estimatedBudget: toNumber(r.eb_amount),
+    }));
+  } else {
+    calculateYears();
+  }
+
+  modalTab.value = 'details';
+  showModal.value = true;
+}
 
 
 
 
-    watch(showModal, (newVal) => {
-      isEditingComponent.value = false;
-      if (!newVal) {
-        modalTab.value = 'details'
-        projectTitle.value = ''
-        projectStartDate.value = ''
-        projectEndDate.value = ''
-        estimatedBudget.value = ''
-        form.value.projectSummary = ''  
-        form.value.selectedUser = ''
-        form.value.position = ''
-        form.value.organization = ''
-        form.value.department = ''
-        form.value.phone = ''
-        form.value.email = ''
-        form.value.ongoingProjects = []
-        selectedAgency.value = null
-        form.value.agency_role_description = ''
-        sitesOfImplementation.value = [
-          { country: '', region: '', province: '', municipality: '', barangay: '' }
-        ]
-        selectedProgram.value = null
-        selectedPillar.value = null
-        selectedThemes.value = null
-        libEntries.value = []
-      }
-    })
+
+
+watch(showModal, (newVal) => {
+  // ✅ only reset when closing
+  if (!newVal) {
+    isEditingComponent.value = false;
+    currentEditConceptId.value = null;
+
+    modalTab.value = 'details';
+    projectTitle.value = '';
+    projectStartDate.value = '';
+    projectEndDate.value = '';
+    estimatedBudget.value = '';
+    form.value.projectSummary = '';
+    form.value.selectedUser = null;
+    form.value.position = '';
+    form.value.organization = '';
+    form.value.department = '';
+    form.value.phone = '';
+    form.value.email = '';
+    form.value.ongoingProjects = [];
+    selectedAgency.value = null;
+    form.value.agency_role_description = '';
+    sitesOfImplementation.value = [{ country: '', region: '', province: '', municipality: '', barangay: '' }];
+    selectedProgram.value = null;
+    selectedPillar.value = null;
+    selectedThemes.value = null;
+    libEntries.value = [];
+
+    // ✅ reset the radio ONLY on close
+    selectedProjectType.value = null;
+  }
+});
+
     const modalTab = ref('details')
     const isModalOpen = ref(false)
     const editingIndex = ref(null)
@@ -1064,14 +1111,39 @@ watch(
   return [1, 2].includes(Number(props.selectedProposalType));
   });
 
-  watch(() => props.selectedProposalType, (newType) => {
+watch(
+  () => props.selectedProposalType,
+  (newType) => {
+    // ✅ don't fight the user's selection while editing / modal open
+    if (showModal.value || isEditingComponent.value) return;
+
     const numType = Number(newType);
     if ([1, 2].includes(numType)) {
-      selectedProjectType.value = 1; // force 'Research and Development'
+      selectedProjectType.value = 1;
     } else if ([3, 4].includes(numType)) {
-      if (selectedProjectType.value === 1) selectedProjectType.value = null; // clear R&D if not allowed
+      if (selectedProjectType.value === 1) selectedProjectType.value = null;
     }
-  });
+  },
+  { immediate: true }
+);
+
+const wordCountSummary = computed(() => {
+  const html = proposalSummary.value || ''
+
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (!text) return 0
+  return text.split(' ').filter(Boolean).length
+})
+
+const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500)
+
+
 
 </script>
 
@@ -1128,8 +1200,6 @@ watch(
                 </tr>
               </tbody>
             </table>
-
-
             <!-- Save and Next button -->
             <div class="flex justify-end gap-4 pt-6" v-if="componentProjects.length >= 2">
               <button type="button" @click="emit('goToNextStep')" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
@@ -1164,7 +1234,7 @@ watch(
                         Estimated Budgetary
                       </button>
                   </div>
-              <div v-show="modalTab === 'details'">
+              <div v-if="modalTab === 'details'">
                   <!-- SECTION I -->
                   <div class="border rounded shadow mb-6 p-6">
                       <div class="bg-blue-100 px-4 py-2 rounded mb-4">
@@ -1196,7 +1266,7 @@ watch(
                           <label class=" text-medium font-medium text-black-700">
                               Principal Research Question to be Addressed (maximum of 100 words):<span class="text-red-500">*</span>
                           </label>
-                          <Editor v-model="form.projectSummary" :tinymce-script-src="'/tinymce/tinymce.min.js'"
+                          <Editor  :key="`desc-${currentEditConceptId}`" v-model="form.projectSummary" :tinymce-script-src="'/tinymce/tinymce.min.js'"
                               :init="{
                                 height: 300,
                                 menubar: false,
@@ -1440,7 +1510,7 @@ watch(
                                     <input
                                       type="radio"
                                       :value="type.id"
-                                      v-model="selectedProjectType"
+                                        v-model.number="selectedProjectType"
                                       :disabled="(
                                         [1, 2].includes(Number(selectedProposalType)) && type.label !== 'Research and Development'
                                       ) || (
@@ -1645,19 +1715,68 @@ watch(
                             </div>
                           </div>
                         </div>
-                       <div class="mt-8 flex justify-end">
-                        <button
-                          @click="saveProject"
-                          class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed"
-                          :disabled=" isSavingProject"
-                        >
-                          {{ isSavingProject ? 'Saving…' : 'Save Details and Next →' }}
-                        </button>
+                  </div>
+                              <!-- IV. Project SUMMARY -->
+                  <div class="mb-4 border rounded shadow">
+                      <div class="bg-blue-100 px-4 py-2 rounded mb-4">
+                      <h4 class="text-lg font-semibold text-blue-900">IV. PROJECT SUMMARY</h4>
                       </div>
+                      <div class="p-6 space-y-4">
+                        <p class="text-medium text-gray-600 italic mb-2">
+                        (Please briefly describe your proposed project ensuring the clarity of the scientific rationale; the deficit, needs, gaps or problems to be addressed; significance and the solutions/benefits that it will offer; and relevance to the Philippine context. Include basis of problem identification (i.e., roadmap, value chain, industry request, etc.). Explicitly identify the objectives of the project and its target accomplishments and outputs. (Maximum of 1,500 words).
+                        </p>
+                        <Editor   :key="`overall-${currentEditConceptId}`"
+                          v-model="proposalSummary"
+                          :tinymce-script-src="'/tinymce/tinymce.min.js'"
+                          :init="{
+                            height: 400,
+                            menubar: false,
+                            branding: false,
+                            plugins: 'lists link image table code wordcount',
+                            toolbar: 'undo redo | bold italic underline | bullist numlist | link | removeformat',
+                            setup(editor) {
+                              editor.on('Paste', (e) => {
+                                const pastedText = (e.clipboardData || e.originalEvent.clipboardData).getData('text/plain');
+                                const words = pastedText.trim().split(/\s+/).filter(word => word.length > 0);
+                                const existingWords = editor.getContent({ format: 'text' }).trim().split(/\s+/).filter(w => w.length > 0);
+                                const remaining = 1500 - existingWords.length;
+                                if (remaining <= 0) e.preventDefault();
+                                else {
+                                  const allowedWords = words.slice(0, remaining).join(' ');
+                                  e.preventDefault();
+                                  editor.insertContent(`<p>${allowedWords}</p>`);
+                                }
+                              });
+                              editor.on('input', () => {
+                                const words = editor.getContent({ format: 'text' }).trim().split(/\s+/).filter(w => w.length > 0);
+                                if (words.length > 1500) {
+                                  editor.setContent(`<p>${words.slice(0, 1500).join(' ')}</p>`);
+                                }
+                              });
+                            }
+                          }"
+                        />
+                        <p class="text-medium mt-1" :class="isOverLimitSummary ? 'text-red-600' : 'text-gray-600'">
+                          {{ wordCountSummary }} / 1500 words
+                        </p>
+
+                        <p v-if="isOverLimitSummary" class="text-medium text-red-600">
+                          ⚠️ You’ve reached the 1500-word limit.
+                        </p>
+                      </div>
+                  </div>
+                  <div class="mt-8 flex justify-end">
+                    <button
+                      @click="saveProject"
+                      class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                      :disabled=" isSavingProject"
+                    >
+                      {{ isSavingProject ? 'Saving…' : 'Save Details and Next →' }}
+                    </button>
                   </div>
               </div>
                <!-- LIB TAB -->
-              <div v-show="modalTab === 'lib'">
+              <div v-if="modalTab === 'lib'">
                 <div class="border rounded shadow mb-4">
                   <div class="bg-blue-100 px-6 py-4 font-semibold text-gray-800 text-lg">Estimated Budgetary</div>
                   <div class="bg-blue-50 px-6 py-4 text-sm text-gray-700 border-b">

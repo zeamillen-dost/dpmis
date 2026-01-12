@@ -989,6 +989,7 @@ class ConceptSubmissionsController extends Controller
             'cooperating_agency_id' => $validated['cooperating_agency_id'] ?? null,
             'program_id' => $validated['program_id'] ?? null,
             'program_type' => $validated['program_type'] ?? null,
+            'type_of_project' => isset($validated['type_of_project']) ? (int)$validated['type_of_project'] : 0,
             'overall_summary' => $validated['overall_summary'] ?? null,
             'current_status' => 1,
             'date_submitted' => now(),
@@ -1020,7 +1021,7 @@ class ConceptSubmissionsController extends Controller
             'submission_id', 'user_id', 'call_proposal_id', 'proposal_type', 'proposal_classification',
             'public_title', 'pillars_id', 'pareas_id', 'target_start_date', 'target_completion_date',
             'descriptive_summary', 'prqa_byProgram', 'user_department', 'user_role_responsibility',
-            'cooperating_agency_id', 'program_id', 'program_type', 'overall_summary', 'current_status'
+            'cooperating_agency_id', 'program_id', 'program_type', 'type_of_project','overall_summary', 'current_status'
         ];
 
         $fieldsToUpdate = [];
@@ -1476,6 +1477,7 @@ class ConceptSubmissionsController extends Controller
                 'c.overall_summary',
                 'c.user_id',
                  'c.type_of_project', 
+                 'c.descriptive_summary',
                 'u.name as full_name', // or 'u.full_name' or from user_data table
             ]);
 
@@ -1518,6 +1520,8 @@ class ConceptSubmissionsController extends Controller
                 'user_id' => $r->user_id,
                 'full_name' => $r->full_name,
                 'type_of_project' => (int) $r->type_of_project,
+                'descriptive_summary' => $r->descriptive_summary,
+
             ];
         }
 

@@ -33,6 +33,7 @@ class ConceptProposal extends Model
         'site_of_implementation_id',
         'program_id',
         'program_type',
+        'type_of_project',
         'overall_summary',
         'current_status',
         'date_submitted',
