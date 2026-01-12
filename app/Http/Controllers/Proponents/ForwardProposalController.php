@@ -222,7 +222,7 @@ class ForwardProposalController extends Controller
             ->get(['concept_lib', 'year_no', 'lib_id', 'eb_amount', 'created_at'])
             ->map(fn($b) => [
                 'concept_lib' => (int) $b->concept_lib,
-                'year'        => (int) $b->year_no, // ✅ now exists
+                'year'        => (int) ($b->year_no ?? 0),
                 'amount'      => (float) $b->eb_amount,
                 'created'     => $b->created_at,
             ]);
@@ -758,7 +758,7 @@ public function payloadPreview(Request $req)
             ->get(['concept_lib', 'eb_amount', 'created_at'])
             ->map(fn($b) => [
                 'concept_lib' => $b->concept_lib,
-                'year'        => (int) $b->year_no,
+                'year'        => (int) ($b->year_no ?? 0),
                 'amount'      => (float) $b->eb_amount,
                 'created'     => $b->created_at,
             ]);
