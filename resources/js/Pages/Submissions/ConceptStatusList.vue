@@ -344,7 +344,11 @@ const selectCouncil = async (council) => {
 
           <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <Link v-if="[2, 4, 6].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
+            <!-- show title if it's a project OR it's a component -->
+            <Link
+              v-if="proposal.isComponent || [2, 4, 6].includes(proposal.proposal_type)"
+              :href="route('concept.view', proposal.concept_id)"
+            >
               {{ proposal.public_title }}
             </Link>
             <span v-else>-</span>
@@ -352,20 +356,25 @@ const selectCouncil = async (council) => {
 
           <!-- PROGRAM TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <!-- If it's a program -->
-            <Link v-if="[1, 3, 5].includes(proposal.proposal_type)" :href="route('concept.view', proposal.concept_id)">
+            <!-- component rows should always show parent program here -->
+            <Link
+              v-if="proposal.isComponent && proposal.parentProgram"
+              :href="route('concept.view', proposal.parentProgram.concept_id)"
+            >
+              {{ proposal.parentProgram.public_title }}
+            </Link>
+
+            <!-- only non-component program rows show their own title here -->
+            <Link
+              v-else-if="[1, 3, 5].includes(proposal.proposal_type)"
+              :href="route('concept.view', proposal.concept_id)"
+            >
               {{ proposal.public_title }}
             </Link>
 
-            <!-- If it's a component project with a parent program -->
-            <Link v-else-if="proposal.isComponent && proposal.parentProgram"
-                :href="route('concept.view', proposal.parentProgram.concept_id)">
-            {{ proposal.parentProgram.public_title }}
-          </Link>
-
-            <!-- Otherwise -->
             <span v-else>-</span>
           </td>
+
           <td class="px-4 py-2 leading-tight whitespace-normal">
             <!-- If program -->
             <template v-if="[1, 3, 5].includes(proposal.proposal_type)">
@@ -413,20 +422,17 @@ const selectCouncil = async (council) => {
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
           <td class="px-4 py-2">{{ proposal.status?.title ?? '-' }}</td>
           <td class="px-4 py-2">
-            <td class="px-4 py-2">
-              <Link
-                :href="
-                  proposal.current_status === 1
-                    ? route('concept.edit', proposal.concept_id) + '?step=' + (proposal.last_step || 1)
-                    : route('concept.view', proposal.concept_id)
-                "
-                class="text-blue-600 hover:underline"
-              >
-                {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
-              </Link>
-            </td>
-
-          </td> 
+            <Link
+              :href="
+                proposal.current_status === 1
+                  ? route('concept.edit', proposal.concept_id) + '?step=' + (proposal.last_step || 1)
+                  : route('concept.view', proposal.concept_id)
+              "
+              class="text-blue-600 hover:underline"
+            >
+              {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
+            </Link>
+          </td>
         </tr>
       </tbody>
     </table>

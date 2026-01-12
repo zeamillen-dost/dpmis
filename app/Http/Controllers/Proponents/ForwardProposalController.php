@@ -593,7 +593,7 @@ class ForwardProposalController extends Controller
                     'remarks'            => 'Forwarded to Council',
                     'user_id'            => 0,
                     'agency_status_name' => 'Forwarded to Council',
-                    'agency_status_type' => 1,
+                    'agency_status_type' => 40,
                 ]);
 
                 (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
