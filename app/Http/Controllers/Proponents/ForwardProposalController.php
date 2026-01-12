@@ -217,14 +217,16 @@ class ForwardProposalController extends Controller
 
             // Estimated Budget
             $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
-                ->where('concept_id', $proposal->concept_id)
-                ->get(['concept_lib', 'lib_id', 'eb_amount', 'created_at'])
-                ->map(fn($b) => [
-                    'concept_lib' => $b->concept_lib,
-                    'year'        => (int) $b->year_no,
-                    'amount'      => (float) $b->eb_amount,
-                    'created'     => $b->created_at,
-                ]);
+            ->where('concept_id', $proposal->concept_id)
+            ->orderBy('year_no', 'asc') // ✅ keeps Year 1,2,3 correct
+            ->get(['concept_lib', 'year_no', 'lib_id', 'eb_amount', 'created_at'])
+            ->map(fn($b) => [
+                'concept_lib' => (int) $b->concept_lib,
+                'year'        => (int) $b->year_no, // ✅ now exists
+                'amount'      => (float) $b->eb_amount,
+                'created'     => $b->created_at,
+            ]);
+
 
             // Build raw payload for this concept
             $rawPayloads[] = [
@@ -760,6 +762,7 @@ public function payloadPreview(Request $req)
                 'amount'      => (float) $b->eb_amount,
                 'created'     => $b->created_at,
             ]);
+
 
         $rawPayloads[] = [
             'concept' => [
