@@ -598,36 +598,58 @@ const projectDurationMonths = computed(() => {
                 </td>
               </tr>
               <tr class="border border-black align-top">
-                <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
+                <td class="font-bold border-r border-black p-2 w-1/4">
+                  3. Type of Project <span class="italic text-xs">(Check one)</span>
+                </td>
                 <td class="p-2">
                   <ul class="space-y-1">
                     <li>
                       <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
+                        <input
+                          type="checkbox"
+                          disabled
+                          :checked="concept.type_of_project === 1"
+                        />
                         Research and Development
                       </label>
                     </li>
+
                     <li>
                       <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
-                        R&D Results Utilization
+                        <input
+                          type="checkbox"
+                          disabled
+                          :checked="concept.type_of_project === 2"
+                        />
+                        R&amp;D Results Utilization
                       </label>
                     </li>
+
                     <li>
                       <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
+                        <input
+                          type="checkbox"
+                          disabled
+                          :checked="concept.type_of_project === 3"
+                        />
                         Innovative Human Resource Development
                       </label>
                     </li>
+
                     <li>
                       <label>
-                        <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
-                        Provision of Quality S&T Service
+                        <input
+                          type="checkbox"
+                          disabled
+                          :checked="concept.type_of_project === 4"
+                        />
+                        Provision of Quality S&amp;T Service
                       </label>
                     </li>
                   </ul>
                 </td>
               </tr>
+
 
               <tr>
                 <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
@@ -1117,36 +1139,58 @@ const projectDurationMonths = computed(() => {
                   </td>
                 </tr>
                 <tr class="border border-black align-top">
-                  <td class="font-bold border-r border-black p-2 w-1/4">3. Type of Project <span class="italic text-xs">(Check one)</span></td>
+                  <td class="font-bold border-r border-black p-2 w-1/4">
+                    3. Type of Project <span class="italic text-xs">(Check one)</span>
+                  </td>
                   <td class="p-2">
                     <ul class="space-y-1">
                       <li>
                         <label>
-                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('1')" />
+                          <input
+                            type="checkbox"
+                            disabled
+                            :checked="concept.type_of_project === 1"
+                          />
                           Research and Development
                         </label>
                       </li>
+
                       <li>
                         <label>
-                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" />
-                          R&D Results Utilization
+                          <input
+                            type="checkbox"
+                            disabled
+                            :checked="concept.type_of_project === 2"
+                          />
+                          R&amp;D Results Utilization
                         </label>
                       </li>
+
                       <li>
                         <label>
-                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" />
+                          <input
+                            type="checkbox"
+                            disabled
+                            :checked="concept.type_of_project === 3"
+                          />
                           Innovative Human Resource Development
                         </label>
                       </li>
+
                       <li>
                         <label>
-                          <input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" />
-                          Provision of Quality S&T Service
+                          <input
+                            type="checkbox"
+                            disabled
+                            :checked="concept.type_of_project === 4"
+                          />
+                          Provision of Quality S&amp;T Service
                         </label>
                       </li>
                     </ul>
                   </td>
                 </tr>
+
                 <tr>
                   <td class="font-bold border border-black p-2" rowspan="5">4. R&D Program</td>
                   <td class="border border-black text-center font-bold p-2"> </td>    
