@@ -55,6 +55,15 @@ import { Head } from '@inertiajs/vue3';
           <p class="text-gray-700">A: To watch the New 6P's Indicators Demo, click <a href="https://drive.google.com/file/d/1VzJUurVfPAwSykNea0yyCHYMJxlOB0Vn/view?usp=drive_link" class="text-blue-600 underline">here</a>.</p>
         </div>
 
+        <div>
+          <h2 class="text-xl font-semibold">Q: How to submit Concept Proposal?</h2>
+          <p class="text-gray-700">A: To learn how to submit a Concept Proposal, just click <a href="https://drive.google.com/file/d/1keQAx4-Twr6vwYZIea5I3RqAhK6gN_Ek/view?usp=sharing" class="text-blue-600 underline">here</a>.</p>
+        </div>
+
+      
+
+
+
         <p class="text-gray-700 font-bold">*For questions/clarifications, please email the DPMIS Helpdesk at <a href="mailto:pmis@dost.gov.ph" class="text-blue-600 underline">pmis@dost.gov.ph</a>.</p>
       </div>
     </div>
