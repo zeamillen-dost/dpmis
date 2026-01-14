@@ -323,11 +323,12 @@ class ForwardProposalController extends Controller
             ], 500, [], JSON_PRETTY_PRINT);
         }
 
-        return response()->json([
-            'ok'              => true,
-            'endpoint'        => $endpointUrl,
-            'payload'=> $response->json(),
-        ], 200, [], JSON_PRETTY_PRINT);
+       return response()->json([
+            'ok'       => true,
+            'endpoint' => $endpointUrl,
+            'payload'  => $response->json(),
+        ], $response->status(), [], JSON_PRETTY_PRINT);
+
 
     }
 
@@ -578,11 +579,11 @@ class ForwardProposalController extends Controller
             DB::table('utxvj_pm_api_concept_logs')->insert([
                 'api_id'     => $row->agency_id,
                 'concept_id' => $row->concept_id,
-                'status'     => $httpCode === 200 ? 1 : 0,
+                'status' => in_array($httpCode, [200, 201], true) ? 1 : 0,
                 'remarks'    => (string) $body,
             ]);
 
-            $isSuccess = ($httpCode === 200);
+            $isSuccess = in_array($httpCode, [200, 201], true);
 
             if ($isSuccess) {
                 // ✅ success -> remove from queue
