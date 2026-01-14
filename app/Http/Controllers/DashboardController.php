@@ -72,7 +72,7 @@ public function index(Request $request): Response
             ]
         ];
 
-        \Log::info('🧮 Proponent Dashboard Counts', $proponentCounts);
+       /// \Log::info('🧮 Proponent Dashboard Counts', $proponentCounts);
     }
 
     // 🧮 If user has any admin/staff role → include Admin counts
@@ -239,7 +239,7 @@ public function index(Request $request): Response
     ];
 
 
-        \Log::info('🧮 Admin Dashboard Counts', $adminCounts);
+       // \Log::info('🧮 Admin Dashboard Counts', $adminCounts);
     }
 
     //  Choose which dashboard to render:
