@@ -1934,6 +1934,79 @@ class ConceptSubmissionsController extends Controller
         return $pdf->stream($filename);
     }
 
+   public function disapprove(Request $request)
+    {
+        $userId = auth()->id();
+
+        // 🔐 role check (same as canDisapprove: 1, 3, 8)
+        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+        if (!array_intersect($roleIds, [1, 3, 8])) {
+            return response()->json(['ok' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['numeric'],
+        ]);
+
+        $conceptIds = $validated['ids'];
+
+        DB::beginTransaction();
+        try {
+            // 1) update conceptproposal status
+            DB::table('utxvj_pm_submissions_conceptproposal')
+                ->whereIn('concept_id', $conceptIds)
+                ->update([
+                    'current_status' => 15,
+                    'updated_at' => now(),
+                ]);
+
+            // 2) status history (bulk insert)
+            $now = now();
+            $rows = [];
+
+            foreach ($conceptIds as $conceptId) {
+                $rows[] = [
+                    'submission_id' => null,
+                    'concept_id' => $conceptId,
+                    'status_id' => 15,
+                    'date_modified' => $now,
+                    'date_actual' => $now,
+                    'user_id' => $userId,
+                    'round' => 1,
+                    'transition_id' => null,
+                    'date_created' => $now,
+                    'remarks' => 'Disapproved',
+                    'agency_status_id' => 3,
+                    'agency_status_name' => 'Disapproved',
+                    'agency_status_type' => 3,
+                    'agency_created_by' => 'SPD Staff',
+                    'evaluation_level' => 0,
+                    'is_closed' => 0,
+                    'is_council_notified' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            DB::table('utxvj_pm_submission_statuses')->insert($rows);
+
+            DB::commit();
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'Proposal(s) successfully disapproved.',
+            ]);
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
 
 
 

@@ -270,6 +270,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
 
+
     //Full Blown Submissions custom routes
     Route::get('/submissions/list', [FullBlownSubmissionsController::class, 'fetchFullBlownList'])->name('submissions.list');
     Route::get('/submissions/public-titles', [FullBlownSubmissionsController::class, 'publicTitles']);
@@ -539,3 +540,8 @@ Route::middleware(['auth'])->get(
     '/proponent/council/payload-preview',
     [ForwardProposalController::class, 'payloadPreview']
 )->name('council.payload.preview');
+
+Route::middleware(['auth'])->group(function () {
+    Route::post('/admin/proposals/disapprove', [ConceptSubmissionsController::class, 'disapprove'])
+        ->name('admin.proposals.disapprove');
+});

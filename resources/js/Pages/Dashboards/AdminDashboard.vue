@@ -30,6 +30,7 @@ const menus = ref([
             { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
             { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
             { name: "Not Endorsed by the Councils", link: '/admin/proposals/view?type=not-endorsed-by-the-council', icon: 'folder-open', color: 'bg-red-100' },
+            { name: "Disapprove Concept Proposals", link: '/admin/proposals/view?type=disapprove-concept-proposals', icon: 'folder-open', color: 'bg-red-100' },
 
             // 🟦 GROUP 2 — STATUS FLOW
             { divider: true, title: '📊 PROJECT STATUS FLOW' },

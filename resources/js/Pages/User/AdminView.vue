@@ -82,7 +82,7 @@ const toggleSort = (column) => {
 
 // --- Added checkbox selection and council forwarding logic ---
 const userRoleIds = computed(() => props.auth?.user?.roles?.map(r => r.role_id) || []) // 🆕
-const canForwardToCouncil = computed(() => userRoleIds.value.some(id => [1, 3].includes(id))) // 🆕
+const canDisapprove = computed(() => userRoleIds.value.some(id => [1, 3, 8].includes(id))) // 🆕
 
 const selectedIds = ref([])
 const selectAll = ref(false)
@@ -189,6 +189,61 @@ async function autoForwardSelected() {
   }
 }
 
+//Disapprove proposal
+async function disapproveSelected() {
+  if (!selectedIds.value.length) {
+    Swal.fire(
+      'No Selection',
+      'Please select at least one proposal to disapprove.',
+      'warning'
+    )
+    return
+  }
+
+  const confirm = await Swal.fire({
+    title: 'Disapprove Proposal(s)?',
+    text: 'This action will mark the selected proposal(s) as Disapproved.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626', // red-600
+    confirmButtonText: 'Yes, Disapprove',
+  })
+
+  if (!confirm.isConfirmed) return
+
+  try {
+    Swal.fire({
+      title: 'Processing...',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+    })
+
+    await axios.post('/admin/proposals/disapprove', {
+      ids: selectedIds.value,
+      status_id: 15,
+    })
+
+    Swal.fire(
+      'Disapproved',
+      'Selected proposal(s) have been disapproved.',
+      'success'
+    )
+
+    selectedIds.value = []
+    selectAll.value = false
+
+    await fetchSubmissions()
+  } catch (err) {
+    console.error(err)
+    Swal.fire(
+      'Error',
+      err.response?.data?.message || 'Failed to disapprove proposals.',
+      'error'
+    )
+  }
+}
+
+
 function hexToRgb(hex) {
   if (!hex) return null
   let h = hex.replace('#', '').trim()
@@ -230,15 +285,21 @@ function statusStyle(submission) {
 
     <!-- 💠 Forward to Council Button -->
     <div class="mb-4 flex justify-between items-center gap-4">
-      <!-- <div class="flex gap-2">
-        <ForwardProposalButton
-          v-if="canForwardToCouncil"
-          @click="autoForwardSelected"
-        >
-          FORWARD TO COUNCIL
-        </ForwardProposalButton>
+      <button
+        v-if="canDisapprove"
+        @click="disapproveSelected"
+        class="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
+        :disabled="!selectedIds.length"
+      >
+        <!-- X icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+            viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round"
+                d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        Disapprove Proposal
+      </button>
 
-      </div> -->
       <div class="flex gap-2">
         <input v-model="search" type="text" placeholder="Search by Proposal Title..." class="border border-gray-300 rounded px-4 py-2 w-full max-w-md" />
         <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">

@@ -115,6 +115,11 @@ public function index(Request $request): Response
         'not_endorsed_by_the_council' => DB::table('utxvj_pm_submissions_conceptproposal')
             ->where('current_status', 54)
             ->count(),
+        'disapprove_concept_proposals' => DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('current_status', 15)
+            ->where('proposal_code', 'like', 'CP-%')
+            ->count(),
+
 
         // 📊 PROJECT STATUS FLOW
         'for_initial_review' => DB::table('utxvj_pm_submissions as a')
@@ -295,6 +300,7 @@ public function getCounts()
             ])->count(),
             'endorsed'         => (clone $conceptBase)->where('current_status', 53)->count(),
             'not_endorsed'     => (clone $conceptBase)->where('current_status', 54)->count(),
+            
             'concept'          => (clone $conceptBase)->count(),
         ],
         'fullblown' => [
