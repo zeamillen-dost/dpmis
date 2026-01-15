@@ -335,6 +335,8 @@ class StatusController extends Controller
                     'evaluation_level'     => (int) ($data['evaluation_level'] ?? 0),
                     'is_closed'            => (int) ($data['is_closed'] ?? 0),
                     'status_id'            => (int) $mappedDpmis,          // mapped DPMIS for history
+    		'transition_id'      => $transitionId,
+
                 ];
 
                 $exists = DB::table('utxvj_pm_submission_statuses')->where($key)->exists();
