@@ -294,164 +294,194 @@ class StatusController extends Controller
     //     }
     // }
 
+public function store(Request $request)
+{
+    $data = $this->validatePayload($request);
+
+    // e.g. "CP-2025-12-A2-PCAARRD-192" -> 192
+    $submissionId = $this->normalizeSubmissionId($data['project_id']);
+
+    // mapped internal status_id (your ladder)
+    $mappedDpmis = $this->mapStatus(
+        (int) $data['status_type'],
+        (int) ($data['is_closed'] ?? 0)
+    );
+
+    $now = Carbon::now()->toDateTimeString();
+
+    try {
+        DB::transaction(function () use ($data, $submissionId, $mappedDpmis, $now) {
+
+            // 1) Find the previous INTERNAL status_id (most recent history row)
+            $prevInternalStatusId = DB::table('utxvj_pm_submission_statuses')
+                ->where('submission_id', $submissionId)
+                ->orderByDesc('date_created')
+                ->value('status_id'); // INTERNAL (mapped) status
+
+            // 2) Resolve transition_id based on prev -> next INTERNAL status
+            // NOTE: If there is no previous row yet, transition_id will stay NULL.
+      
+
+// Default transition rule
+$transitionId = null;
+
+// ? If status is In Progress, always default to transition_id = 91
+// Your payload sends status_type=1 for "In Progress" (based on your screenshot),
+// but we also guard using the name just in case.
+$isInProgress = ((int) $data['status_type'] === 1)
+    || (strtolower(trim((string) $data['status_name'])) === 'in progress');
+
+if ($isInProgress) {
+    $transitionId = 91;
+} else {
+    // Normal transition lookup: previous INTERNAL status -> new INTERNAL status
+    if (!is_null($prevInternalStatusId)) {
+        $transitionId = DB::table('utxvj_pm_transitions')
+            ->where('connected_status_id', (int) $prevInternalStatusId)
+            ->where('outgoing_status_id', (int) $mappedDpmis)
+            ->value('transition_id');
+    }
+}
+
+            /* ------------------------------
+             * Upsert history row
+             * ------------------------------ */
+            $key = [
+                'submission_id'    => $submissionId,
+                'agency_status_id' => (int) $data['status_id'], // council code you send (e.g., 1, 40, etc)
+            ];
+
+            $payload = [
+                'submission_id'        => $submissionId,
+                'concept_id'           => $submissionId,
+
+                'agency_status_id'     => (int) $data['status_id'],
+                'agency_status_name'   => (string) $data['status_name'],
+                'agency_status_type'   => (int) $data['status_type'],
+
+                'remarks'              => (string) ($data['remarks'] ?? ''),
+                'date_created'         => $data['date_created'] ?? $now,
+                'agency_created_by'    => (string) ($data['created_by'] ?? ''),
+                'evaluation_level'     => (int) ($data['evaluation_level'] ?? 0),
+                'is_closed'            => (int) ($data['is_closed'] ?? 0),
+
+                // INTERNAL mapped status (what your table shows as 45, 40, etc)
+                'status_id'            => (int) $mappedDpmis,
+
+                // ? this is the fix
+                'transition_id'        => $transitionId,
+            ];
+
+            $exists = DB::table('utxvj_pm_submission_statuses')->where($key)->exists();
+
+            if ($exists) {
+                DB::table('utxvj_pm_submission_statuses')
+                    ->where($key)
+                    ->update($payload + ['date_modified' => $now]);
+            } else {
+                DB::table('utxvj_pm_submission_statuses')
+                    ->insert($payload + ['date_modified' => $now]);
+            }
+
+            /* -----------------------------------------
+             * Update utxvj_pm_submissions.current_status
+             * (keep your existing logic)
+             * ----------------------------------------- */
+            if ((int) $mappedDpmis === 49) {
+                $programId = DB::table('utxvj_pm_submissions')
+                    ->where('submission_id', $submissionId)
+                    ->value('program_id');
+
+                $update = [
+                    'date_status_modified' => $payload['date_created'],
+                    'current_status'       => 49,
+                ];
+
+                if (!is_null($programId)) {
+                    $update['reference_id'] = $programId;
+                    $update['program_id']   = null;
+                }
+
+                DB::table('utxvj_pm_submissions')
+                    ->where('submission_id', $submissionId)
+                    ->update($update);
+
+                // Best-effort cron call
+                try {
+                    Http::timeout(10)->get('http://dpmis.dost.gov.ph/index.php', [
+                        'option' => 'com_ajtechsadmin',
+                        'view'   => 'cronjob',
+                        'task'   => 'api.apiresubmit',
+                        'id'     => $submissionId,
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::warning('cron apiresubmit failed', [
+                        'submission_id' => $submissionId,
+                        'error'         => $e->getMessage(),
+                    ]);
+                }
+            } else {
+                $blocked = DB::table('utxvj_pm_submissions')
+                    ->where('submission_id', $submissionId)
+                    ->whereIn('current_status', [15, 50, 28])
+                    ->exists();
+
+                if (!$blocked) {
+                    DB::table('utxvj_pm_submissions')
+                        ->where('submission_id', $submissionId)
+                        ->update([
+                            'date_status_modified' => $payload['date_created'],
+                            'current_status'       => (int) $data['status_id'], // council code
+                        ]);
+                }
+            }
+
+            /* ---------------------------------------------------------
+             * Mirror to concept header table current_status
+             * --------------------------------------------------------- */
+            $conceptTables = [
+                'ubvvi_pm_submissions_conceptproposal',
+                'utxvj_pm_submissions_conceptproposal',
+            ];
+
+            foreach ($conceptTables as $tbl) {
+                if (Schema::hasTable($tbl) && Schema::hasColumn($tbl, 'current_status')) {
+
+                    $affected = DB::table($tbl)
+                        ->where(function ($q) use ($submissionId) {
+                            $q->where('submission_id', $submissionId)
+                              ->orWhere('concept_id', $submissionId);
+                        })
+                        ->update([
+                            'current_status' => (int) $data['status_id'],
+                            'updated_at'     => now(),
+                        ]);
+
+                    if ($affected === 0) {
+                        Log::warning('concept header not updated (no matching row)', [
+                            'table'         => $tbl,
+                            'submission_id' => $submissionId,
+                        ]);
+                    }
+
+                    break;
+                }
+            }
+        });
+
+        return response()->json(['status' => 'ok'], 200);
+
+    } catch (\Throwable $e) {
+        Log::error('Statuses.store failed', ['error' => $e->getMessage()]);
+        return response()->json([
+            'status'  => 'error',
+            'message' => 'Failed to save status',
+        ], 500);
+    }
+}
 
     
 
-    public function store(Request $request)
-    {
-        $data = $this->validatePayload($request);
-
-        // e.g. "2023-03-A2-NRCP_CFP-12157" → 12157
-        $submissionId = $this->normalizeSubmissionId($data['project_id']);
-
-        // Internal DPMIS mapping (kept for history/status_id field)
-        $mappedDpmis = $this->mapStatus(
-            (int) $data['status_type'],
-            (int) ($data['is_closed'] ?? 0)
-        );
-
-        $now = Carbon::now()->toDateTimeString();
-
-        try {
-            DB::transaction(function () use ($data, $submissionId, $mappedDpmis, $now) {
-
-                /* ------------------------------
-                * Build / upsert history row
-                * ------------------------------ */
-                $key = [
-                    'submission_id'    => $submissionId,
-                    'agency_status_id' => (int) $data['status_id'], // council code you send (e.g., 11)
-                ];
-
-                $payload = [
-                    'submission_id'        => $submissionId,               // keep this for lookups
-                    'concept_id'           => $submissionId,               // keep if you also track it
-                    'agency_status_id'     => (int) $data['status_id'],
-                    'agency_status_name'   => (string) $data['status_name'],
-                    'agency_status_type'   => (int) $data['status_type'],
-                    'remarks'              => (string) ($data['remarks'] ?? ''),
-                    'date_created'         => $data['date_created'] ?? $now,
-                    'agency_created_by'    => (string) ($data['created_by'] ?? ''),
-                    'evaluation_level'     => (int) ($data['evaluation_level'] ?? 0),
-                    'is_closed'            => (int) ($data['is_closed'] ?? 0),
-                    'status_id'            => (int) $mappedDpmis,          // mapped DPMIS for history
-    		
-
-                ];
-
-                $exists = DB::table('utxvj_pm_submission_statuses')->where($key)->exists();
-
-                if ($exists) {
-                    DB::table('utxvj_pm_submission_statuses')
-                        ->where($key)
-                        ->update($payload + ['date_modified' => $now]);
-                } else {
-                    DB::table('utxvj_pm_submission_statuses')
-                        ->insert($payload + ['date_modified' => $now]);
-                }
-
-                /* -----------------------------------------
-                * Update utxvj_pm_submissions.current_status
-                * (your existing logic preserved)
-                * ----------------------------------------- */
-                if ($mappedDpmis === 49) {
-                    // Excluded from program: keep 49; move program_id to reference_id only if present
-                    $programId = DB::table('utxvj_pm_submissions')
-                        ->where('submission_id', $submissionId)
-                        ->value('program_id');
-
-                    $update = [
-                        'date_status_modified' => $payload['date_created'],
-                        'current_status'       => 49,
-                    ];
-
-                    if (!is_null($programId)) {
-                        $update['reference_id'] = $programId; // only set if we have a program
-                        $update['program_id']   = null;
-                    }
-
-                    DB::table('utxvj_pm_submissions')
-                        ->where('submission_id', $submissionId)
-                        ->update($update);
-
-                    // Best-effort cron call
-                    try {
-                        Http::timeout(10)->get('http://dpmis.dost.gov.ph/index.php', [
-                            'option' => 'com_ajtechsadmin',
-                            'view'   => 'cronjob',
-                            'task'   => 'api.apiresubmit',
-                            'id'     => $submissionId,
-                        ]);
-                    } catch (\Throwable $e) {
-                        Log::warning('cron apiresubmit failed', [
-                            'submission_id' => $submissionId,
-                            'error'         => $e->getMessage(),
-                        ]);
-                    }
-                } else {
-                    // Don’t override certain terminal statuses
-                    $blocked = DB::table('utxvj_pm_submissions')
-                        ->where('submission_id', $submissionId)
-                        ->whereIn('current_status', [15, 50, 28])
-                        ->exists();
-
-                    if (!$blocked) {
-                        // Write the council’s code (e.g., 11) to current_status
-                        DB::table('utxvj_pm_submissions')
-                            ->where('submission_id', $submissionId)
-                            ->update([
-                                'date_status_modified' => $payload['date_created'],
-                                'current_status'       => (int) $data['status_id'],
-                            ]);
-                    }
-                }
-
-                /* ---------------------------------------------------------
-                * Mirror to the CONCEPT header table current_status
-                * Works even when submission_id is NULL (falls back to concept_id)
-                * --------------------------------------------------------- */
-                $conceptTables = [
-                    'ubvvi_pm_submissions_conceptproposal', // prod name from your screenshots
-                    'utxvj_pm_submissions_conceptproposal', // alt/prefix in other envs
-                ];
-
-                foreach ($conceptTables as $tbl) {
-                    if (Schema::hasTable($tbl) && Schema::hasColumn($tbl, 'current_status')) {
-
-                        // try by submission_id first
-                        $affected = DB::table($tbl)
-                            ->where(function ($q) use ($submissionId) {
-                                $q->where('submission_id', $submissionId)
-                                ->orWhere('concept_id',    $submissionId); // fallback when submission_id is NULL
-                            })
-                            ->update([
-                                'current_status' => (int) $data['status_id'],
-                                'updated_at'     => now(),
-                            ]);
-
-                        if ($affected === 0) {
-                            Log::warning('concept header not updated (no matching row)', [
-                                'table'         => $tbl,
-                                'submission_id' => $submissionId,
-                            ]);
-                        }
-
-                        break; // updated in one existing table; stop
-                    }
-                }
-            });
-
-            // success — simple flag only
-            return response()->json(['status' => 'ok'], 200);
-
-        } catch (\Throwable $e) {
-            Log::error('Statuses.store failed', ['error' => $e->getMessage()]);
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Failed to save status',
-            ], 500);
-        }
-    }
 
 
 
