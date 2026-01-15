@@ -344,6 +344,9 @@ public function store(Request $req)
         'debug'          => 'nullable|boolean',
     ]);
 
+    // ✅ Create request ID early so EVERYTHING is correlated (token + payload + send + response)
+    $requestId = (string) Str::uuid();
+
     $conceptIds = [];
     if (!empty($data['concept_id'])) {
         $conceptIds = [$data['concept_id']];
@@ -353,8 +356,10 @@ public function store(Request $req)
 
     if (empty($conceptIds)) {
         return response()->json([
-            'message' => 'The concept id field is required.',
-            'errors'  => ['concept_id' => ['The concept id field is required.']],
+            'ok'         => false,
+            'request_id' => $requestId,
+            'message'    => 'The concept id field is required.',
+            'errors'     => ['concept_id' => ['The concept id field is required.']],
         ], 422);
     }
 
@@ -374,14 +379,31 @@ public function store(Request $req)
 
     $api = $this->tokens->getEntryByCode($data['council']);
     if (!$api) {
-        return response()->json(['message' => 'Unknown or disabled council'], 422);
+        return response()->json([
+            'ok'         => false,
+            'request_id' => $requestId,
+            'message'    => 'Unknown or disabled council',
+        ], 422);
     }
 
+    // ✅ Token request
     $token = $this->tokens->getAccessToken($api);
 
+    // ✅ Safe token/client logging (DO NOT log full token)
+    Log::info('Council token acquired', [
+        'request_id'   => $requestId,
+        'council'      => $data['council'],
+        'api_uri'      => $api->uri ?? null,
+        'client_id'    => $api->client_id ?? null,
+        'username'     => $api->username ?? null,
+        'token_prefix' => is_string($token) ? substr($token, 0, 12) : null,
+        'token_suffix' => is_string($token) ? substr($token, -6) : null,
+        'token_len'    => is_string($token) ? strlen($token) : null,
+    ]);
+
     $endpointPath = $api->endpoint_concept ?: 'v1/concept';
-    $baseUri = rtrim($api->uri, '/');
-    $endpointUrl = $baseUri . '/' . ltrim($endpointPath, '/');
+    $baseUri      = rtrim($api->uri, '/');
+    $endpointUrl  = $baseUri . '/' . ltrim($endpointPath, '/');
 
     $isDebug = $req->boolean('debug');
 
@@ -400,14 +422,14 @@ public function store(Request $req)
             'email' => $user->email,
         ] : null;
 
-        $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
-        $programAreaMap    = [
+        $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
+        $programAreaMap = [
             1 => 'Agriculture',
             2 => 'Health',
             3 => 'Industry, Energy and Emerging Technology',
             4 => 'Disaster Risk Reduction and Climate Change Adaptation'
         ];
-        $typeOfProjectMap  = [
+        $typeOfProjectMap = [
             1 => 'Research and Development',
             2 => 'R&D Results Utilization',
             3 => 'Innovative Human Resource Development',
@@ -420,7 +442,7 @@ public function store(Request $req)
             'pillars_id', explode(',', $proposal->pillars_id ?? '')
         )->get(['pillars_id', 'title'])
         ->map(fn($p) => [
-            'pillars_id' => $p->pillars_id,
+            'pillars_id'    => $p->pillars_id,
             'pillars_title' => $p->title
         ]);
 
@@ -428,7 +450,7 @@ public function store(Request $req)
             'pareas_id', explode(',', $proposal->pareas_id ?? '')
         )->get(['pareas_id', 'title'])
         ->map(fn($a) => [
-            'pareas_id' => $a->pareas_id,
+            'pareas_id'    => $a->pareas_id,
             'pareas_title' => $a->title
         ]);
 
@@ -493,96 +515,113 @@ public function store(Request $req)
                 'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
                 'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
             ],
-            'call_proposal'        => $call ? [
+            'call_proposal'       => $call ? [
                 'call_id'   => $call->call_proposal_id,
                 'call_name' => $call->title
             ] : null,
-            'dostpillars'          => $pillars,
-            'priority_areas'       => $pareas,
-            'cooperating_agency'   => $cooperatingAgency,
-            'sites'                => $sites,
-            'estimated_budgetary'  => ['rows' => $budgetRows],
+            'dostpillars'         => $pillars,
+            'priority_areas'      => $pareas,
+            'cooperating_agency'  => $cooperatingAgency,
+            'sites'               => $sites,
+            'estimated_budgetary' => ['rows' => $budgetRows],
         ];
     }
 
     if (empty($rawPayloads)) {
         return response()->json([
-            'ok' => false,
-            'message' => 'No concept payload built.',
+            'ok'         => false,
+            'request_id' => $requestId,
+            'message'    => 'No concept payload built.',
         ], 422);
     }
 
-    // ✅ Build combined payload if program exists and has components
-    $programPayload = collect($rawPayloads)->first(function ($p) {
-        $ref = data_get($p, 'concept.reference_id');
-        return empty($ref); // null, '', 0
-    });
+    // ==========================================================
+    // ✅ PAYLOAD WRAPPING RULES (as requested)
+    // - Non-program single => { project: ... }
+    // - Program => { program: ..., components: [...] } ALWAYS
+    // - Multi non-program => { projects: [...] }
+    // ==========================================================
 
-    $payloadToSend = null;
-    $mode = 'single';
+// ✅ Build combined payload ONLY if we actually have a PROGRAM (proposal_type 1,3,5)
+$programPayload = collect($rawPayloads)->first(function ($p) {
+    $type = (int) data_get($p, 'concept.proposal_type');
+    $ref  = data_get($p, 'concept.reference_id');
 
-    if ($programPayload) {
-        $programConceptId = (int) data_get($programPayload, 'concept.concept_id');
+    // program must be: proposal_type is a PROGRAM type AND reference_id empty
+    return in_array($type, [1, 3, 5], true) && empty($ref);
+});
 
-        $components = collect($rawPayloads)
-            ->filter(fn($p) => (int) data_get($p, 'concept.reference_id') === $programConceptId)
-            ->values()
-            ->all();
+$payloadToSend = null;
+$mode = '';
 
-        if (!empty($components)) {
-            $payloadToSend = [
-                'program'    => $programPayload,
-                'components' => $components,
-            ];
-            $mode = 'program+components';
-        } else {
-            $payloadToSend = $programPayload;
-            $mode = 'single';
-        }
+if ($programPayload) {
+    $programConceptId = (int) data_get($programPayload, 'concept.concept_id');
+
+    $components = collect($rawPayloads)
+        ->filter(function ($p) use ($programConceptId) {
+            return (int) data_get($p, 'concept.reference_id') === $programConceptId;
+        })
+        ->values()
+        ->all();
+
+    // ✅ Program always wrapped with components (can be empty)
+    $payloadToSend = [
+        'program'    => $programPayload,
+        'components' => $components,
+    ];
+    $mode = 'program+components';
+
+} else {
+    // ✅ No program found => treat as project(s)
+    if (count($rawPayloads) === 1) {
+        $payloadToSend = [
+            'project' => $rawPayloads[0],
+        ];
+        $mode = 'project';
     } else {
-        $payloadToSend = count($rawPayloads) === 1 ? $rawPayloads[0] : ['projects' => $rawPayloads];
-        $mode = count($rawPayloads) === 1 ? 'single' : 'multi';
+        $payloadToSend = [
+            'projects' => $rawPayloads,
+        ];
+        $mode = 'projects';
     }
+}
 
     if ($isDebug) {
         return response()->json([
-            'debug'    => true,
-            'endpoint' => $endpointUrl,
-            'mode'     => $mode,
+            'debug'      => true,
+            'request_id' => $requestId,
+            'endpoint'   => $endpointUrl,
+            'mode'       => $mode,
             'payload_sent' => $payloadToSend,
         ], 200, [], JSON_PRETTY_PRINT);
     }
 
-    // ✅ Request ID for traceability with the council
-    $requestId = (string) Str::uuid();
-
-    // ✅ Log a FULL payload snapshot in laravel.log (careful: can be large)
-    // If your payload is huge, you may reduce it or store to DB instead.
+    // ✅ payload snapshot log (can be large)
     Log::info('Council payload prepared', [
-        'request_id' => $requestId,
-        'url'        => $endpointUrl,
-        'mode'       => $mode,
-        'concept_id' => data_get($payloadToSend, 'concept.concept_id')
-            ?? data_get($payloadToSend, 'program.concept.concept_id')
-            ?? null,
-        'components_count' => isset($payloadToSend['components']) ? count($payloadToSend['components']) : 0,
-        'payload_json' => json_encode($payloadToSend, JSON_UNESCAPED_UNICODE),
+        'request_id'       => $requestId,
+        'url'              => $endpointUrl,
+        'mode'             => $mode,
+        'program_concept_id' => data_get($payloadToSend, 'program.concept.concept_id'),
+        'project_concept_id' => data_get($payloadToSend, 'project.concept.concept_id'),
+        'projects_count'     => isset($payloadToSend['projects']) ? count($payloadToSend['projects']) : 0,
+        'components_count'   => isset($payloadToSend['components']) ? count($payloadToSend['components']) : 0,
+        'payload_json'       => json_encode($payloadToSend, JSON_UNESCAPED_UNICODE),
     ]);
 
     Log::info('Outgoing request', [
         'request_id' => $requestId,
-        'url' => $endpointUrl,
-        'headers' => [
-            'accept' => 'application/json',
+        'url'        => $endpointUrl,
+        'mode'       => $mode,
+        'headers'    => [
+            'accept'       => 'application/json',
             'content_type' => 'application/json',
-            'auth_prefix' => substr((string) $token, 0, 12),
+            'auth_prefix'  => is_string($token) ? substr((string) $token, 0, 12) : null,
         ],
-        'mode' => $mode,
     ]);
 
     $response = Http::withToken($token)
         ->withHeaders([
-            'X-Request-ID' => $requestId,   // ✅ this is what they can grep
+            'X-Request-ID' => $requestId,
         ])
         ->acceptJson()
         ->contentType('application/json')
@@ -590,9 +629,9 @@ public function store(Request $req)
 
     Log::info('Council response', [
         'request_id' => $requestId,
-        'url'  => $endpointUrl,
-        'http' => $response->status(),
-        'body' => substr($response->body(), 0, 1000),
+        'url'        => $endpointUrl,
+        'http'       => $response->status(),
+        'body'       => substr($response->body(), 0, 1000),
     ]);
 
     if (!$response->successful()) {
