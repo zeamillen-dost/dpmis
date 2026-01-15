@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // ✅ schedule here (Laravel 12)
-Schedule::command('concepts:sync-councils')->everyTenMinutes();
+// Schedule::command('concepts:sync-councils')->everyTenMinutes();
+Schedule::command('concepts:sync-councils')->everyThreeMinutes();
