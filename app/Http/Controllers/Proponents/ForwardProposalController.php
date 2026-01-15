@@ -28,8 +28,7 @@ use Inertia\Inertia;
 use Illuminate\Http\Request as HttpRequest;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use App\Http\Controllers\Proponents\ConceptSubmissionsController;
-use App\Http\Controllers\Proponents\Illuminate\Support\Str;
-
+use Illuminate\Support\Str;
 
 
 class ForwardProposalController extends Controller
