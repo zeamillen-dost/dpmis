@@ -386,121 +386,7 @@ class ConceptSubmissionsController extends Controller
         return redirect()->route('concepts.index')->with('success', 'Concept proposal submitted successfully.');
     }
 
-    // public function save(Request $request)
-    // {
-    //     $data = $request->validate([
-    //         'concept_id' => 'nullable|integer',
-    //         'submission_id' => 'nullable|integer',
-    //         'user_id' => 'required|integer',
-    //         'call_proposal_id' => 'nullable|integer',
-    //         'proposal_type' => 'nullable|integer',
-    //         'proposal_classification' => 'nullable|integer',
-    //         'public_title' => 'nullable|string',
-    //         'pillars_id' => 'nullable|string',
-    //         'pareas_id' => 'nullable|string',
-    //         'target_start_date' => 'nullable|date',
-    //         'target_completion_date' => 'nullable|date',
-    //         'descriptive_summary' => 'nullable|string',
-    //         'prqa_byProgram' => 'nullable|string',
-    //         'user_department' => 'nullable|string',
-    //         'user_role_responsibility' => 'nullable|string',
-    //         'cooperating_agency_id' => 'nullable|integer',
-    //         'country_id' => 'nullable|integer',
-    //         'site_of_implementation_id' => 'nullable|integer',
-    //         'program_id' => 'nullable|integer',
-    //         'program_type' => 'nullable|integer',
-    //         'overall_summary' => 'nullable|string',
-    //         'current_status' => 'nullable|integer'
-    //     ]);
-
-    //     $conceptId = $data['concept_id'] ?? null;
-    //     unset($data['concept_id']);
-    //     $data['current_status'] = $data['current_status'] ?? 1;
-    //     $data['proposal_classification'] = 1;
-
-    //     $concept = ConceptProposal::updateOrCreate(
-    //         ['concept_id' => $conceptId],
-    //         $data
-    //     );
-
-    //      $concept->proposal_code = $this->generateProposalCode(
-    //         $concept->call_proposal_id,
-    //         $concept->proposal_type,
-    //         $concept->concept_id
-    //     );
-    //     $concept->save();
-
-    //     if ($request->has('estimated_budgetary_years')) {
-    //         EstimatedBudgetary::where('concept_id', $concept->concept_id)->delete();
-
-    //         foreach ($request->input('estimated_budgetary_years') as $budget) {
-    //             EstimatedBudgetary::create([
-    //                 'concept_id' => $concept->concept_id,
-    //                 'lib_id' => null, // or just omit this field if nullable
-    //                 'submission_id' => $request->input('submission_id'),
-    //                 'eb_amount' => $budget['eb_amount'] ?? 0,
-    //             ]);
-    //         }
-    //     }
-
-
-    //     if ($concept->proposal_type != 1 && $concept->proposal_type != 3 && $concept->proposal_type != 5) {
-    //         // Save Site of Implementation
-    //             if (!empty($request->site_of_implementations)) {
-    //                 foreach ($request->site_of_implementations as $site) {
-    //                     $isPH = $site['country_id'] == 177; // 177 = Philippines
-
-    //                     $siteData = [
-    //                         'concept_id' => $concept->concept_id,
-    //                         'submission_id' => $concept->submission_id ?? null,
-    //                         'site' => $site['site'] ?? null,
-    //                         'country_id' => $site['country_id'],
-    //                         'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
-    //                         'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
-    //                         'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
-    //                         'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
-    //                         'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
-    //                         'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
-    //                         'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
-    //                         'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
-    //                         'foreign_district' => !$isPH ? ($site['foreign_district'] ?? null) : null,
-    //                     ];
-
-    //                     $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId($siteData);
-
-    //                     $concept->site_of_implementation_id = $siteId;
-    //                     $concept->save();
-    //                 }
-
-    //             } else {
-    //                 // Fallback for top-level site values
-    //                 $siteId = DB::table('utxvj_pm_submission_implementation_sites')->insertGetId([
-    //                     'concept_id' => $concept->concept_id,
-    //                     'submission_id' => $concept->submission_id ?? null,
-    //                     'site' => null,
-    //                     'country_id' => $request->country_id,
-    //                     'region_id' => $request->region_id, 
-    //                     'province_id' => $request->province_id,
-    //                     'municipality_id' => $request->municipality_id,
-    //                     'barangay_id' => $request->barangay_id,
-    //                     'foreign_barangay' => null,
-    //                     'foreign_municipality' => null,
-    //                     'foreign_district' => null,
-    //                     'foreign_province' => null,
-    //                     'foreign_region' => null,
-
-    //                 ]);
-
-    //                 $concept->site_of_implementation_id = $siteId;
-    //                 $concept->save();
-    //             }
-    //         }
-
-
-
-    //     return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
-    // }
-
+    
     public function saveSubmissionStatus(Request $request, $type = 'concept')
     {
         $validated = $request->validate([
@@ -957,17 +843,23 @@ class ConceptSubmissionsController extends Controller
 
     public function createComponentProject(array $validated)
     {
+        // ✅ Get parent program using reference_id
+        $parentId = $validated['reference_id'] ?? null;
 
-        $parentType = $validated['proposal_type'] ?? null;
-        $derivedType = match((int)$parentType) {
+        $parentType = null;
+        if ($parentId) {
+            $parentType = (int) ConceptProposal::where('concept_id', $parentId)->value('proposal_type');
+        }
+
+        // ✅ Derive component proposal_type based on PARENT program proposal_type
+        $derivedType = match ($parentType) {
             1 => 2,   // R&D Program → R&D Project
             3 => 4,   // Non-R&D Program → Non-R&D Project
             5 => 6,   // Startup Program → Startup Project
-            7 => 7,   // Technicom stays the same
             default => 2,
         };
 
-        // overwrite incoming proposal_type with derived
+        // ✅ Force the correct component type (never inherit program type)
         $validated['proposal_type'] = $derivedType;
 
         $component = ConceptProposal::create([
@@ -975,7 +867,7 @@ class ConceptSubmissionsController extends Controller
             'submission_id' => $validated['submission_id'] ?? null,
             'user_id' => $validated['user_id'],
             'call_proposal_id' => $validated['call_proposal_id'] ?? null,
-            'proposal_type' => $validated['proposal_type'] ?? 2,
+            'proposal_type' => $validated['proposal_type'],
             'proposal_classification' => $validated['proposal_classification'] ?? 1,
             'public_title' => $validated['public_title'] ?? null,
             'pillars_id' => $validated['pillars_id'] ?? null,
@@ -1007,21 +899,44 @@ class ConceptSubmissionsController extends Controller
         return $component;
     }
 
+
     public function updateComponentProject(array $validated)
     {
-
         $component = ConceptProposal::where('concept_id', $validated['concept_id'])->first();
 
         if (!$component) {
             throw new \Exception('Component project not found.');
         }
 
-        // Only update details if present (at least one known field)
+        // ✅ Always derive proposal_type from parent program (reference_id)
+        // priority: payload reference_id > existing component reference_id
+        $parentId = $validated['reference_id'] ?? $component->reference_id ?? null;
+
+        $parentType = null;
+        if ($parentId) {
+            $parentType = (int) ConceptProposal::where('concept_id', $parentId)->value('proposal_type');
+        }
+
+        $derivedType = match ($parentType) {
+            1 => 2,   // R&D Program → R&D Project
+            3 => 4,   // Non-R&D Program → Non-R&D Project
+            5 => 6,   // Startup Program → Startup Project
+            default => 2,
+        };
+
+        // ✅ Remove proposal_type from incoming updates (never trust payload)
+        // and force the derived one.
+        $validated['proposal_type'] = $derivedType;
+
+        // ✅ Only update details if present (at least one known field)
+        // NOTE: proposal_type is intentionally NOT included here anymore
         $updatableFields = [
-            'submission_id', 'user_id', 'call_proposal_id', 'proposal_type', 'proposal_classification',
+            'submission_id', 'user_id', 'call_proposal_id', 'proposal_classification',
             'public_title', 'pillars_id', 'pareas_id', 'target_start_date', 'target_completion_date',
             'descriptive_summary', 'prqa_byProgram', 'user_department', 'user_role_responsibility',
-            'cooperating_agency_id', 'program_id', 'program_type', 'type_of_project','overall_summary', 'current_status'
+            'cooperating_agency_id', 'program_id', 'program_type', 'type_of_project', 'overall_summary', 'current_status',
+            // optionally allow reference_id to update if you want:
+            'reference_id',
         ];
 
         $fieldsToUpdate = [];
@@ -1030,6 +945,9 @@ class ConceptSubmissionsController extends Controller
                 $fieldsToUpdate[$field] = $validated[$field];
             }
         }
+
+        // ✅ Force proposal_type update always (even if not in payload fields)
+        $fieldsToUpdate['proposal_type'] = $derivedType;
 
         if (!empty($fieldsToUpdate)) {
             $component->update($fieldsToUpdate);
@@ -1042,19 +960,22 @@ class ConceptSubmissionsController extends Controller
                 ->delete();
 
             foreach ($validated['site_of_implementations'] as $site) {
+                $countryId = $site['country_id'] ?? null;
+                $isPH = ((int) $countryId === 177);
+
                 DB::table('utxvj_pm_submission_implementation_sites')->insert([
                     'concept_id' => $component->concept_id,
                     'submission_id' => $component->submission_id,
                     'site' => $site['site'] ?? null,
-                    'country_id' => $site['country_id'] ?? null,
-                    'region_id' => $site['country_id'] == 177 ? $site['region_id'] ?? null : null,
-                    'province_id' => $site['country_id'] == 177 ? $site['province_id'] ?? null : null,
-                    'municipality_id' => $site['country_id'] == 177 ? $site['municipality_id'] ?? null : null,
-                    'barangay_id' => $site['country_id'] == 177 ? $site['barangay_id'] ?? null : null,
-                    'foreign_region' => $site['country_id'] != 177 ? $site['foreign_region'] ?? null : null,
-                    'foreign_province' => $site['country_id'] != 177 ? $site['foreign_province'] ?? null : null,
-                    'foreign_municipality' => $site['country_id'] != 177 ? $site['foreign_municipality'] ?? null : null,
-                    'foreign_barangay' => $site['country_id'] != 177 ? $site['foreign_barangay'] ?? null : null,
+                    'country_id' => $countryId,
+                    'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
+                    'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
+                    'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
+                    'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
+                    'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
+                    'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
+                    'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
+                    'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
                 ]);
             }
         }
@@ -1070,14 +991,17 @@ class ConceptSubmissionsController extends Controller
                     'concept_id' => $component->concept_id,
                     'submission_id' => $component->submission_id,
                     'lib_id' => $row['lib_id'] ?? null,
-                    'eb_amount' => $row['eb_amount'],
+                    'eb_amount' => $row['eb_amount'] ?? 0,
                 ]);
             }
         }
+
         $component->date_submitted = now();
         $component->save();
+
         return $component;
     }
+
 
     public function statusCounts()
     {

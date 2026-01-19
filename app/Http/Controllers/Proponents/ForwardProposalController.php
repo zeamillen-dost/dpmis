@@ -37,302 +37,6 @@ class ForwardProposalController extends Controller
         private CouncilForwarder $forwarder,
         private APITokenService $tokens   // <-- now available as $this->tokens
     ) {}
-    // public function store(Request $req)
-    // {
-    //     // Accept both single and multiple IDs
-    //     $data = $req->validate([
-    //         'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
-    //         'concept_id'     => 'nullable|integer',
-    //         'concept_ids'    => 'nullable|array',
-    //         'concept_ids.*'  => 'integer',
-    //         'remarks'        => 'nullable|string',
-    //         'debug'          => 'nullable|boolean',
-    //     ]);
-
-    //     // Normalize to array
-    //     $conceptIds = [];
-    //     if (!empty($data['concept_id'])) {
-    //         $conceptIds = [$data['concept_id']];
-    //     } elseif (!empty($data['concept_ids'])) {
-    //         $conceptIds = $data['concept_ids'];
-    //     }
-
-    //     if (empty($conceptIds)) {
-    //         return response()->json([
-    //             'message' => 'The concept id field is required.',
-    //             'errors'  => ['concept_id' => ['The concept id field is required.']],
-    //         ], 422);
-    //     }
-
-    //     // Ensure child component projects included
-    //     $programIds = $conceptIds;
-    //     $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
-    //         ->whereIn(DB::raw("TRIM(CAST(reference_id AS CHAR))"), array_map('strval', $programIds))
-    //         ->whereNotNull('reference_id')
-    //         ->pluck('concept_id')
-    //         ->toArray();
-
-    //     $allConceptIds = !empty($componentConceptIds)
-    //         ? array_values(array_unique(array_merge($programIds, $componentConceptIds)))
-    //         : $programIds;
-
-    //     // Prepare for building ONE combined payload
-    //     $rawPayloads = [];
-
-    //     // Get API endpoint + token
-    //     $api = $this->tokens->getEntryByCode($data['council']);
-    //     if (!$api) {
-    //         return response()->json(['message' => 'Unknown or disabled council'], 422);
-    //     }
-
-    //     // get token from PRODUCTION API (https://api.pchrd.dost.gov.ph)
-    //     $token = $this->tokens->getAccessToken($api);
-
-    //     //  Decide base URI for SENDING THE CONCEPT
-    //     $endpointPath = $api->endpoint_concept ?: 'v1/concept';
-
-    //     // default: use the same URI from table
-    //     $baseUri = rtrim($api->uri, '/');
-
-    //     // OVERRIDE ONLY FOR PCHRD TO USE DEV API FOR CONCEPTS
-    //     // if ($api->agency_id == 4387) { // PCHRD
-    //     //     // you can also put this in .env later
-    //     //     $baseUri = 'https://api-dev.pchrd.dost.gov.ph';
-    //     // }
-
-    //     $endpointUrl = $baseUri . '/' . ltrim($endpointPath, '/');
-
-
-    //     $isDebug = $req->boolean('debug');
-
-
-    //     // =======================================================================
-    //     // LOOP CONCEPTS → Build individual payloads first
-    //     // =======================================================================
-    //     foreach ($allConceptIds as $conceptId) {
-
-    //         $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
-    //             ->where('concept_id', $conceptId)
-    //             ->first();
-
-    //         if (!$proposal) continue;
-
-    //         // user info
-    //         $user = User::find($proposal->user_id);
-    //         $userInfo = $user ? [
-    //             'name'  => trim(($user->name ?? '')
-    //                 ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
-    //             'email' => $user->email,
-    //         ] : null;
-
-    //         // ENUM maps
-    //         $proposalTypeMap   = [
-    //             1 => 'R&D Program',
-    //             2 => 'R&D Project',
-    //             3 => 'Non R&D Program',
-    //             4 => 'Non R&D Project',
-    //             5 => 'Start-up R&D Program',
-    //             6 => 'Start-up Non R&D Program',
-    //             7 => 'Technicom'
-    //         ];
-    //         $classificationMap = [
-    //             1 => 'New Proposal',
-    //             2 => 'Resubmitted Proposal',
-    //             3 => 'Directed Proposal'
-    //         ];
-    //         $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
-    //         $programAreaMap    = [
-    //             1 => 'Agriculture',
-    //             2 => 'Health',
-    //             3 => 'Industry, Energy and Emerging Technology',
-    //             4 => 'Disaster Risk Reduction and Climate Change Adaptation'
-    //         ];
-    //         $typeOfProjectMap  = [
-    //             1 => 'Research and Development',
-    //             2 => 'R&D Results Utilization',
-    //             3 => 'Innovative Human Resource Development',
-    //             4 => 'Provision of Quality S&T Service'
-    //         ];
-
-    //         // Call Proposal
-    //         $call = CallProposals::find($proposal->call_proposal_id);
-
-    //         // Pillars
-    //         $pillars = DostPillars::whereIn(
-    //             'pillars_id', explode(',', $proposal->pillars_id ?? '')
-    //         )->get(['pillars_id', 'title'])
-    //         ->map(fn($p) => [
-    //             'pillars_id' => $p->pillars_id,
-    //             'pillars_title' => $p->title
-    //         ]);
-
-    //         // Status
-    //         // $status = Statuses::whereIn(
-    //         //     'status_id', explode(',', $proposal->current_status ?? '')
-    //         // )->get(['status_id', 'title'])
-    //         // ->map(fn($s) => [
-    //         //     'status_id' => $s->status_id,
-    //         //     'status_id_title' => $s->title
-    //         // ]);
-
-    //         // Priority Areas
-    //         $pareas = PriorityAreas::whereIn(
-    //             'pareas_id', explode(',', $proposal->pareas_id ?? '')
-    //         )->get(['pareas_id', 'title'])
-    //         ->map(fn($a) => [
-    //             'pareas_id' => $a->pareas_id,
-    //             'pareas_title' => $a->title
-    //         ]);
-
-    //         // Cooperating Agency
-    //         $agency = Agencies::find($proposal->cooperating_agency_id);
-    //         $cooperatingAgency = $agency ? [[
-    //             'agency_id' => $agency->agency_id,
-    //             'name'      => $agency->title,
-    //             'acronym'   => $agency->acronym,
-    //         ]] : [];
-
-    //         // Sites
-    //         $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
-    //             ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
-    //             ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
-    //             ->leftJoin('utxvj_pm_provinces as p', 's.province_id', '=', 'p.province_id')
-    //             ->leftJoin('utxvj_pm_municipalities as m', 's.municipality_id', '=', 'm.municipality_id')
-    //             ->leftJoin('utxvj_pm_barangays as b', 's.barangay_id', '=', 'b.barangay_id')
-    //             ->where('s.concept_id', $proposal->concept_id)
-    //             ->get([
-    //                 's.site_id',
-    //                 's.site as implementation_sites',
-    //                 's.municipality_id', 'm.title as municipality',
-    //                 's.province_id', 'p.title as province',
-    //                 's.region_id', 'r.title as region',
-    //                 's.barangay_id', 'b.title as barangay',
-    //                 's.foreign_barangay',
-    //                 's.foreign_municipality',
-    //                 's.foreign_district',
-    //                 's.foreign_province',
-    //                 's.foreign_region',
-    //                 's.country_id', 'c.title as country',
-    //             ]);
-
-    //         // Estimated Budget
-    //         $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
-    //             ->where('concept_id', $proposal->concept_id)
-    //             ->orderBy('year_no', 'asc')
-    //             ->get(['concept_lib', 'year_no', 'eb_amount', 'created_at']) // ✅ include year_no
-    //             ->map(fn($b) => [
-    //                 'concept_lib' => (int) $b->concept_lib,
-    //                 'year'        => (int) $b->year_no, // ✅ now it will be 1,2,3
-    //                 'amount'      => (float) $b->eb_amount,
-    //                 'created'     => $b->created_at,
-    //             ]);
-
-
-
-    //         // Build raw payload for this concept
-    //         $rawPayloads[] = [
-    //             'concept' => [
-    //                 'concept_id'              => $proposal->concept_id,
-    //                 'reference_id'            => $proposal->reference_id,
-    //                 'proposal_code'           => $proposal->proposal_code,
-    //                 'public_title'            => $proposal->public_title,
-    //                 'descriptive_summary'     => $proposal->descriptive_summary,
-    //                 'overall_summary'         => $proposal->overall_summary,
-    //                 'principal_research'      => $proposal->prqa_byProgram,
-    //                 'date_submitted'          => $proposal->date_submitted,
-    //                 'start_date'              => $proposal->target_start_date,
-    //                 'end_date'                => $proposal->target_completion_date,
-    //                 'created_at'              => $proposal->created_at,
-    //                 'updated_at'              => $proposal->updated_at,
-    //                 'user'                    => $userInfo,
-    //                 'proposal_type'           => (int) $proposal->proposal_type,
-    //                 'proposal_classification' => (int) $proposal->proposal_classification,
-    //                 'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
-    //                 'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
-    //                 'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
-    //             ],
-    //            // 'status'               => $status,
-    //             'call_proposal'        => $call ? [
-    //                 'call_id'   => $call->call_proposal_id,
-    //                 'call_name' => $call->title
-    //             ] : null,
-    //             'dostpillars'          => $pillars,
-    //             'priority_areas'       => $pareas,
-    //             'cooperating_agency'   => $cooperatingAgency,
-    //             'sites'                => $sites,
-    //             'estimated_budgetary'  => ['rows' => $budgetRows],
-    //         ];
-    //     }
-
-
-    //     // =======================================================================
-    //     // BUILD FINAL PAYLOAD (NO program/project wrapper)
-    //     // Keep ALL keys: concept + status + call_proposal + pillars + etc.
-    //     // =======================================================================
-
-    //     $mainPayload = $rawPayloads[0] ?? null;
-
-    //     if (!$mainPayload || empty($mainPayload['concept'])) {
-    //         return response()->json([
-    //             'ok' => false,
-    //             'message' => 'No concept payload built.',
-    //         ], 422);
-    //     }
-
-    //     // ✅ Send as-is (flat), not wrapped by program/project.
-    //     // This keeps: concept, status, call_proposal, dostpillars, priority_areas, etc.
-    //     $payloadToSend = $mainPayload;
-
-    //     if ($isDebug) {
-    //         return response()->json([
-    //             'debug'    => true,
-    //             'endpoint' => $endpointUrl,
-    //             // keep if you still want debug visibility
-    //             'payload_sent' => $payloadToSend,
-    //         ], 200, [], JSON_PRETTY_PRINT);
-    //     }
-
-    //     Log::info('Outgoing request', [
-    //         'url' => $endpointUrl,
-    //         'headers' => [
-    //             'accept' => 'application/json',
-    //             'content_type' => 'application/json',
-    //             'auth_prefix' => substr((string) $token, 0, 12),
-    //         ],
-    //         'payload_keys' => array_keys($payloadToSend),
-    //         'concept_id'   => data_get($payloadToSend, 'concept.concept_id'),
-    //     ]);
-
-    //     $response = Http::withToken($token)
-    //         ->acceptJson()
-    //         ->contentType('application/json')
-    //         ->post($endpointUrl, $payloadToSend);
-
-    //     Log::info('Council response', [
-    //         'url'  => $endpointUrl,
-    //         'http' => $response->status(),
-    //         'body' => substr($response->body(), 0, 1000),
-    //     ]);
-
-    //     if (!$response->successful()) {
-    //         return response()->json([
-    //             'ok'       => false,
-    //             'endpoint' => $endpointUrl,
-    //             // ✅ remove payload_sent if ayaw mo na
-    //             'error'    => $response->body(),
-    //         ], 500, [], JSON_PRETTY_PRINT);
-    //     }
-
-    //    return response()->json([
-    //         'ok'       => true,
-    //         'endpoint' => $endpointUrl,
-    //         'payload'  => $response->json(),
-    //     ], $response->status(), [], JSON_PRETTY_PRINT);
-
-
-    // }
-
-
     public function store(Request $req)
     {
         $data = $req->validate([
@@ -415,12 +119,68 @@ class ForwardProposalController extends Controller
 
             if (!$proposal) continue;
 
-            $user = User::find($proposal->user_id);
+            $user = User::with([
+                'userData.institution',   // for Organization
+                'userProjects.fundingAgency',
+                'userProjects.proponentRole',
+            ])->find($proposal->user_id);
+
+            $userData = $user?->userData;
             $userInfo = $user ? [
                 'name'  => trim(($user->name ?? '')
-                    ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
+                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
                 'email' => $user->email,
             ] : null;
+
+            // 1) Name / 2) Position / 3) Organization / 4) Department/Division / 5) Contact Details
+            $projectLeader = $user ? [
+                'name' => trim(
+                    ($user->name ?? '')
+                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))
+                ),
+
+                // "Position" (you can swap this to whatever field you really use)
+                'position' => $userData?->designation ?? null,
+
+
+                // "Organization"
+                'organization' => $userData?->institution?->title
+                    ?? $userData->institution_other
+                    ?? null,
+
+                // "Department / Division" (you can also use $userData->department if you have it)
+                'department_division' => $proposal->user_department ?? null,
+
+                'contact_details' => [
+                    'telephone' => $userData->landline ?? null,
+                    'mobile'    => $userData->mobile ?? null,
+                    'email'     => $user->email ?? null,
+                ],
+            ] : null;
+
+            // 6) Other Ongoing Projects Being Handled by the Project Leader
+            $statusMap = [
+                17 => 'Ongoing',
+                22 => 'Completed',
+            ];
+
+            $ongoingProjects = $user
+                ? $user->userProjects
+                    ->filter(fn($p) => (int) ($p->project_status ?? 0) === 17)
+                    ->values()
+                    ->map(fn($p) => [
+                        'title'          => $p->title,
+                        'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
+                        'involvement'    => $p->proponentRole?->title ?? $p->proponent_role_id,
+
+                        // ✅ numeric → string translation
+                        'status'        => (int) $p->project_status,
+                        'status_label'  => $statusMap[(int) $p->project_status] ?? 'Unknown',
+                    ])
+                    ->all()
+                : [];
+
+
 
             $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
             $programAreaMap = [
@@ -508,7 +268,9 @@ class ForwardProposalController extends Controller
                     'end_date'                => $proposal->target_completion_date,
                     'created_at'              => $proposal->created_at,
                     'updated_at'              => $proposal->updated_at,
-                    'user'                    => $userInfo,
+                    'user'           => $userInfo,        // keep if councils already expect it
+                    'project_leader' => $projectLeader,   // ✅ add this
+                    'other_ongoing_projects' => $ongoingProjects, // ✅ add this
                     'proposal_type'           => (int) $proposal->proposal_type,
                     'proposal_classification' => (int) $proposal->proposal_classification,
                     'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
@@ -1044,12 +806,12 @@ class ForwardProposalController extends Controller
                     ]);
 
                     if ($isSuccess) {
-                        // ✅ SUCCESS: delete row from queue
+                        // remove from queue
                         DB::table('utxvj_pm_api_concept_tmp_logs')
                             ->where('api_concept_log_id', $row->api_concept_log_id)
                             ->delete();
 
-                        // ✅ ONLY set status if success
+                        // 1️⃣ update PROGRAM
                         $statusRequest = new Request([
                             'concept_id'         => $row->concept_id,
                             'status_id'          => 40,
@@ -1059,8 +821,27 @@ class ForwardProposalController extends Controller
                             'agency_status_type' => 40,
                         ]);
 
-                        (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+                        (new ConceptSubmissionsController)
+                            ->saveSubmissionStatus($statusRequest, 'concept');
 
+                        // 2️⃣ update COMPONENT PROJECTS
+                        $componentIds = DB::table('utxvj_pm_submissions_conceptproposal')
+                            ->where('reference_id', $row->concept_id)
+                            ->pluck('concept_id');
+
+                        foreach ($componentIds as $componentId) {
+                            $componentStatusRequest = new Request([
+                                'concept_id'         => $componentId,
+                                'status_id'          => 40,
+                                'remarks'            => 'Forwarded to Council (via Program)',
+                                'user_id'            => 0,
+                                'agency_status_name' => 'Forwarded to Council',
+                                'agency_status_type' => 40,
+                            ]);
+
+                            (new ConceptSubmissionsController)
+                                ->saveSubmissionStatus($componentStatusRequest, 'concept');
+                        }
                     } else {
                         // ✅ ERROR: DO NOTHING to queue row (keep sending=1 for admin manual reset)
                     }
@@ -1134,13 +915,66 @@ class ForwardProposalController extends Controller
 
         if (!$proposal) continue;
 
-        // ===== USER INFO =====
-        $user = User::find($proposal->user_id);
-        $userInfo = $user ? [
-            'name'  => trim(($user->name ?? '')
-                ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
-            'email' => $user->email,
-        ] : null;
+       $user = User::with([
+                'userData.institution',   // for Organization
+                'userProjects.fundingAgency',
+                'userProjects.proponentRole',
+            ])->find($proposal->user_id);
+
+            $userData = $user?->userData;
+            $userInfo = $user ? [
+                'name'  => trim(($user->name ?? '')
+                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
+                'email' => $user->email,
+            ] : null;
+
+            // 1) Name / 2) Position / 3) Organization / 4) Department/Division / 5) Contact Details
+            $projectLeader = $user ? [
+                'name' => trim(
+                    ($user->name ?? '')
+                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))
+                ),
+
+                // "Position" (you can swap this to whatever field you really use)
+                'position' => $userData?->designation ?? null,
+
+
+                // "Organization"
+                'organization' => $userData?->institution?->title
+                    ?? $userData->institution_other
+                    ?? null,
+
+                // "Department / Division" (you can also use $userData->department if you have it)
+                'department_division' => $proposal->user_department ?? null,
+
+                'contact_details' => [
+                    'telephone' => $userData->landline ?? null,
+                    'mobile'    => $userData->mobile ?? null,
+                    'email'     => $user->email ?? null,
+                ],
+            ] : null;
+
+            // 6) Other Ongoing Projects Being Handled by the Project Leader
+            $statusMap = [
+                17 => 'Ongoing',
+                22 => 'Completed',
+            ];
+
+            $ongoingProjects = $user
+                ? $user->userProjects
+                    ->filter(fn($p) => (int) ($p->project_status ?? 0) === 17)
+                    ->values()
+                    ->map(fn($p) => [
+                        'title'          => $p->title,
+                        'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
+                        'involvement'    => $p->proponentRole?->title ?? $p->proponent_role_id,
+
+                        // ✅ numeric → string translation
+                        'status'        => (int) $p->project_status,
+                        'status_label'  => $statusMap[(int) $p->project_status] ?? 'Unknown',
+                    ])
+                    ->all()
+                : [];
 
         // ===== ENUM MAPS =====
         $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
@@ -1246,7 +1080,9 @@ class ForwardProposalController extends Controller
                 'end_date'                => $proposal->target_completion_date,
                 'created_at'              => $proposal->created_at,
                 'updated_at'              => $proposal->updated_at,
-                'user'                    => $userInfo,
+                'user'           => $userInfo,        // keep if councils already expect it
+                'project_leader' => $projectLeader,   // ✅ add this
+                'other_ongoing_projects' => $ongoingProjects, // ✅ add this
                 'proposal_type'           => (int) $proposal->proposal_type,
                 'proposal_classification' => (int) $proposal->proposal_classification,
                 'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
