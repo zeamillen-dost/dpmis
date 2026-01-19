@@ -165,20 +165,22 @@ class ForwardProposalController extends Controller
             ];
 
             $ongoingProjects = $user
-                ? $user->userProjects
-                    ->filter(fn($p) => (int) ($p->project_status ?? 0) === 17)
-                    ->values()
-                    ->map(fn($p) => [
-                        'title'          => $p->title,
-                        'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
-                        'involvement'    => $p->proponentRole?->title ?? $p->proponent_role_id,
+            ? $user->userProjects
+                ->filter(fn($p) => (int) trim((string)($p->project_status ?? '')) === 17)
+                ->values()
+                ->map(fn($p) => [
+                    'title' => $p->title,
 
-                        // ✅ numeric → string translation
-                        'status'        => (int) $p->project_status,
-                        'status_label'  => $statusMap[(int) $p->project_status] ?? 'Unknown',
-                    ])
-                    ->all()
-                : [];
+                    // keep what council needs (string)
+                    'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
+                    'involvement'    => $p->proponentRole?->title ?? null,
+
+                    // translate status to string
+                    'status'        => (int) trim((string)($p->project_status ?? '')),
+                    'status_label'  => $statusMap[(int) trim((string)($p->project_status ?? ''))] ?? 'Unknown',
+                ])
+                ->all()
+            : [];
 
 
 
@@ -961,20 +963,22 @@ class ForwardProposalController extends Controller
             ];
 
             $ongoingProjects = $user
-                ? $user->userProjects
-                    ->filter(fn($p) => (int) ($p->project_status ?? 0) === 17)
-                    ->values()
-                    ->map(fn($p) => [
-                        'title'          => $p->title,
-                        'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
-                        'involvement'    => $p->proponentRole?->title ?? $p->proponent_role_id,
+            ? $user->userProjects
+                ->filter(fn($p) => (int) trim((string)($p->project_status ?? '')) === 17)
+                ->values()
+                ->map(fn($p) => [
+                    'title' => $p->title,
 
-                        // ✅ numeric → string translation
-                        'status'        => (int) $p->project_status,
-                        'status_label'  => $statusMap[(int) $p->project_status] ?? 'Unknown',
-                    ])
-                    ->all()
-                : [];
+                    // keep what council needs (string)
+                    'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
+                    'involvement'    => $p->proponentRole?->title ?? null,
+
+                    // translate status to string
+                    'status'        => (int) trim((string)($p->project_status ?? '')),
+                    'status_label'  => $statusMap[(int) trim((string)($p->project_status ?? ''))] ?? 'Unknown',
+                ])
+                ->all()
+            : [];
 
         // ===== ENUM MAPS =====
         $programTypeMap    = [1 => 'Basic', 2 => 'Applied'];
