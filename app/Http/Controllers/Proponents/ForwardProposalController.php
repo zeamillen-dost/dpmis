@@ -126,11 +126,11 @@ class ForwardProposalController extends Controller
             ])->find($proposal->user_id);
 
             $userData = $user?->userData;
-            $userInfo = $user ? [
-                'name'  => trim(($user->name ?? '')
-                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
-                'email' => $user->email,
-            ] : null;
+            // $userInfo = $user ? [
+            //     'name'  => trim(($user->name ?? '')
+            //         ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
+            //     'email' => $user->email,
+            // ] : null;
 
             // 1) Name / 2) Position / 3) Organization / 4) Department/Division / 5) Contact Details
             $projectLeader = $user ? [
@@ -268,7 +268,7 @@ class ForwardProposalController extends Controller
                     'end_date'                => $proposal->target_completion_date,
                     'created_at'              => $proposal->created_at,
                     'updated_at'              => $proposal->updated_at,
-                    'user'           => $userInfo,        // keep if councils already expect it
+                    // 'user'           => $userInfo,        // keep if councils already expect it
                     'project_leader' => $projectLeader,   // ✅ add this
                     'other_ongoing_projects' => $ongoingProjects, // ✅ add this
                     'proposal_type'           => (int) $proposal->proposal_type,
@@ -922,11 +922,11 @@ class ForwardProposalController extends Controller
             ])->find($proposal->user_id);
 
             $userData = $user?->userData;
-            $userInfo = $user ? [
-                'name'  => trim(($user->name ?? '')
-                    ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
-                'email' => $user->email,
-            ] : null;
+            // $userInfo = $user ? [
+            //     'name'  => trim(($user->name ?? '')
+            //         ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))),
+            //     'email' => $user->email,
+            // ] : null;
 
             // 1) Name / 2) Position / 3) Organization / 4) Department/Division / 5) Contact Details
             $projectLeader = $user ? [
@@ -1080,7 +1080,7 @@ class ForwardProposalController extends Controller
                 'end_date'                => $proposal->target_completion_date,
                 'created_at'              => $proposal->created_at,
                 'updated_at'              => $proposal->updated_at,
-                'user'           => $userInfo,        // keep if councils already expect it
+                // 'user'           => $userInfo,        // keep if councils already expect it
                 'project_leader' => $projectLeader,   // ✅ add this
                 'other_ongoing_projects' => $ongoingProjects, // ✅ add this
                 'proposal_type'           => (int) $proposal->proposal_type,
