@@ -962,6 +962,7 @@ class ForwardProposalController extends Controller
                 22 => 'Completed',
             ];
 
+
             $ongoingProjects = $user
             ? $user->userProjects
                 ->filter(fn($p) => (int) trim((string)($p->project_status ?? '')) === 17)
@@ -971,11 +972,10 @@ class ForwardProposalController extends Controller
 
                     // keep what council needs (string)
                     'funding_agency' => $p->fundingAgency?->title ?? $p->other_funding_agency ?? null,
-                    'involvement'    => $p->proponentRole?->title ?? null,
+                    'role'    => $p->proponentRole?->title ?? null,
 
                     // translate status to string
-                    'status'        => (int) trim((string)($p->project_status ?? '')),
-                    'status_label'  => $statusMap[(int) trim((string)($p->project_status ?? ''))] ?? 'Unknown',
+                    'status'  => $statusMap[(int) trim((string)($p->project_status ?? ''))] ?? 'Unknown',
                 ])
                 ->all()
             : [];
