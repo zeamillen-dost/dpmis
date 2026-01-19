@@ -333,325 +333,325 @@ class ForwardProposalController extends Controller
     // }
 
 
-public function store(Request $req)
-{
-    $data = $req->validate([
-        'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
-        'concept_id'     => 'nullable|integer',
-        'concept_ids'    => 'nullable|array',
-        'concept_ids.*'  => 'integer',
-        'remarks'        => 'nullable|string',
-        'debug'          => 'nullable|boolean',
-    ]);
-
-    // ✅ Create request ID early so EVERYTHING is correlated (token + payload + send + response)
-    $requestId = (string) Str::uuid();
-
-    $conceptIds = [];
-    if (!empty($data['concept_id'])) {
-        $conceptIds = [$data['concept_id']];
-    } elseif (!empty($data['concept_ids'])) {
-        $conceptIds = $data['concept_ids'];
-    }
-
-    if (empty($conceptIds)) {
-        return response()->json([
-            'ok'         => false,
-            'request_id' => $requestId,
-            'message'    => 'The concept id field is required.',
-            'errors'     => ['concept_id' => ['The concept id field is required.']],
-        ], 422);
-    }
-
-    $programIds = $conceptIds;
-
-    $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
-        ->whereIn(DB::raw("TRIM(CAST(reference_id AS CHAR))"), array_map('strval', $programIds))
-        ->whereNotNull('reference_id')
-        ->pluck('concept_id')
-        ->toArray();
-
-    $allConceptIds = !empty($componentConceptIds)
-        ? array_values(array_unique(array_merge($programIds, $componentConceptIds)))
-        : $programIds;
-
-    $rawPayloads = [];
-
-    $api = $this->tokens->getEntryByCode($data['council']);
-    if (!$api) {
-        return response()->json([
-            'ok'         => false,
-            'request_id' => $requestId,
-            'message'    => 'Unknown or disabled council',
-        ], 422);
-    }
-
-    // ✅ Token request
-    $token = $this->tokens->getAccessToken($api);
-
-    // ✅ Safe token/client logging (DO NOT log full token)
-    Log::info('Council token acquired', [
-        'request_id'   => $requestId,
-        'council'      => $data['council'],
-        'api_uri'      => $api->uri ?? null,
-        'client_id'    => $api->client_id ?? null,
-        'username'     => $api->username ?? null,
-        'token_prefix' => is_string($token) ? substr($token, 0, 12) : null,
-        'token_suffix' => is_string($token) ? substr($token, -6) : null,
-        'token_len'    => is_string($token) ? strlen($token) : null,
-    ]);
-
-    $endpointPath = $api->endpoint_concept ?: 'v1/concept';
-    $baseUri      = rtrim($api->uri, '/');
-    $endpointUrl  = $baseUri . '/' . ltrim($endpointPath, '/');
-
-    $isDebug = $req->boolean('debug');
-
-    foreach ($allConceptIds as $conceptId) {
-
-        $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
-            ->where('concept_id', $conceptId)
-            ->first();
-
-        if (!$proposal) continue;
-
-        $user = User::find($proposal->user_id);
-        $userInfo = $user ? [
-            'name'  => trim(($user->name ?? '')
-                ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
-            'email' => $user->email,
-        ] : null;
-
-        $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
-        $programAreaMap = [
-            1 => 'Agriculture',
-            2 => 'Health',
-            3 => 'Industry, Energy and Emerging Technology',
-            4 => 'Disaster Risk Reduction and Climate Change Adaptation'
-        ];
-        $typeOfProjectMap = [
-            1 => 'Research and Development',
-            2 => 'R&D Results Utilization',
-            3 => 'Innovative Human Resource Development',
-            4 => 'Provision of Quality S&T Service'
-        ];
-
-        $call = CallProposals::find($proposal->call_proposal_id);
-
-        $pillars = DostPillars::whereIn(
-            'pillars_id', explode(',', $proposal->pillars_id ?? '')
-        )->get(['pillars_id', 'title'])
-        ->map(fn($p) => [
-            'pillars_id'    => $p->pillars_id,
-            'pillars_title' => $p->title
+    public function store(Request $req)
+    {
+        $data = $req->validate([
+            'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
+            'concept_id'     => 'nullable|integer',
+            'concept_ids'    => 'nullable|array',
+            'concept_ids.*'  => 'integer',
+            'remarks'        => 'nullable|string',
+            'debug'          => 'nullable|boolean',
         ]);
 
-        $pareas = PriorityAreas::whereIn(
-            'pareas_id', explode(',', $proposal->pareas_id ?? '')
-        )->get(['pareas_id', 'title'])
-        ->map(fn($a) => [
-            'pareas_id'    => $a->pareas_id,
-            'pareas_title' => $a->title
+        // ✅ Create request ID early so EVERYTHING is correlated (token + payload + send + response)
+        $requestId = (string) Str::uuid();
+
+        $conceptIds = [];
+        if (!empty($data['concept_id'])) {
+            $conceptIds = [$data['concept_id']];
+        } elseif (!empty($data['concept_ids'])) {
+            $conceptIds = $data['concept_ids'];
+        }
+
+        if (empty($conceptIds)) {
+            return response()->json([
+                'ok'         => false,
+                'request_id' => $requestId,
+                'message'    => 'The concept id field is required.',
+                'errors'     => ['concept_id' => ['The concept id field is required.']],
+            ], 422);
+        }
+
+        $programIds = $conceptIds;
+
+        $componentConceptIds = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->whereIn(DB::raw("TRIM(CAST(reference_id AS CHAR))"), array_map('strval', $programIds))
+            ->whereNotNull('reference_id')
+            ->pluck('concept_id')
+            ->toArray();
+
+        $allConceptIds = !empty($componentConceptIds)
+            ? array_values(array_unique(array_merge($programIds, $componentConceptIds)))
+            : $programIds;
+
+        $rawPayloads = [];
+
+        $api = $this->tokens->getEntryByCode($data['council']);
+        if (!$api) {
+            return response()->json([
+                'ok'         => false,
+                'request_id' => $requestId,
+                'message'    => 'Unknown or disabled council',
+            ], 422);
+        }
+
+        // ✅ Token request
+        $token = $this->tokens->getAccessToken($api);
+
+        // ✅ Safe token/client logging (DO NOT log full token)
+        Log::info('Council token acquired', [
+            'request_id'   => $requestId,
+            'council'      => $data['council'],
+            'api_uri'      => $api->uri ?? null,
+            'client_id'    => $api->client_id ?? null,
+            'username'     => $api->username ?? null,
+            'token_prefix' => is_string($token) ? substr($token, 0, 12) : null,
+            'token_suffix' => is_string($token) ? substr($token, -6) : null,
+            'token_len'    => is_string($token) ? strlen($token) : null,
         ]);
 
-        $agency = Agencies::find($proposal->cooperating_agency_id);
-        $cooperatingAgency = $agency ? [[
-            'agency_id' => $agency->agency_id,
-            'name'      => $agency->title,
-            'acronym'   => $agency->acronym,
-        ]] : [];
+        $endpointPath = $api->endpoint_concept ?: 'v1/concept';
+        $baseUri      = rtrim($api->uri, '/');
+        $endpointUrl  = $baseUri . '/' . ltrim($endpointPath, '/');
 
-        $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
-            ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
-            ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
-            ->leftJoin('utxvj_pm_provinces as p', 's.province_id', '=', 'p.province_id')
-            ->leftJoin('utxvj_pm_municipalities as m', 's.municipality_id', '=', 'm.municipality_id')
-            ->leftJoin('utxvj_pm_barangays as b', 's.barangay_id', '=', 'b.barangay_id')
-            ->where('s.concept_id', $proposal->concept_id)
-            ->get([
-                's.site_id',
-                's.site as implementation_sites',
-                's.municipality_id', 'm.title as municipality',
-                's.province_id', 'p.title as province',
-                's.region_id', 'r.title as region',
-                's.barangay_id', 'b.title as barangay',
-                's.foreign_barangay',
-                's.foreign_municipality',
-                's.foreign_district',
-                's.foreign_province',
-                's.foreign_region',
-                's.country_id', 'c.title as country',
+        $isDebug = $req->boolean('debug');
+
+        foreach ($allConceptIds as $conceptId) {
+
+            $proposal = DB::table('utxvj_pm_submissions_conceptproposal')
+                ->where('concept_id', $conceptId)
+                ->first();
+
+            if (!$proposal) continue;
+
+            $user = User::find($proposal->user_id);
+            $userInfo = $user ? [
+                'name'  => trim(($user->name ?? '')
+                    ?: trim(($user->userData->first_name ?? '') . ' ' . ($user->userData->last_name ?? ''))),
+                'email' => $user->email,
+            ] : null;
+
+            $programTypeMap = [1 => 'Basic', 2 => 'Applied'];
+            $programAreaMap = [
+                1 => 'Agriculture',
+                2 => 'Health',
+                3 => 'Industry, Energy and Emerging Technology',
+                4 => 'Disaster Risk Reduction and Climate Change Adaptation'
+            ];
+            $typeOfProjectMap = [
+                1 => 'Research and Development',
+                2 => 'R&D Results Utilization',
+                3 => 'Innovative Human Resource Development',
+                4 => 'Provision of Quality S&T Service'
+            ];
+
+            $call = CallProposals::find($proposal->call_proposal_id);
+
+            $pillars = DostPillars::whereIn(
+                'pillars_id', explode(',', $proposal->pillars_id ?? '')
+            )->get(['pillars_id', 'title'])
+            ->map(fn($p) => [
+                'pillars_id'    => $p->pillars_id,
+                'pillars_title' => $p->title
             ]);
 
-        $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
-            ->where('concept_id', $proposal->concept_id)
-            ->orderBy('year_no', 'asc')
-            ->get(['concept_lib', 'year_no', 'eb_amount', 'created_at'])
-            ->map(fn($b) => [
-                'concept_lib' => (int) $b->concept_lib,
-                'year'        => (int) $b->year_no,
-                'amount'      => (float) $b->eb_amount,
-                'created'     => $b->created_at,
+            $pareas = PriorityAreas::whereIn(
+                'pareas_id', explode(',', $proposal->pareas_id ?? '')
+            )->get(['pareas_id', 'title'])
+            ->map(fn($a) => [
+                'pareas_id'    => $a->pareas_id,
+                'pareas_title' => $a->title
             ]);
 
-        $rawPayloads[] = [
-            'concept' => [
-                'concept_id'              => $proposal->concept_id,
-                'reference_id'            => $proposal->reference_id,
-                'proposal_code'           => $proposal->proposal_code,
-                'public_title'            => $proposal->public_title,
-                'descriptive_summary'     => $proposal->descriptive_summary,
-                'overall_summary'         => $proposal->overall_summary,
-                'principal_research'      => $proposal->prqa_byProgram,
-                'date_submitted'          => $proposal->date_submitted,
-                'start_date'              => $proposal->target_start_date,
-                'end_date'                => $proposal->target_completion_date,
-                'created_at'              => $proposal->created_at,
-                'updated_at'              => $proposal->updated_at,
-                'user'                    => $userInfo,
-                'proposal_type'           => (int) $proposal->proposal_type,
-                'proposal_classification' => (int) $proposal->proposal_classification,
-                'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
-                'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
-                'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
-            ],
-            'call_proposal'       => $call ? [
-                'call_id'   => $call->call_proposal_id,
-                'call_name' => $call->title
-            ] : null,
-            'dostpillars'         => $pillars,
-            'priority_areas'      => $pareas,
-            'cooperating_agency'  => $cooperatingAgency,
-            'sites'               => $sites,
-            'estimated_budgetary' => ['rows' => $budgetRows],
-        ];
-    }
+            $agency = Agencies::find($proposal->cooperating_agency_id);
+            $cooperatingAgency = $agency ? [[
+                'agency_id' => $agency->agency_id,
+                'name'      => $agency->title,
+                'acronym'   => $agency->acronym,
+            ]] : [];
 
-    if (empty($rawPayloads)) {
-        return response()->json([
-            'ok'         => false,
-            'request_id' => $requestId,
-            'message'    => 'No concept payload built.',
-        ], 422);
-    }
+            $sites = DB::table('utxvj_pm_submission_implementation_sites as s')
+                ->leftJoin('utxvj_pm_countries as c', 's.country_id', '=', 'c.country_id')
+                ->leftJoin('utxvj_pm_regions as r', 's.region_id', '=', 'r.region_id')
+                ->leftJoin('utxvj_pm_provinces as p', 's.province_id', '=', 'p.province_id')
+                ->leftJoin('utxvj_pm_municipalities as m', 's.municipality_id', '=', 'm.municipality_id')
+                ->leftJoin('utxvj_pm_barangays as b', 's.barangay_id', '=', 'b.barangay_id')
+                ->where('s.concept_id', $proposal->concept_id)
+                ->get([
+                    's.site_id',
+                    's.site as implementation_sites',
+                    's.municipality_id', 'm.title as municipality',
+                    's.province_id', 'p.title as province',
+                    's.region_id', 'r.title as region',
+                    's.barangay_id', 'b.title as barangay',
+                    's.foreign_barangay',
+                    's.foreign_municipality',
+                    's.foreign_district',
+                    's.foreign_province',
+                    's.foreign_region',
+                    's.country_id', 'c.title as country',
+                ]);
 
-    // ==========================================================
-    // ✅ PAYLOAD WRAPPING RULES (as requested)
-    // - Non-program single => { project: ... }
-    // - Program => { program: ..., components: [...] } ALWAYS
-    // - Multi non-program => { projects: [...] }
-    // ==========================================================
+            $budgetRows = DB::table('utxvj_pm_submissions_estimatedbudgetary')
+                ->where('concept_id', $proposal->concept_id)
+                ->orderBy('year_no', 'asc')
+                ->get(['concept_lib', 'year_no', 'eb_amount', 'created_at'])
+                ->map(fn($b) => [
+                    'concept_lib' => (int) $b->concept_lib,
+                    'year'        => (int) $b->year_no,
+                    'amount'      => (float) $b->eb_amount,
+                    'created'     => $b->created_at,
+                ]);
 
-// ✅ Build combined payload ONLY if we actually have a PROGRAM (proposal_type 1,3,5)
-$programPayload = collect($rawPayloads)->first(function ($p) {
-    $type = (int) data_get($p, 'concept.proposal_type');
-    $ref  = data_get($p, 'concept.reference_id');
+            $rawPayloads[] = [
+                'concept' => [
+                    'concept_id'              => $proposal->concept_id,
+                    'reference_id'            => $proposal->reference_id,
+                    'proposal_code'           => $proposal->proposal_code,
+                    'public_title'            => $proposal->public_title,
+                    'descriptive_summary'     => $proposal->descriptive_summary,
+                    'overall_summary'         => $proposal->overall_summary,
+                    'principal_research'      => $proposal->prqa_byProgram,
+                    'date_submitted'          => $proposal->date_submitted,
+                    'start_date'              => $proposal->target_start_date,
+                    'end_date'                => $proposal->target_completion_date,
+                    'created_at'              => $proposal->created_at,
+                    'updated_at'              => $proposal->updated_at,
+                    'user'                    => $userInfo,
+                    'proposal_type'           => (int) $proposal->proposal_type,
+                    'proposal_classification' => (int) $proposal->proposal_classification,
+                    'program_type'            => $programTypeMap[$proposal->program_id] ?? $proposal->program_id,
+                    'program_area'            => $programAreaMap[$proposal->program_type] ?? $proposal->program_type,
+                    'type_of_project'         => $typeOfProjectMap[$proposal->type_of_project] ?? $proposal->type_of_project,
+                ],
+                'call_proposal'       => $call ? [
+                    'call_id'   => $call->call_proposal_id,
+                    'call_name' => $call->title
+                ] : null,
+                'dostpillars'         => $pillars,
+                'priority_areas'      => $pareas,
+                'cooperating_agency'  => $cooperatingAgency,
+                'sites'               => $sites,
+                'estimated_budgetary' => ['rows' => $budgetRows],
+            ];
+        }
 
-    // program must be: proposal_type is a PROGRAM type AND reference_id empty
-    return in_array($type, [1, 3, 5], true) && empty($ref);
-});
+        if (empty($rawPayloads)) {
+            return response()->json([
+                'ok'         => false,
+                'request_id' => $requestId,
+                'message'    => 'No concept payload built.',
+            ], 422);
+        }
 
-$payloadToSend = null;
-$mode = '';
+        // ==========================================================
+        // ✅ PAYLOAD WRAPPING RULES (as requested)
+        // - Non-program single => { project: ... }
+        // - Program => { program: ..., components: [...] } ALWAYS
+        // - Multi non-program => { projects: [...] }
+        // ==========================================================
 
-if ($programPayload) {
-    $programConceptId = (int) data_get($programPayload, 'concept.concept_id');
+    // ✅ Build combined payload ONLY if we actually have a PROGRAM (proposal_type 1,3,5)
+    $programPayload = collect($rawPayloads)->first(function ($p) {
+        $type = (int) data_get($p, 'concept.proposal_type');
+        $ref  = data_get($p, 'concept.reference_id');
 
-    $components = collect($rawPayloads)
-        ->filter(function ($p) use ($programConceptId) {
-            return (int) data_get($p, 'concept.reference_id') === $programConceptId;
-        })
-        ->values()
-        ->all();
+        // program must be: proposal_type is a PROGRAM type AND reference_id empty
+        return in_array($type, [1, 3, 5], true) && empty($ref);
+    });
 
-    // ✅ Program always wrapped with components (can be empty)
-    $payloadToSend = [
-        'program'    => $programPayload,
-        'components' => $components,
-    ];
-    $mode = 'program+components';
+    $payloadToSend = null;
+    $mode = '';
 
-} else {
-    // ✅ No program found => treat as project(s)
-    if (count($rawPayloads) === 1) {
+    if ($programPayload) {
+        $programConceptId = (int) data_get($programPayload, 'concept.concept_id');
+
+        $components = collect($rawPayloads)
+            ->filter(function ($p) use ($programConceptId) {
+                return (int) data_get($p, 'concept.reference_id') === $programConceptId;
+            })
+            ->values()
+            ->all();
+
+        // ✅ Program always wrapped with components (can be empty)
         $payloadToSend = [
-            'project' => $rawPayloads[0],
+            'program'    => $programPayload,
+            'components' => $components,
         ];
-        $mode = 'project';
+        $mode = 'program+components';
+
     } else {
-        $payloadToSend = [
-            'projects' => $rawPayloads,
-        ];
-        $mode = 'projects';
+        // ✅ No program found => treat as project(s)
+        if (count($rawPayloads) === 1) {
+            $payloadToSend = [
+                'project' => $rawPayloads[0],
+            ];
+            $mode = 'project';
+        } else {
+            $payloadToSend = [
+                'projects' => $rawPayloads,
+            ];
+            $mode = 'projects';
+        }
     }
-}
 
-    if ($isDebug) {
-        return response()->json([
-            'debug'      => true,
+        if ($isDebug) {
+            return response()->json([
+                'debug'      => true,
+                'request_id' => $requestId,
+                'endpoint'   => $endpointUrl,
+                'mode'       => $mode,
+                'payload_sent' => $payloadToSend,
+            ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        // ✅ payload snapshot log (can be large)
+        Log::info('Council payload prepared', [
+            'request_id'       => $requestId,
+            'url'              => $endpointUrl,
+            'mode'             => $mode,
+            'program_concept_id' => data_get($payloadToSend, 'program.concept.concept_id'),
+            'project_concept_id' => data_get($payloadToSend, 'project.concept.concept_id'),
+            'projects_count'     => isset($payloadToSend['projects']) ? count($payloadToSend['projects']) : 0,
+            'components_count'   => isset($payloadToSend['components']) ? count($payloadToSend['components']) : 0,
+            'payload_json'       => json_encode($payloadToSend, JSON_UNESCAPED_UNICODE),
+        ]);
+
+        Log::info('Outgoing request', [
             'request_id' => $requestId,
-            'endpoint'   => $endpointUrl,
+            'url'        => $endpointUrl,
             'mode'       => $mode,
-            'payload_sent' => $payloadToSend,
-        ], 200, [], JSON_PRETTY_PRINT);
-    }
+            'headers'    => [
+                'accept'       => 'application/json',
+                'content_type' => 'application/json',
+                'auth_prefix'  => is_string($token) ? substr((string) $token, 0, 12) : null,
+            ],
+        ]);
 
-    // ✅ payload snapshot log (can be large)
-    Log::info('Council payload prepared', [
-        'request_id'       => $requestId,
-        'url'              => $endpointUrl,
-        'mode'             => $mode,
-        'program_concept_id' => data_get($payloadToSend, 'program.concept.concept_id'),
-        'project_concept_id' => data_get($payloadToSend, 'project.concept.concept_id'),
-        'projects_count'     => isset($payloadToSend['projects']) ? count($payloadToSend['projects']) : 0,
-        'components_count'   => isset($payloadToSend['components']) ? count($payloadToSend['components']) : 0,
-        'payload_json'       => json_encode($payloadToSend, JSON_UNESCAPED_UNICODE),
-    ]);
+        $response = Http::withToken($token)
+            ->withHeaders([
+                'X-Request-ID' => $requestId,
+            ])
+            ->acceptJson()
+            ->contentType('application/json')
+            ->post($endpointUrl, $payloadToSend);
 
-    Log::info('Outgoing request', [
-        'request_id' => $requestId,
-        'url'        => $endpointUrl,
-        'mode'       => $mode,
-        'headers'    => [
-            'accept'       => 'application/json',
-            'content_type' => 'application/json',
-            'auth_prefix'  => is_string($token) ? substr((string) $token, 0, 12) : null,
-        ],
-    ]);
+        Log::info('Council response', [
+            'request_id' => $requestId,
+            'url'        => $endpointUrl,
+            'http'       => $response->status(),
+            'body'       => substr($response->body(), 0, 1000),
+        ]);
 
-    $response = Http::withToken($token)
-        ->withHeaders([
-            'X-Request-ID' => $requestId,
-        ])
-        ->acceptJson()
-        ->contentType('application/json')
-        ->post($endpointUrl, $payloadToSend);
+        if (!$response->successful()) {
+            return response()->json([
+                'ok'         => false,
+                'request_id' => $requestId,
+                'mode'       => $mode,
+                'endpoint'   => $endpointUrl,
+                'error'      => $response->body(),
+            ], 500, [], JSON_PRETTY_PRINT);
+        }
 
-    Log::info('Council response', [
-        'request_id' => $requestId,
-        'url'        => $endpointUrl,
-        'http'       => $response->status(),
-        'body'       => substr($response->body(), 0, 1000),
-    ]);
-
-    if (!$response->successful()) {
         return response()->json([
-            'ok'         => false,
+            'ok'         => true,
             'request_id' => $requestId,
             'mode'       => $mode,
             'endpoint'   => $endpointUrl,
-            'error'      => $response->body(),
-        ], 500, [], JSON_PRETTY_PRINT);
+            'payload'    => $response->json(),
+        ], $response->status(), [], JSON_PRETTY_PRINT);
     }
-
-    return response()->json([
-        'ok'         => true,
-        'request_id' => $requestId,
-        'mode'       => $mode,
-        'endpoint'   => $endpointUrl,
-        'payload'    => $response->json(),
-    ], $response->status(), [], JSON_PRETTY_PRINT);
-}
 
 
 
@@ -936,127 +936,148 @@ if ($programPayload) {
 
 
 
-public function autoForwardPending()
-{
-    // ✅ prevent overlapping cron runs
-    $cronLock = Cache::lock('cron:autoForwardPending', 300); // 5 minutes
-    if (!$cronLock->get()) {
-        return "Cron already running. Skipping.\n";
-    }
-
-    try {
-        // ✅ fetch a batch to avoid huge loops
-        $pending = DB::table('utxvj_pm_api_concept_tmp_logs')
-            ->where('sending', 0)
-            ->limit(50)
-            ->get();
-
-        if ($pending->isEmpty()) {
-            return "No pending proposals.\n";
+    public function autoForwardPending()
+    {
+        // ✅ prevent overlapping cron runs
+        $cronLock = Cache::lock('cron:autoForwardPending', 300); // 5 minutes
+        if (!$cronLock->get()) {
+            return "Cron already running. Skipping.\n";
         }
 
-        // ✅ CLAIM rows first so next cron run won't pick them up again
-        DB::table('utxvj_pm_api_concept_tmp_logs')
-            ->whereIn('api_concept_log_id', $pending->pluck('api_concept_log_id'))
-            ->update(['sending' => 1]);
+        try {
+            $processed = 0;
+            $limit     = 50;
 
-        foreach ($pending as $row) {
+            while ($processed < $limit) {
 
-            // ✅ per-concept lock (extra protection)
-            $conceptLock = Cache::lock("cron:forward:{$row->agency_id}:{$row->concept_id}", 120);
-            if (!$conceptLock->get()) {
-                continue;
-            }
-
-            try {
-                $concept = DB::table('utxvj_pm_submissions_conceptproposal')
-                    ->where('concept_id', $row->concept_id)
+                // ✅ pick ONE pending row (sending=0)
+                $row = DB::table('utxvj_pm_api_concept_tmp_logs')
+                    ->where('sending', 0)
+                    ->orderBy('api_concept_log_id', 'asc')
                     ->first();
 
-                if (!$concept) {
-                    // release row so it can be checked again if needed
-                    DB::table('utxvj_pm_api_concept_tmp_logs')
-                        ->where('api_concept_log_id', $row->api_concept_log_id)
-                        ->update(['sending' => 0]);
+                if (!$row) break;
+
+                // ✅ claim ONLY this row (atomic)
+                $claimed = DB::table('utxvj_pm_api_concept_tmp_logs')
+                    ->where('api_concept_log_id', $row->api_concept_log_id)
+                    ->where('sending', 0)
+                    ->update(['sending' => 1]);
+
+                if ($claimed === 0) {
+                    continue; // already claimed by another run
+                }
+
+                $processed++;
+
+                // ✅ per-row/per-concept lock (optional but safe)
+                $conceptLock = Cache::lock("cron:forward:{$row->agency_id}:{$row->concept_id}", 120);
+                if (!$conceptLock->get()) {
+                    // KEEP sending=1 (admin will manually reset to 0 if needed)
+                    DB::table('utxvj_pm_api_concept_logs')->insert([
+                        'api_id'     => $row->agency_id,
+                        'concept_id' => $row->concept_id,
+                        'status'     => 0,
+                        'remarks'    => 'Skipped: concept lock not acquired (already processing).',
+                    ]);
                     continue;
                 }
 
-                // Determine council by agency_id
-                $councilCode = $this->mapAgencyToCouncil($row->agency_id);
+                try {
+                    $concept = DB::table('utxvj_pm_submissions_conceptproposal')
+                        ->where('concept_id', $row->concept_id)
+                        ->first();
 
-                // Reuse your existing forwarding logic
-                $req = new Request([
-                    'concept_id' => $row->concept_id,
-                    'council'    => $councilCode,
-                    'remarks'    => 'Auto forward',
-                    'debug'      => false,
-                ]);
+                    if (!$concept) {
+                        // ✅ ERROR: keep sending=1, log it, do NOT delete
+                        DB::table('utxvj_pm_api_concept_logs')->insert([
+                            'api_id'     => $row->agency_id,
+                            'concept_id' => $row->concept_id,
+                            'status'     => 0,
+                            'remarks'    => 'Concept not found in utxvj_pm_submissions_conceptproposal.',
+                        ]);
+                        continue;
+                    }
 
-                $response = $this->store($req);
+                    $councilCode = $this->mapAgencyToCouncil($row->agency_id);
 
-                $httpCode = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
-                $body     = method_exists($response, 'getContent') ? $response->getContent() : '';
-
-                // try to read request_id/mode from store() json (if present)
-                $decoded = json_decode((string) $body, true);
-                $requestId = $decoded['request_id'] ?? null;
-                $mode      = $decoded['mode'] ?? null;
-
-                Log::info('Council HTTP result (cron)', [
-                    'concept_id'  => $row->concept_id,
-                    'council'     => $councilCode,
-                    'request_id'  => $requestId,
-                    'mode'        => $mode,
-                    'http'        => $httpCode,
-                    'body'        => substr((string) $body, 0, 1000),
-                ]);
-
-                // Log result (keep your existing schema)
-                DB::table('utxvj_pm_api_concept_logs')->insert([
-                    'api_id'     => $row->agency_id,
-                    'concept_id' => $row->concept_id,
-                    'status'     => in_array($httpCode, [200, 201], true) ? 1 : 0,
-                    'remarks'    => (string) $body,
-                ]);
-
-                $isSuccess = in_array($httpCode, [200, 201], true);
-
-                if ($isSuccess) {
-                    // ✅ success -> remove from queue
-                    DB::table('utxvj_pm_api_concept_tmp_logs')
-                        ->where('api_concept_log_id', $row->api_concept_log_id)
-                        ->delete();
-
-                    // ✅ ONLY set forwarded status if success
-                    $statusRequest = new Request([
-                        'concept_id'         => $row->concept_id,
-                        'status_id'          => 40,
-                        'remarks'            => 'Forwarded to Council',
-                        'user_id'            => 0,
-                        'agency_status_name' => 'Forwarded to Council',
-                        'agency_status_type' => 40,
+                    $req = new Request([
+                        'concept_id' => $row->concept_id,
+                        'council'    => $councilCode,
+                        'remarks'    => 'Auto forward',
+                        'debug'      => false,
                     ]);
 
-                    (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+                    // ✅ call store() safely so one error won’t stop the whole batch
+                    try {
+                        $response = $this->store($req);
+                    } catch (\Throwable $e) {
+                        // ✅ ERROR: keep sending=1, log it, do NOT delete
+                        DB::table('utxvj_pm_api_concept_logs')->insert([
+                            'api_id'     => $row->agency_id,
+                            'concept_id' => $row->concept_id,
+                            'status'     => 0,
+                            'remarks'    => 'Exception: ' . $e->getMessage(),
+                        ]);
 
-                } else {
-                    // ❌ failed -> allow retry next cron run
-                    DB::table('utxvj_pm_api_concept_tmp_logs')
-                        ->where('api_concept_log_id', $row->api_concept_log_id)
-                        ->update(['sending' => 0]);
+                        Log::error('Cron forward exception', [
+                            'concept_id' => $row->concept_id,
+                            'agency_id'  => $row->agency_id,
+                            'council'    => $councilCode,
+                            'error'      => $e->getMessage(),
+                        ]);
+
+                        continue;
+                    }
+
+                    $httpCode = method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null;
+                    $body     = method_exists($response, 'getContent') ? $response->getContent() : '';
+
+                    $isSuccess = in_array($httpCode, [200, 201], true);
+
+                    // ✅ ALWAYS log result (success OR error)
+                    DB::table('utxvj_pm_api_concept_logs')->insert([
+                        'api_id'     => $row->agency_id,
+                        'concept_id' => $row->concept_id,
+                        'status'     => $isSuccess ? 1 : 0,
+                        'remarks'    => substr((string) $body, 0, 65000), // avoid DB truncation if TEXT
+                    ]);
+
+                    if ($isSuccess) {
+                        // ✅ SUCCESS: delete row from queue
+                        DB::table('utxvj_pm_api_concept_tmp_logs')
+                            ->where('api_concept_log_id', $row->api_concept_log_id)
+                            ->delete();
+
+                        // ✅ ONLY set status if success
+                        $statusRequest = new Request([
+                            'concept_id'         => $row->concept_id,
+                            'status_id'          => 40,
+                            'remarks'            => 'Forwarded to Council',
+                            'user_id'            => 0,
+                            'agency_status_name' => 'Forwarded to Council',
+                            'agency_status_type' => 40,
+                        ]);
+
+                        (new ConceptSubmissionsController)->saveSubmissionStatus($statusRequest, 'concept');
+
+                    } else {
+                        // ✅ ERROR: DO NOTHING to queue row (keep sending=1 for admin manual reset)
+                    }
+
+                } finally {
+                    optional($conceptLock)->release();
                 }
-
-            } finally {
-                optional($conceptLock)->release();
             }
+
+            return $processed > 0
+                ? "Cron processed {$processed} proposals.\n"
+                : "No pending proposals.\n";
+
+        } finally {
+            optional($cronLock)->release();
         }
-
-        return "Cron processed " . count($pending) . " proposals.\n";
-
-    } finally {
-        optional($cronLock)->release();
     }
-}
 
     private function mapAgencyToCouncil($agencyId)
     {
@@ -1070,7 +1091,7 @@ public function autoForwardPending()
         };
     }
 
-public function payloadPreview(Request $req)
+    public function payloadPreview(Request $req)
 {
     $data = $req->validate([
         'concept_id'     => 'nullable|integer',
@@ -1279,7 +1300,7 @@ public function payloadPreview(Request $req)
         'program'    => $programPayload,
         'components' => $components,
     ], 200, [], JSON_PRETTY_PRINT);
-}
+    }
 
 
 
