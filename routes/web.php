@@ -71,6 +71,7 @@ use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\FinancialReportController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\OrsDvController;
+use App\Models\CallProposals;
 
 
 
@@ -544,4 +545,16 @@ Route::middleware(['auth'])->get(
 Route::middleware(['auth'])->group(function () {
     Route::post('/admin/proposals/disapprove', [ConceptSubmissionsController::class, 'disapprove'])
         ->name('admin.proposals.disapprove');
+});
+
+Route::get('/call-proposals/{id}/status', function ($id) {
+    $call = CallProposals::findOrFail($id);
+
+    $isOpen = (int)$call->enabled === 1
+        && (!$call->end_date || now()->lessThanOrEqualTo($call->end_date));
+
+    return response()->json([
+        'is_open'  => $isOpen,
+        'end_date' => $call->end_date,
+    ]);
 });

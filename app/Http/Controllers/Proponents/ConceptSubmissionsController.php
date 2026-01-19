@@ -466,6 +466,10 @@ class ConceptSubmissionsController extends Controller
     {
         $step = $request->input('step');
         $proposal_type = $request->input('proposal_type');
+        $callId = $request->input('call_proposal_id');
+        if ($callId) {
+            $this->assertCallIsOpen((int) $callId);
+        }
 
         // Step 1: Initial Basic Setup (for both Project and Program)
         if ($step == 1) {
@@ -594,6 +598,11 @@ class ConceptSubmissionsController extends Controller
 
             if ($step == 4) {
                 DB::beginTransaction();
+                $callId = $request->input('call_proposal_id')
+                    ?? ConceptProposal::where('concept_id', $request->concept_id)
+                        ->value('call_proposal_id');
+
+                $this->assertCallIsOpen((int) $callId);
 
                 try {
                     $concept_id = $request->input('concept_id');
@@ -1931,6 +1940,23 @@ class ConceptSubmissionsController extends Controller
         }
     }
 
+    private function assertCallIsOpen(int $callProposalId): void
+    {
+        $call = CallProposals::find($callProposalId);
+
+        if (!$call) {
+            abort(403, 'Call for Proposal not found.');
+        }
+
+        $now = now();
+
+        if (
+            !$call->enabled ||
+            ($call->end_date && $now->greaterThan($call->end_date))
+        ) {
+            abort(403, 'The Call for Proposal is already closed.');
+        }
+    }
 
 
 

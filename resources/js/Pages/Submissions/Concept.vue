@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import AddnewButton from '@/Components/AddnewButton.vue';
 import Multiselect from 'vue-multiselect';
@@ -887,13 +887,29 @@ async function saveConceptProposal(status = 1) {
 
     return true;
   } catch (error) {
-    if (error.response?.status === 422) {
-      showValidationError(error.response.data.errors);
-    } else {
-      showValidationError('Something went wrong. Please try again.');
+    // 🔒 CALL CLOSED — authoritative backend stop
+    if (error.response?.status === 403) {
+      isCallClosed.value = true
+
+      await Swal.fire(
+        'Call Closed',
+        error.response.data?.message || 'This Call for Proposal is already closed.',
+        'warning'
+      )
+
+      return false
     }
-    return false;
+
+    // ❌ validation errors
+    if (error.response?.status === 422) {
+      showValidationError(error.response.data.errors)
+    } else {
+      showValidationError('Something went wrong. Please try again.')
+    }
+
+    return false
   }
+
 }
 
 
@@ -1384,6 +1400,35 @@ function validateProgramEndDate() {
   }
 }
 
+const isCallClosed = ref(false)
+const callEndDate = ref(null)
+
+let callCheckInterval = null
+
+onMounted(() => {
+  checkCallStatus()
+  callCheckInterval = setInterval(checkCallStatus, 30000)
+})
+
+onUnmounted(() => {
+  if (callCheckInterval) clearInterval(callCheckInterval)
+})
+
+async function checkCallStatus() {
+  if (!selectedCallProposal.value) return
+
+  try {
+    const { data } = await axios.get(
+      `/call-proposals/${selectedCallProposal.value}/status`
+    )
+
+    isCallClosed.value = !data.is_open
+    callEndDate.value = data.end_date
+
+  } catch (e) {
+    console.error('Failed to check call status', e)
+  }
+}
 
 </script>
 
@@ -2524,23 +2569,30 @@ function validateProgramEndDate() {
               </div>  
             </section>
 
-
+            <!-- Call Closed Banner -->
+            <div v-if="isCallClosed" class="bg-red-100 text-red-800 p-3 rounded mb-4">
+              ⚠️ This Call for Proposal has already ended. Submissions are no longer accepted.
+            </div>
             <!-- Final Buttons -->
             <div class="flex justify-end gap-4 pt-4">
               <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-100 transition">
                 Previous
               </button>
-              <button 
-                type="button" 
-                @click="submitProposal" 
-                :disabled="isSubmitting"
-                class="px-6 py-2 bg-green-600 text-white rounded transition"
-                :class="{ 'opacity-50 cursor-not-allowed': isSubmitting }"
+              <button
+                type="button"
+                @click="submitProposal"
+                :disabled="isSubmitting || isCallClosed"
+                class="px-6 py-2 rounded transition"
+                :class="[
+                  isSubmitting || isCallClosed
+                    ? 'bg-gray-400 cursor-not-allowed'
+                    : 'bg-green-600 hover:bg-green-700 text-white'
+                ]"
               >
                 <span v-if="isSubmitting">Submitting...</span>
+                <span v-else-if="isCallClosed">Call Closed</span>
                 <span v-else>Submit Final Proposal</span>
               </button>
-
             </div>
           </div>
 
