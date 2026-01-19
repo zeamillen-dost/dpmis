@@ -89,9 +89,10 @@ const selectAll = ref(false)
 
 function toggleSelectAll() {
   if (selectAll.value) {
-    selectedIds.value = submissionLists.value.map(
+    selectedIds.value = displaySubmissions.value.map(
       (p) => p.submission_id ?? p.concept_id
     )
+
   } else {
     selectedIds.value = []
   }
@@ -274,7 +275,14 @@ function statusStyle(submission) {
     fontSize: '0.95rem',
   }
 }
+function hasReferenceId(val) {
+  return val !== null && val !== undefined && val !== '' && Number(val) !== 0
+}
 
+const displaySubmissions = computed(() => {
+  // ✅ Hide component projects (those with reference_id)
+  return (submissionLists.value || []).filter(s => !hasReferenceId(s.reference_id))
+})
 
 </script>
 <template>
@@ -332,10 +340,11 @@ function statusStyle(submission) {
 
       <tbody>
         <tr
-          v-for="submission in submissionLists"
-          :key="submission.submission_id"
+          v-for="submission in displaySubmissions"
+          :key="submission.submission_id ?? submission.concept_id"
           class="border-t"
         >
+
           <!-- Checkbox -->
           <td class="px-4 py-2">
             <input type="checkbox" v-model="selectedIds" :value="submission.submission_id ?? submission.concept_id" />

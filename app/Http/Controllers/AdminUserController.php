@@ -529,6 +529,7 @@ class AdminUserController extends Controller
 
         // 🧩 Base query (fullblown submissions)
         $query = DB::table('utxvj_pm_submissions as a')
+            ->whereNull('a.reference_id') 
             ->select(
                 'a.submission_id',
                 'a.reference_id',
@@ -798,6 +799,14 @@ class AdminUserController extends Controller
 
                 'p.public_title as program_title'
             )
+
+            // ✅ IMPORTANT: exclude component projects (must be parent only)
+            ->where(function ($q) {
+                $q->whereNull('c.reference_id')
+                ->orWhere('c.reference_id', 0)
+                ->orWhere('c.reference_id', '');
+            })
+
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
 
             // ✅ join user_data (for institution_id)
@@ -808,9 +817,6 @@ class AdminUserController extends Controller
 
             ->leftJoin('utxvj_pm_submissions_conceptproposal as p', 'p.concept_id', '=', 'c.reference_id')
             ->leftJoin('users as puser', 'puser.id', '=', 'p.user_id')
-
-            // (keep if you still need cooperating agency for other columns)
-            // ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'c.cooperating_agency_id')
 
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status');
@@ -828,8 +834,10 @@ class AdminUserController extends Controller
             $query->whereIn('c.current_status', [15])
                 ->where('c.proposal_code', 'like', 'CP-%');
         }
+
         return $query;
     }
+
 
 
 

@@ -30,11 +30,32 @@ public function index(Request $request): Response
     $adminCounts = null;
     $proponentCounts = null;
 
+    $adminConceptBase = DB::table('utxvj_pm_submissions_conceptproposal')
+        ->where(function ($q) {
+            $q->whereNull('reference_id')
+            ->orWhere('reference_id', 0)
+            ->orWhere('reference_id', '');
+        });
+
+    $adminFullblownBase = DB::table('utxvj_pm_submissions')
+        ->where(function ($q) {
+            $q->whereNull('reference_id')
+            ->orWhere('reference_id', 0)
+            ->orWhere('reference_id', '');
+        });
+
+
     // 🧮 If user has Proponent role → include Proponent counts
     if (in_array('Proponent', $roleNames)) {
         $userId = $user->id;
 
         $conceptBase = ConceptProposal::query()
+            // ✅ exclude component projects
+            ->where(function ($q) {
+                $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+                ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', 0)
+                ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', '');
+            })
             ->where(function ($inner) use ($userId) {
                 $inner->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
                     ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
@@ -44,7 +65,14 @@ public function index(Request $request): Response
                     });
             });
 
-        $fullblownBase = Submissions::query()->where('user_id', $userId);
+        $fullblownBase = Submissions::query()
+            // ✅ exclude component submissions
+            ->where(function ($q) {
+                $q->whereNull('reference_id')
+                ->orWhere('reference_id', 0)
+                ->orWhere('reference_id', '');
+            })
+            ->where('user_id', $userId);
 
         $proponentCounts = [
             'concept' => [
@@ -84,38 +112,38 @@ public function index(Request $request): Response
     ) {
     $adminCounts = [
         // 🟢 NEW & RECEIVED PROPOSALS
-        'new_fullblown_received' => DB::table('utxvj_pm_submissions')
+        'new_fullblown_received' => (clone $adminFullblownBase)
             ->where('current_status', 3)
             ->whereNull('program_id')
             ->where('agency_id', 0)
             ->count(),
-        'new_concept_received' => DB::table('utxvj_pm_submissions_conceptproposal')
+        'new_concept_received' => (clone $adminConceptBase)
             ->where('current_status', 3)
             ->count(),
-        'forwarded_concept' => DB::table('utxvj_pm_submissions_conceptproposal')
+        'forwarded_concept'=> (clone $adminConceptBase)
              ->whereIn('current_status', [40, 45])
             ->count(),
-        'council_cfp' => DB::table('utxvj_pm_submissions')
+        'council_cfp' => (clone $adminFullblownBase)
             ->where('current_status', 3)
             ->whereNull('program_id')
             ->where('agency_id', '<>', 0)
             ->count(),
-        'technicom' => DB::table('utxvj_pm_submissions')
+        'technicom' => (clone $adminFullblownBase)
             ->where('current_status', 3)
             ->whereNull('program_id')
             ->where('agency_id', 4471)
             ->count(),
-        'forwarded' => DB::table('utxvj_pm_submissions')
+        'forwarded' => (clone $adminFullblownBase)
             ->whereIn('current_status', [4, 30])
             ->whereNull('program_id')
             ->count(),
-        'endorsed_by_the_council' => DB::table('utxvj_pm_submissions_conceptproposal')
+        'endorsed_by_the_council' => (clone $adminConceptBase)
             ->where('current_status', 53)
             ->count(),
-        'not_endorsed_by_the_council' => DB::table('utxvj_pm_submissions_conceptproposal')
+        'not_endorsed_by_the_council' => (clone $adminConceptBase)
             ->where('current_status', 54)
             ->count(),
-        'disapprove_concept_proposals' => DB::table('utxvj_pm_submissions_conceptproposal')
+        'disapprove_concept_proposals' => (clone $adminConceptBase)
             ->where('current_status', 15)
             ->where('proposal_code', 'like', 'CP-%')
             ->count(),
@@ -123,46 +151,91 @@ public function index(Request $request): Response
 
         // 📊 PROJECT STATUS FLOW
         'for_initial_review' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->whereIn('a.current_status', [4,5,6,7,9,10,11,30,33])
             ->whereNull('a.program_id')
             ->count(),
         'for_referral_to_council' => DB::table('utxvj_pm_submissions as a')
+             ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->where('a.current_status', 36)
             ->whereNull('a.program_id')
             ->count(),
         'referred_to_council' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
             ->whereIn('a.current_status', [37,45])
             ->where('cp.agency_id', 0)
             ->whereIn('a.proposal_type', [2,4,6])
             ->count(),
         'returned_other_council' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->where('a.current_status', 47)
             ->whereNull('a.program_id')
             ->count(),
         'in_progress_evaluation' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->whereIn('a.current_status', [3,4,12,36,37,38,40,43,45,47,49])
             ->whereIn('a.proposal_type', [2,4,6])
             ->count(),
         'for_revision' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->whereIn('a.current_status', [11,52])
             ->whereNull('a.program_id')
             ->count(),
 
         // ✅ ENDORSEMENTS
         'endorsed_cfp' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
             ->where('a.current_status', 38)
             ->where('cp.agency_id', '<>', 0)
             ->whereIn('a.proposal_type', [2,4,6])
             ->count(),
         'endorsed_s4cp' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
             ->where('a.current_status', 38)
             ->whereIn('a.proposal_type', [2,4,6])
             ->where('cp.agency_id', 0)
             ->count(),
         'endorsed_spdph' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
             ->where('a.current_status', 38)
             ->whereIn('a.proposal_type', [2,4,6])
@@ -170,43 +243,63 @@ public function index(Request $request): Response
             ->count(),
 
         // 🏛️ COUNCIL-YEAR CATEGORIES
-        'nrcp_2027' => DB::table('utxvj_pm_submissions')
+        'nrcp_2027' => (clone $adminFullblownBase)
             ->where('call_proposal_id', 362)
             ->where('proposal_type', '!=', 1)
             ->count(),
-        'pcaard_2027' => DB::table('utxvj_pm_submissions')
+        'pcaard_2027' => (clone $adminFullblownBase)
             ->where('call_proposal_id', 363)
             ->where('proposal_type', '!=', 1)
             ->count(),
-        'pchrd_2027' => DB::table('utxvj_pm_submissions')
+        'pchrd_2027' => (clone $adminFullblownBase)
             ->where('call_proposal_id', 364)
             ->where('proposal_type', '!=', 1)
             ->count(),
-        'pcieerd_2027' => DB::table('utxvj_pm_submissions')
+        'pcieerd_2027' => (clone $adminFullblownBase)
             ->where('call_proposal_id', 365)
             ->where('proposal_type', '!=', 1)
             ->count(),
 
         // 📂 SUMMARY & AGGREGATES
         'submissions_by_proponent' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->where('a.current_status', '>', 1)
             ->whereNull('a.program_id')
             ->count(),
         'submissions_by_project' => DB::table('utxvj_pm_submissions as a')
+            ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->where('a.current_status', '>', 1)
             ->whereIn('a.proposal_type', [2,4,6,7])
             ->count(),
         'advanced_search' => DB::table('utxvj_pm_submissions as a')
+         ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->where('a.current_status', '>', 1)
             ->count(),
 
         // 📦 Catch-all (legacy)
-        'all' => DB::table('utxvj_pm_submissions')
+        'all' => (clone $adminFullblownBase)
             ->where('current_status', '>', 1)
             ->count(),
 
         // 🏛️ DOST Pillars
         'pillars' => DB::table('utxvj_pm_submissions as a')
+         ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->join('utxvj_pm_submission_data as sdata', 'sdata.submission_id', '=', 'a.submission_id')
             ->where(function ($q) {
                 $q->whereIn('sdata.pillars_id', ['1', '2', '3', '4'])
@@ -222,6 +315,11 @@ public function index(Request $request): Response
 
         // 📊 Socioeconomic Agenda
         'socioeconomic' => DB::table('utxvj_pm_submissions as a')
+         ->where(function ($q) {
+                $q->whereNull('a.reference_id')
+                ->orWhere('a.reference_id', 0)
+                ->orWhere('a.reference_id', '');
+            })
             ->join('utxvj_pm_submission_data as sdata', 'sdata.submission_id', '=', 'a.submission_id')
             ->where(function ($q) {
                 $q->where('sdata.socioE_ids', 'like', '%"1"%')
@@ -275,9 +373,15 @@ public function getCounts()
     $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
     $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
 
-    $conceptBase = ConceptProposal::query()
-        ->when(!$isAdmin, function ($q) use ($userId) {
-            $q->where(function ($inner) use ($userId) {
+
+        $conceptBase = ConceptProposal::query()
+            // ✅ exclude component projects
+            ->where(function ($q) {
+                $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+                ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', 0)
+                ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', '');
+            })
+            ->where(function ($inner) use ($userId) {
                 $inner->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
                     ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
                         $sub->select('concept_id')
@@ -285,10 +389,15 @@ public function getCounts()
                             ->where('user_id', $userId);
                     });
             });
-        });
 
-    $fullblownBase = Submissions::query()
-        ->when(!$isAdmin, fn($q) => $q->where('user_id', $userId));
+        $fullblownBase = Submissions::query()
+            // ✅ exclude component submissions
+            ->where(function ($q) {
+                $q->whereNull('reference_id')
+                ->orWhere('reference_id', 0)
+                ->orWhere('reference_id', '');
+            })
+            ->where('user_id', $userId);
 
     return response()->json([
         'concept' => [

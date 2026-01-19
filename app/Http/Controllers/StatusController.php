@@ -577,7 +577,7 @@ if ($isInProgress) {
     {
         return match (true) {
             $statusType === 91                               => 91, // Inprogress
-            $statusType === 2 && $isClosed === 0            => 45, // Inprogress
+            $statusType === 1 && $isClosed === 0            => 45, // Inprogress
             $statusType === 2 && $isClosed === 1            => 46, // Approved for COUNCIL-GIA Funding
             $statusType === 3                               => 44, // Disapproved
             $statusType === 4                               => 47, // Returned

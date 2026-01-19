@@ -297,7 +297,7 @@ const selectCouncil = async (council) => {
           </th>
 
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">
-            Proposal Cosde
+            Proposal Code
             <font-awesome-icon v-if="sortBy === 'proposal_code'" :icon="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'" class="ml-1 text-sm"/>
             <font-awesome-icon v-else icon="sort" />
           </th>
