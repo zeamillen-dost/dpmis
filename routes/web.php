@@ -562,10 +562,15 @@ Route::get('/call-proposals/{id}/status', function ($id) {
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/council/dashboard', [CouncilDashboardController::class, 'index'])
+    Route::get('/council/dashboard', [CouncilDashboardController::class, 'dashboard'])
         ->name('council.dashboard');
-});
-Route::middleware(['auth'])->group(function () {
+
     Route::get('/council/proposals/view', [CouncilDashboardController::class, 'view'])
         ->name('council.proposals.view');
+
+    // ✅ NEW: counts endpoint (like /dashboard-counts)
+    Route::get('/council/dashboard-counts', [CouncilDashboardController::class, 'getCounts'])
+        ->name('council.dashboard.counts');
 });
+
+
