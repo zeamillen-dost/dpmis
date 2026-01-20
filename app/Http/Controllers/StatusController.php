@@ -66,19 +66,16 @@ public function store(Request $request)
             // NOTE: If there is no previous row yet, transition_id will stay NULL.
       
 
-// Default transition rule
+// -------------------------------
+// Resolve transition_id
+// -------------------------------
 $transitionId = null;
 
-// ? If status is In Progress, always default to transition_id = 91
-// Your payload sends status_type=1 for "In Progress" (based on your screenshot),
-// but we also guard using the name just in case.
-$isInProgress = ((int) $data['status_type'] === 1)
-    || (strtolower(trim((string) $data['status_name'])) === 'in progress');
-
-if ($isInProgress) {
+// ✅ FORCE transition_id = 91 for agency_status_id 1 or 9
+if (in_array((int) $data['status_id'], [1, 9], true)) {
     $transitionId = 91;
 } else {
-    // Normal transition lookup: previous INTERNAL status -> new INTERNAL status
+    // fallback to normal transition lookup
     if (!is_null($prevInternalStatusId)) {
         $transitionId = DB::table('utxvj_pm_transitions')
             ->where('connected_status_id', (int) $prevInternalStatusId)
@@ -86,6 +83,7 @@ if ($isInProgress) {
             ->value('transition_id');
     }
 }
+
 
             /* ------------------------------
              * Upsert history row
@@ -196,8 +194,8 @@ if ($isInProgress) {
                             $q->where('submission_id', $submissionId)
                               ->orWhere('concept_id', $submissionId);
                         })
-                        ->update([
-                            'current_status' => (int) $data['status_id'],
+                       ->update([
+                            'current_status' => (int) $mappedDpmis, // ✅ 45
                             'updated_at'     => now(),
                         ]);
 
