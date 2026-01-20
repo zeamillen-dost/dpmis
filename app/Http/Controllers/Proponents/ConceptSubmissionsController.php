@@ -1145,9 +1145,11 @@ class ConceptSubmissionsController extends Controller
 
     public function view($id): Response
     { 
-        $userId = auth()->id();
-        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
-        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
+        $userId  = auth()->id();
+        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->map(fn($v) => (int)$v)->toArray();
+
+        $isAdmin   = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
+        $isCouncil = collect($roleIds)->intersect([11, 12, 13, 14])->isNotEmpty();
 
         $concept = ConceptProposal::with([
             'program.user.userData',
@@ -1158,17 +1160,49 @@ class ConceptSubmissionsController extends Controller
             'siteOfImplementations',
         ])->findOrFail($id);
 
-        if (!$isAdmin && $concept->user_id !== $userId) {
+        /**
+         * ✅ ACCESS RULES
+         * 1) Admin roles [1,3,5,8] can view anything
+         * 2) Council roles [11-14] can view ONLY concepts that match their council token in proposal_code
+         * 3) Normal users can view ONLY if:
+         *    - they own it, OR
+         *    - it's a component project and they own the parent program
+         */
+
+        // ---- COUNCIL RESTRICTION ----
+        if (!$isAdmin && $isCouncil) {
+            // role -> council token
+            $councilToken =
+                in_array(11, $roleIds, true) ? 'NRCP' :
+                (in_array(12, $roleIds, true) ? 'PCIEERD' :
+                (in_array(13, $roleIds, true) ? 'PCHRD' :
+                (in_array(14, $roleIds, true) ? 'PCAARRD' : null)));
+
+            // must be a concept + must match token: CP-%-%-%-NRCP-%
+            $code = (string) ($concept->proposal_code ?? '');
+
+            $allowed = $councilToken
+                && str_starts_with($code, 'CP-')
+                && stripos($code, "-{$councilToken}-") !== false;
+
+            if (!$allowed) {
+                abort(403, 'Unauthorized access to proposal.');
+            }
+        }
+
+        // ---- NORMAL USER RESTRICTION ----
+        if (!$isAdmin && !$isCouncil && (int)$concept->user_id !== (int)$userId) {
             // Check if it's a component project and current user is the program leader
             if ($concept->reference_id) {
                 $parentConcept = ConceptProposal::find($concept->reference_id);
-                if (!$parentConcept || $parentConcept->user_id !== $userId) {
+                if (!$parentConcept || (int)$parentConcept->user_id !== (int)$userId) {
                     abort(403, 'Unauthorized access to proposal.');
                 }
             } else {
                 abort(403, 'Unauthorized access to proposal.');
             }
         }
+
 
         $user = User::with([
             'userData.institution',

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+
 class CouncilDashboardController extends Controller
 {
     public function view(Request $request)
@@ -34,8 +35,7 @@ class CouncilDashboardController extends Controller
 
         $councilKey = $council ?: $roleBasedCouncilKey;
 
-        // ✅ map council -> proposal code pattern
-        // adjust these tokens if your codes differ
+        // ✅ map council -> proposal code token
         $codeTokenMap = [
             'nrcp'    => 'NRCP',
             'pcieerd' => 'PCIEERD',
@@ -62,7 +62,7 @@ class CouncilDashboardController extends Controller
             )
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status')
-            // ✅ exclude component projects (same rule you use)
+            // ✅ exclude component projects
             ->where(function ($q) {
                 $q->whereNull('c.reference_id')
                   ->orWhere('c.reference_id', 0)
@@ -74,49 +74,50 @@ class CouncilDashboardController extends Controller
             case 'new-concept-received':
                 $query->where('c.current_status', 3);
                 break;
-
             case 'forwarded-concept':
                 $query->where('c.current_status', 40);
                 break;
-
             case 'under-evaluation':
                 $query->where('c.current_status', 45);
                 break;
-
             case 'endorsed':
                 $query->where('c.current_status', 53);
                 break;
-
             case 'not-endorsed':
                 $query->where('c.current_status', 54);
                 break;
-
             default:
-                // default to new received
                 $query->where('c.current_status', 3);
                 break;
         }
 
         // ✅ enforce proposal_code filter based on council
-        // - if council user: always filter to their council
-        // - if admin + council=all: no filter
         $isAdmin = in_array(1, $roleIds, true);
         $isCouncilUser = count(array_intersect($roleIds, [11, 12, 13, 14])) > 0;
 
+        // ✅ ALWAYS concept proposals only
+        $query->where('c.proposal_code', 'like', 'CP-%');
+
         if ($isCouncilUser) {
-            // council staff must only see their council
-            $forcedToken = $codeTokenMap[$roleBasedCouncilKey] ?? null;
+            // ✅ council staff must only see their council based on THEIR ROLE (ignore query param)
+            $forcedCouncilKey = $roleBasedCouncilKey; // nrcp|pcieerd|pchrd|pcaarrd
+            $forcedToken = $codeTokenMap[$forcedCouncilKey] ?? null;
+
             if ($forcedToken) {
+                // ✅ SAME as your working SQL:
+                // proposal_code LIKE '%-NRCP-%'
                 $query->where('c.proposal_code', 'like', "%-{$forcedToken}-%");
             }
         } else {
-            // admin view depends on council param
-            if (!($isAdmin && $councilKey === 'all') && $token) {
-                $query->where('c.proposal_code', 'like', "%-{$token}-%");
+            // ✅ admin view depends on council param
+            if (!($isAdmin && $councilKey === 'all')) {
+                if ($token) {
+                    $query->where('c.proposal_code', 'like', "%-{$token}-%");
+                }
             }
         }
 
-        // ✅ sorting (same concept sort style)
+        // ✅ sorting
         $sortBy = $request->input('sortBy', 'date_submitted');
         $sortDir = $request->input('sortDir', 'desc');
 
@@ -138,12 +139,10 @@ class CouncilDashboardController extends Controller
             return response()->json($submissions);
         }
 
-        // ✅ you can reuse AdminView if you want OR create CouncilView page
         return Inertia::render('User/CouncilView', [
-            'type'       => $type,
-            'council'    => $councilKey,
-            'submissions'=> $submissions,
+            'type'        => $type,
+            'council'     => $councilKey,
+            'submissions' => $submissions,
         ]);
     }
 }
-
