@@ -72,6 +72,8 @@ use App\Http\Controllers\FinancialReportController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\OrsDvController;
 use App\Models\CallProposals;
+use App\Http\Controllers\CouncilDashboardController;
+
 
 
 
@@ -557,4 +559,13 @@ Route::get('/call-proposals/{id}/status', function ($id) {
         'is_open'  => $isOpen,
         'end_date' => $call->end_date,
     ]);
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/council/dashboard', [CouncilDashboardController::class, 'index'])
+        ->name('council.dashboard');
+});
+Route::middleware(['auth'])->group(function () {
+    Route::get('/council/proposals/view', [CouncilDashboardController::class, 'view'])
+        ->name('council.proposals.view');
 });

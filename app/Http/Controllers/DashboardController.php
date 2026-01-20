@@ -23,6 +23,7 @@ public function index(Request $request): Response
 {
     $user = Auth::user()->load('roles');
     $roleNames = $user->roles->pluck('title')->toArray();
+    $roleIds = $user->roles->pluck('role_id')->map(fn ($v) => (int) $v)->toArray();
 
     // \Log::info(' DashboardController@index HIT', ['roles' => $roleNames]);
 
@@ -340,27 +341,48 @@ public function index(Request $request): Response
        // \Log::info('🧮 Admin Dashboard Counts', $adminCounts);
     }
 
-    //  Choose which dashboard to render:
+//  Choose which dashboard to render:
+
+        // 🏛️ COUNCIL USERS (11–14) → Council Dashboard
+        if (collect($roleIds)->intersect([11, 12, 13, 14])->isNotEmpty()) {
+            return Inertia::render('Dashboards/CouncilDashboard', [
+                'user'       => $user,
+                'councilKey' => collect($roleIds)->contains(11) ? 'nrcp'
+                            : (collect($roleIds)->contains(12) ? 'pcieerd'
+                            : (collect($roleIds)->contains(13) ? 'pchrd'
+                            : (collect($roleIds)->contains(14) ? 'pcaarrd' : null))),
+                'counts'     => [],
+            ]);
+        }
+
+    // 🧩 ADMIN + PROPONENT (combined)
     if ($adminCounts && $proponentCounts) {
-        // Combined view — both dashboards
         return Inertia::render('Dashboards/AdminDashboard', [
             'user'             => $user,
             'counts'           => $adminCounts,
             'proponent_counts' => $proponentCounts,
         ]);
-    } elseif ($proponentCounts) {
+    }
+
+    // 👤 PROPONENT ONLY
+    elseif ($proponentCounts) {
         return Inertia::render('Dashboards/ProponentDashboard', [
             'user'   => $user,
             'counts' => $proponentCounts,
         ]);
-    } elseif ($adminCounts) {
+    }
+
+    // 🛠️ ADMIN / STAFF ONLY
+    elseif ($adminCounts) {
         return Inertia::render('Dashboards/AdminDashboard', [
             'user'   => $user,
             'counts' => $adminCounts,
         ]);
     }
 
+    // ❌ FALLBACK
     return Inertia::render('Errors/Unauthorized', ['user' => $user]);
+
 }
 
 
