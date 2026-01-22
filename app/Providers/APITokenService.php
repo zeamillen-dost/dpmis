@@ -38,7 +38,63 @@ class APITokenService
         $tokenPath = ltrim($api->endpoint_token, '/'); // e.g. oauth/token OR oauth2/token
         $url = "{$base}/{$tokenPath}";
 
-        // Most of your rows look like client_credentials
+            // ✅ Detect TAPI (prefer code, fallback by title)
+        $isTapi = false;
+        if (Schema::hasColumn('api_endpoints', 'code') && !empty($api->code)) {
+            $isTapi = strtoupper((string) $api->code) === 'TAPI';
+        } else {
+            $isTapi = stripos((string) $api->title, 'TAPI') !== false;
+        }
+
+        // =========================================================
+        // ✅ TAPI FLOW: email/password login (HARDCODED)
+        // =========================================================
+        if ($isTapi) {
+            // Make sure endpoint_token is api/auth/login in DB for TAPI
+            // $url is already built from uri + endpoint_token
+
+            $tapiEmail = "co@co.app";
+            $tapiPassword = "centralOfficePassword";
+
+            $resp = $this->http->post($url, [
+                'timeout' => 20,
+                'verify'  => config('services.councils.ssl_verify', true),
+                'headers' => [
+                    'Accept'       => 'application/json',
+                    'Content-Type' => 'application/json',
+                ],
+                'json' => [
+                    'email'    => $tapiEmail,
+                    'password' => $tapiPassword,
+                ],
+            ]);
+
+            $json = json_decode((string) $resp->getBody(), true);
+
+            // token key can vary per API
+            $token = $json['access_token']
+                ?? $json['token']
+                ?? data_get($json, 'data.access_token')
+                ?? data_get($json, 'data.token')
+                ?? null;
+
+            $ttl = (int) (
+                $json['expires_in']
+                ?? data_get($json, 'data.expires_in')
+                ?? 3600
+            );
+
+            if (!$token) {
+                throw new \RuntimeException('TAPI login response missing token/access_token.');
+            }
+
+            Cache::put($cacheKey, $token, now()->addSeconds(max(60, $ttl - 60)));
+            return $token;
+        }
+
+        // =========================================================
+        // ✅ DEFAULT FLOW: OAuth client_credentials (your original)
+        // =========================================================
         $body = [
             'grant_type' => 'client_credentials',
             'client_id' => $api->client_id,
