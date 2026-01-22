@@ -50,9 +50,6 @@ class APITokenService
         // ✅ TAPI FLOW: email/password login (HARDCODED)
         // =========================================================
         if ($isTapi) {
-            // Make sure endpoint_token is api/auth/login in DB for TAPI
-            // $url is already built from uri + endpoint_token
-
             $tapiEmail = "co@co.app";
             $tapiPassword = "centralOfficePassword";
 
@@ -64,14 +61,15 @@ class APITokenService
                     'Content-Type' => 'application/json',
                 ],
                 'json' => [
-                    'email'    => $tapiEmail,
-                    'password' => $tapiPassword,
+                    'client_id'     => $api->client_id,
+                    'client_secret' => $api->client_secret,
+                    'email'         => $tapiEmail,
+                    'password'      => $tapiPassword,
                 ],
             ]);
 
             $json = json_decode((string) $resp->getBody(), true);
 
-            // token key can vary per API
             $token = $json['access_token']
                 ?? $json['token']
                 ?? data_get($json, 'data.access_token')
@@ -91,6 +89,7 @@ class APITokenService
             Cache::put($cacheKey, $token, now()->addSeconds(max(60, $ttl - 60)));
             return $token;
         }
+
 
         // =========================================================
         // ✅ DEFAULT FLOW: OAuth client_credentials (your original)
