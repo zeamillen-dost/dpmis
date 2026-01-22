@@ -40,7 +40,7 @@ class ForwardProposalController extends Controller
     public function store(Request $req)
     {
         $data = $req->validate([
-            'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD',
+            'council'        => 'required|string|in:NRCP,PCAARRD,PCIEERD,PCHRD,TAPI',
             'concept_id'     => 'nullable|integer',
             'concept_ids'    => 'nullable|array',
             'concept_ids.*'  => 'integer',
