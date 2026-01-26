@@ -625,6 +625,7 @@ class FullBlownSubmissionsController extends Controller
 
     private function saveStep2(Request $request, $id)
     {
+
         $validated = $request->validate([
             'concept_id' => 'nullable|integer',
             'proposal_type' => 'nullable|integer',
@@ -940,77 +941,76 @@ class FullBlownSubmissionsController extends Controller
         ]);
 
         if (!empty($validated['sites_of_implementation'])) {
-            $submissionId = $id;
-            $conceptId = data_get($validated, 'submission.concept_id')
-                ?? data_get($validated, 'concept_id')
-                ?? null;
+    $submissionId = (int) $id;
 
-            // 🧹 Delete any exact duplicates before processing
-            $validated['sites_of_implementation'] = collect($validated['sites_of_implementation'])
-                ->unique(function ($site) {
-                    return implode('-', [
-                        $site['country_id'] ?? '',
-                        $site['region_id'] ?? '',
-                        $site['province_id'] ?? '',
-                        $site['municipality_id'] ?? '',
-                        $site['barangay_id'] ?? '',
-                        $site['foreign_region'] ?? '',
-                        $site['foreign_province'] ?? '',
-                        $site['foreign_municipality'] ?? '',
-                        $site['foreign_barangay'] ?? '',
-                        $site['foreign_district'] ?? '',
-                    ]);
-                })
-                ->values()
-                ->toArray();
+    // conceptId is optional
+    $conceptId =
+        data_get($validated, 'submission.concept_id')
+        ?? data_get($validated, 'concept_id')
+        ?? Submissions::where('submission_id', $submissionId)->value('concept_id')
+        ?? null;
 
-            if ($conceptId && $submissionId) {
-                // Existing concept sites (used as reference)
-                $conceptSites = SiteOfImplementation::where('concept_id', $conceptId)->get();
+    // 🧹 remove duplicates in payload
+    $sites = collect($validated['sites_of_implementation'])
+        ->unique(function ($site) {
+            return implode('-', [
+                $site['country_id'] ?? '',
+                $site['region_id'] ?? '',
+                $site['province_id'] ?? '',
+                $site['municipality_id'] ?? '',
+                $site['barangay_id'] ?? '',
+                $site['foreign_region'] ?? '',
+                $site['foreign_province'] ?? '',
+                $site['foreign_municipality'] ?? '',
+                $site['foreign_barangay'] ?? '',
+                $site['foreign_district'] ?? '',
+            ]);
+        })
+        ->values()
+        ->toArray();
 
-                foreach ($conceptSites as $site) {
-                    if (!$site->submission_id || $site->submission_id != $submissionId) {
-                        $site->submission_id = $submissionId;
-                        $site->save();
-                    }
-                }
+    foreach ($sites as $site) {
+        $exists = SiteOfImplementation::where('submission_id', $submissionId)
+            ->where('country_id', $site['country_id'] ?? null)
+            ->where('region_id', $site['region_id'] ?? null)
+            ->where('province_id', $site['province_id'] ?? null)
+            ->where('municipality_id', $site['municipality_id'] ?? null)
+            ->where('barangay_id', $site['barangay_id'] ?? null)
+            ->where('foreign_region', $site['foreign_region'] ?? null)
+            ->where('foreign_province', $site['foreign_province'] ?? null)
+            ->where('foreign_municipality', $site['foreign_municipality'] ?? null)
+            ->where('foreign_barangay', $site['foreign_barangay'] ?? null)
+            ->where('foreign_district', $site['foreign_district'] ?? null)
+            ->exists();
 
-                // 🧠 Insert only truly new sites
-                foreach ($validated['sites_of_implementation'] as $site) {
-                    $alreadyExists = SiteOfImplementation::where('submission_id', $submissionId)
-                        ->where(function ($query) use ($site) {
-                            $query->where('country_id', $site['country_id'] ?? null)
-                                ->where('region_id', $site['region_id'] ?? null)
-                                ->where('province_id', $site['province_id'] ?? null)
-                                ->where('municipality_id', $site['municipality_id'] ?? null)
-                                ->where('barangay_id', $site['barangay_id'] ?? null)
-                                ->where('foreign_region', $site['foreign_region'] ?? null)
-                                ->where('foreign_province', $site['foreign_province'] ?? null)
-                                ->where('foreign_municipality', $site['foreign_municipality'] ?? null)
-                                ->where('foreign_barangay', $site['foreign_barangay'] ?? null)
-                                ->where('foreign_district', $site['foreign_district'] ?? null);
-                        })
-                        ->exists();
-
-                    if (!$alreadyExists) {
-                        SiteOfImplementation::create([
-                            'concept_id'           => $conceptId,
-                            'submission_id'        => $submissionId,
-                            'country_id'           => $site['country_id'] ?? null,
-                            'region_id'            => $site['region_id'] ?? null,
-                            'province_id'          => $site['province_id'] ?? null,
-                            'municipality_id'      => $site['municipality_id'] ?? null,
-                            'barangay_id'          => $site['barangay_id'] ?? null,
-                            'foreign_region'       => $site['foreign_region'] ?? null,
-                            'foreign_province'     => $site['foreign_province'] ?? null,
-                            'foreign_municipality' => $site['foreign_municipality'] ?? null,
-                            'foreign_barangay'     => $site['foreign_barangay'] ?? null,
-                            'foreign_district'     => $site['foreign_district'] ?? null,
-                        ]);
-                    }
-                }
-            }
+        if (!$exists) {
+            SiteOfImplementation::create([
+                'submission_id'        => $submissionId,
+                'concept_id'           => $conceptId, // ✅ nullable allowed
+                'country_id'           => $site['country_id'] ?? null,
+                'region_id'            => $site['region_id'] ?? null,
+                'province_id'          => $site['province_id'] ?? null,
+                'municipality_id'      => $site['municipality_id'] ?? null,
+                'barangay_id'          => $site['barangay_id'] ?? null,
+                'foreign_region'       => $site['foreign_region'] ?? null,
+                'foreign_province'     => $site['foreign_province'] ?? null,
+                'foreign_municipality' => $site['foreign_municipality'] ?? null,
+                'foreign_barangay'     => $site['foreign_barangay'] ?? null,
+                'foreign_district'     => $site['foreign_district'] ?? null,
+            ]);
         }
+    }
+
+    // ✅ optional: if conceptId exists, backfill concept rows to have submission_id too
+    if ($conceptId) {
+        SiteOfImplementation::where('concept_id', $conceptId)
+            ->where(function ($q) use ($submissionId) {
+                $q->whereNull('submission_id')->orWhere('submission_id', 0);
+            })
+            ->update(['submission_id' => $submissionId]);
+    }
+}
+
 
         // Save Proponent Leader
        $proposalType = $validated['proposal_type']
