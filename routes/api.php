@@ -381,3 +381,5 @@ Route::post('/fake-partner/programs',          [FakePartnerController::class, 'p
 Route::post('/fake-partner/projects',          [FakePartnerController::class, 'projects']);
 Route::post('/fake-partner/files',             [FakePartnerController::class, 'files']);
 Route::post('/fake-partner/lib/{proposalCode}',[FakePartnerController::class, 'lib']);
+
+Route::get('/apisubmit/preview', [CouncilAPIController::class, 'apisubmitPreview']);

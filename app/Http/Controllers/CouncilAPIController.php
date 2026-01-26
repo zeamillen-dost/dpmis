@@ -2090,6 +2090,132 @@ private function guessMimeFromExtension(?string $ext): ?string
         ]);
     }
 
+    public function apisubmitPreview(Request $request)
+    {
+        $submissionId = $request->query('submission_id');
+        $limit        = (int) ($request->query('limit', 20));
+
+        $pendingQuery = APISubmissionTmpLogs::query()
+            ->where('sending', 0)
+            ->with([
+                'submission.submissionData',
+                'submission.user',
+                'api',
+            ])
+            ->orderBy('api_submission_log_id', 'asc');
+
+        // 🔹 FILTER BY SUBMISSION ID
+        if (!empty($submissionId)) {
+            $pendingQuery->whereHas('submission', function ($q) use ($submissionId) {
+                $q->where('submission_id', $submissionId);
+            });
+        } else {
+            $pendingQuery->limit($limit);
+        }
+
+        $pending = $pendingQuery->get();
+
+        if ($pending->isEmpty()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'No pending API logs found for this submission_id'
+            ]);
+        }
+
+        $preview = [];
+
+        foreach ($pending as $log) {
+
+            $submission = $log->submission;
+            $api        = $log->api;
+
+            if (!$submission || !$api) {
+                continue;
+            }
+
+            $isProgram = in_array((int) $submission->proposal_type, [1, 3, 5], true);
+
+            $endpointProgram = rtrim($api->uri, '/') . ($api->endpoint_programs ?? '');
+            $endpointProject = rtrim($api->uri, '/') . ($api->endpoint_projects ?? '');
+            $endpointFile    = rtrim($api->uri, '/') . ($api->endpoint_file ?? '');
+
+            $programId  = $submission->submission_id;
+            $proposalCode = optional($submission->submissionData)->proposal_code ?? '';
+            $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint(($api->endpoint_lib ?? ''), $proposalCode);
+
+            if ($isProgram) {
+                $programPayload = $this->getAPIProgramData($programId);
+                $programFiles   = $this->getAPIFilesData($programId);
+                $components     = $this->getSubmissionComponentProjects($programId);
+
+                $componentPayloads = [];
+
+                foreach ($components as $proj) {
+                    $projId = $proj->submission_id;
+
+                    $projPayload = $this->getAPIProjectData($projId);
+                    $projFiles   = $this->getAPIFilesData($projId);
+
+                    $projCode = optional($proj->submissionData)->proposal_code ?? '';
+                    $projEndpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint(($api->endpoint_lib ?? ''), $projCode);
+
+                    $projLib = [];
+                    foreach ($this->getAPILIBData($projId, $log->agency_id) as $lib) {
+                        unset($lib['submission_id'], $lib['proposal_code']);
+                        $projLib[] = $lib;
+                    }
+
+                    $componentPayloads[] = [
+                        'component_submission_id' => $projId,
+                        'endpoint_project' => $endpointProject,
+                        'payload_project'  => $projPayload,
+                        'endpoint_files'   => $endpointFile,
+                        'payload_files'    => $projFiles,
+                        'endpoint_lib'     => $projEndpointLIB,
+                        'payload_lib'      => $projLib,
+                    ];
+                }
+
+                $preview[] = [
+                    'mode'               => 'PROGRAM',
+                    'submission_id'      => $programId,
+                    'endpoint_program'   => $endpointProgram,
+                    'payload_program'    => $programPayload,
+                    'endpoint_files'     => $endpointFile,
+                    'payload_files'      => $programFiles,
+                    'components'         => $componentPayloads,
+                ];
+            } else {
+                $projectPayload = $this->getAPIProjectData($submission->submission_id);
+
+                $libPayloads = [];
+                foreach ($this->getAPILIBData($submission->submission_id, $log->agency_id) as $lib) {
+                    unset($lib['submission_id'], $lib['proposal_code']);
+                    $libPayloads[] = $lib;
+                }
+
+                $filePayloads = $this->getAPIFilesData($submission->submission_id);
+
+                $preview[] = [
+                    'mode'             => 'PROJECT',
+                    'submission_id'    => $submission->submission_id,
+                    'endpoint_project' => $endpointProject,
+                    'payload_project'  => $projectPayload,
+                    'endpoint_lib'     => $endpointLIB,
+                    'payload_lib'      => $libPayloads,
+                    'endpoint_files'   => $endpointFile,
+                    'payload_files'    => $filePayloads,
+                ];
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'count' => count($preview),
+            'data' => $preview,
+        ]);
+    }
+
 
 
 
