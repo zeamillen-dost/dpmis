@@ -72,16 +72,19 @@ async function fetchAvailableActions() {
       params: { submission_id: currentSubmissionId },
     });
 
-    // if (res.data.ok) {
-    //   availableActions.value = res.data.actions;
-    //   console.log('🔄 Refreshed actions:', availableActions.value);
-    // } else {
-    //   console.warn('⚠️ Failed to load actions:', res.data.message);
-    // }
+    if (res.data?.ok) {
+      availableActions.value = Array.isArray(res.data.actions) ? res.data.actions : [];
+      console.log('✅ Available actions loaded:', availableActions.value);
+    } else {
+      availableActions.value = [];
+      console.warn('⚠️ Failed to load actions:', res.data?.message || res.data);
+    }
   } catch (err) {
+    availableActions.value = [];
     console.error('❌ Error fetching actions:', err);
   }
 }
+
 
 // ✅ 2. Run on mounted
 onMounted(fetchAvailableActions);
