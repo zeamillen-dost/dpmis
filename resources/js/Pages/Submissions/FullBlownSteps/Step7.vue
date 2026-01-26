@@ -348,7 +348,7 @@ const handleNext = async () => {
     ) {
       await Swal.fire({
         icon: 'warning',
-        title: 'Call for Proposal Closed',
+        title: 'Submission is no longer allowed',
         text: backendMsg,
         confirmButtonColor: '#d33',
       })
