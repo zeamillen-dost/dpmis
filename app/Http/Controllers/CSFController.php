@@ -394,6 +394,39 @@ private function exportAll(Request $request)
         return response()->json($results);
     }
 
+public function me()
+{
+    $u = auth()->user();
+    if (!$u) {
+        return response()->json(['ok' => false], 401);
+    }
+
+    $ud = \DB::table('utxvj_pm_user_data as ud')
+        ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'ud.institution_id')
+        ->where('ud.user_id', $u->id)
+        ->select(
+            'ud.user_id',
+            'ud.gender',
+            'ud.institution_id',
+            'ud.institution_other',
+            'a.title as institution_title'
+        )
+        ->first();
+
+    return response()->json([
+        'ok' => true,
+        'user_id' => $u->id,
+        'name' => $u->name,
+        'gender' => $ud->gender ?? null,
+
+        // ✅ This is the important part
+        'organization' => $ud->institution_title
+            ?? $ud->institution_other
+            ?? '',
+    ]);
+}
+
+
 
 
 

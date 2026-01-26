@@ -317,25 +317,27 @@ const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
 
 /* ---------------- nav ---------------- */
 const handleNext = async () => {
+  if (isSubmitting.value) return // prevent double click
+
+  isSubmitting.value = true
+
   try {
-    const response = await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
+    await axios.patch(`/submissions/${proposalFormStore.submissionId}`, {
       step: 7
     });
 
-    // ✅ Only runs if no error (Laravel call succeeded)
-    Swal.fire({
+    await Swal.fire({
       icon: 'success',
       title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
       confirmButtonColor: '#3085d6',
       confirmButtonText: 'OK',
-    }).then(() => {
-      showCSFModal.value = true; // ✅ show modal only after success
     });
+
+    showCSFModal.value = true
 
   } catch (error) {
     console.error('[Step 7] Submission failed:', error);
 
-    // ✅ Show Swal only if Laravel’s checkCallProposal() triggered (Call closed)
     if (
       error.response?.status === 400 &&
       error.response?.data?.error === true &&
@@ -347,19 +349,21 @@ const handleNext = async () => {
         text: error.response.data.message,
         confirmButtonColor: '#d33',
       });
-      return;
+    } else {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to submit proposal. Please try again later.',
+        confirmButtonColor: '#d33',
+      });
     }
-
-    // ✅ For any other error (network, server, etc.)
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: 'Failed to submit proposal. Please try again later.',
-      confirmButtonColor: '#d33',
-    });
+  } finally {
+    isSubmitting.value = false // always re-enable button
   }
-};
+}
 
+
+const isSubmitting = ref(false)
 
 
 const handlePrev = () => emit('prev')
@@ -924,7 +928,28 @@ const filteredLineItemBudget = computed(() => {
     <div class="mt-6 flex justify-between">
       <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-red-700">← Back</button>
       <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-      <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">Submit →</button>
+      <button
+        type="submit"
+        @click="handleNext"
+        :disabled="isSubmitting"
+        class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+      >
+        <svg
+          v-if="isSubmitting"
+          class="animate-spin h-4 w-4 text-white"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor"
+            d="M4 12a8 8 0 018-8v8z">
+          </path>
+        </svg>
+
+        <span v-if="isSubmitting">Submitting...</span>
+        <span v-else>Submit →</span>
+      </button>
     </div>
   </div>
             <CSFModal
@@ -933,6 +958,8 @@ const filteredLineItemBudget = computed(() => {
               @close="showCSFModal = false"
               :concept-id="conceptId"
               :user-id="userId"
+              :auth-user="page.props.auth?.user"
+              :auth-user-data="page.props.auth?.user?.user_data"
             />
 
 </template>

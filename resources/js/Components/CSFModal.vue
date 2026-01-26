@@ -8,7 +8,10 @@ const props = defineProps({
   questions: Array,
   conceptId: Number,
   userId: [String, Number],
+  authUser: Object,
+  authUserData: Object,
 })
+
 const emit = defineEmits(['close'])
 
 const userInfo = ref({
@@ -22,31 +25,57 @@ const userInfo = ref({
 const discoverySource = ref('')
 const improvementSuggestion = ref('')
 
+function normalizeSex(val) {
+  if (val === null || val === undefined || val === '') return ''
+  const s = String(val).toLowerCase().trim()
+
+  if (s === '1' || s === 'male' || s === 'm') return 'Male'
+  if (s === '0' || s === 'female' || s === 'f') return 'Female'
+
+  return val // keep original if already like "Male"/"Female"
+}
+
 const fetchUserInfo = async () => {
-  if (!props.conceptId) return;
-
   try {
-    const res = await axios.get(`/api/concept/user-info/${props.conceptId}`);
-    //console.log('User info response:', res.data);
-    const data = res.data;
+    // FULLBLOWN: no concept
+    if (!props.conceptId) {
+      const { data } = await axios.get('/csf/user')
+      if (data?.ok) {
+        userInfo.value.user_id = data.user_id
+        userInfo.value.name = data.name
+        userInfo.value.sex = normalizeSex(data.gender ?? '')
 
-    userInfo.value.user_id = data.user_id;
-    userInfo.value.name = data.name;
-    userInfo.value.sex = data.sex;
+        userInfo.value.organization = data.organization ?? ''
+      }
+      return
+    }
+
+    // CONCEPT mode
+    const res = await axios.get(`/api/concept/user-info/${props.conceptId}`)
+    const data = res.data
+    userInfo.value.user_id = data.user_id
+    userInfo.value.name = data.name
+    userInfo.value.sex = data.sex ?? ''
     userInfo.value.organization =
-      typeof data.organization === 'object' ? JSON.stringify(data.organization) : data.organization;
-  } catch (error) {
-    console.error('Failed to load user info:', error);
+      typeof data.organization === 'object'
+        ? JSON.stringify(data.organization)
+        : (data.organization || '')
+  } catch (e) {
+    console.error('Failed to load user info:', e)
   }
-};
+}
+
+
+
 
 watch(
-  () => props.conceptId,
-  (val) => {
-    if (val) fetchUserInfo()
+  () => [props.show, props.conceptId, props.userId],
+  ([show]) => {
+    if (show) fetchUserInfo()   // ✅ call every time modal opens
   },
   { immediate: true }
 )
+
 
 async function submitFeedback() {
   if (!userInfo.value.age) {

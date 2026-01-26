@@ -441,6 +441,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/agencies/{agency}', [AgencyController::class, 'destroy'])->name('agencies.destroy');
         Route::get('/agency/list-with-classification', [AgencyController::class, 'listWithClassification'])->name('agencies.listWithClassification');
     });
+    Route::get('/csf/user', [CsfController::class, 'me']);
 
     Route::get('/csf/export', [CSFController::class, 'export'])->name('csf.export');
 
