@@ -400,6 +400,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/components/{conceptId}', [FullBlownSubmissionsController::class, 'editComponentProject']);
     Route::get( '/submissions/{submission}/components/{project}/lib',[FullBlownSubmissionsController::class, 'showComponentLib'])->name('component.lib');
+    Route::get('/submissions/{program}/components', [FullBlownSubmissionsController::class, 'componentsByProgramSubmission']);
+
     Route::post('/component-project/save', [FullBlownSubmissionsController::class, 'saveComponentProject']);
     Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
     Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
@@ -572,5 +574,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/council/dashboard-counts', [CouncilDashboardController::class, 'getCounts'])
         ->name('council.dashboard.counts');
 });
+
+Route::get('/listof/proponents', [FullBlownSubmissionsController::class, 'proponents']);
 
 

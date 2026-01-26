@@ -17,19 +17,27 @@ const props = defineProps({
     programId: Number,
     projectId: Number,
     submission: Object,
-    conceptId: Number, // 👈 match step3.vue
-    submissionId: Number, // 👈 match step3.vue
+    conceptId: {
+        type: [Number, null],
+        default: null,
+    },
+    submissionId: {
+        type: [Number, null],
+        default: null,
+    },
     isEditing: Boolean,
+    allUsers: {
+        type: Array,
+        default: () => [],
+    },
 });
 const { libraries, selectedConcept, libMap } = storeToRefs(proposalFormStore);
 
 const localData = computed({
-    get: () => proposalFormStore.formData.component,
-    set: (val) =>
-        proposalFormStore.updateStep("component", {
-            concept_id: props.conceptId,
-        }),
+  get: () => proposalFormStore.formData.component,
+  set: (val) => proposalFormStore.updateStep("component", val),
 });
+
 const libItems = computed({
     get: () => proposalFormStore.formData.step3,
     set: (val) => proposalFormStore.updateStep("step3", val),
@@ -44,13 +52,84 @@ const finalSubmissionId = computed(
         props.submission?.submission_id ||
         null
 );
-// OCTOBER 23
-// const finalSubmissionId = computed(
-//     () =>
-//         localData.value?.submission_id ||
-//         proposalFormStore.componentSubmissionId ||
-//         null
-// );
+
+// ✅ Selected Project Leader (multiselect object)
+// We store the ID in localData.user_id (change this key if your DB uses a different column)
+
+const proponents = ref([]);       // ✅ holds fetched proponents
+const proponentsLoading = ref(false);
+
+async function fetchProponents() {
+  proponentsLoading.value = true;
+  try {
+    // ✅ use the route you created for proponents()
+    const { data } = await axios.get("/listof/proponents"); 
+    proponents.value = Array.isArray(data) ? data : [];
+  } catch (err) {
+    console.error("[fetchProponents] failed:", err);
+    proponents.value = [];
+  } finally {
+    proponentsLoading.value = false;
+  }
+}
+const allUsersList = computed(() =>
+  Array.isArray(props.allUsers) ? props.allUsers : []
+);
+
+const projectLeaderOptions = computed(() =>
+  (proponents.value || []).map(p => ({
+    ...p,
+    id: Number(p.id),
+    display: `${p.title ? p.title + " " : ""}${p.full_name || p.email || ""}`.trim(),
+  }))
+);
+
+
+// v-model object must come from the SAME options array:
+const selectedProjectLeader = computed({
+  get() {
+    const id = Number(localData.value?.user_id || 0);
+    if (!id) return null;
+    return projectLeaderOptions.value.find(p => Number(p.id) === id) || null;
+  },
+  set(p) {
+    proposalFormStore.updateStep("component", {
+      user_id: p?.id ?? null,
+    });
+  },
+});
+
+
+
+// ✅ If user_id is already set (edit mode) but list/options arrive later,
+// this ensures the dropdown resolves correctly once allUsers loads.
+watch(
+    [() => localData.value?.user_id, allUsersList],
+    ([id, users]) => {
+        if (!id) return;
+        // just touching computed resolves v-model properly once users exist
+        const _ = users.find((u) => Number(u.id) === Number(id));
+    },
+    { immediate: true }
+);
+
+async function loadComponentProject() {
+  // 🔥 Priority 1: submission_id (standalone or edit mode)
+  if (props.submissionId) {
+    await loadFromSubmission(props.submissionId)
+    return
+  }
+
+  // 🔥 Priority 2: concept_id (prefill / concept-based)
+  if (props.conceptId) {
+    await loadFromConcept(props.conceptId)
+    return
+  }
+
+  // 🔥 Otherwise: new empty component project
+  resetForm()
+}
+
 
 async function generateLibYears(submissionId, startDate, endDate) {
     if (!submissionId || !startDate || !endDate) return;
@@ -596,7 +675,7 @@ onMounted(async () => {
     } catch (err) {
         console.warn("[WARN] Failed to load countries:", err);
     }
-
+    await fetchProponents();
     // ✅ Keep only local initialization for Six P's
     const s = localData.value.six_ps || {};
 
@@ -663,6 +742,8 @@ function validateRequiredFields() {
     if (!localData.value.rationale) errors.push("Rationale / Significance");
     if (!localData.value.gad_score) errors.push("GAD Score");
     if (!localData.value.methodology) errors.push("Methodology");
+    if (!localData.value.user_id) errors.push("Project Leader");
+
 
     // Shared (Program + Project)
     if (!selectedSdg.value || selectedSdg.value.length === 0)
@@ -860,12 +941,9 @@ async function handleNext() {
 
         //  Step 1: Hydrate concept_id & submission_id from props
         if (!localData.value.concept_id && props.conceptId) {
-            localData.value.concept_id = props.conceptId;
-            console.warn(
-                "[handleNext] Injected missing concept_id from props:",
-                props.conceptId
-            );
+        localData.value.concept_id = props.conceptId;
         }
+
 
         if (!localData.value.submission_id && props.submissionId) {
             localData.value.submission_id = props.submissionId;
@@ -880,8 +958,8 @@ async function handleNext() {
             ...localData.value,
             concept_id: localData.value.concept_id,
             submission_id: localData.value.submission_id,
-            reference_id:
-                proposalFormStore.submissionId || props.programId || null,
+            reference_id: (props.programId ?? proposalFormStore.submissionId) ? (proposalFormStore.submissionId || props.programId) : null,
+
         });
 
         //  Step 3: Save component
@@ -1300,132 +1378,138 @@ watch(proposalType, (v) => {
 let hydrationInProgress = false;
 
 watch(
-    () => [props.conceptId, props.submissionId],
-    async ([newConceptId, newSubmissionId]) => {
-        if (!newConceptId && !newSubmissionId) return;
-        if (hydrationInProgress) return;
-        hydrationInProgress = true;
+  () => [props.conceptId, props.submissionId],
+  async ([newConceptId, newSubmissionId]) => {
+    if (hydrationInProgress) return;
+    hydrationInProgress = true;
 
-       // console.log("[HYDRATE] start →", { newConceptId, newSubmissionId });
+    try {
+      // ✅ FULL RESET (component + LIB)
+      const prevSid =
+        localData.value?.submission_id ||
+        proposalFormStore.componentSubmissionId ||
+        props.submissionId ||
+        props.submission?.submission_id ||
+        null;
 
-        try {
-            // 🧹 1️⃣ FULL RESET (clear residue completely)
-            proposalFormStore.componentSubmissionId = null;
-            componentConcept.value = null;
-            proposalFormStore.updateStep("component", {});
+      proposalFormStore.componentSubmissionId = null;
+      componentConcept.value = null;
 
-            const blankComponent = {
-                concept_id: newConceptId || null,
-                submission_id: null,
-                reference_id:
-                    proposalFormStore.submissionId || props.programId || null,
-                public_title: "",
-                executive_summary: "",
-                introduction: "",
-                literature: "",
-                methodology: "",
-                scientific_framework: "",
-                objectives: "",
-                rationale: "",
-                specific_objectives: "",
-                expected_outcome: "",
-                social_impact: "",
-                economic_impact: "",
-                six_ps: (() => {
-                    const sixps = {};
-                    // Automatically generate prod_trl1 through prod_trl9
-                    for (let n = 1; n <= 9; n++) {
-                        sixps[`prod_trl${n}`] = "";
-                    }
-                    Object.assign(sixps, {
-                        pub_isoscopus: "",
-                        pub_highimpact: "",
-                        pub_industry: "",
-                        pat_volume: "",
-                        pat_success: "",
-                        pat_globalPat: "",
-                        pat_um: "",
-                        pat_citations: "",
-                        pat_percentCited: "",
-                        pat_umFiled: "",
-                        pat_umGranted: "",
-                        pat_ipFiled: "",
-                        pat_granted: "",
-                        prod_rdIdeation: "",
-                        prod_investment: "",
-                        prod_rdTechtransfer: "",
-                        prod_rdExtension: "",
-                        prod_integrated: "",
-                        prod_canvasDev: "",
-                        prod_rdCommercialized: "",
-                        ppl_gradStudies: "",
-                        ppl_profDev: "",
-                        ppl_policies: "",
-                        ppl_stMsmes: "",
-                        ppl_stiJobs: "",
-                        ppl_stStartups: "",
-                        ppl_extension: "",
-                        pp_projects: "",
-                        pp_incubatees: "",
-                        pp_investment: "",
-                        pp_pesoValue: "",
-                        pp_privateS: "",
-                        pp_industryCollab: "",
-                        pp_commCollab: "",
-                        pp_grants: "",
-                        pp_umCommercialized: "",
-                        pol_policies: "",
-                    });
+      // clear component + step3 array
+      proposalFormStore.updateStep("component", {});
+      proposalFormStore.updateStep("step3", []);
 
-                    return sixps;
-                })(),
-                beneficiaries: "",
-                sustainability: "",
-                gad_score: "",
-                limitations: "",
-                risks_assumptions: "",
-                literature_cited: "",
-                marketing_commercial_viability: "",
-                project_management: "",
-                expected_output: "",
-                workplan: "",
-                references: "",
-                target_start_date: "",
-                target_completion_date: "",
-                implementing_agency_id: null,
-                co_implementing_agency_ids: "",
-                cooperating_agencies: "",
-                pillars_id: null,
-                pareas_id: null,
-                research_type: null,
-                hnrda_id: null,
-                hnrda_item_id: null,
-                sdg_ids: "",
-                socioE_ids: "",
-                portfolio_ids: "",
-            };
+      // clear libMap for previous sid
+      if (prevSid && libMap.value?.[prevSid]) {
+        delete libMap.value[prevSid];
+      }
 
-            // ✅ Reset store + reactive refs before hydration
-            proposalFormStore.updateStep("component", blankComponent);
-            componentConcept.value = null;
-            sitesOfImplementation.value = [
-                {
-                    country: 177,
-                    region: "",
-                    province: "",
-                    municipality: "",
-                    barangay: "",
-                    regions: [],
-                    provinces: [],
-                    municipalities: [],
-                    barangays: [],
-                    foreign_region: "",
-                    foreign_province: "",
-                    foreign_municipality: "",
-                    foreign_barangay: "",
-                    foreign_district: "",
-                },
-            ];
+      const blankComponent = {
+        concept_id: newConceptId || null,
+        submission_id: null,
+        reference_id: props.programId ?? null,
+        public_title: "",
+        executive_summary: "",
+        introduction: "",
+        literature: "",
+        methodology: "",
+        scientific_framework: "",
+        objectives: "",
+        rationale: "",
+        specific_objectives: "",
+        expected_outcome: "",
+        social_impact: "",
+        economic_impact: "",
+        six_ps: (() => {
+          const sixps = {};
+          for (let n = 1; n <= 9; n++) sixps[`prod_trl${n}`] = "";
+          Object.assign(sixps, {
+            pub_isoscopus: "",
+            pub_highimpact: "",
+            pub_industry: "",
+            pat_volume: "",
+            pat_success: "",
+            pat_globalPat: "",
+            pat_um: "",
+            pat_citations: "",
+            pat_percentCited: "",
+            pat_umFiled: "",
+            pat_umGranted: "",
+            pat_ipFiled: "",
+            pat_granted: "",
+            prod_rdIdeation: "",
+            prod_investment: "",
+            prod_rdTechtransfer: "",
+            prod_rdExtension: "",
+            prod_integrated: "",
+            prod_canvasDev: "",
+            prod_rdCommercialized: "",
+            ppl_gradStudies: "",
+            ppl_profDev: "",
+            ppl_policies: "",
+            ppl_stMsmes: "",
+            ppl_stiJobs: "",
+            ppl_stStartups: "",
+            ppl_extension: "",
+            pp_projects: "",
+            pp_incubatees: "",
+            pp_investment: "",
+            pp_pesoValue: "",
+            pp_privateS: "",
+            pp_industryCollab: "",
+            pp_commCollab: "",
+            pp_grants: "",
+            pp_umCommercialized: "",
+            pol_policies: "",
+          });
+          return sixps;
+        })(),
+        beneficiaries: "",
+        sustainability: "",
+        gad_score: "",
+        limitations: "",
+        risks_assumptions: "",
+        literature_cited: "",
+        marketing_commercial_viability: "",
+        project_management: "",
+        expected_output: "",
+        workplan: "",
+        references: "",
+        target_start_date: "",
+        target_completion_date: "",
+        implementing_agency_id: null,
+        co_implementing_agency_ids: "",
+        cooperating_agencies: "",
+        pillars_id: null,
+        pareas_id: null,
+        research_type: null,
+        hnrda_id: null,
+        hnrda_item_id: null,
+        sdg_ids: "",
+        socioE_ids: "",
+        portfolio_ids: "",
+      };
+
+      proposalFormStore.updateStep("component", blankComponent);
+
+      // reset sites
+      sitesOfImplementation.value = [{
+        country: 177,
+        region: "",
+        province: "",
+        municipality: "",
+        barangay: "",
+        regions: [],
+        provinces: [],
+        municipalities: [],
+        barangays: [],
+        foreign_region: "",
+        foreign_province: "",
+        foreign_municipality: "",
+        foreign_barangay: "",
+        foreign_district: "",
+      }];
+
             // 🔍 3️⃣ Now hydrate
             if (newSubmissionId) {
                 console.log("[HYDRATE] by submissionId →", newSubmissionId);
@@ -1467,6 +1551,21 @@ watch(
     },
     { immediate: true }
 );
+
+function removeSite(index) {
+  // prevent deleting the last remaining site
+  if (sitesOfImplementation.value.length <= 1) {
+    Swal.fire(
+      'Not allowed',
+      'You must have at least one Site of Implementation.',
+      'warning'
+    );
+    return;
+  }
+
+  sitesOfImplementation.value.splice(index, 1);
+}
+
 </script>
 
 <template>
@@ -1526,6 +1625,30 @@ watch(
                             required
                         ></textarea>
                     </div>
+                    <div class="space-y-2">
+                    <label class="font-bold text-black-700">
+                        <span>
+                        Project Leader
+                        <span class="text-red-500">*</span>
+                        </span>
+                    </label>
+
+                        <Multiselect
+                        v-model="selectedProjectLeader"
+                        :options="projectLeaderOptions"
+                        track-by="id"
+                        label="display"
+                        placeholder="Select Name"
+                        :show-labels="false"
+                        />
+
+                        <p class="mt-1 text-m text-red-600">
+                        If Project Leader is not found in the drop-down list, He/She needs to register in the system.
+                        </p>
+
+                    </div>
+
+
 
                     <!-- Project Duration -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1659,8 +1782,21 @@ watch(
                         <div
                             v-for="(site, index) in sitesOfImplementation"
                             :key="index"
-                            class="border rounded p-4"
-                        >
+                            class="border rounded p-4">
+                            <div class="flex justify-between items-center mb-3">
+                                <label class="font-medium text-gray-700">
+                                    Site of Implementation #{{ index + 1 }}
+                                </label>
+
+                                <button
+                                    type="button"
+                                    @click="removeSite(index)"
+                                    class="text-red-600 hover:text-red-800 text-sm font-semibold"
+                                >
+                                    🗑 Remove
+                                </button>
+                            </div>
+
                             <template v-if="site">
                                 <div
                                     class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
@@ -4038,13 +4174,13 @@ watch(
       </button> -->
 
             <!-- Save & Close (emits back to parent) -->
-            <button
+            <!-- <button
                 type="button"
                 class="px-6 py-2 rounded bg-green-600 text-white hover:bg-green-700"
                 @click="$emit('component-saved', localData)"
             >
                 Save & Close
-            </button>
+            </button> -->
         </div>
     </div>
 </template>

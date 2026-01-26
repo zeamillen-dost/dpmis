@@ -568,137 +568,120 @@ export const useProposalFormStore = defineStore('proposalForm', {
       }))
     },
 
-    async saveComponentProject() {
-      const component = this.formData.component || {}
+async saveComponentProject() {
+  const component = this.formData.component || {}
 
-      // Build sites
-      const sitesRaw = window.sitesOfImplementation || []
-      const sites = sitesRaw.map(s =>
-        Number(s.country) === 177
-          ? {
-              country_id: s.country ?? null,
-              region_id: s.region || null,
-              province_id: s.province || null,
-              municipality_id: s.municipality || null,
-              barangay_id: s.barangay || null,
-              foreign_region: null,
-              foreign_province: null,
-              foreign_municipality: null,
-              foreign_barangay: null,
-              foreign_district: null,
-            }
-          : {
-              country_id: s.country ?? null,
-              region_id: null,
-              province_id: null,
-              municipality_id: null,
-              barangay_id: null,
-              foreign_region: s.foreign_region || '',
-              foreign_province: s.foreign_province || '',
-              foreign_municipality: s.foreign_municipality || '',
-              foreign_barangay: s.foreign_barangay || '',
-              foreign_district: s.foreign_district || '',
-            }
-      )
-
-      // Get concept_id
-      const conceptId =
-        this.formData?.component?.concept_id ||
-        component?.concept_id ||
-        this.formData?.selectedConcept?.concept?.concept_id ||
-        this.formData?.projectId ||
-        null
-
-      if (!conceptId) {
-        throw new Error('Missing concept_id for component project.')
-      }
-
-      // Get component's own submission_id
-      const componentSubmissionId =
-        this.formData?.component?.submission_id ||
-        this.componentSubmissionId || 
-        null
-
-      // Get reference_id (parent program submission_id)
-      const referenceId =
-        this.formData?.main?.submission_id ||
-        this.submissionId ||
-        this.formData?.submissionId ||
-        null
-
-      //  Now safe to log
-      // console.log('[💾 saveComponentProject] Using:', {
-      //   concept_id: conceptId,
-      //   submission_id: componentSubmissionId,
-      //   reference_id: referenceId,
-      // })
-
-      // Final payload
-      const payload = {
-        ...component,
-        concept_id: conceptId,
-        submission_id: componentSubmissionId,
-        reference_id: referenceId,
-        sites_of_implementation: sites,
-      }      // Save via API
-      const { data } = await axios.post('/component-project/save', payload)
-
-      // Update submission_id in store
-      // Update submission_id in store + sync componentProjects
-      if (data?.submission_id) {
-        this.componentSubmissionId = data.submission_id
-
-        this.formData.component = {
-          ...(this.formData.component || {}),
-          ...data,
-          submission_id: data.submission_id,
+  // Build sites
+  const sitesRaw = window.sitesOfImplementation || []
+  const sites = sitesRaw.map(s =>
+    Number(s.country) === 177
+      ? {
+          country_id: s.country ?? null,
+          region_id: s.region || null,
+          province_id: s.province || null,
+          municipality_id: s.municipality || null,
+          barangay_id: s.barangay || null,
+          foreign_region: null,
+          foreign_province: null,
+          foreign_municipality: null,
+          foreign_barangay: null,
+          foreign_district: null,
         }
-
-        // 🔥 Update the list (insert if new)
-        if (Array.isArray(this.formData.componentProjects)) {
-          const idx = this.formData.componentProjects.findIndex(
-            c => String(c.concept_id) === String(data.component_id)
-          )
-          if (idx !== -1) {
-            this.formData.componentProjects[idx] = {
-              ...this.formData.componentProjects[idx],
-              ...data,
-              submission_id: data.submission_id,
-            }
-          } else {
-            // New component → push into array
-            this.formData.componentProjects.push({
-              ...data,
-              submission_id: data.submission_id,
-            })
-          }
+      : {
+          country_id: s.country ?? null,
+          region_id: null,
+          province_id: null,
+          municipality_id: null,
+          barangay_id: null,
+          foreign_region: s.foreign_region || '',
+          foreign_province: s.foreign_province || '',
+          foreign_municipality: s.foreign_municipality || '',
+          foreign_barangay: s.foreign_barangay || '',
+          foreign_district: s.foreign_district || '',
         }
-      }
+  )
 
+  // ✅ component submission_id (edit mode)
+  const componentSubmissionId =
+    this.formData?.component?.submission_id ||
+    this.componentSubmissionId ||
+    null
 
+  // ✅ reference_id SHOULD BE the PARENT PROGRAM concept_id if available
+  // If program is still standalone (no concept_id), fallback to parent submissionId as last resort.
+  const referenceId =
+    this.formData?.component?.reference_id ||       // if already set from modal
+    this.formData?.step1?.concept_proposal ||       // parent program concept_id (BEST)
+    this.formData?.step1?.concept_id ||             // fallback if you store it
+    this.submissionId ||                            // fallback to parent submission id
+    null
 
-      // Update libMap
-      if (data.lib_rows) {
-        const normalized = this.normalizeLibRows(data.lib_rows)
+  // ✅ concept_id: ONLY required when editing/updating a concept-based component
+  const conceptId =
+    this.formData?.component?.concept_id ||
+    component?.concept_id ||
+    this.selectedConcept?.concept?.concept_id ||    // NOTE: your selectedConcept is on state, not formData
+    null
 
-        if (!this.libMap) this.libMap = {}
+  // ✅ Standalone component rule:
+  // - If we are CREATING and concept_id is missing, allow it as long as we have reference_id (parent link)
+  // - If we are UPDATING (has componentSubmissionId) and concept_id is missing, still allow (submission-based update)
+  const isStandaloneCreate = !conceptId && !componentSubmissionId
+  const canProceedWithoutConceptId = !!referenceId || !!componentSubmissionId
 
-        // Reset the libMap for this submission_id once (outside the loop)
-        this.libMap[data.submission_id] = {}
+  if (!conceptId && !canProceedWithoutConceptId) {
+    // This means we truly have no way to link the component or update it
+    throw new Error('Missing concept_id and reference_id for component project.')
+  }
 
-        for (const row of normalized) {
-          const yearKey = row?.cyear || `Year ${Object.keys(this.libMap[data.submission_id]).length + 1}`
-          this.libMap[data.submission_id][yearKey] = row
-        }
+  // ✅ Final payload (concept_id may be null for standalone create)
+  const payload = {
+    ...component,
+    concept_id: conceptId || null,
+    submission_id: componentSubmissionId || null,
+    reference_id: referenceId || null,
+    sites_of_implementation: sites,
+  }
 
-        this.formData.step3 = normalized
-      }
+  // Save via API
+  const { data } = await axios.post('/component-project/save', payload)
 
-      this.formData.component = { ...this.formData.component, ...data }
+  // Update submission_id in store
+  if (data?.submission_id) {
+    this.componentSubmissionId = data.submission_id
 
-      return data
-
+    this.formData.component = {
+      ...(this.formData.component || {}),
+      ...data,
+      concept_id: data.concept_id ?? conceptId ?? null, // keep nullable
+      submission_id: data.submission_id,
+      reference_id: data.reference_id ?? referenceId ?? null,
     }
+  }
+
+  // Update libMap
+  if (data?.lib_rows && data?.submission_id) {
+    const normalized = this.normalizeLibRows(data.lib_rows)
+
+    if (!this.libMap) this.libMap = {}
+
+    this.libMap[data.submission_id] = {}
+    for (const row of normalized) {
+      const yearKey =
+        row?.cyear ||
+        `Year ${Object.keys(this.libMap[data.submission_id]).length + 1}`
+      this.libMap[data.submission_id][yearKey] = row
+    }
+
+    this.formData.step3 = normalized
+  }
+
+  // Merge final
+  this.formData.component = { ...(this.formData.component || {}), ...data }
+
+  return data
+}
+
 
   }
 })

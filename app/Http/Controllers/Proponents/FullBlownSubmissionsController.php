@@ -59,6 +59,8 @@ use App\Mail\StatusNotificationMail;
 use App\Models\EmailTemplate;
 use App\Models\Libraries\SixPsAdditional;
 use App\Models\SubmissionProgramEquipments;
+use Illuminate\Validation\Rule;
+
 
 
 
@@ -1054,7 +1056,7 @@ class FullBlownSubmissionsController extends Controller
     {
 
         // 🚨 Failsafe: submission_id == reference_id → reject immediately
-        if ($request->submission_id == $request->reference_id) {
+       if ($request->filled('submission_id') && $request->filled('reference_id') && (int)$request->submission_id === (int)$request->reference_id) {
             \Log::error('[FATAL] submission_id matches reference_id — blocking overwrite of program.', [
                 'concept_id' => $request->concept_id,
                 'submission_id' => $request->submission_id,
@@ -1064,10 +1066,18 @@ class FullBlownSubmissionsController extends Controller
             return response()->json([
                 'error' => 'Cannot overwrite the Program submission. submission_id matches reference_id.',
             ], 400);
-        }
+        }$isStandalone = !$request->filled('concept_id');
 
-                $validated = $request->validate([
-                'concept_id' => 'required|integer',
+            $validated = $request->validate([
+                // ✅ Standalone allowed: concept_id optional
+                'concept_id' => ['nullable','integer'],
+
+                // ✅ But must have reference_id if no concept_id
+                'reference_id' => [
+                    Rule::requiredIf($isStandalone),
+                    'nullable',
+                    'integer',
+                ],
                 'public_title' => 'required|string|max:255',
                 'scientific_title' => 'nullable|string|max:255',
                 // 'description' => 'nullable|string',
@@ -1154,15 +1164,34 @@ class FullBlownSubmissionsController extends Controller
                 'six_ps' => 'nullable|array',
             ]);
 
-        $conceptId = (int) $validated['concept_id'];
+        $conceptId = $validated['concept_id'] ?? null;                  // nullable
         $componentSubmissionId = $request->input('submission_id');
-        $programSubmissionId = $request->input('reference_id');
+        $programSubmissionId = $request->input('reference_id');         // required if standalone
 
-        // 1) Load concept
-        $concept = ConceptProposal::findOrFail($conceptId);
-        $callProposal = CallProposals::find($concept->call_proposal_id);
-        $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
+        $concept = null;
+        $evaluatingAgencyId = 0;
+        $callProposalId = null;
+        $proposalClassification = null;
+        $derivedProposalType = null;
 
+        if ($conceptId) {
+            $conceptId = (int)$conceptId;
+            $concept = ConceptProposal::findOrFail($conceptId);
+
+            $callProposalId = $concept->call_proposal_id;
+            $proposalClassification = $concept->proposal_classification;
+
+            $callProposal = CallProposals::find($concept->call_proposal_id);
+            $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
+
+            // 🧠 Determine correct proposal_type for component projects
+            $derivedProposalType = match((int)$concept->proposal_type) {
+                1 => 2, 3 => 4, 5 => 6, default => (int)$concept->proposal_type,
+            };
+        } else {
+            // ✅ Standalone: proposal_type must come from request
+            $derivedProposalType = (int)($validated['proposal_type'] ?? 0);
+        }
         // 2) Load or create component submission
         $submission = null;
 
@@ -1173,7 +1202,8 @@ class FullBlownSubmissionsController extends Controller
         // 🛑 Block if this is pointing to the Program
         if ($submission && $submission->submission_id == $programSubmissionId) {
             \Log::warning('[BLOCKED - EXISTING MATCH] Editing Program submission as component.', [
-                'concept_id' => $conceptId,
+                'concept_id' => $conceptId ?: 0, // or null if column allows null
+
                 'submission_id' => $submission->submission_id,
                 'reference_id' => $submission->reference_id,
                 'incoming_reference_id' => $programSubmissionId,
@@ -1204,13 +1234,26 @@ class FullBlownSubmissionsController extends Controller
         // If no valid submission found, attempt to create
         if (!$submission) {
             // Check if such a submission already exists
-            $existing = Submissions::where('concept_id', $conceptId)
-                ->where('reference_id', $programSubmissionId)
-                ->first();
+            $existingQuery = Submissions::query()
+                ->where('reference_id', $programSubmissionId);
+
+            if ($conceptId) {
+                $existingQuery->where('concept_id', $conceptId);
+            } else {
+                // Standalone: find by title+reference (optional), or skip this block if you want
+                $existingQuery->where('agency_id', $validated['implementing_agency_id'] ?? 0)
+                            ->whereHas('submissionData', function($q) use ($validated){
+                                $q->where('public_title', $validated['public_title']);
+                            });
+            }
+
+            $existing = $existingQuery->first();
+
 
             if ($existing && $existing->submission_id == $programSubmissionId) {
                 \Log::warning('[BLOCKED - EXISTING CREATED MATCH] Would overwrite program submission.', [
-                    'concept_id' => $conceptId,
+                   'concept_id' => $conceptId ?: 0, // or null if column allows null
+
                     'submission_id' => $existing->submission_id,
                     'reference_id' => $existing->reference_id,
                 ]);
@@ -1231,13 +1274,16 @@ class FullBlownSubmissionsController extends Controller
 
             // ✅ Safe to create new submission
             $submission = new Submissions();
-            $submission->concept_id    = $conceptId;
+            $submission->concept_id    = $conceptId; // can be null for standalone
             $submission->reference_id  = $programSubmissionId;
-            $submission->proposal_type = mapProgramToProjectType($concept->proposal_type);
+            $submission->proposal_type = $derivedProposalType ?: 0;
             $submission->user_id       = $request->input('user_id') ?? auth()->id();
-            $submission->call_proposal_id = $concept->call_proposal_id;
-            $submission->proposal_classification = $concept->proposal_classification;
+
+            // only if concept exists
+            $submission->call_proposal_id = $callProposalId ?? 0;
+            $submission->proposal_classification = $proposalClassification ?? 0;
             $submission->evaluating_agency = $evaluatingAgencyId;
+
         }
 
         // 3) Update submission fields
@@ -1491,7 +1537,7 @@ class FullBlownSubmissionsController extends Controller
         }
 
         // 7) Link concept → submission (only if not yet linked)
-    if (!$concept->submission_id && $programSubmissionId != $submissionId) {
+    if ($concept && !$concept->submission_id && $programSubmissionId != $submissionId) {
         \Log::info('[LINK] Attaching submission_id to component concept', [
             'concept_id' => $concept->concept_id,
             'new_submission_id' => $submissionId,
@@ -3345,6 +3391,91 @@ try {
         return response()->json(['rows' => $rows]);
     }
 
+    public function componentsByProgramSubmission($programSubmissionId)
+    {
+        $program = Submissions::findOrFail($programSubmissionId);
+
+        // CASE A: concept-phase program (preferred if available)
+        if (!empty($program->concept_id)) {
+            return $this->components((int) $program->concept_id); // your existing ConceptProposal-based method
+        }
+
+        // CASE B: fullblown program (no concept_id)
+        return $this->componentsByProgramReferenceSubmission((int) $programSubmissionId);
+    }
+
+    public function componentsByProgramReferenceSubmission(int $programSubmissionId)
+    {
+        // 1) Get component submissions under this program submission
+        $componentSubs = Submissions::where('reference_id', $programSubmissionId)
+            ->where('submission_id', '!=', $programSubmissionId) // safety
+            ->orderByDesc('submission_id')
+            ->get();
+
+        if ($componentSubs->isEmpty()) {
+            return response()->json(['rows' => []]);
+        }
+
+        $submissionIds = $componentSubs->pluck('submission_id')->unique()->values();
+
+        // 2) LIBs grouped by submission_id
+        $libs = SubmissionLib::whereIn('submission_id', $submissionIds)
+            ->get()
+            ->groupBy('submission_id');
+
+        $allLibIds = $libs->flatten()->pluck('lib_id')->unique()->values();
+
+        $libItems = $allLibIds->isEmpty()
+            ? collect()
+            : SubmissionLibItems::whereIn('lib_id', $allLibIds)->get();
+
+        // 3) Totals per submission_id
+        $submissionSums = [];
+
+        foreach ($libs as $sid => $libGroup) {
+            $submissionLibIds = $libGroup->pluck('lib_id')->values();
+
+            $items = $libItems->whereIn('lib_id', $submissionLibIds);
+
+            $dostTotal = $items->where('counterpart_agency_id', 0)->sum('amount');
+            $counterpartTotal = $items->where('counterpart_agency_id', '!=', 0)->sum('amount');
+            $libTotal = $items->sum('amount');
+
+            $submissionSums[$sid] = [
+                'dost_total' => $dostTotal,
+                'counterpart_total' => $counterpartTotal,
+                'lib_total' => $libTotal,
+            ];
+        }
+
+        // 4) Titles & dates from submission_data
+        $submissionDataMap = SubmissionData::whereIn('submission_id', $submissionIds)
+            ->get()
+            ->keyBy('submission_id');
+
+        // 5) Build rows
+        $rows = $componentSubs->map(function ($s) use ($submissionSums, $submissionDataMap) {
+            $sid = $s->submission_id;
+
+            $sums = $submissionSums[$sid] ?? ['dost_total' => 0, 'counterpart_total' => 0, 'lib_total' => 0];
+            $sd = $submissionDataMap[$sid] ?? null;
+
+            return [
+                'concept_id'        => $s->concept_id,          // may be null, OK
+                'submission_id'     => $sid,
+                'title'             => $sd->public_title ?? '',
+                'proposal_type'     => $s->proposal_type,
+                'proposal_code'     => $sd->proposal_code ?? '',
+                'target_start_date' => $sd->target_start_date ?? null,
+                'target_end_date'   => $sd->target_completion_date ?? null,
+                'counterpart_total' => $sums['counterpart_total'],
+                'dost_total'        => $sums['dost_total'],
+                'lib_total'         => $sums['lib_total'],
+            ];
+        });
+
+        return response()->json(['rows' => $rows]);
+    }
 
 
 
@@ -3382,57 +3513,49 @@ try {
     }
 
 
-public function publicTitles(Request $request)
-{
-    try {
-        $userId = auth()->id();
-        $submissionId = $request->input('submission_id');
+    public function publicTitles(Request $request)
+    {
+        try {
+            $userId = auth()->id();
+            $submissionId = $request->input('submission_id');
 
-        $query = \DB::table('utxvj_pm_submissions as s')
-            ->leftJoin('utxvj_pm_submission_data as d', 's.submission_id', '=', 'd.submission_id')
-            ->leftJoin('utxvj_pm_submission_data as d2', 's.reference_id', '=', 'd2.submission_id')
-            ->leftJoin('users as u', 's.user_id', '=', 'u.id')
-            ->select(
-                's.submission_id',
-                's.reference_id',
-                \DB::raw('COALESCE(d.public_title, d2.public_title) as public_title'),
-                'u.id as user_id',
-                'u.name as user_name',
-                'u.email as user_email'
-            )
-            ->when($submissionId, function ($q) use ($submissionId) {
-                $q->where('s.submission_id', $submissionId)
-                  ->orWhere('s.reference_id', $submissionId);
-            }, function ($q) use ($userId) {
-                $q->where('s.user_id', $userId);
-            })
-            ->orderBy('s.reference_id')
-            ->orderBy('s.submission_id')
-            ->get();
+            $query = \DB::table('utxvj_pm_submissions as s')
+                ->leftJoin('utxvj_pm_submission_data as d', 's.submission_id', '=', 'd.submission_id')
+                ->leftJoin('utxvj_pm_submission_data as d2', 's.reference_id', '=', 'd2.submission_id')
+                ->leftJoin('users as u', 's.user_id', '=', 'u.id')
+                ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'u.id')
+                ->select(
+                    's.submission_id',
+                    's.reference_id',
+                    \DB::raw('COALESCE(d.public_title, d2.public_title) as public_title'),
+                    'u.id as user_id',
+                    'u.name as user_name',
+                    'u.email as user_email',
+                    'ud.expertise'
+                )
+                ->when($submissionId, function ($q) use ($submissionId) {
+                    $q->where('s.submission_id', $submissionId)
+                    ->orWhere('s.reference_id', $submissionId);
+                }, function ($q) use ($userId) {
+                    $q->where('s.user_id', $userId);
+                })
+                ->orderBy('s.reference_id')
+                ->orderBy('s.submission_id')
+                ->get();
 
-        return response()->json($query);
+            return response()->json($query);
 
-    } catch (\Throwable $e) {
-        \Log::error('Error in publicTitles', [
-            'message' => $e->getMessage(),
-            'trace' => $e->getTraceAsString(),
-        ]);
-        return response()->json([
-            'error' => 'Server error',
-            'message' => $e->getMessage(),
-        ], 500);
+        } catch (\Throwable $e) {
+            \Log::error('Error in publicTitles', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return response()->json([
+                'error' => 'Server error',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
-}
-
-
-
-
-
-
-
-
-
-
 
 
     public function editComponentProject($conceptId)
@@ -4105,6 +4228,33 @@ public function uploadImageTinyEditor(Request $request)
     return response()->json(['location' => $url], 200, [], JSON_UNESCAPED_SLASHES);
 }
 
+    public function proponents()
+    {
+        $rows = DB::table('users as u')
+            ->join('utxvj_pm_user_roles as ur', 'ur.user_id', '=', 'u.id') // ✅ correct pivot
+            ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'u.id')
+            ->leftJoin('utxvj_pm_user_titles as t', 't.title_id', '=', 'ud.title_id') // ✅ title
+            ->leftJoin('utxvj_pm_roles as r', 'r.role_id', '=', 'ur.role_id') // ✅ role title (adjust table name if needed)
+            ->where('ur.role_id', 2) // ✅ Proponent only
+            ->select([
+                'u.id',
+                'u.email',
+                'ud.title_id',
+                DB::raw("COALESCE(t.title,'') as title"),
+                DB::raw("TRIM(CONCAT(
+                    COALESCE(ud.first_name,''), ' ',
+                    COALESCE(ud.middle_name,''), ' ',
+                    COALESCE(ud.last_name,''), ' ',
+                    COALESCE(ud.suffix_name,'')
+                )) as full_name"),
+                DB::raw("COALESCE(r.title,'Proponent') as role_title"),
+            ])
+            ->orderBy('full_name')
+            ->distinct()
+            ->get();
+
+        return response()->json($rows);
+    }
 
 
 

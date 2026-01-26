@@ -6,6 +6,8 @@ import AddnewButton from '@/Components/AddnewButton.vue'
 import Multiselect from 'vue-multiselect'
 import axios from 'axios' 
 import Swal from 'sweetalert2'
+import { usePage } from '@inertiajs/vue3'
+
 
 // ----- Store Setup -----
 const proposalFormStore = useProposalFormStore()
@@ -16,10 +18,64 @@ const emit = defineEmits(['next', 'prev'])
 const conceptId = computed(() => proposalFormStore.formData?.step1?.concept_proposal ?? null)
 const agencies = computed(() => libraries.value.agencies || [])
 
+
+const ready = ref(false)
+
+const page = usePage()
+
+const authUser = computed(() => page.props.auth?.user ?? null)
+const authUserData = computed(() => page.props.auth?.user?.user_data ?? null)
+
+// Proposal type fallback when no selectedConcept
+const proposalType = computed(() => {
+  return (
+    selectedConcept.value?.concept?.proposal_type ??
+    proposalFormStore.formData?.step1?.proposal_type ??
+    null
+  )
+})
+
 const leaderLabel = computed(() => {
-  const type = selectedConcept.value?.concept?.proposal_type
+  const type = proposalType.value
   return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
 })
+
+function buildDefaultLeaderFromAuth(submissionId = null) {
+  if (!authUser.value) return null
+
+  const u = authUser.value
+  const ud = authUserData.value
+
+  return {
+    name: u.name ?? `${u.last_name ?? ''}, ${u.first_name ?? ''} ${u.middle_name ?? ''}`.trim(),
+
+    first_name: u.first_name ?? '',
+    middle_name: u.middle_name ?? '',
+    last_name: u.last_name ?? '',
+    suffix_name: u.suffix_name ?? '',
+
+    email: u.email ?? ud?.email ?? '—',
+    mobile: ud?.contact_number ?? ud?.mobile ?? '',
+    landline: ud?.landline ?? '',
+    expertise: ud?.expertise ?? '—',
+
+    role_title: leaderLabel.value,
+
+    // ✅ IMPORTANT: set this so Proposal Title can resolve
+    submission_id: submissionId ? Number(submissionId) : null,
+
+    linked_submission_id: null,
+    proponent_id: null,
+
+    user_id: u.id ?? null,
+    researcher_id: ud?.dost_researcher_id ?? null,
+    institution_id: ud?.institution_id ?? null,
+    other_institution: ud?.institution_other ?? '',
+  }
+}
+
+
+
 const publicTitles = ref([])
 // ----- State -----
 const teamMembers = ref([])
@@ -28,7 +84,7 @@ const titles = ref([])
 const proponentRoles = ref([])
 const isEditing = ref(false)
 const editProponentId = ref(null)
-
+const submissionRows = ref([]) 
 // ----- Computed Team Member (Program/Project Leader) -----
 const teamMember = computed(() => {
   const concept = selectedConcept.value?.concept
@@ -48,7 +104,8 @@ const teamMember = computed(() => {
   }
 })
 
-const ready = ref(false)
+
+
 // ----- Lifecycle -----
 onMounted(async () => {
   //console.group('[S5] Initialization')
@@ -70,12 +127,8 @@ onMounted(async () => {
     proponentRoles.value = rolesRes.data
 
     // Guard against non-array response
-    publicTitles.value = Array.isArray(submissionsRes.data)
-      ? submissionsRes.data.map(s => ({
-          label: s.public_title,
-          value: s.submission_id,
-        }))
-      : []
+  publicTitles.value = Array.isArray(submissionsRes.data) ? submissionsRes.data : []
+
   } catch (e) {
     console.error('Failed to fetch titles/roles/submissions:', e)
   }
@@ -104,18 +157,82 @@ watch(selectedConcept, (v) => {
 
 // ----- Fetch Team Members -----
 async function fetchTeamMembers(submissionIdOverride = null) {
-  try {
-    const submissionId = submissionIdOverride || proposalFormStore.submissionId
-    const conceptId = proposalFormStore.formData?.step1?.concept_proposal
+  const submissionId = submissionIdOverride || proposalFormStore.submissionId
+  const conceptId = proposalFormStore.formData?.step1?.concept_proposal
 
-    const { data } = await axios.get(`/proponents/list/${submissionId}`, {
+  try {
+    const res = await axios.get(`/proponents/list/${submissionId}`, {
       params: { concept_id: conceptId },
     })
-    teamMembers.value = data
+
+    const rows = Array.isArray(res.data)
+      ? res.data
+      : Array.isArray(res.data?.data)
+        ? res.data.data
+        : []
+
+    console.log('proponents/list raw:', res.data)
+    console.log('teamMembers normalized:', rows)
+
+    // ✅ CONCEPT PHASE: use proponents list
+    if (conceptId && rows.length > 0) {
+      teamMembers.value = rows
+      return
+    }
+
+    // ✅ FULLBLOWN PHASE: no conceptId and proponents list is empty → use public titles
+    if (!conceptId && rows.length === 0) {
+      teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
+      return
+    }
+
+    // If conceptId exists but still empty, keep empty
+    teamMembers.value = rows
   } catch (error) {
     console.error('[S5] Failed to fetch team members:', error)
+
+    // ✅ If no conceptId, still build from publicTitles
+    if (!conceptId) {
+      teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
+    } else {
+      teamMembers.value = []
+    }
   }
 }
+
+
+
+
+async function autoSaveDefaultLeader() {
+  const submission_id = proposalFormStore.submissionId
+  if (!submission_id || !authUser.value) return
+
+  const ud = authUserData.value
+  const u = authUser.value
+
+  const payload = {
+    submission_id,
+    first_name: u.first_name ?? '',
+    middle_name: u.middle_name ?? '',
+    last_name: u.last_name ?? '',
+    suffix_name: u.suffix_name ?? '',
+    gender: ud?.sex ?? null,
+    expertise: ud?.expertise ?? '',
+    email: u.email ?? '',
+    landline: ud?.landline ?? '',
+    mobile: ud?.contact_number ?? '',
+    institution_id: ud?.institution_id ?? null,
+    other_institution: ud?.institution_other ?? '',
+    role_id: null, // <-- if you have a role_id for leader, set it here
+    title_id: ud?.title_id ?? null,
+    researcher_id: ud?.dost_researcher_id ?? null,
+  }
+
+  await axios.post('/proponents/save', payload)
+  await fetchTeamMembers(submission_id)
+}
+
+
 
 // ----- Form -----
 const teamForm = ref({
@@ -133,7 +250,7 @@ const teamForm = ref({
   institution_id: '',
   institution_other: '',
   role: '',
-   linked_submission: null,
+   
 })
 
 // ----- CRUD -----
@@ -177,8 +294,7 @@ async function addTeamMember() {
     title_id: teamForm.value.title?.value ?? null,
     researcher_id: teamForm.value.dost_researcher_id,
     proponent_id: teamForm.value.proponent_id ?? null,
-    linked_submission_id: teamForm.value.linked_submission?.value ?? null,
-  }
+      }
 
   const url = isEditing.value
     ? `/proponents/update/${editProponentId.value}`
@@ -223,7 +339,7 @@ function openAddTeamModal() {
     institution_id: '',
     institution_other: '',
     role: '',
-    linked_submission: null,
+    
     proponent_id: null,
   }
 
@@ -300,62 +416,77 @@ function handlePrev() {
   emit('prev')
 }
 
+const submissionLookup = computed(() => {
+  const map = {}
+
+  ;(publicTitles.value || []).forEach((row) => {
+    const id = Number(row.submission_id)
+    map[id] = {
+      title: row.public_title || '—',
+      user_name: row.user_name || '—',
+      user_email: row.user_email || '—',
+    }
+  })
+
+  return map
+})
+
+function getLinkedSubmissionId(member) {
+  // ✅ use whichever is present in your team row
+  return Number(member.submission_id || member.linked_submission_id || 0)
+}
+
+function getLinkedTitle(member) {
+  const id = Number(member.submission_id || member.linked_submission_id || 0)
+  if (!id) return '—'
+  return submissionLookup.value[id]?.title || '—'
+}
+
+function getLinkedLeader(member) {
+  // --- 1) Concept phase (existing behavior) ---
+  const linkedId = Number(member.submission_id || member.linked_submission_id || 0)
+  if (linkedId && submissionLookup.value[linkedId]) {
+    return submissionLookup.value[linkedId].user_name || '—'
+  }
+
+  // --- 2) Fullblown fallback ---
+  const rootSubmissionId = Number(proposalFormStore.submissionId || 0)
+  const memberUserId = Number(member.user_id || 0)
+
+  if (member.role_title === 'Program Leader') {
+    return submissionLookup.value[rootSubmissionId]?.user_name || '—'
+  }
+
+  if (memberUserId) {
+    const match = (publicTitles.value || []).find(r =>
+      Number(r.user_id) === memberUserId &&
+      Number(r.reference_id) === rootSubmissionId
+    )
+    if (match?.user_name) return match.user_name
+  }
+
+  // email fallback
+  const email = (member.email || '').toLowerCase().trim()
+  if (email) {
+    const match = (publicTitles.value || []).find(r =>
+      (r.user_email || '').toLowerCase().trim() === email &&
+      Number(r.reference_id) === rootSubmissionId
+    )
+    if (match?.user_name) return match.user_name
+  }
+
+  return '—'
+}
+
+
+
 const displayedMembers = computed(() => {
-  if (!teamMembers.value) return []
-  // sort: Program Leader always on top
-  const sorted = [...teamMembers.value].sort((a, b) => {
+  const rows = Array.isArray(teamMembers.value) ? teamMembers.value : []
+
+  return [...rows].sort((a, b) => {
     if (a.role_title === 'Program Leader' && b.role_title !== 'Program Leader') return -1
     if (a.role_title !== 'Program Leader' && b.role_title === 'Program Leader') return 1
     return 0
-  })
-  return sorted
-})
-
-async function updateLinkedSubmission(member) {
-  try {
-    const endpoint = member.proponent_id
-      ? `/proponents/${member.proponent_id}/update-linked-submission`
-      : `/proponents/update-linked-submission`
-
-    // 🔥 Always ensure researcher_id and user_id are set
-    const researcher_id = member.researcher_id || `2024-${member.user_id || ''}`
-
-    await axios.post(endpoint, {
-      submission_id: member.submission_id, // ✅ simplified field
-      proponent_id: member.proponent_id,
-      user_id: member.user_id,
-      researcher_id, // ensure format like 2024-11703
-    })
-
-    Swal.fire({
-      icon: 'success',
-      title: 'Submission linkage updated!',
-      timer: 1500,
-      showConfirmButton: false,
-    })
-  } catch (e) {
-    console.error('[S5] Failed to update linked submission:', e)
-    Swal.fire('Error', 'Failed to update linked submission.', 'error')
-  }
-}
-
-
-
-function filteredPublicTitles(member) {
-  // exclude submissions already selected by others
-  const selectedIds = teamMembers.value
-    .map(m => m.linked_submission_id)
-    .filter(Boolean)
-
-  return publicTitles.value.filter(opt => !selectedIds.includes(opt.value) || opt.value === member.linked_submission_id)
-}
-
-const allLinkedSubmissionsSelected = computed(() => {
-  // Require all Project Leaders to have a linked submission
-  return teamMembers.value.every(member => {
-    // Program Leader doesn't need a linked submission
-    if (member.role_title === 'Program Leader') return true
-    return !!member.linked_submission_id
   })
 })
 
@@ -370,6 +501,65 @@ watch(
   },
   { immediate: true }
 )
+
+function normalizeRoleFromPublicTitleRow(row, rootSubmissionId) {
+  // Root row = Program/Project Leader depending on proposal type
+  if (Number(row.submission_id) === Number(rootSubmissionId) || Number(row.reference_id) === 0) {
+    return leaderLabel.value
+  }
+  // Child rows = Project Leader (component / project submissions)
+  return 'Project Leader'
+}
+
+async function buildTeamMembersFromPublicTitles(submissionId) {
+  // Ensure publicTitles is available (in case watcher triggers early)
+  if (!Array.isArray(publicTitles.value) || publicTitles.value.length === 0) {
+    const res = await axios.get('/submissions/public-titles', {
+      params: { submission_id: submissionId },
+      headers: { Accept: 'application/json' },
+    })
+    publicTitles.value = Array.isArray(res.data) ? res.data : []
+  }
+
+  const rootId = Number(submissionId)
+
+  // Convert each public title row into a "member row"
+  const members = (publicTitles.value || []).map((row) => {
+    const roleTitle = normalizeRoleFromPublicTitleRow(row, rootId)
+
+    return {
+      proponent_id: null,             // no proponents record in fullblown
+      user_id: row.user_id ?? null,
+      researcher_id: null,
+
+      // display
+      name: row.user_name || '—',
+      email: row.user_email || '—',
+      expertise: row.expertise || '—',
+
+      // for your table / sorting
+      role_title: roleTitle,
+
+      // IMPORTANT: keep submission_id so title lookup works
+      submission_id: Number(row.submission_id) || null,
+      linked_submission_id: null,
+
+      // optional placeholders so your template won't break
+      first_name: '',
+      middle_name: '',
+      last_name: '',
+      suffix_name: '',
+    }
+  })
+
+  // If API returned nothing, fallback to auth leader (your existing behavior)
+  if (members.length === 0) {
+    const leader = buildDefaultLeaderFromAuth(submissionId)
+    return leader ? [leader] : []
+  }
+
+  return members
+}
 
 
 </script>
@@ -391,7 +581,7 @@ watch(
 
       <!-- Instruction -->
       <div class="bg-yellow-100 text-yellow-800 text-sm p-3 rounded mb-3 border border-yellow-300">
-        <strong>Instruction:</strong> Please make sure that each <b>Proposal Leader</b> has a linked submission selected in the “Linked Submissions” column before proceeding to the next step.
+        <strong>Instruction:</strong> Please review the listed team members before proceeding to the next step.
       </div>
 
       <table class="w-full border shadow-md">
@@ -401,7 +591,7 @@ watch(
             <th class="py-2 px-4">CONTACT DETAILS</th>
             <th class="py-2 px-4">EXPERTISE</th>
             <th class="py-2 px-4">ROLE</th>
-            <th class="py-2 px-4">LINKED SUBMISSIONS</th>
+            <th class="py-2 px-4">PROPOSAL TITLE</th>
             <th class="py-2 px-4">ACTION</th>
           </tr>
         </thead>
@@ -419,24 +609,13 @@ watch(
             <td class="py-2 px-4">{{ member.expertise }}</td>
             <td class="py-2 px-4">{{ member.role_title }}</td>
             <td class="py-2 px-4 max-w-[400px] break-words">
-              <div class="relative">
-                <select
-                  v-model="member.submission_id"
-                  class="border rounded p-1 text-sm w-full leading-snug whitespace-normal break-words overflow-hidden text-ellipsis"
-                  @change="updateLinkedSubmission(member)"
-                >
-                  <option value="">Clear</option>
-                  <option
-                    v-for="opt in filteredPublicTitles(member)"
-                    :key="opt.value"
-                    :value="opt.value"
-                    class="whitespace-normal break-words"
-                  >
-                    {{ opt.label }}
-                  </option>
-                </select>
+              <div class="leading-snug">
+                <div class="font-medium text-gray-900">
+                  {{ getLinkedTitle(member) }}
+                </div>
               </div>
             </td>
+
 
             <td class="py-2 px-4 flex gap-2">
               <template v-if="member.role_title !== 'Program Leader'">

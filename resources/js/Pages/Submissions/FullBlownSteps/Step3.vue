@@ -6,6 +6,8 @@ import CounterpartModal from "./CounterpartModal.vue";
 import FullblownComponentProject from "./fullblownComponentProject.vue";
 import Swal from "sweetalert2";
 import { useProposalFormStore } from "@/stores/proposalFormStore";
+import AddnewButton from "@/Components/AddnewButton.vue";
+
 
 const proposalFormStore = useProposalFormStore();
 const emit = defineEmits(["update:modelValue", "next", "prev"]);
@@ -65,6 +67,34 @@ const programConceptId = computed(
         proposalFormStore.formData?.component?.concept_id ??
         null
 );
+
+const isStandaloneProgram = computed(() => {
+  return isProgram.value && !programConceptId.value
+})
+
+async function fetchProgramRows() {
+  const parentSubmissionId = props.submissionId ?? proposalFormStore.submissionId
+  if (!parentSubmissionId) {
+    programRows.value = []
+    return
+  }
+
+  try {
+    isUpdatingProgramRows.value = true
+    const { data } = await axios.get(`/submissions/${parentSubmissionId}/components`)
+    programRows.value = extractRows(data)
+  } catch (err) {
+    console.error("[fetchProgramRows] Error:", err)
+    Swal.fire({
+      icon: "error",
+      title: "Failed to refresh data",
+      text: "Please try again later.",
+    })
+  } finally {
+    isUpdatingProgramRows.value = false
+  }
+}
+
 
 /* ---------- Program rows ---------- */
 const programRows = ref([]);
@@ -170,38 +200,46 @@ async function fetchProjectLibBySubmissionId(subId) {
 
 /* ---------- Lifecycle ---------- */
 onMounted(async () => {
-    isLoadingStep3.value = true;
-    try {
-        // If we don't yet know concept_id/proposal_type but have a submission, hydrate from it.
-        if (!programConceptId.value && proposalFormStore.submissionId) {
-            await hydrateProgramMetaFromSubmission();
-        }
-
-        if (isProgram.value) {
-            await fetchProgramRowsViaReference();
-        } else {
-            await fetchProjectLibBySubmissionId(proposalFormStore.submissionId);
-        }
-    } catch (err) {
-        console.error("Step3 init error:", err);
-        Swal.fire({
-            icon: "error",
-            title: "Failed to load",
-            text: "Something went wrong while loading Line-Item Budget data.",
-        });
-    } finally {
-        isLoadingStep3.value = false;
+  isLoadingStep3.value = true;
+  try {
+    if (proposalFormStore.submissionId) {
+      await hydrateProgramMetaFromSubmission();
     }
+
+    if (isProgram.value) {
+      await fetchProgramRows();
+    } else {
+      await fetchProjectLibBySubmissionId(proposalFormStore.submissionId);
+    }
+  } catch (err) {
+    console.error("Step3 init error:", err);
+    Swal.fire({
+      icon: "error",
+      title: "Failed to load",
+      text: "Something went wrong while loading Line-Item Budget data.",
+    });
+  } finally {
+    isLoadingStep3.value = false;
+  }
 });
+
 
 /* When we learn the concept id later (after hydration), refetch components */
-watch([isProgram, programConceptId], async ([now, cid], [prevNow, prevCid]) => {
-    if (now && cid && cid !== prevCid) {
-        isLoadingStep3.value = true;
-        await fetchProgramRowsViaReference();
-        isLoadingStep3.value = false;
+watch(
+  [isProgram, () => proposalFormStore.submissionId],
+  async ([nowProgram, subId], [prevNowProgram, prevSubId]) => {
+    if (!nowProgram) return;
+    if (!subId) return;
+
+    if (subId !== prevSubId || nowProgram !== prevNowProgram) {
+      isLoadingStep3.value = true;
+      await fetchProgramRows();
+      isLoadingStep3.value = false;
     }
-});
+  }
+);
+
+
 
 /* Keep LIB in sync for non-program drafts */
 watch(
@@ -231,18 +269,30 @@ watch(
             }
         } else {
             // program: once hydrated, ensure we have the components
-            await fetchProgramRowsViaReference();
+            await fetchProgramRows();
         }
     },
     { immediate: true }
 );
 
-/* ---------- Modal/edit handling ---------- */
+/* ---------- Modal/create handling ---------- */
 const showEditModal = ref(false);
 const isEditingComponent = ref(false);
 const selectedComponentConcept = ref(null);
 
+function openCreateComponentProject() {
+    // NEW component project (no concept_id / no submission_id yet)
+    isEditingComponent.value = false;
+    selectedComponentConcept.value = {
+        concept_id: null,
+        submission_id: null,
+    };
+    showEditModal.value = true;
+}
+
 const editProject = (row, index) => {
+    isEditingComponent.value = true;
+
     proposalFormStore.formData.component = {
         ...(proposalFormStore.formData.component || {}),
         concept_id: row.concept_id,
@@ -252,17 +302,18 @@ const editProject = (row, index) => {
     showEditModal.value = true;
 };
 
-function closeEditModal() {
+async function closeEditModal() {
     showEditModal.value = false;
     selectedComponentConcept.value = null;
     isEditingComponent.value = false;
+
+    // Refresh rows after closing (so newly saved component shows up)
+    if (isProgram.value) {
+        await fetchProgramRows();
+    }
+
 }
 
-async function handleComponentSaved() {
-    showEditModal.value = false;
-    selectedComponentConcept.value = null;
-    await fetchProgramRowsViaReference();
-}
 
 /* ---------- Validation ---------- */
 const isBelowThreshold = ref(false);
@@ -283,6 +334,11 @@ const allComponentsHaveData = computed(() =>
     programRows.value.every((row) => !!row.submission_id)
 );
 
+const hasAtLeastTwoComponents = computed(() => {
+  if (!isProgram.value) return true; // non-program should not be blocked here
+  return programRows.value.length >= 2;
+});
+
 function DoneRevision() {
   const id = props.submissionId ?? proposalFormStore.submissionId;
   if (id) {
@@ -295,6 +351,11 @@ function DoneRevision() {
     });
   }
 }
+const componentKey = computed(() => {
+  // Force remount when switching between concept-based and standalone
+  return `component-${selectedComponentConcept?.concept_id ?? 'standalone'}-${selectedComponentConcept?.submission_id ?? 'new'}`
+})
+
 
 </script>
 
@@ -316,7 +377,13 @@ function DoneRevision() {
             <div v-if="isProgram" class="mt-4">
                 <div class="flex justify-between items-center mb-3">
                     <h3 class="text-xl font-bold">Component Projects</h3>
+
+                    <AddnewButton @click="openCreateComponentProject"
+                    >
+                        Add Component Project
+                    </AddnewButton>
                 </div>
+
 
                 <div class="rounded shadow relative">
                     <div
@@ -413,15 +480,22 @@ function DoneRevision() {
                                     </button>
                                 </td>
                             </tr>
-                            <tr v-if="programRows.length === 0">
-                                <td
-                                    colspan="6"
-                                    class="p-6 text-center text-gray-500"
-                                >
-                                    No component projects found for this
-                                    program.
+                            <!-- <tr v-if="programRows.length === 0">
+                                <td colspan="6" class="p-6 text-center text-gray-500">
+                                    <div class="flex flex-col items-center gap-3">
+                                        <div>No component projects found for this program.</div>
+
+                                        <button
+                                            type="button"
+                                            class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700"
+                                            @click="openCreateComponentProject"
+                                        >
+                                            + Add Component Project
+                                        </button>
+                                    </div>
                                 </td>
-                            </tr>
+                            </tr> -->
+
                         </tbody>
                     </table>
                 </div>
@@ -473,20 +547,18 @@ function DoneRevision() {
                         >Cancel</a
                     >
                     <button
-                        type="submit"
+                        type="button"
                         @click="handleNext"
-                        :disabled="
-                            isBelowRequiredCounterpart || !allComponentsHaveData
-                        "
+                        :disabled="isBelowRequiredCounterpart || !allComponentsHaveData || !hasAtLeastTwoComponents"
                         class="px-4 py-2 border rounded text-white"
-                        :class="
-                            isBelowRequiredCounterpart || !allComponentsHaveData
-                                ? 'bg-gray-400 cursor-not-allowed'
-                                : 'bg-blue-600 hover:bg-blue-700'
+                        :class="isBelowRequiredCounterpart || !allComponentsHaveData || !hasAtLeastTwoComponents
+                            ? 'bg-gray-400 cursor-not-allowed'
+                            : 'bg-blue-600 hover:bg-blue-700'
                         "
-                    >
+                        >
                         Next →
                     </button>
+
                 </div>
 
                 <div
@@ -497,22 +569,23 @@ function DoneRevision() {
                         class="bg-white w-[90vw] max-w-6xl rounded-lg shadow-lg overflow-y-auto max-h-[95vh] relative"
                     >
                         <button
-                            @click="showEditModal = false"
+                            @click="closeEditModal"
                             class="absolute top-2 right-2 text-gray-500 hover:text-red-600 text-xl"
                         >
                             &times;
                         </button>
+
                         <FullblownComponentProject
-                            :concept-id="selectedComponentConcept?.concept_id"
-                            :submission-id="
-                                selectedComponentConcept?.submission_id
-                            "
-                            :is-editing="true"
-                            @close="showEditModal = false"
-                            @component-saved="handleComponentSaved"
+                            :key="`comp-${selectedComponentConcept?.concept_id ?? 'standalone'}-${selectedComponentConcept?.submission_id ?? 'new'}`"
+                            :program-id="props.submissionId ?? proposalFormStore.submissionId"
+                            :concept-id="selectedComponentConcept?.concept_id ?? null"
+                            :submission-id="selectedComponentConcept?.submission_id ?? null"
+                            :is-editing="isEditingComponent"
+                            :all-users="allUsers"
                         />
                     </div>
                 </div>
+
             </div>
 
             <!-- PROJECT VIEW -->
