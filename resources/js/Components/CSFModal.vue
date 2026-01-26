@@ -144,6 +144,7 @@ async function submitFeedback() {
     await axios.post('/api/csf/submit', {
       context: 'concept-proposal',
       concept_id: props.conceptId,
+       submission_id: proposalFormStore.submissionId || null,
        user_id: userInfo.value.user_id,
       feedback: props.questions,
       user: userInfo.value,

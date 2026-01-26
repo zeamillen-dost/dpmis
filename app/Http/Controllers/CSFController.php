@@ -40,29 +40,39 @@ class CSFController extends Controller
             return response()->json(['error' => 'User ID is required'], 422);
         }
 
-        // Validate basic required fields
+        // Validate base fields
         $request->validate([
-            'concept_id' => 'required|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
-            'feedback' => 'required|array',
+            'concept_id'    => 'nullable|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
+            'submission_id' => 'nullable|integer|exists:utxvj_pm_submissions,submission_id',
+            'feedback'      => 'required|array',
         ]);
 
-        // Build feedback data in required flat format
-        $feedbackData = [];
+        $conceptId = $request->input('concept_id');
+        $submissionId = $request->input('submission_id');
 
+        // ❗ Ensure at least one is provided
+        if (!$conceptId && !$submissionId) {
+            return response()->json([
+                'error' => 'Either concept_id or submission_id is required.'
+            ], 422);
+        }
+
+        // --- Build Feedback JSON ---
+        $feedbackData = [];
         foreach ($request->input('feedback') as $index => $item) {
             $qNum = $index + 1;
             $feedbackData["csf_q{$qNum}"] = (string) ($item['response'] ?? '');
             $feedbackData["csfq_comments{$qNum}"] = (string) ($item['comment'] ?? '');
         }
 
-        $feedbackData['csf_age']     = (string) ($request->input('user.age') ?? '');
-        $feedbackData['csf_q10']     = (string) ($request->input('discovery') ?? '');
-        $feedbackData['csf_q11']     = (string) ($request->input('suggestion') ?? '');
+        $feedbackData['csf_age']      = (string) ($request->input('user.age') ?? '');
+        $feedbackData['csf_q10']      = (string) ($request->input('discovery') ?? '');
+        $feedbackData['csf_q11']      = (string) ($request->input('suggestion') ?? '');
         $feedbackData['csfagreement'] = $request->input('csfagreement') === 'on' ? 'on' : '';
 
         DB::table('utxvj_pm_submission_csf')->insert([
-            'concept_id'     => $request->input('concept_id'),
-            'submission_id'  => $request->input('submission_id') ?? 0,
+            'concept_id'     => $conceptId ?: null,
+            'submission_id'  => $submissionId ?: 0,
             'csfqset_id'     => 1,
             'feedback'       => json_encode($feedbackData),
             'user_id'        => $userId,
@@ -73,6 +83,7 @@ class CSFController extends Controller
 
         return response()->json(['message' => 'CSF submitted successfully.']);
     }
+
 
 
 
