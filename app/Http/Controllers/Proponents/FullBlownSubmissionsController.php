@@ -2426,10 +2426,10 @@ try {
                 'created_at'    => now(),
             ]);
 
-            Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
+           \Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
             return true;
         } catch (\Exception $e) {
-            Log::error("Error saving API Submission Log for Submission ID {$submissionId}: " . $e->getMessage());
+            \Log::error("Error saving API Submission Log for Submission ID {$submissionId}: " . $e->getMessage());
             return false;
         }
     }
@@ -2450,7 +2450,7 @@ try {
             }
         } catch (\Exception $e) {
             // Log error details (for debugging)
-            Log::error("Error checking Call for Proposal for submission {$id}: " . $e->getMessage());
+           \Log::error("Error checking Call for Proposal for submission {$id}: " . $e->getMessage());
             return false;
         }
 
