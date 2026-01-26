@@ -467,11 +467,17 @@ const openEditModal = (status) => {
 
 const updateStatus = async () => {
   try {
+    // ✅ require council if forwarding to council
+    if (showCouncilBox.value && !selectedCouncil.value) {
+      Swal.fire('Missing Council', 'Please select a council first.', 'warning')
+      return
+    }
+
     const { data } = await axios.post('/api/action/save', {
       submission_id: submission.value.submission_id,
       transition_id: selectedAction.value,
       date_actual: date_actual.value,
-      agency_id: selectedCouncil.value,
+      agency_id: showCouncilBox.value ? selectedCouncil.value : null, // ✅ only pass when needed
       remarks: remarks.value,
       notify: notify.value,
     })
@@ -482,10 +488,9 @@ const updateStatus = async () => {
       text: 'Status successfully recorded in submission statuses.',
     })
 
-    // ✅ Immediately refresh the status tab and header info
-    await refreshStatuses();
-    await refreshSubmissionHeader();
-     await fetchAvailableActions();
+    await refreshStatuses()
+    await refreshSubmissionHeader()
+    await fetchAvailableActions()
 
   } catch (e) {
     console.error('❌ Error:', e)
@@ -496,6 +501,7 @@ const updateStatus = async () => {
     })
   }
 }
+
 
 // Refresh statuses tab data
 async function refreshStatuses() {
@@ -722,6 +728,19 @@ const implementingAgencyId = computed(() =>
 )
 
 
+// find the "Forward to council" action dynamically (no hardcode 79/83)
+const forwardToCouncilAction = computed(() => {
+  return (availableActions.value || []).find(a =>
+    Number(a.outgoing_status_id) === 40 ||
+    String(a.title || '').toLowerCase().includes('forward to council')
+  ) || null
+})
+
+// show council buttons only when selected action is the forward-to-council transition
+const showCouncilBox = computed(() => {
+  if (!forwardToCouncilAction.value) return false
+  return Number(selectedAction.value) === Number(forwardToCouncilAction.value.transition_id)
+})
 
 </script>
 
@@ -857,8 +876,9 @@ const implementingAgencyId = computed(() =>
                     </select>
                 </div>
                 <!-- 🆕 Inline Council Forwarding Box -->
-                <div
-                  v-if="Number(selectedAction) === 79"
+                <div  v-if="showCouncilBox" class="mt-4 border border-blue-200 bg-blue-50 p-4 rounded-md transition-all duration-300">
+
+
                   class="mt-4 border border-blue-200 bg-blue-50 p-4 rounded-md transition-all duration-300"
                 >
                   <h3 class="text-sm font-semibold text-blue-800 mb-2">
@@ -954,10 +974,11 @@ const implementingAgencyId = computed(() =>
                 <ForwardProposalButton
                   v-if="canForwardToCouncil"
                   @click="updateStatus"
-                  :disabled="!selectedAction"
+                  :disabled="!selectedAction || (showCouncilBox && !selectedCouncil)"
                 >
                   Save
                 </ForwardProposalButton>
+
 
                 </div>
 
