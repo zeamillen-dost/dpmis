@@ -335,31 +335,41 @@ const handleNext = async () => {
 
     showCSFModal.value = true
 
-  } catch (error) {
-    console.error('[Step 7] Submission failed:', error);
+  }  catch (error) {
+  console.error('[Step 7] Submission failed:', error);
 
-    if (
-      error.response?.status === 400 &&
-      error.response?.data?.error === true &&
-      error.response?.data?.title === 'Call for Proposal Closed'
-    ) {
-      Swal.fire({
-        icon: 'error',
-        title: error.response.data.title,
-        text: error.response.data.message,
-        confirmButtonColor: '#d33',
-      });
-    } else {
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to submit proposal. Please try again later.',
-        confirmButtonColor: '#d33',
-      });
-    }
-  } finally {
-    isSubmitting.value = false // always re-enable button
+  // ✅ NEW: 403 Call Closed (Concept-style)
+  if (error.response?.status === 403) {
+    await Swal.fire({
+      icon: 'warning',
+      title: 'Call Closed',
+      text: error.response.data?.message || 'The Call for Proposal is already closed.',
+      confirmButtonColor: '#d33',
+    });
+    return;
   }
+
+  // Old 400 handler (keep if other parts still return 400)
+  if (
+    error.response?.status === 400 &&
+    error.response?.data?.error === true &&
+    error.response?.data?.title === 'Call for Proposal Closed'
+  ) {
+    Swal.fire({
+      icon: 'error',
+      title: error.response.data.title,
+      text: error.response.data.message,
+      confirmButtonColor: '#d33',
+    });
+  } else {
+    Swal.fire({
+      icon: 'error',
+      title: 'Error',
+      text: 'Failed to submit proposal. Please try again later.',
+      confirmButtonColor: '#d33',
+    });
+  }
+}
 }
 
 

@@ -2315,14 +2315,25 @@ try {
         //  Load submission WITH related user
         $submission = Submissions::with('user')->findOrFail($id);
 
-        if (!$this->checkCallProposal($id)) {
-            return response()->json([
-                'success' => false,
-                'error'   => true,
-                'title'   => 'Call for Proposal Closed',
-                'message' => 'The selected Call for Proposal is already closed and can no longer accept submissions.',
-            ], 400);
+                // ✅ BLOCK if Call for Proposal is closed (Concept-style)
+        $callId = (int) ($submission->call_proposal_id ?? 0);
+        if ($callId > 0) {
+            $this->assertCallIsOpen($callId);
+        } else {
+            abort(403, 'Call for Proposal not found.');
         }
+
+        // ✅ OPTIONAL: also block if any component project has a closed call
+        $componentCalls = Submissions::where('reference_id', $submission->submission_id)
+            ->whereNotNull('call_proposal_id')
+            ->pluck('call_proposal_id')
+            ->unique()
+            ->values();
+
+        foreach ($componentCalls as $childCallId) {
+            $this->assertCallIsOpen((int) $childCallId);
+        }
+
 
         // Update status
         $submission->current_status = 3;
@@ -2377,17 +2388,39 @@ try {
             'user_id'       => 0,
         ]));
 
-        if (!empty($submission->call_agency_id) && $submission->call_agency_id != 0) {
-            $this->saveAPISubmissionLog($submission->submission_id, $submission->call_agency_id);
+        if ($submission->call_proposal_id) {
+            $cfp = CallProposals::find($submission->call_proposal_id);
+
+            if ($cfp && $cfp->agency_id) {
+                $this->saveAPISubmissionLog($submission->submission_id, $cfp->agency_id);
+            }
         }
 
+
         return response()->json(['success' => true]);
+    }
+    private function assertCallIsOpen(int $callProposalId): void
+    {
+        $call = CallProposals::find($callProposalId);
+
+        if (!$call) {
+            abort(403, 'Call for Proposal not found.');
+        }
+
+        $now = now();
+
+        if (
+            !$call->enabled ||
+            ($call->end_date && $now->greaterThan($call->end_date))
+        ) {
+            abort(403, 'The Call for Proposal is already closed.');
+        }
     }
 
     protected function saveAPISubmissionLog($submissionId, $agencyId)
     {
         try {
-            DB::table('pm_api_submission_tmp_logs')->insert([
+            DB::table('utxvj_pm_api_submission_tmp_logs')->insert([
                 'submission_id' => $submissionId,
                 'agency_id'     => $agencyId,
                 'created_at'    => now(),
