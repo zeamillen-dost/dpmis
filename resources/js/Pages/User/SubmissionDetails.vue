@@ -728,18 +728,24 @@ const implementingAgencyId = computed(() =>
 )
 
 
-// find the "Forward to council" action dynamically (no hardcode 79/83)
-const forwardToCouncilAction = computed(() => {
+// Find the currently selected action object
+const selectedActionObj = computed(() => {
   return (availableActions.value || []).find(a =>
-    Number(a.outgoing_status_id) === 40 ||
-    String(a.title || '').toLowerCase().includes('forward to council')
+    Number(a.transition_id) === Number(selectedAction.value)
   ) || null
 })
 
-// show council buttons only when selected action is the forward-to-council transition
+// Show council buttons when the selected action is a council-related transition
+// (Forwarded to council = outgoing_status_id 40)
+// (Referred to council for review = outgoing_status_id 37)
 const showCouncilBox = computed(() => {
-  if (!forwardToCouncilAction.value) return false
-  return Number(selectedAction.value) === Number(forwardToCouncilAction.value.transition_id)
+  const a = selectedActionObj.value
+  if (!a) return false
+
+  const out = Number(a.outgoing_status_id)
+  const t = String(a.title || '').toLowerCase()
+
+  return out === 40 || out === 37 || t.includes('council')
 })
 
 </script>
