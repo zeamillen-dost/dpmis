@@ -10,6 +10,7 @@ const props = defineProps({
   userId: [String, Number],
   authUser: Object,
   authUserData: Object,
+   submissionId: [String, Number], 
 })
 
 const emit = defineEmits(['close'])
@@ -144,7 +145,7 @@ async function submitFeedback() {
     await axios.post('/api/csf/submit', {
       context: 'concept-proposal',
       concept_id: props.conceptId,
-       submission_id: proposalFormStore.submissionId || null,
+       submission_id: props.submissionId || null,
        user_id: userInfo.value.user_id,
       feedback: props.questions,
       user: userInfo.value,

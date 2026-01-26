@@ -957,6 +957,7 @@ const filteredLineItemBudget = computed(() => {
               :questions="csfQuestions"
               @close="showCSFModal = false"
               :concept-id="conceptId"
+              :submission-id="submissionId"
               :user-id="userId"
               :auth-user="page.props.auth?.user"
               :auth-user-data="page.props.auth?.user?.user_data"
