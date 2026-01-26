@@ -878,9 +878,6 @@ const showCouncilBox = computed(() => {
                 <!-- 🆕 Inline Council Forwarding Box -->
                 <div  v-if="showCouncilBox" class="mt-4 border border-blue-200 bg-blue-50 p-4 rounded-md transition-all duration-300">
 
-
-                  class="mt-4 border border-blue-200 bg-blue-50 p-4 rounded-md transition-all duration-300"
-                >
                   <h3 class="text-sm font-semibold text-blue-800 mb-2">
                     Forward to Council
                   </h3>
