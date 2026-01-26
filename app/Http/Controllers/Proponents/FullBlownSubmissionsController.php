@@ -2423,7 +2423,7 @@ try {
             DB::table('utxvj_pm_api_submission_tmp_logs')->insert([
                 'submission_id' => $submissionId,
                 'agency_id'     => $agencyId,
-                'created_at'    => now(),
+                'date_added'    => now(),
             ]);
 
            \Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
