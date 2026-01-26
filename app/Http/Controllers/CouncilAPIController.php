@@ -1478,6 +1478,17 @@ private function forwardData(
         'payload'  => $body,
     ]);
 
+cache()->put(
+    'last_forward_payload',
+    [
+        'time'     => now()->toDateTimeString(),
+        'endpoint' => $endpoint,
+        'ref'      => $reference,
+        'payload'  => $body,
+    ],
+    now()->addMinutes(30)
+);
+
     $resp = null; // ?? declare here so it's always defined
 
     try {

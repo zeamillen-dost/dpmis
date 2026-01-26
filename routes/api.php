@@ -31,6 +31,12 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
 
+
+
+Route::get('/debug/last-forward', function () {
+    return response()->json(cache()->get('last_forward_payload'));
+});
+
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
