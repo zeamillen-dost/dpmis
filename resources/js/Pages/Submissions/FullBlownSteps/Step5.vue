@@ -581,7 +581,7 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
 
       <!-- Instruction -->
       <div class="bg-yellow-100 text-yellow-800 text-sm p-3 rounded mb-3 border border-yellow-300">
-        <strong>Instruction:</strong> Please review the listed team members before proceeding to the next step.
+        <strong>Instruction:</strong> Please review the listed team members before proceeding to the next step. If Project Leader is not found in the drop-down list, He/She needs to register in the system.
       </div>
 
       <table class="w-full border shadow-md">
