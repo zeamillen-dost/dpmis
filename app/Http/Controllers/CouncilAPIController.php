@@ -2,6 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Libraries\Agencies;
+use App\Models\Libraries\DostPillars;
+use App\Models\Libraries\PriorityAreas;
+use App\Models\Libraries\SDG;
+use App\Models\Libraries\SixPs;
+use App\Models\Libraries\Socioeconomic;
+use App\Models\SiteOfImplementation;
+use App\Models\SubmissionProgramEquipments;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Models\Submissions;
@@ -610,26 +618,26 @@ class CouncilAPIController extends Controller
 
                             $projectPayload = $this->getAPIProjectData($proj->submission_id);
                             $ok = $this->forwardData(
-    $projectPayload,
-    $token,
-    $endpointProject,
-    $api,
-    $proj->submission_id,    // reference in remarks
-    $proj->submission_id     // log row tied to this project
-);
+                                $projectPayload,
+                                $token,
+                                $endpointProject,
+                                $api,
+                                $proj->submission_id,    // reference in remarks
+                                $proj->submission_id     // log row tied to this project
+                            );
 
                             if ($ok) {
                                 // project files
                                 foreach ($this->getAPIFilesData($proj->submission_id) as $pf) {
                                     $token = $this->requestToken($api);
                                     $fo = $this->forwardData(
-    $pf,
-    $token,
-    $endpointFile,
-    $api,
-    $pf['doc_id'] ?? null,        // doc reference
-    $proj->submission_id          // still log against the project
-);
+                                    $pf,
+                                    $token,
+                                    $endpointFile,
+                                    $api,
+                                    $pf['doc_id'] ?? null,        // doc reference
+                                    $proj->submission_id          // still log against the project
+                                );
 
                                     if (!$fo) {
                                         Log::warning("Failed to send project file id {$pf['doc_id']}");
@@ -644,14 +652,14 @@ class CouncilAPIController extends Controller
 
                                 foreach ($this->getAPILIBData($proj->submission_id, $log->agency_id) as $lib) {
                                     unset($lib['submission_id'], $lib['proposal_code']);
-$lr = $this->forwardData(
-    $lib,
-    $token,
-    $endpointLIB,
-    $api,
-    $lib['lib_id'] ?? null,       // lib reference
-    $proj->submission_id          // log against this project
-);
+                                    $lr = $this->forwardData(
+                                        $lib,
+                                        $token,
+                                        $endpointLIB,
+                                        $api,
+                                        $lib['lib_id'] ?? null,       // lib reference
+                                        $proj->submission_id          // log against this project
+                                    );
                                     if (!$lr) {
                                         $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
                                         Log::warning("Failed to send LIB id {$lib['lib_id']} of project id {$proj->submission_id}");
@@ -690,14 +698,14 @@ $lr = $this->forwardData(
                     $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
 
                     $projectPayload = $this->getAPIProjectData($submission->submission_id);
-$submit = $this->forwardData(
-    $projectPayload,
-    $token,
-    $endpointProject,
-    $api,
-    $submission->submission_id,   // reference
-    $submission->submission_id    // log submission_id
-);
+                    $submit = $this->forwardData(
+                        $projectPayload,
+                        $token,
+                        $endpointProject,
+                        $api,
+                        $submission->submission_id,   // reference
+                        $submission->submission_id    // log submission_id
+                    );
 
                     if ($submit) {
                         $failed = false;
@@ -708,14 +716,14 @@ $submit = $this->forwardData(
 
                         foreach ($this->getAPILIBData($submission->submission_id, $log->agency_id) as $lib) {
                             unset($lib['submission_id'], $lib['proposal_code']);
-$lr = $this->forwardData(
-    $lib,
-    $token,
-    $endpointLIB,
-    $api,
-    $lib['lib_id'] ?? null,       // reference
-    $submission->submission_id    // log submission_id
-);
+                            $lr = $this->forwardData(
+                                $lib,
+                                $token,
+                                $endpointLIB,
+                                $api,
+                                $lib['lib_id'] ?? null,       // reference
+                                $submission->submission_id    // log submission_id
+                            );
                             if (!$lr) {
                                 $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
                                 Log::warning("Failed to send LIB id {$lib['lib_id']} of project id {$submission->submission_id}");
@@ -820,14 +828,14 @@ $ok = $this->forwardData(
                     $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
                     $token = $this->requestToken($api);
 
-$ok = $this->forwardData(
-    $projectPayload,
-    $token,
-    $endpointProject,
-    $api,
-    $component->submission_id,   // reference
-    $component->submission_id    // log id
-);
+                    $ok = $this->forwardData(
+                        $projectPayload,
+                        $token,
+                        $endpointProject,
+                        $api,
+                        $component->submission_id,   // reference
+                        $component->submission_id    // log id
+                    );
                     if (!$ok) {
                         $failed = true;
                         Log::warning("Failed to send revised component project: {$component->submission_id}");
@@ -838,14 +846,14 @@ $ok = $this->forwardData(
                     $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
                     foreach ($this->getAPILIBData($component->submission_id, $agencyId) as $lib) {
                         unset($lib['submission_id'], $lib['proposal_code']);
-$lr = $this->forwardData(
-    $lib,
-    $token,
-    $endpointLIB,
-    $api,
-    $lib['lib_id'] ?? null,      // reference
-    $component->submission_id    // log id
-);
+                        $lr = $this->forwardData(
+                            $lib,
+                            $token,
+                            $endpointLIB,
+                            $api,
+                            $lib['lib_id'] ?? null,      // reference
+                            $component->submission_id    // log id
+                        );
                         if (!$lr) {
                             $failed = true;
                             $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
@@ -857,14 +865,14 @@ $lr = $this->forwardData(
                 // Project only
                 $projectPayload = $this->getAPIProjectData($submissionId);
                 $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
-$ok = $this->forwardData(
-    $projectPayload,
-    $token,
-    $endpointProject,
-    $api,
-    $submissionId,    // reference
-    $submissionId     // log id
-);
+                $ok = $this->forwardData(
+                    $projectPayload,
+                    $token,
+                    $endpointProject,
+                    $api,
+                    $submissionId,    // reference
+                    $submissionId     // log id
+                );
 
                 if (!$ok) {
                     $failed = true;
@@ -874,14 +882,14 @@ $ok = $this->forwardData(
                 $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
                 foreach ($this->getAPILIBData($submissionId, $agencyId) as $lib) {
                     unset($lib['submission_id'], $lib['proposal_code']);
-$lr = $this->forwardData(
-    $lib,
-    $token,
-    $endpointLIB,
-    $api,
-    $lib['lib_id'] ?? null,      // reference
-    $submissionId                // log id
-);
+                    $lr = $this->forwardData(
+                        $lib,
+                        $token,
+                        $endpointLIB,
+                        $api,
+                        $lib['lib_id'] ?? null,      // reference
+                        $submissionId                // log id
+                    );
                     if (!$lr) {
                         $failed = true;
                         $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
@@ -1302,41 +1310,41 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
 }
 
     /** Build LIB payload array (years + PS/MOOE/CO buckets). */
-    private function getAPILIBData(int $submissionId, int $agencyId): array
-    {
-        $rows = SubmissionLib::query()
-            ->from('utxvj_pm_submission_lib as l')
-            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'l.submission_id')
-            ->where('l.submission_id', $submissionId)
-            ->orderBy('l.lib_id')
-            ->get(['l.lib_id', 'l.cyear', 'sd.proposal_code']);
+    // private function getAPILIBData(int $submissionId, int $agencyId): array
+    // {
+    //     $rows = SubmissionLib::query()
+    //         ->from('utxvj_pm_submission_lib as l')
+    //         ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'l.submission_id')
+    //         ->where('l.submission_id', $submissionId)
+    //         ->orderBy('l.lib_id')
+    //         ->get(['l.lib_id', 'l.cyear', 'sd.proposal_code']);
 
-        $y = 0;
-        $out = [];
+    //     $y = 0;
+    //     $out = [];
 
-        foreach ($rows as $r) {
-            $y++;
+    //     foreach ($rows as $r) {
+    //         $y++;
 
-            $item = [
-                'lib_id'     => (int) $r->lib_id,
-                // you can also use (string)$r->cyear if you prefer the actual CY
-                'year'       => (string) $y,
-                'project_id' => (string) ($r->proposal_code ?? ''),
+    //         $item = [
+    //             'lib_id'     => (int) $r->lib_id,
+    //             // you can also use (string)$r->cyear if you prefer the actual CY
+    //             'year'       => (string) $y,
+    //             'project_id' => (string) ($r->proposal_code ?? ''),
 
-                // 🔹 CRITICAL: NRCP tbl_lib.status is NOT NULL, so send a value
-                'status'     => 1,   // or whatever default/status code NRCP expects
+    //             // 🔹 CRITICAL: NRCP tbl_lib.status is NOT NULL, so send a value
+    //             'status'     => 1,   // or whatever default/status code NRCP expects
 
-                // itemized LIB entries
-                'ps'   => $this->getAPIPS((int) $r->lib_id, $agencyId),
-                'mooe' => $this->getAPIMOOE((int) $r->lib_id, $agencyId),
-                'co'   => $this->getAPICO((int) $r->lib_id, $agencyId),
-            ];
+    //             // itemized LIB entries
+    //             'ps'   => $this->getAPIPS((int) $r->lib_id, $agencyId),
+    //             'mooe' => $this->getAPIMOOE((int) $r->lib_id, $agencyId),
+    //             'co'   => $this->getAPICO((int) $r->lib_id, $agencyId),
+    //         ];
 
-            $out[] = $item;
-        }
+    //         $out[] = $item;
+    //     }
 
-        return $out;
-    }
+    //     return $out;
+    // }
 
 
     /** Component projects for a Program */
@@ -1686,25 +1694,667 @@ private function guessMimeFromExtension(?string $ext): ?string
 
     /** ========== Minimal lookup helpers (return [] until you wire real tables) ========== */
     private function getAPIResearcher($researcherId): array { return $researcherId ? ['researcher_id' => (string)$researcherId] : []; }
-    private function getAPIEquipments(int $submissionId): array { return []; }
-    private function getAPIPillars(string $idsCsv): array { return []; }
-    private function getAPIPAreas(string $idsCsv): array { return []; }
-    private function getAPISocioE(string $idsCsv): array { return []; }
-    private function getAPIAgencies(string|int $ids): array { return []; }
-    private function getAPISDG(string $idsCsv): array { return []; }
-    private function getAPIPublication(int $submissionId): array { return []; }
-    private function getAPIPatent(int $submissionId): array { return []; }
-    private function getAPIProduct(int $submissionId): array { return []; }
-    private function getAPIPeople(int $submissionId): array { return []; }
-    private function getAPIPlace(int $submissionId): array { return []; }
-    private function getAPIPolicy(int $submissionId): array { return []; }
-    private function getAPIImplementationSites(int $submissionId): array { return []; }
-    private function getAPISitesBudget(int $submissionId): array { return []; }
+private function parseIdsCsv(string $idsCsv): array
+{
+    $id = str_replace('"', '', $idsCsv);
+    $id = trim($id);
+    $id = trim($id, ',');
+    if ($id === '') return [];
 
-    /** LIB buckets — safe stubs (return []). Replace with real queries to your lib items table later. */
-    private function getAPIPS(int $libId, int $agencyId): array   { return []; }
-    private function getAPIMOOE(int $libId, int $agencyId): array { return []; }
-    private function getAPICO(int $libId, int $agencyId): array   { return []; }
+    $parts = array_filter(array_map('trim', explode(',', $id)));
+    $parts = array_values(array_unique($parts));
+
+    // keep numeric only to avoid SQL injection and match Joomla IN (...)
+    return array_values(array_filter($parts, fn ($v) => is_numeric($v)));
+}
+
+/**
+ * Some callers pass string|int (ex: agencies).
+ */
+private function parseIdsMixed(string|int $ids): array
+{
+    if (is_int($ids)) return [$ids];
+    return $this->parseIdsCsv((string) $ids);
+}
+
+/* =========================================================
+ |  SIMPLE LOOKUPS (Pillars, Priority Areas, SDG, SocioE, Agencies)
+ * ========================================================= */
+
+private function getAPIPillars(string $idsCsv): array
+{
+    $ids = $this->parseIdsCsv($idsCsv);
+    if (!$ids) return [];
+
+    return DostPillars::select('pillars_id', DB::raw('title as pillars_title'))
+        ->whereIn('pillars_id', $ids)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+private function getAPIPAreas(string $idsCsv): array
+{
+    $ids = $this->parseIdsCsv($idsCsv);
+    if (!$ids) return [];
+
+    return PriorityAreas:: select ('pareas_id', DB::raw('title as pareas_title'))
+        ->whereIn('pareas_id', $ids)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+private function getAPISocioE(string $idsCsv): array
+{
+    $ids = $this->parseIdsCsv($idsCsv);
+    if (!$ids) return [];
+
+    return Socioeconomic:: select('socioE_id', DB::raw('title as socioeconomic_title'))
+        ->whereIn('socioE_id', $ids)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+private function getAPISDG(string $idsCsv): array
+{
+    $ids = $this->parseIdsCsv($idsCsv);
+    if (!$ids) return [];
+
+    return SDG::select('sdg_id', DB::raw('title as sdg_title'))
+        ->whereIn('sdg_id', $ids)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+private function getAPIAgencies(string|int $ids): array
+{
+    $idsArr = $this->parseIdsMixed($ids);
+    if (!$idsArr) return [];
+
+    return Agencies:: select('agency_id', DB::raw('title as name'), DB::raw('code as acronym'))
+        ->whereIn('agency_id', $idsArr)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+private function getAPIAgency(int $id): ?array
+{
+    $row = Agencies:: where ('agency_id', DB::raw('title as name'), DB::raw('code as acronym'))
+        ->where('agency_id', $id)
+        ->first();
+
+    return $row ? (array) $row : null;
+}
+
+/* =========================================================
+ |  PROGRAM EQUIPMENTS
+ * ========================================================= */
+
+private function getAPIEquipments(int $submissionId): array
+{
+    return SubmissionProgramEquipments:: select(
+            'equipment_id',
+            'equipment_name',
+            'num_existing_equipment',
+            'num_to_purchased',
+            'justification',
+            'num_existing_equipment_collaborating'
+        )
+        ->where('submission_id', $submissionId)
+        ->get()
+        ->map(fn ($r) => (array) $r)
+        ->all();
+}
+
+/* =========================================================
+ |  IMPLEMENTATION SITES + SITE BUDGET
+ * ========================================================= */
+
+private function getAPIImplementationSites(int $submissionId): array
+{
+    $sites = SiteOfImplementation::query()
+        ->with([
+            'municipality.province',
+            'municipality.region',
+            'barangay',
+            'country',
+        ])
+        ->where('submission_id', $submissionId)
+        ->get();
+
+    return $sites->map(function ($i) {
+        $m = $i->municipality;
+        $p = $m?->province;
+        $r = $m?->region;
+        $b = $i->barangay;
+        $c = $i->country;
+
+        return [
+            'site_id' => (int) $i->site_id,
+            'implementation_sites' => $i->site,                 // alias of i.site
+            'municipality_id' => $m?->municipality_id,
+            'municipality' => $m?->title,
+            'district' => $m?->district ?? '0',                 // COALESCE(m.district,'0')
+            'province_id' => $p?->province_id,
+            'province' => $p?->title,
+            'region_id' => $r?->region_id,
+            'region' => $r?->title,
+            'barangay_id' => $b?->barangay_id,
+            'barangay' => $b?->title,
+
+            'foreign_barangay' => $i->foreign_barangay,
+            'foreign_municipality' => $i->foreign_municipality,
+            'foreign_district' => $i->foreign_district,
+            'foreign_province' => $i->foreign_province,
+            'foreign_region' => $i->foreign_region,
+
+            'country_id' => $c?->country_id ?? $i->country_id,
+            'country' => $c?->title,
+        ];
+    })->all();
+}
+
+private function getAPISitesBudget(int $submissionId): array
+{
+    $rows = SiteOfImplementation::query()
+        ->with(['site']) // joins site in PHP side
+        ->where('submission_id', $submissionId)
+        ->orderBy('count_year')
+        ->get();
+
+    return $rows->map(function ($i) {
+        return [
+            'site_budget_id' => (int) $i->site_budget_id,
+            'year' => (string) $i->count_year,   // alias of i.count_year as year
+
+            'site_id' => $i->site?->site_id ?? $i->site_id,
+            'site' => $i->site?->site,           // from related site
+
+            'site_ps' => $i->ps,                 // alias i.ps as site_ps
+            'site_mooe' => $i->mooe,             // alias i.mooe as site_mooe
+            'site_eo' => $i->co,                 // alias i.co as site_eo (same as Joomla)
+        ];
+    })->all();
+}
+
+/* =========================================================
+ |  6Ps (Publication / Patent / Product / People / Place / Policy)
+ |  These match your Joomla array output:
+ |  [
+ |    ['six_p_publication' => 1, 'title' => '...', 'value' => '...'],
+ |    ...
+ |  ]
+ * ========================================================= */
+
+private function getSixPsDescriptionsMap(): array
+{
+    // returns [sixps_id => description]
+    return SixPs:: select('sixps_id', 'description')
+        ->get()
+        ->pluck('description', 'sixps_id')
+        ->toArray();
+}
+
+private function getSixPsBaseRow(int $submissionId): ?object
+{
+    return DB::table('utxvj_pm_submission_data as sd')
+        ->leftJoin('utxvj_pm_sixpsadditional as sa', 'sd.submission_id', '=', 'sa.submission_id')
+        ->where('sd.submission_id', $submissionId)
+        ->select('sd.submission_id', 'sd.six_p_publication', 'sd.six_p_patent', 'sd.six_p_product', 'sd.six_p_people', 'sd.six_p_place', 'sd.six_p_policy', 'sa.*')
+        ->first();
+}
+
+private function explodeSixPsIds(?string $jsonish): array
+{
+    // Joomla did: explode('","', trim($field, '"'))
+    if (!$jsonish) return [];
+    $trimmed = trim($jsonish, '"');
+    if ($trimmed === '') return [];
+    return array_filter(array_map('trim', explode('","', $trimmed)));
+}
+
+private function getAPIPublication(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_publication);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 1 && stripos($description, 'Number of ISI- and/or SCOPUS- indexed publications') !== false) {
+            $value = $row->pub_isoscopus ?? '';
+        } elseif ((int)$sixId === 2 && stripos($description, 'High impact factor journal publication') !== false) {
+            $value = $row->pub_highimpact ?? '';
+        } elseif ((int)$sixId === 3 && stripos($description, 'Industry Article Citation Impact') !== false) {
+            $value = $row->pub_industry ?? '';
+        }
+
+        $out[] = [
+            'six_p_publication' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+private function getAPIPatent(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_patent);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 4 && stripos($description, 'Total Patent Volume') !== false) {
+            $value = $row->pat_volume ?? '';
+        } elseif ((int)$sixId === 5 && stripos($description, 'Total Patent Success') !== false) {
+            $value = $row->pat_success ?? '';
+        } elseif ((int)$sixId === 6 && stripos($description, 'Number of Global Patents') !== false) {
+            $value = $row->pat_globalPat ?? '';
+        } elseif ((int)$sixId === 7 && stripos($description, 'Number of utility models') !== false) {
+            $value = $row->pat_um ?? '';
+        } elseif ((int)$sixId === 8 && stripos($description, 'Patent Citations') !== false) {
+            $value = $row->pat_citations ?? '';
+        } elseif ((int)$sixId === 9 && stripos($description, 'Percent of Patents Cited') !== false) {
+            $value = $row->pat_percentCited ?? '';
+        } elseif ((int)$sixId === 10 && stripos($description, 'Number Utility Models filed') !== false) {
+            $value = $row->pat_umFiled ?? '';
+        } elseif ((int)$sixId === 11 && stripos($description, 'Number of Utility Models granted') !== false) {
+            $value = $row->pat_umGranted ?? '';
+        } elseif ((int)$sixId === 12 && stripos($description, 'Number IP Patents filed') !== false) {
+            $value = $row->pat_ipFiled ?? '';
+        } elseif ((int)$sixId === 13 && stripos($description, 'Number of Patents granted') !== false) {
+            $value = $row->pat_granted ?? '';
+        }
+
+        $out[] = [
+            'six_p_patent' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+private function getAPIProduct(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_product);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 14 && stripos($description, 'R&D Ideation informed by industry') !== false) {
+            $value = $row->prod_rdIdeation ?? '';
+        } elseif ((int)$sixId === 16 && stripos($description, 'TRL 1') !== false) {
+            $value = $row->prod_trl1 ?? '';
+        } elseif ((int)$sixId === 17 && stripos($description, 'TRL 2') !== false) {
+            $value = $row->prod_trl2 ?? '';
+        } elseif ((int)$sixId === 18 && stripos($description, 'TRL 3') !== false) {
+            $value = $row->prod_trl3 ?? '';
+        } elseif ((int)$sixId === 19 && stripos($description, 'TRL 4') !== false) {
+            $value = $row->prod_trl4 ?? '';
+        } elseif ((int)$sixId === 20 && stripos($description, 'TRL 5') !== false) {
+            $value = $row->prod_trl5 ?? '';
+        } elseif ((int)$sixId === 21 && stripos($description, 'TRL 6') !== false) {
+            $value = $row->prod_trl6 ?? '';
+        } elseif ((int)$sixId === 22 && stripos($description, 'TRL 7') !== false) {
+            $value = $row->prod_trl7 ?? '';
+        } elseif ((int)$sixId === 23 && stripos($description, 'TRL 8') !== false) {
+            $value = $row->prod_trl8 ?? '';
+        } elseif ((int)$sixId === 24 && stripos($description, 'TRL 9') !== false) {
+            $value = $row->prod_trl9 ?? '';
+        } elseif ((int)$sixId === 25 && stripos($description, 'Investment and Market Readiness Level') !== false) {
+            $value = $row->prod_investment ?? '';
+        } elseif ((int)$sixId === 26 && stripos($description, 'Tech Transfer to Commercialization Modalities') !== false) {
+            $value = $row->prod_rdTechtransfer ?? '';
+        } elseif ((int)$sixId === 27 && stripos($description, 'R&D leading to Extension') !== false) {
+            $value = $row->prod_rdExtension ?? '';
+        } elseif ((int)$sixId === 28 && stripos($description, 'Integrated and used market') !== false) {
+            $value = $row->prod_integrated ?? '';
+        } elseif ((int)$sixId === 29 && stripos($description, 'Business canvas developed') !== false) {
+            $value = $row->prod_canvasDev ?? '';
+        } elseif ((int)$sixId === 30 && stripos($description, 'R&D product is commercialized') !== false) {
+            $value = $row->prod_rdCommercialized ?? '';
+        }
+
+        $out[] = [
+            'six_p_product' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+private function getAPIPeople(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_people);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 31 && stripos($description, 'support for graduate studies') !== false) {
+            $value = $row->ppl_gradStudies ?? '';
+        } elseif ((int)$sixId === 32 && stripos($description, 'continuing professional development') !== false) {
+            $value = $row->ppl_profDev ?? '';
+        } elseif ((int)$sixId === 33 && stripos($description, 'Number of policies') !== false) {
+            $value = $row->ppl_policies ?? '';
+        } elseif ((int)$sixId === 34 && stripos($description, 'Number of S&T MSMEs') !== false) {
+            $value = $row->ppl_stMsmes ?? '';
+        } elseif ((int)$sixId === 35 && stripos($description, 'Number of STI jobs created') !== false) {
+            $value = $row->ppl_stiJobs ?? '';
+        } elseif ((int)$sixId === 36 && stripos($description, 'startups or enterprises created') !== false) {
+            $value = $row->ppl_stStartups ?? '';
+        } elseif ((int)$sixId === 37 && stripos($description, 'extension beneficiaries trained') !== false) {
+            $value = $row->ppl_extension ?? '';
+        }
+
+        $out[] = [
+            'six_p_people' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+private function getAPIPlace(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_place);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 38 && stripos($description, 'projects conducted jointly with industry') !== false) {
+            $value = $row->pp_projects ?? '';
+        } elseif ((int)$sixId === 39 && stripos($description, 'Number of incubatees assisted') !== false) {
+            $value = $row->pp_incubatees ?? '';
+        } elseif ((int)$sixId === 40 && stripos($description, 'Total investments or grants received') !== false) {
+            $value = $row->pp_investment ?? '';
+        } elseif ((int)$sixId === 41 && stripos($description, 'industry-sponsored research expenditures') !== false) {
+            $value = $row->pp_pesoValue ?? '';
+        } elseif ((int)$sixId === 42 && stripos($description, 'individual private sector entities') !== false) {
+            $value = $row->pp_privateS ?? '';
+        } elseif ((int)$sixId === 43 && stripos($description, 'Number of industry collaborators') !== false) {
+            $value = $row->pp_industryCollab ?? '';
+        } elseif ((int)$sixId === 44 && stripos($description, 'community-based collaborators') !== false) {
+            $value = $row->pp_commCollab ?? '';
+        } elseif ((int)$sixId === 45 && stripos($description, 'grants, contracts and sub-agreements') !== false) {
+            $value = $row->pp_grants ?? '';
+        } elseif ((int)$sixId === 46 && stripos($description, 'utility models commercialized') !== false) {
+            $value = $row->pp_umCommercialized ?? '';
+        }
+
+        $out[] = [
+            'six_p_place' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+private function getAPIPolicy(int $submissionId): array
+{
+    $row = $this->getSixPsBaseRow($submissionId);
+    if (!$row) return [];
+
+    $descMap = $this->getSixPsDescriptionsMap();
+    $ids = $this->explodeSixPsIds($row->six_p_policy);
+
+    $out = [];
+    foreach ($ids as $sixId) {
+        $description = $descMap[$sixId] ?? 'No description available';
+        $value = '';
+
+        if ((int)$sixId === 48 && stripos($description, 'Number of policies') !== false) {
+            $value = $row->pol_policies ?? '';
+        }
+
+        $out[] = [
+            'six_p_policy' => $sixId,
+            'title' => $description,
+            'value' => $value,
+        ];
+    }
+
+    return $out;
+}
+
+/* =========================================================
+ |  LIB: getAPILIBData + PS/MOOE/CO (ported)
+ * ========================================================= */
+
+private function getAPILIBData(int $submissionId, int $agencyId): array
+{
+    $rows = DB::table('utxvj_pm_submission_lib as l')
+        ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'l.submission_id')
+        ->where('l.submission_id', $submissionId)
+        ->orderBy('l.lib_id', 'asc')
+        ->select('l.*', 'sd.proposal_code')
+        ->get();
+
+    $y = 0;
+    $lib = [];
+
+    foreach ($rows as $value) {
+        $y++;
+
+        $item = (array) $value;
+        $item['lib_id'] = (int) $value->lib_id;
+        $item['year'] = (string) $y;
+        $item['project_id'] = $value->proposal_code;
+
+        $item['ps'] = $this->getAPIPS((int) $value->lib_id, $agencyId);
+        $item['mooe'] = $this->getAPIMOOE((int) $value->lib_id, $agencyId);
+        $item['co'] = $this->getAPICO((int) $value->lib_id, $agencyId);
+
+        unset($item['cyear']); // match Joomla
+        $lib[] = $item;
+    }
+
+    return $lib;
+}
+
+private function getAPIPosition(int $psItemId): ?array
+{
+    $row = DB::table('utxvj_pm_personal_service_items as i')
+        ->leftJoin('utxvj_pm_personal_services as p', 'p.ps_id', '=', 'i.ps_id')
+        ->where('i.ps_item_id', $psItemId)
+        ->select([
+            DB::raw('i.ps_item_id as position_id'),
+            'i.year_rate',
+            DB::raw('p.ps_id as position_name_id'),
+            DB::raw('p.title as position_name'),
+            DB::raw('i.salary as rate'),
+        ])
+        ->first();
+
+    return $row ? (array) $row : null;
+}
+
+private function getAPIUACS(int $mooeId, int $mooeSubcategoryId): ?string
+{
+    $row = DB::table('utxvj_pm_mooe_items')
+        ->where('mooe_id', $mooeId)
+        ->where('mooe_subcat_id', $mooeSubcategoryId)
+        ->value('uacs_code');
+
+    return $row ?: null;
+}
+
+private function getAPIPS(int $libId, int $agencyId): array
+{
+    $rows = DB::table('utxvj_pm_submission_lib_items as i')
+        ->leftJoin('utxvj_pm_personal_service_items as p', 'p.ps_item_id', '=', 'i.ps_item_id')
+        ->where('i.item', 1)
+        ->where('i.lib_id', $libId)
+        ->select([
+            'i.cost_type',
+            'i.ps_type',
+            DB::raw('i.ps_quantity as num_position'),
+            DB::raw('i.ps_num_duration as num_duration'),
+            'i.percent_devoted',
+            'i.responsibilities',
+            'i.ps_item_id',
+            'i.counterpart_agency_id',
+            'i.agency_id',
+            DB::raw('i.counterpart_dost as counterpart_dost_id'),
+            'i.amount',
+            'p.mode_payment',
+        ])
+        ->get();
+
+    $out = [];
+    foreach ($rows as $r) {
+        $item = (array) $r;
+
+        // match Joomla: if no counterpart_agency_id, amount = "0" and funding_agency = main agency
+        if (empty($r->counterpart_agency_id)) {
+            $item['amount'] = "0";
+            $item['funding_agency'] = (array) ($this->getAPIAgency($agencyId) ?? []);
+        } else {
+            $item['funding_agency'] = (array) ($this->getAPIAgency((int)$r->counterpart_agency_id) ?? []);
+        }
+
+        $item['imp_mon_agency'] = (array) ($this->getAPIAgency((int)$r->agency_id) ?? []);
+        $item['counterpart_dost'] = (array) ($this->getAPIAgency((int)$r->counterpart_dost_id) ?? []);
+        $item['position'] = (array) ($this->getAPIPosition((int)$r->ps_item_id) ?? []);
+
+        unset($item['counterpart_agency_id'], $item['agency_id'], $item['ps_item_id'], $item['counterpart_dost_id']);
+
+        $out[] = $item;
+    }
+
+    return $out;
+}
+
+private function getAPIMOOE(int $libId, int $agencyId): array
+{
+    $rows = DB::table('utxvj_pm_submission_lib_items as i')
+        ->leftJoin('utxvj_pm_mooe as m', 'm.mooe_id', '=', 'i.mooe_id')
+        ->leftJoin('utxvj_pm_mooe_subcategories as ms', 'ms.mooe_subcat_id', '=', 'i.mooe_subcat_id')
+        ->leftJoin('utxvj_pm_mooe_items as mi', 'mi.mooe_item_id', '=', 'i.mooe_item_id')
+        ->where('i.item', 2)
+        ->where('i.lib_id', $libId)
+        ->select([
+            'i.cost_type',
+            'm.mooe_id',
+            DB::raw('m.title as mooe_classification'),
+            DB::raw('ms.title as mooe_subcategory'),
+            DB::raw('ms.mooe_subcat_id as mooe_subcategory_id'),
+            DB::raw("COALESCE(mi.mooe_item_id,'') as mooe_item_id"),
+            DB::raw("COALESCE(mi.title,'') as mooe_item"),
+            'mi.uacs_code',
+            'i.mooe_specification',
+            'i.amount',
+            'i.counterpart_agency_id',
+            'i.agency_id',
+            DB::raw('i.counterpart_dost as counterpart_dost_id'),
+        ])
+        ->get();
+
+    $out = [];
+    foreach ($rows as $r) {
+        $item = (array) $r;
+
+        if (empty($r->counterpart_agency_id)) {
+            $item['funding_agency'] = (array) ($this->getAPIAgency($agencyId) ?? []);
+        } else {
+            $item['funding_agency'] = (array) ($this->getAPIAgency((int)$r->counterpart_agency_id) ?? []);
+        }
+
+        // match Joomla: if mooe_item_id empty -> get UACS via mooe_id + mooe_subcategory_id
+        if (empty($item['mooe_item_id'])) {
+            $item['uacs_code'] = $this->getAPIUACS((int)$r->mooe_id, (int)$r->mooe_subcategory_id);
+        }
+
+        $item['imp_mon_agency'] = (array) ($this->getAPIAgency((int)$r->agency_id) ?? []);
+        $item['counterpart_dost'] = (array) ($this->getAPIAgency((int)$r->counterpart_dost_id) ?? []);
+
+        unset($item['counterpart_agency_id'], $item['agency_id'], $item['counterpart_dost_id']);
+
+        $out[] = $item;
+    }
+
+    return $out;
+}
+
+private function getAPICO(int $libId, int $agencyId): array
+{
+    $rows = DB::table('utxvj_pm_submission_lib_items as i')
+        ->where('i.item', 3)
+        ->where('i.lib_id', $libId)
+        ->select([
+            'i.cost_type',
+            'i.co_quantity',
+            'i.co_amount',
+            'i.co_description',
+            'i.amount',
+            'i.counterpart_agency_id',
+            'i.agency_id',
+            DB::raw('i.counterpart_dost as counterpart_dost_id'),
+        ])
+        ->get();
+
+    $out = [];
+    foreach ($rows as $r) {
+        $item = (array) $r;
+
+        if (empty($r->counterpart_agency_id)) {
+            $item['funding_agency'] = (array) ($this->getAPIAgency($agencyId) ?? []);
+        } else {
+            $item['funding_agency'] = (array) ($this->getAPIAgency((int)$r->counterpart_agency_id) ?? []);
+        }
+
+        $item['imp_mon_agency'] = (array) ($this->getAPIAgency((int)$r->agency_id) ?? []);
+        $item['counterpart_dost'] = (array) ($this->getAPIAgency((int)$r->counterpart_dost_id) ?? []);
+
+        unset($item['counterpart_agency_id'], $item['agency_id'], $item['counterpart_dost_id']);
+
+        $out[] = $item;
+    }
+
+    return $out;
+}
 
     /** Replace the 'id' token in the LIB endpoint with the proposal code (Joomla-compatible). */
     private function interpolateLibEndpoint(string $endpointLib, string $proposalCode): string
