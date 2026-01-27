@@ -2232,7 +2232,7 @@ private function getAPILIBData(int $submissionId, int $agencyId): array
             'l.remarks',
             'l.lib_revision_id',
             'l.draft_lib_revision_id',
-            'sd.proposal_code',
+            'sd.proposal_code as project_id', // ✅ add project_id here
         ])
         ->get();
 
@@ -2243,17 +2243,18 @@ private function getAPILIBData(int $submissionId, int $agencyId): array
         $y++;
 
         $item = [
-            'lib_id'             => (int) $value->lib_id,
-            'current_funding'    => $value->current_funding,
-            'saving'             => $value->saving,
-            'split_fund'         => $value->split_fund,
-            'within_ceiling'     => $value->within_ceiling,
-            'above_ceiling'      => $value->above_ceiling,
-            'status'             => $value->status,
-            'remarks'            => $value->remarks,
-            'lib_revision_id'    => $value->lib_revision_id,
+            'lib_id'                => (int) $value->lib_id,
+            'project_id'            => (string) ($value->project_id ?? ''), // ✅ include in payload
+            'current_funding'       => $value->current_funding,
+            'saving'                => $value->saving,
+            'split_fund'            => $value->split_fund,
+            'within_ceiling'        => $value->within_ceiling,
+            'above_ceiling'         => $value->above_ceiling,
+            'status'                => $value->status,
+            'remarks'               => $value->remarks,
+            'lib_revision_id'       => $value->lib_revision_id,
             'draft_lib_revision_id' => $value->draft_lib_revision_id,
-            'year'               => (string) $y,
+            'year'                  => (string) $y,
         ];
 
         // Keep LIB breakdowns
@@ -2266,6 +2267,7 @@ private function getAPILIBData(int $submissionId, int $agencyId): array
 
     return $lib;
 }
+
 
 private function getAPIPosition(int $psItemId): ?array
 {
