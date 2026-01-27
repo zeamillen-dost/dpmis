@@ -1240,8 +1240,8 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
             sd.startup_background,
             sd.date_submitted,
             sd.results_rd_conducted,
-            sd.target_start_date,
-            sd.target_completion_date,
+            sd.target_start_date as start_date,
+            sd.target_completion_date as end_date,
             s.revision_id as revision_id,
             r.dost_researcher_id as researcher_id
         ")
