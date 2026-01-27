@@ -945,23 +945,17 @@ private function getAPIFilesData(int $submissionId): array
 
             return [
                 // 🔹 new fields for Apigility FilesMapper
-                'file_proj_id'      => $projCode,  // what tblfiles.file_proj_id should get
                 'project_id'        => $projCode,  // in case mapper uses project_id instead
 
                 // existing fields
                 'proposal_type'     => $submission?->proposal_type,
-                'idProposal'        => $submission?->submission_id,
                 'document_type_id'  => $f->upload_type,
                 'document_type'     => $f->type,
 
                 'doc_id'            => $f->file_id,
-                'file_id'           => $f->file_id,
                 'file_name'         => $fileName,
                 'file_extension'    => $ext,
                 'file_src'          => $fileUrl,
-                'name'              => $fileName,
-                'mime'              => $this->guessMimeFromExtension($ext),
-                'size'              => $f->bytes ?? $f->size ?? null,
                 'bytes'             => $f->bytes ?? $f->size ?? null,
                 'date_uploaded'     => $f->date_uploaded
                                          ? (string) $f->date_uploaded
@@ -2227,7 +2221,19 @@ private function getAPILIBData(int $submissionId, int $agencyId): array
         ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'l.submission_id')
         ->where('l.submission_id', $submissionId)
         ->orderBy('l.lib_id', 'asc')
-        ->select('l.*', 'sd.proposal_code')
+        ->select([
+            'l.lib_id',
+            'l.current_funding',
+            'l.saving',
+            'l.split_fund',
+            'l.within_ceiling',
+            'l.above_ceiling',
+            'l.status',
+            'l.remarks',
+            'l.lib_revision_id',
+            'l.draft_lib_revision_id',
+            'sd.proposal_code',
+        ])
         ->get();
 
     $y = 0;
@@ -2236,16 +2242,25 @@ private function getAPILIBData(int $submissionId, int $agencyId): array
     foreach ($rows as $value) {
         $y++;
 
-        $item = (array) $value;
-        $item['lib_id'] = (int) $value->lib_id;
-        $item['year'] = (string) $y;
-        $item['project_id'] = $value->proposal_code;
+        $item = [
+            'lib_id'             => (int) $value->lib_id,
+            'current_funding'    => $value->current_funding,
+            'saving'             => $value->saving,
+            'split_fund'         => $value->split_fund,
+            'within_ceiling'     => $value->within_ceiling,
+            'above_ceiling'      => $value->above_ceiling,
+            'status'             => $value->status,
+            'remarks'            => $value->remarks,
+            'lib_revision_id'    => $value->lib_revision_id,
+            'draft_lib_revision_id' => $value->draft_lib_revision_id,
+            'year'               => (string) $y,
+        ];
 
-        $item['ps'] = $this->getAPIPS((int) $value->lib_id, $agencyId);
+        // Keep LIB breakdowns
+        $item['ps']   = $this->getAPIPS((int) $value->lib_id, $agencyId);
         $item['mooe'] = $this->getAPIMOOE((int) $value->lib_id, $agencyId);
-        $item['co'] = $this->getAPICO((int) $value->lib_id, $agencyId);
+        $item['co']   = $this->getAPICO((int) $value->lib_id, $agencyId);
 
-        unset($item['cyear']); // match Joomla
         $lib[] = $item;
     }
 
