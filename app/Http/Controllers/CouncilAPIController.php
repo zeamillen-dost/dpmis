@@ -1730,7 +1730,7 @@ private function getAPIPillars(string $idsCsv): array
     return DostPillars::select('pillars_id', DB::raw('title as pillars_title'))
         ->whereIn('pillars_id', $ids)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => $r->toArray())
         ->all();
 }
 
@@ -1739,10 +1739,10 @@ private function getAPIPAreas(string $idsCsv): array
     $ids = $this->parseIdsCsv($idsCsv);
     if (!$ids) return [];
 
-    return PriorityAreas:: select ('pareas_id', DB::raw('title as pareas_title'))
+    return PriorityAreas::select('pareas_id', DB::raw('title as pareas_title'))
         ->whereIn('pareas_id', $ids)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => $r->toArray())
         ->all();
 }
 
@@ -1751,10 +1751,10 @@ private function getAPISocioE(string $idsCsv): array
     $ids = $this->parseIdsCsv($idsCsv);
     if (!$ids) return [];
 
-    return Socioeconomic:: select('socioE_id', DB::raw('title as socioeconomic_title'))
+    return Socioeconomic::select('socioE_id', DB::raw('title as socioeconomic_title'))
         ->whereIn('socioE_id', $ids)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => $r->toArray())
         ->all();
 }
 
@@ -1766,7 +1766,7 @@ private function getAPISDG(string $idsCsv): array
     return SDG::select('sdg_id', DB::raw('title as sdg_title'))
         ->whereIn('sdg_id', $ids)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => $r->toArray())
         ->all();
 }
 
@@ -1775,10 +1775,14 @@ private function getAPIAgencies(string|int $ids): array
     $idsArr = $this->parseIdsMixed($ids);
     if (!$idsArr) return [];
 
-    return Agencies:: select('agency_id', DB::raw('title as name'), DB::raw('code as acronym'))
+    return Agencies::select('agency_id', DB::raw('title as name'), DB::raw('code as acronym'))
         ->whereIn('agency_id', $idsArr)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => [
+            'agency_id' => (int) $r->agency_id,
+            'name'      => (string) $r->name,
+            'acronym'   => (string) ($r->acronym ?? ''),
+        ])
         ->all();
 }
 
@@ -1803,7 +1807,7 @@ private function getAPIAgency(int $id): ?array
 
 private function getAPIEquipments(int $submissionId): array
 {
-    return SubmissionProgramEquipments:: select(
+    return SubmissionProgramEquipments::select(
             'equipment_id',
             'equipment_name',
             'num_existing_equipment',
@@ -1813,9 +1817,10 @@ private function getAPIEquipments(int $submissionId): array
         )
         ->where('submission_id', $submissionId)
         ->get()
-        ->map(fn ($r) => (array) $r)
+        ->map(fn ($r) => $r->toArray())
         ->all();
 }
+
 
 /* =========================================================
  |  IMPLEMENTATION SITES + SITE BUDGET
