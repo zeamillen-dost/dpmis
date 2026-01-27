@@ -2827,6 +2827,7 @@ private function getAPICO(int $libId, int $agencyId): array
 public function apisubmitPreview(Request $request)
 {
     $submissionId = (int) $request->query('submission_id', 0);
+    $payload = strtolower((string) $request->query('payload', 'all')); // all|project|lib|files|program|components
 
     if ($submissionId <= 0) {
         return response()->json([
@@ -2835,7 +2836,15 @@ public function apisubmitPreview(Request $request)
         ], 422);
     }
 
-    // Ensure submission exists (optional but helpful)
+    $allowed = ['all', 'project', 'lib', 'files', 'program', 'components'];
+    if (!in_array($payload, $allowed, true)) {
+        return response()->json([
+            'ok' => false,
+            'message' => 'Invalid payload. Allowed: ' . implode(',', $allowed)
+        ], 422);
+    }
+
+    // Ensure submission exists
     $submission = Submissions::query()
         ->with(['submissionData', 'user'])
         ->where('submission_id', $submissionId)
@@ -2850,7 +2859,62 @@ public function apisubmitPreview(Request $request)
 
     $isProgram = in_array((int) $submission->proposal_type, [1, 3, 5], true);
 
+    // -----------------------------
+    // PROGRAM MODE
+    // -----------------------------
     if ($isProgram) {
+
+        // ✅ PROGRAM only
+        if ($payload === 'program') {
+            return response()->json([
+                'ok' => true,
+                'mode' => 'PROGRAM',
+                'submission_id' => $submissionId,
+                'program' => $this->getAPIProgramData($submissionId),
+            ]);
+        }
+
+        // ✅ FILES only (program files)
+        if ($payload === 'files') {
+            return response()->json([
+                'ok' => true,
+                'mode' => 'PROGRAM',
+                'submission_id' => $submissionId,
+                'files' => $this->getAPIFilesData($submissionId),
+            ]);
+        }
+
+        // ✅ COMPONENTS only (project payloads/files/lib per component)
+        if ($payload === 'components') {
+            $components = $this->getSubmissionComponentProjects($submissionId);
+
+            $componentPayloads = [];
+            foreach ($components as $proj) {
+                $projId = (int) $proj->submission_id;
+
+                $projLib = [];
+                foreach ($this->getAPILIBData($projId, 0) as $lib) {
+                    unset($lib['submission_id'], $lib['proposal_code']); // safe even if missing
+                    $projLib[] = $lib;
+                }
+
+                $componentPayloads[] = [
+                    'component_submission_id' => $projId,
+                    'project' => $this->getAPIProjectData($projId),
+                    'files'   => $this->getAPIFilesData($projId),
+                    'lib'     => $projLib,
+                ];
+            }
+
+            return response()->json([
+                'ok' => true,
+                'mode' => 'PROGRAM',
+                'submission_id' => $submissionId,
+                'components' => $componentPayloads,
+            ]);
+        }
+
+        // ✅ ALL (default program response - your original)
         $programPayload = $this->getAPIProgramData($submissionId);
         $programFiles   = $this->getAPIFilesData($submissionId);
 
@@ -2863,7 +2927,6 @@ public function apisubmitPreview(Request $request)
             $projPayload = $this->getAPIProjectData($projId);
             $projFiles   = $this->getAPIFilesData($projId);
 
-            // if your getAPILIBData requires 2nd arg, pass 0 (no agency filtering)
             $projLib = [];
             foreach ($this->getAPILIBData($projId, 0) as $lib) {
                 unset($lib['submission_id'], $lib['proposal_code']);
@@ -2888,7 +2951,47 @@ public function apisubmitPreview(Request $request)
         ]);
     }
 
-    // PROJECT mode
+    // -----------------------------
+    // PROJECT MODE
+    // -----------------------------
+
+    // ✅ PROJECT only
+    if ($payload === 'project') {
+        return response()->json([
+            'ok' => true,
+            'mode' => 'PROJECT',
+            'submission_id' => $submissionId,
+            'project' => $this->getAPIProjectData($submissionId),
+        ]);
+    }
+
+    // ✅ LIB only
+    if ($payload === 'lib') {
+        $libPayloads = [];
+        foreach ($this->getAPILIBData($submissionId, 0) as $lib) {
+            unset($lib['submission_id'], $lib['proposal_code']);
+            $libPayloads[] = $lib;
+        }
+
+        return response()->json([
+            'ok' => true,
+            'mode' => 'PROJECT',
+            'submission_id' => $submissionId,
+            'lib' => $libPayloads,
+        ]);
+    }
+
+    // ✅ FILES only
+    if ($payload === 'files') {
+        return response()->json([
+            'ok' => true,
+            'mode' => 'PROJECT',
+            'submission_id' => $submissionId,
+            'files' => $this->getAPIFilesData($submissionId),
+        ]);
+    }
+
+    // ✅ ALL (default project response - your original)
     $projectPayload = $this->getAPIProjectData($submissionId);
 
     $libPayloads = [];
@@ -2908,6 +3011,7 @@ public function apisubmitPreview(Request $request)
         'lib'     => $libPayloads,
     ]);
 }
+
 
 
 
