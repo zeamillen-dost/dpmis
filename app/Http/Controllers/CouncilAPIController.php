@@ -9,6 +9,7 @@ use App\Models\Libraries\SDG;
 use App\Models\Libraries\SixPs;
 use App\Models\Libraries\Socioeconomic;
 use App\Models\SiteOfImplementation;
+use App\Models\SubmissionImplementationSitesBudget;
 use App\Models\SubmissionProgramEquipments;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
@@ -1860,7 +1861,7 @@ private function getAPIImplementationSites(int $submissionId): array
 
 private function getAPISitesBudget(int $submissionId): array
 {
-    $rows = SiteOfImplementation::query()
+    $rows = SubmissionImplementationSitesBudget::query()
         ->with(['site']) // joins site in PHP side
         ->where('submission_id', $submissionId)
         ->orderBy('count_year')
