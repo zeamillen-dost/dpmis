@@ -1694,7 +1694,56 @@ private function guessMimeFromExtension(?string $ext): ?string
 
 
     /** ========== Minimal lookup helpers (return [] until you wire real tables) ========== */
-    private function getAPIResearcher($researcherId): array { return $researcherId ? ['researcher_id' => (string)$researcherId] : []; }
+private function getAPIResearcher(?string $researcherId): ?array
+{
+    $researcherId = trim((string) $researcherId);
+    if ($researcherId === '') return null;
+
+    $row = DB::table('utxvj_pm_user_data as r')
+        ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'r.institution_id')
+        ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
+        ->leftJoin('utxvj_pm_user_titles as t', 't.title_id', '=', 'r.title_id')
+        ->where('r.dost_researcher_id', $researcherId)
+        ->select(
+            'r.dost_researcher_id',
+            't.title',
+            'r.last_name',
+            'r.first_name',
+            'r.middle_name',
+            'r.suffix_name',
+            'r.gender',
+            'a.title as affiliation',
+            'r.expertise',
+            'a.agency_id',
+            'r.address',
+            'r.landline',
+            'u.email',
+            'r.nrcp_member'
+        )
+        ->first();
+
+    if (!$row) return null;
+
+    // Transform to match Joomla field names
+    return [
+        'researcher_id'  => (string) $row->dost_researcher_id,
+        'title'          => (string) ($row->title ?? ''),
+        'last_name'      => (string) ($row->last_name ?? ''),
+        'first_name'     => (string) ($row->first_name ?? ''),
+        'middle_name'    => (string) ($row->middle_name ?? ''),
+        'suffix'         => (string) ($row->suffix_name ?? ''),
+        'sex'            => (string) ($row->gender ?? '0'),
+        'affiliation'    => (string) ($row->affiliation ?? ''),
+        'expertise'      => (string) ($row->expertise ?? ''),
+        'affiliation_id' => (string) ($row->agency_id ?? ''),
+        'address'        => (string) ($row->address ?? ''),
+        'tel_number'     => (string) ($row->landline ?? ''),
+        'fax_number'     => 'fax_number', // Joomla literal
+        'email'          => (string) ($row->email ?? ''),
+        'nrcp_member'    => (string) ($row->nrcp_member ?? '0'),
+    ];
+}
+
 private function parseIdsCsv(string $idsCsv): array
 {
     $id = str_replace('"', '', $idsCsv);
