@@ -1784,12 +1784,18 @@ private function getAPIAgencies(string|int $ids): array
 
 private function getAPIAgency(int $id): ?array
 {
-    $row = Agencies:: where ('agency_id', DB::raw('title as name'), DB::raw('code as acronym'))
+    $row = Agencies::query()
+        ->select([
+            'agency_id',
+            'title as name',
+            'code as acronym',
+        ])
         ->where('agency_id', $id)
         ->first();
 
-    return $row ? (array) $row : null;
+    return $row ? $row->toArray() : null;
 }
+
 
 /* =========================================================
  |  PROGRAM EQUIPMENTS
