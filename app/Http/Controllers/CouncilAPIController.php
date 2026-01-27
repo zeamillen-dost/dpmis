@@ -1157,7 +1157,8 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
     $agencyIdNorm = isset($data['agency_id']) ? (int) $data['agency_id'] : null;
     $data['is_dostco_call'] = ($agencyIdNorm === 0) ? "1" : "0";
     $data['remarks']        = $remarks;
-    $data['researcher']     = $this->getAPIResearcher($data['researcher_id'] ?? null);
+       $data['researcher'] = $this->getAPIResearcher((int)($data['user_id'] ?? 0));
+    unset($data['user_id']); 
     $data['equipment']      = $this->getAPIEquipments($id);
 
     $data['dostpillars'] = !empty($data['pillars_id'])
@@ -1197,6 +1198,7 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
         ->selectRaw("
             s.submission_id, s.proposal_type,
             sd.proposal_code as project_id,
+            s.user_id,   
             s.program_id as program_id_temp,
             sd.public_title as project_title,
             sd.pillars_id, sd.pareas_id, sd.socioE_ids,
@@ -1694,54 +1696,44 @@ private function guessMimeFromExtension(?string $ext): ?string
 
 
     /** ========== Minimal lookup helpers (return [] until you wire real tables) ========== */
-private function getAPIResearcher(?string $researcherId): ?array
+private function getAPIResearcher(?int $userId): ?array
 {
-    $researcherId = trim((string) $researcherId);
-    if ($researcherId === '') return null;
+     if (!$userId || $userId <= 0) return null;
 
     $row = DB::table('utxvj_pm_user_data as r')
         ->leftJoin('utxvj_pm_agencies as a', 'a.agency_id', '=', 'r.institution_id')
         ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
         ->leftJoin('utxvj_pm_user_titles as t', 't.title_id', '=', 'r.title_id')
-        ->where('r.dost_researcher_id', $researcherId)
-        ->select(
-            'r.dost_researcher_id',
-            't.title',
+        ->where('r.user_id', $userId)
+        ->select([
+            'r.dost_researcher_id as researcher_id',
+            't.title as title',
             'r.last_name',
             'r.first_name',
             'r.middle_name',
-            'r.suffix_name',
-            'r.gender',
+            'r.suffix_name as suffix',
+            'r.gender as sex',
             'a.title as affiliation',
             'r.expertise',
-            'a.agency_id',
+            'a.agency_id as affiliation_id',
             'r.address',
-            'r.landline',
+            'r.landline as tel_number',
             'u.email',
-            'r.nrcp_member'
-        )
+            'r.nrcp_member',
+        ])
         ->first();
 
     if (!$row) return null;
 
-    // Transform to match Joomla field names
-    return [
-        'researcher_id'  => (string) $row->dost_researcher_id,
-        'title'          => (string) ($row->title ?? ''),
-        'last_name'      => (string) ($row->last_name ?? ''),
-        'first_name'     => (string) ($row->first_name ?? ''),
-        'middle_name'    => (string) ($row->middle_name ?? ''),
-        'suffix'         => (string) ($row->suffix_name ?? ''),
-        'sex'            => (string) ($row->gender ?? '0'),
-        'affiliation'    => (string) ($row->affiliation ?? ''),
-        'expertise'      => (string) ($row->expertise ?? ''),
-        'affiliation_id' => (string) ($row->agency_id ?? ''),
-        'address'        => (string) ($row->address ?? ''),
-        'tel_number'     => (string) ($row->landline ?? ''),
-        'fax_number'     => 'fax_number', // Joomla literal
-        'email'          => (string) ($row->email ?? ''),
-        'nrcp_member'    => (string) ($row->nrcp_member ?? '0'),
-    ];
+    $data = (array) $row;
+
+    // Match Joomla constant field
+    $data['fax_number'] = 'fax_number';
+
+    // Match Joomla COALESCE(r.nrcp_member,'')
+    $data['nrcp_member'] = $data['nrcp_member'] ?? '';
+
+    return $data;
 }
 
 private function parseIdsCsv(string $idsCsv): array
