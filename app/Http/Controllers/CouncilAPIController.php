@@ -1197,7 +1197,6 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
         ->selectRaw("
             s.submission_id, s.proposal_type,
             sd.proposal_code as project_id,
-            s.user_id,   
             s.program_id as program_id_temp,
             sd.public_title as project_title,
             sd.pillars_id, sd.pareas_id, sd.socioE_ids,
@@ -1241,6 +1240,8 @@ private function getAPIProgramData(int $id, string $remarks = ''): array
             sd.startup_background,
             sd.date_submitted,
             sd.results_rd_conducted,
+            sd.target_start_date,
+            sd.target_completion_date,
             s.revision_id as revision_id,
             r.dost_researcher_id as researcher_id
         ")
