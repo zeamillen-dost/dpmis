@@ -726,6 +726,7 @@ class FullBlownSubmissionsController extends Controller
         ]);
         // Ensure submission has concept_id carried from Step 1
         $submission = Submissions::find($id);
+        $validated['researcher_id'] = $submission?->user_id ?? auth()->id();
         if ($submission && empty($submission->concept_id)) {
             $conceptId = $validated['concept_id']
                 ?? data_get($validated, 'submission.concept_id')
@@ -1057,11 +1058,11 @@ class FullBlownSubmissionsController extends Controller
 
         // 🚨 Failsafe: submission_id == reference_id → reject immediately
        if ($request->filled('submission_id') && $request->filled('reference_id') && (int)$request->submission_id === (int)$request->reference_id) {
-            \Log::error('[FATAL] submission_id matches reference_id — blocking overwrite of program.', [
-                'concept_id' => $request->concept_id,
-                'submission_id' => $request->submission_id,
-                'reference_id' => $request->reference_id,
-            ]);
+            // \Log::error('[FATAL] submission_id matches reference_id — blocking overwrite of program.', [
+            //     'concept_id' => $request->concept_id,
+            //     'submission_id' => $request->submission_id,
+            //     'reference_id' => $request->reference_id,
+            // ]);
 
             return response()->json([
                 'error' => 'Cannot overwrite the Program submission. submission_id matches reference_id.',
@@ -1300,7 +1301,10 @@ class FullBlownSubmissionsController extends Controller
         $submission->save();
 
         $submissionId = $submission->submission_id;
-
+        $leaderUserId = $submission?->user_id ?? auth()->id();
+        if (empty($validated['researcher_id']) || (int)$validated['researcher_id'] === 0) {
+    $validated['researcher_id'] = $leaderUserId;
+}
             // 4) Save submission_data
             SubmissionData::updateOrCreate(
                 ['submission_id' => $submissionId],
