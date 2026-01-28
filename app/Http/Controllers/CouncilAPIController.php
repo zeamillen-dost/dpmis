@@ -948,7 +948,7 @@ private function getAPIFilesData(int $submissionId): array
                 'project_id'        => $projCode,  // in case mapper uses project_id instead
 
                 // existing fields
-                'proposal_type'     => $submission?->proposal_type,
+                'proposal_type' => (string) ($submission?->proposal_type ?? ''),
                 'document_type_id'  => $f->upload_type,
                 'document_type'     => $f->type,
 
@@ -957,9 +957,9 @@ private function getAPIFilesData(int $submissionId): array
                 'file_extension'    => $ext,
                 'file_src'          => $fileUrl,
                 'bytes'             => $f->bytes ?? $f->size ?? null,
-                'date_uploaded'     => $f->date_uploaded
-                                         ? (string) $f->date_uploaded
-                                         : null,
+                // 'date_uploaded'     => $f->date_uploaded
+                //                          ? (string) $f->date_uploaded
+                //                          : null,
             ];
         })
         ->filter(fn ($file) => !empty($file['file_name']) && !empty($file['file_src']))
