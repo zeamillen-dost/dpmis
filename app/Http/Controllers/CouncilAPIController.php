@@ -949,17 +949,17 @@ private function getAPIFilesData(int $submissionId): array
 
                 // existing fields
                 'proposal_type' => (string) ($submission?->proposal_type ?? ''),
+                'doc_id' => (string) $f->file_id,
                 'document_type_id'  => $f->upload_type,
                 'document_type'     => $f->type,
-
-                'doc_id'            => $f->file_id,
                 'file_name'         => $fileName,
-                'file_extension'    => $ext,
+                'date_uploaded'     => $f->date_uploaded
+                                         ? (string) $f->date_uploaded
+                                         : null,
                 'file_src'          => $fileUrl,
+                'file_extension'    => $ext,
                 'bytes'             => $f->bytes ?? $f->size ?? null,
-                // 'date_uploaded'     => $f->date_uploaded
-                //                          ? (string) $f->date_uploaded
-                //                          : null,
+                
             ];
         })
         ->filter(fn ($file) => !empty($file['file_name']) && !empty($file['file_src']))
