@@ -171,34 +171,31 @@ async function fetchTeamMembers(submissionIdOverride = null) {
         ? res.data.data
         : []
 
-    console.log('proponents/list raw:', res.data)
-    console.log('teamMembers normalized:', rows)
+    // ✅ PROGRAM: always merge leaders from publicTitles (components)
+    if (isProgram.value) {
+      const fromPublicTitles = await buildTeamMembersFromPublicTitles(submissionId)
+      teamMembers.value = mergeUniqueMembers([...rows, ...fromPublicTitles])
+      return
+    }
 
-    // ✅ CONCEPT PHASE: use proponents list
-    if (conceptId && rows.length > 0) {
+    // ✅ PROJECT / NON-PROGRAM:
+    // if proponents has data, use it
+    if (rows.length > 0) {
       teamMembers.value = rows
       return
     }
 
-    // ✅ FULLBLOWN PHASE: no conceptId and proponents list is empty → use public titles
-    if (!conceptId && rows.length === 0) {
-      teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
-      return
-    }
+    // if no proponents data, fallback to publicTitles (fullblown)
+    teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
 
-    // If conceptId exists but still empty, keep empty
-    teamMembers.value = rows
   } catch (error) {
     console.error('[S5] Failed to fetch team members:', error)
 
-    // ✅ If no conceptId, still build from publicTitles
-    if (!conceptId) {
-      teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
-    } else {
-      teamMembers.value = []
-    }
+    // fallback always (works for both)
+    teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
   }
 }
+
 
 
 

@@ -1157,11 +1157,6 @@ const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500)
             New Component Project
           </AddnewButton>
           </div>
-          <div class="bg-yellow-50 border border-yellow-300 p-4 text-medium text-gray-700 rounded">
-                      <strong class="block text-red-700 mb-2">
-                      ⚠ Please be advised that the program must contain a <strong> minimum of two (2) component projects</strong>. Failure to comply with this requirement may affect the evaluation and approval process.
-                      </strong>
-          </div><br>
 
           <template v-if="isReadyToShowProjects">
             <table class="w-full text-sm border mt-4">

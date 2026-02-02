@@ -925,48 +925,50 @@ $ok = $this->forwardData(
      * Build the file payloads expected by the partner API.
      * Returns a plain PHP array (NOT JSON).
      */
-private function getAPIFilesData(int $submissionId): array
-{
-    // Load submission + proposal_code
-    $submission = Submissions::with('submissionData')->find($submissionId);
+    private function getAPIFilesData(int $submissionId): array
+    {
+        // Load submission + proposal_code
+        $submission = Submissions::with('submissionData')->find($submissionId);
 
-    // Prefer proposal_code (e.g. 2025-10-B2-dummy-26007). Fallback to numeric submission id.
-    $projCode = optional($submission->submissionData)->proposal_code
-             ?? (string) ($submission?->submission_id ?? $submissionId);
+        // Prefer proposal_code (e.g. 2025-10-B2-dummy-26007). Fallback to numeric submission id.
+        $projCode = optional($submission->submissionData)->proposal_code
+                ?? (string) ($submission?->submission_id ?? $submissionId);
 
-    $files = SubmissionFiles::where('submission_id', $submissionId)->get();
+        $files = SubmissionFiles::where('submission_id', $submissionId)->get();
 
-    return $files
-        ->map(function ($f) use ($submission, $projCode) {
-            $fileName = $f->title_orig ?: $f->title;
-            $ext      = $fileName ? strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) : null;
+        return $files
+            ->map(function ($f) use ($submission, $projCode) {
+                $fileName = $f->title_orig ?: $f->title;
+                $ext      = $fileName ? strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) : null;
 
-            $fileUrl = $this->buildFileUrl($f, $fileName);
+                $fileUrl = $this->buildFileUrl($f, $fileName);
 
-            return [
-                // 🔹 new fields for Apigility FilesMapper
-                'project_id'        => $projCode,  // in case mapper uses project_id instead
+                return [
+                    // 🔹 new fields for Apigility FilesMapper
+                    'project_id'        => $projCode,  // in case mapper uses project_id instead
 
-                // existing fields
-                'proposal_type' => (string) ($submission?->proposal_type ?? ''),
-                'doc_id' => (string) $f->file_id,
-                'document_type_id'  => $f->upload_type,
-                'document_type'     => $f->type,
-                'file_name'         => $fileName,
-                'date_uploaded'     => $f->date_uploaded
-                                         ? (string) $f->date_uploaded
-                                         : null,
-                'file_src'          => $fileUrl,
-                'file_extension'    => $ext,
-                'bytes'             => $f->bytes ?? $f->size ?? null,
-                
-            ];
-        })
-        ->filter(fn ($file) => !empty($file['file_name']) && !empty($file['file_src']))
-        ->values()
-        ->all();
-}
+                    // existing fields
+                    'proposal_type' => (string) ($submission?->proposal_type ?? ''),
+                    'doc_id' => (string) $f->file_id,
+                    'document_type_id'  => $f->upload_type,
+                    'document_type'     => $f->type,
+                    'file_name'         => $fileName,
+                    'date_uploaded'     => $f->date_uploaded
+                                            ? (string) $f->date_uploaded
+                                            : null,
+                    'file_src'          => $fileUrl,
+                    'file_extension'    => $ext,
+                    'bytes'             => $f->bytes ?? $f->size ?? null,
+                    
+                ];
+            })
+            ->filter(fn ($file) => !empty($file['file_name']) && !empty($file['file_src']))
+            ->values()
+            ->all();
+    }
 
+
+    
 
     /**
      * Record that a file failed to forward (simple log stub).
@@ -1663,11 +1665,11 @@ private function buildFileUrl($file, ?string $fileName): ?string
 {
     if (!$fileName) return null;
 
-    // ?? adjust this to match how you expose files publicly
-    // Example if they are in: /storage/submissions/{submission_id}/{title}
+    // ✅ force download via Laravel route (Option 1)
     return rtrim(config('app.url'), '/') .
-        '/storage/submissions/' . $file->submission_id . '/' . $file->title;
+        '/storage-download/submissions/' . $file->submission_id . '/' . $file->title;
 }
+
 
 private function guessMimeFromExtension(?string $ext): ?string
 {

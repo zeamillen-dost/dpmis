@@ -661,12 +661,12 @@ onMounted(async () => {
 
   proposalSummary.value = concept.overall_summary || '';
   if (!selectedThemes.value) {
-    selectedThemes.value = Array.isArray(concept.pareas_id) ? concept.pareas_id[0] : concept.pareas_id ?? '';
+    selectedThemes.value = Array.isArray(concept.pareas_id) ? concept.pareas_id[0] : concept.pareas_id ?? 'program_type';
   }
 
   if (concept.program_id && concept.program_type) {
-    const categoryName = Object.keys(categoryMap).find(k => categoryMap[k] === concept.program_id);
-    const typeName = Object.keys(typeMap).find(k => typeMap[k] === concept.program_type);
+    const categoryName = Object.keys(categoryMap).find(k => categoryMap[k] === concept.program_type); // ✅ 1..4
+    const typeName = Object.keys(typeMap).find(k => typeMap[k] === concept.program_id);               // ✅ 1..2
     if (categoryName && typeName) {
       selectedProgram.value = { category: categoryName, type: typeName };
     }
@@ -811,8 +811,9 @@ async function saveConceptProposal(status = 1) {
 
       descriptive_summary: isProgramType.value ? programResearchQuestion.value : descriptiveSummary.value,
       prqa_byProgram: isProgramType.value ? programResearchQuestion.value : null,
-      program_id: categoryMap[selectedProgram.value?.category] || null,
-      program_type: typeMap[selectedProgram.value?.type] || null,
+      program_id: typeMap[selectedProgram.value?.type] || null,              // ✅ 1..2
+      program_type: categoryMap[selectedProgram.value?.category] || null,    // ✅ 1..4
+
       user_department: leader.value?.department,
       user_role_responsibility: form.value?.agency_role_description,
       cooperating_agency_id: form.value?.institution_id,

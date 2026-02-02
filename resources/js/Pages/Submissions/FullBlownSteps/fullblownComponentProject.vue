@@ -1059,7 +1059,7 @@ function handlePrev() {
 }
 
 /* Pillar → Areas filter */
-const pillarToAreasMap = { 1: [1, 2], 2: [3, 4, 5], 3: [6, 7], 4: [8, 9] };
+const pillarToAreasMap = { 1: [1, 2], 2: [3, 4, 5], 3: [6, 7], 4: [8], 5: [9]};
 const filteredPriorityAreas = computed(() => {
     const pid = Number(localData.value.pillars_id);
     const selected = priorityAreas.value.find(

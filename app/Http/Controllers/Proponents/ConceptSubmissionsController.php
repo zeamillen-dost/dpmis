@@ -515,6 +515,11 @@ class ConceptSubmissionsController extends Controller
                     'overall_summary' => 'nullable|string',
                     'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
                 ]);
+                    if ($proposal_type === 3) {
+                        $data['program_id'] = null;
+                        $data['program_type'] = null;
+                    }
+
             } else { // PROJECT
                 $data = $request->validate([
                     'concept_id' => 'required|integer',
@@ -530,12 +535,17 @@ class ConceptSubmissionsController extends Controller
                     'cooperating_agency_id' => 'nullable|integer',
                     'country_id' => 'nullable|integer',
                     'site_of_implementation_id' => 'nullable|integer',
-                    'program_id' => 'nullable|integer',
-                    'program_type' => 'nullable|integer',
+                    'program_id' => 'nullable|integer|in:1,2',       // ✅ Basic/Applied
+                    'program_type' => 'nullable|integer|in:1,2,3,4', // ✅ Category
                     'overall_summary' => 'nullable|string',
                     'current_status' => 'nullable|integer',
                     'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
                 ]);
+                if ($proposal_type === 4) {
+                    $data['program_id'] = null;
+                    $data['program_type'] = null;
+                }
+
             }
 
             ConceptProposal::where('concept_id', $data['concept_id'])->update($data);

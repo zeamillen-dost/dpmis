@@ -376,12 +376,21 @@ const componentKey = computed(() => {
             <!-- PROGRAM VIEW -->
             <div v-if="isProgram" class="mt-4">
                 <div class="flex justify-between items-center mb-3">
-                    <h3 class="text-xl font-bold">Component Projects</h3>
+                <h3 class="text-xl font-bold">Component Projects</h3>
 
-                    <AddnewButton @click="openCreateComponentProject"
-                    >
-                        Add Component Project
-                    </AddnewButton>
+                <AddnewButton @click="openCreateComponentProject">
+                    Add Component Project
+                </AddnewButton>
+                </div>
+                <div
+                v-if="isProgram && programRows.length < 2"
+                class="bg-yellow-50 border border-yellow-300 p-4 text-medium text-gray-700 rounded mb-4"
+                >
+                <strong class="block text-red-700 mb-2">
+                    ⚠ Please be advised that the program must contain a
+                    <strong> minimum of two (2) component projects</strong>.
+                    Failure to comply with this requirement may affect the evaluation and approval process.
+                </strong>
                 </div>
 
 

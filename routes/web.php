@@ -284,7 +284,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     
     Route::get('/submissions/{submission}/step6', [FullBlownSubmissionsController::class, 'getStep6']);
     Route::post('/submissions/step6/upload', [FullBlownSubmissionsController::class, 'saveStep6']);
-    Route::post('/submissions/step6/upload', [FullBlownSubmissionsController::class, 'saveStep6']);
     Route::get('/submissions/file/{file}/download', [FullBlownSubmissionsController::class, 'downloadSupplementaryFile']);
     Route::delete('/submissions/file/{file}/delete', [FullBlownSubmissionsController::class, 'deleteSupplementaryFile']);
     // FullBlownSubmissions resource routes
@@ -298,6 +297,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/submissions/{submission}/equipments', [FullBlownSubmissionsController::class, 'getEquipments']);
 
+    // routes/web.php
+    Route::get('/storage-download/submissions/{submission}/{filename}', function ($submission, $filename) {
+        $path = public_path("storage/submissions/{$submission}/supplementary/{$filename}");
+
+        abort_unless(file_exists($path), 404);
+
+        // force download
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/pdf',
+        ]);
+    })->where('filename', '.*');
 
 
 

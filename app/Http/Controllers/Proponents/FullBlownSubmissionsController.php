@@ -818,7 +818,7 @@ class FullBlownSubmissionsController extends Controller
         if (!empty($validated['six_ps_ids']) && is_array($validated['six_ps_ids'])) {
             $sixPsString = '"' . implode('","', $validated['six_ps_ids']) . '"';
             $submissionData->update(['six_p_publication' => $sixPsString]);
-            \Log::info("✅ Saved six_ps_ids {$sixPsString} into submission_data for submission {$id}");
+           // \Log::info("✅ Saved six_ps_ids {$sixPsString} into submission_data for submission {$id}");
         }
 
         if (!empty($validated['six_ps']) && is_array($validated['six_ps'])) {
@@ -845,7 +845,7 @@ class FullBlownSubmissionsController extends Controller
             // Save to sixpsadditional table
             $sixPsData['submission_id'] = $id;
             SixPsAdditional::updateOrCreate(['submission_id' => $id], $sixPsData);
-            \Log::info("✅ Saved SixPsAdditional for submission {$id}");
+           // \Log::info("✅ Saved SixPsAdditional for submission {$id}");
 
             // ---- 🧠 Map enabled IDs to submission_data ----
             
@@ -1045,7 +1045,7 @@ class FullBlownSubmissionsController extends Controller
         if ($submission && $submission->concept_id) {
             ConceptProposal::where('concept_id', $submission->concept_id)
                 ->update(['submission_id' => $submission->submission_id]);
-            \Log::info("✅ Linked concept_id {$submission->concept_id} with submission_id {$submission->submission_id} during Step 2");
+           // \Log::info("✅ Linked concept_id {$submission->concept_id} with submission_id {$submission->submission_id} during Step 2");
         }
 
 
@@ -1053,35 +1053,36 @@ class FullBlownSubmissionsController extends Controller
         return response()->json(['message' => 'Step 2 data saved successfully.']);
     }
 
-    public function saveComponentProject(Request $request)
-    {
+        public function saveComponentProject(Request $request)
+        {
+            // 🚨 Failsafe: submission_id == reference_id → reject immediately
+            if (
+                $request->filled('submission_id') &&
+                $request->filled('reference_id') &&
+                (int)$request->submission_id === (int)$request->reference_id
+            ) {
+                return response()->json([
+                    'error' => 'Cannot overwrite the Program submission. submission_id matches reference_id.',
+                ], 400);
+            }
 
-        // 🚨 Failsafe: submission_id == reference_id → reject immediately
-       if ($request->filled('submission_id') && $request->filled('reference_id') && (int)$request->submission_id === (int)$request->reference_id) {
-            // \Log::error('[FATAL] submission_id matches reference_id — blocking overwrite of program.', [
-            //     'concept_id' => $request->concept_id,
-            //     'submission_id' => $request->submission_id,
-            //     'reference_id' => $request->reference_id,
-            // ]);
-
-            return response()->json([
-                'error' => 'Cannot overwrite the Program submission. submission_id matches reference_id.',
-            ], 400);
-        }$isStandalone = !$request->filled('concept_id');
+            // ✅ IMPORTANT: component projects MUST always have reference_id (program submission_id)
+            // (even if concept_id is present)
+            $isStandalone = !$request->filled('reference_id') || (int)$request->reference_id <= 0;
 
             $validated = $request->validate([
-                // ✅ Standalone allowed: concept_id optional
                 'concept_id' => ['nullable','integer'],
 
-                // ✅ But must have reference_id if no concept_id
+                // ✅ reference_id REQUIRED for component projects (program submission_id)
                 'reference_id' => [
-                    Rule::requiredIf($isStandalone),
+                    Rule::requiredIf(!$isStandalone),
                     'nullable',
                     'integer',
                 ],
+
+                // NOTE: keep your validations as-is
                 'public_title' => 'required|string|max:255',
                 'scientific_title' => 'nullable|string|max:255',
-                // 'description' => 'nullable|string',
                 'implementing_agency_id' => 'nullable|integer',
                 'co_implementing_agency_ids' => 'nullable|string',
                 'cooperating_agencies' => 'nullable|string',
@@ -1165,146 +1166,172 @@ class FullBlownSubmissionsController extends Controller
                 'six_ps' => 'nullable|array',
             ]);
 
-        $conceptId = $validated['concept_id'] ?? null;                  // nullable
-        $componentSubmissionId = $request->input('submission_id');
-        $programSubmissionId = $request->input('reference_id');         // required if standalone
+            $conceptId = $validated['concept_id'] ?? null;
+            $componentSubmissionId = $request->input('submission_id');
+            $programSubmissionId = (int) ($request->input('reference_id') ?? 0);
 
-        $concept = null;
-        $evaluatingAgencyId = 0;
-        $callProposalId = null;
-        $proposalClassification = null;
-        $derivedProposalType = null;
-
-        if ($conceptId) {
-            $conceptId = (int)$conceptId;
-            $concept = ConceptProposal::findOrFail($conceptId);
-
-            $callProposalId = $concept->call_proposal_id;
-            $proposalClassification = $concept->proposal_classification;
-
-            $callProposal = CallProposals::find($concept->call_proposal_id);
-            $evaluatingAgencyId = $callProposal?->agency_id ?? 0;
-
-            // 🧠 Determine correct proposal_type for component projects
-            $derivedProposalType = match((int)$concept->proposal_type) {
-                1 => 2, 3 => 4, 5 => 6, default => (int)$concept->proposal_type,
-            };
-        } else {
-            // ✅ Standalone: proposal_type must come from request
-            $derivedProposalType = (int)($validated['proposal_type'] ?? 0);
-        }
-        // 2) Load or create component submission
-        $submission = null;
-
-        
-    if ($componentSubmissionId) {
-        $submission = Submissions::find($componentSubmissionId);
-
-        // 🛑 Block if this is pointing to the Program
-        if ($submission && $submission->submission_id == $programSubmissionId) {
-            \Log::warning('[BLOCKED - EXISTING MATCH] Editing Program submission as component.', [
-                'concept_id' => $conceptId ?: 0, // or null if column allows null
-
-                'submission_id' => $submission->submission_id,
-                'reference_id' => $submission->reference_id,
-                'incoming_reference_id' => $programSubmissionId,
-            ]);
-
-            return response()->json([
-                'error' => 'Submission ID is pointing to the Program submission. Aborting.',
-            ], 400);
-        }
-    }
-
-    // ✅ Only log if $submission is found
-    if ($submission) {
-        \Log::info('[SUBMISSION UPDATE]', [
-            'submission_id' => $submission->submission_id,
-            'reference_id'  => $submission->reference_id,
-            'concept_id'    => $conceptId,
-            'public_title'  => $validated['public_title'],
-        ]);
-    } else {
-        \Log::info('[SUBMISSION NEW]', [
-            'concept_id'    => $conceptId,
-            'reference_id'  => $programSubmissionId,
-            'public_title'  => $validated['public_title'],
-        ]);
-    }
-
-        // If no valid submission found, attempt to create
-        if (!$submission) {
-            // Check if such a submission already exists
-            $existingQuery = Submissions::query()
-                ->where('reference_id', $programSubmissionId);
-
-            if ($conceptId) {
-                $existingQuery->where('concept_id', $conceptId);
-            } else {
-                // Standalone: find by title+reference (optional), or skip this block if you want
-                $existingQuery->where('agency_id', $validated['implementing_agency_id'] ?? 0)
-                            ->whereHas('submissionData', function($q) use ($validated){
-                                $q->where('public_title', $validated['public_title']);
-                            });
-            }
-
-            $existing = $existingQuery->first();
-
-
-            if ($existing && $existing->submission_id == $programSubmissionId) {
-                \Log::warning('[BLOCKED - EXISTING CREATED MATCH] Would overwrite program submission.', [
-                   'concept_id' => $conceptId ?: 0, // or null if column allows null
-
-                    'submission_id' => $existing->submission_id,
-                    'reference_id' => $existing->reference_id,
-                ]);
-
-                return response()->json([
-                    'error' => 'This request would overwrite the Program submission. Aborting.',
-                ], 400);
-            }
-            // 🧠 Determine correct proposal_type for component projects
-            function mapProgramToProjectType($type) {
-                return match((int)$type) {
+            // ✅ helper: map Program type -> Component type (your rules)
+            $mapProgramToComponentType = function (int $type): int {
+                return match ($type) {
                     1 => 2,
                     3 => 4,
                     5 => 6,
-                    default => $type, // fallback if already a project or invalid
+                    7 => 8,
+                    default => $type,
                 };
+            };
+
+            $concept = null;
+            $evaluatingAgencyId = 0;
+            $callProposalId = 0;
+            $proposalClassification = 0;
+            $derivedProposalType = 0;
+
+            // ✅ If this is a component (has reference_id), ALWAYS inherit from Program submission
+            $program = null;
+            if ($programSubmissionId > 0) {
+                $program = Submissions::find($programSubmissionId);
+
+                if (!$program) {
+                    return response()->json([
+                        'error' => 'Program submission not found (reference_id invalid).',
+                    ], 422);
+                }
+
+                $callProposalId = (int) ($program->call_proposal_id ?? 0);
+                $proposalClassification = (int) ($program->proposal_classification ?? 0);
+                $evaluatingAgencyId = (int) ($program->evaluating_agency ?? 0);
+
+                // ✅ enforce mapping based on PROGRAM proposal_type
+                $derivedProposalType = $mapProgramToComponentType((int) ($program->proposal_type ?? 0));
+
+                // (optional) if you want evaluating agency to always match CFP agency:
+                if ($callProposalId > 0) {
+                    $callProposal = CallProposals::find($callProposalId);
+                    $evaluatingAgencyId = (int) ($callProposal?->agency_id ?? $evaluatingAgencyId);
+                }
             }
 
-            // ✅ Safe to create new submission
-            $submission = new Submissions();
-            $submission->concept_id    = $conceptId; // can be null for standalone
-            $submission->reference_id  = $programSubmissionId;
-            $submission->proposal_type = $derivedProposalType ?: 0;
-            $submission->user_id       = $request->input('user_id') ?? auth()->id();
+            // Keep your concept logic (but it should NOT override program inheritance)
+            if ($conceptId) {
+                $conceptId = (int) $conceptId;
+                $concept = ConceptProposal::findOrFail($conceptId);
 
-            // only if concept exists
-            $submission->call_proposal_id = $callProposalId ?? 0;
-            $submission->proposal_classification = $proposalClassification ?? 0;
-            $submission->evaluating_agency = $evaluatingAgencyId;
+                // If program data is missing for some reason, fallback to concept
+                if ($programSubmissionId <= 0) {
+                    $callProposalId = (int) ($concept->call_proposal_id ?? 0);
+                    $proposalClassification = (int) ($concept->proposal_classification ?? 0);
 
+                    $callProposal = CallProposals::find($callProposalId);
+                    $evaluatingAgencyId = (int) ($callProposal?->agency_id ?? 0);
+
+                    $derivedProposalType = match((int)$concept->proposal_type) {
+                        1 => 2, 3 => 4, 5 => 6, 7 => 8, default => (int)$concept->proposal_type,
+                    };
+                }
+            }
+
+            // Standalone fallback (if you really allow it)
+            if ($programSubmissionId <= 0 && !$conceptId) {
+                $derivedProposalType = (int) ($validated['proposal_type'] ?? 0);
+            }
+
+            // 2) Load or create component submission
+            $submission = null;
+
+            if ($componentSubmissionId) {
+                $submission = Submissions::find($componentSubmissionId);
+
+                // 🛑 Block if this is pointing to the Program
+                if ($submission && $submission->submission_id == $programSubmissionId) {
+                    \Log::warning('[BLOCKED - EXISTING MATCH] Editing Program submission as component.', [
+                        'concept_id' => $conceptId ?: 0,
+                        'submission_id' => $submission->submission_id,
+                        'reference_id' => $submission->reference_id,
+                        'incoming_reference_id' => $programSubmissionId,
+                    ]);
+
+                    return response()->json([
+                        'error' => 'Submission ID is pointing to the Program submission. Aborting.',
+                    ], 400);
+                }
+            }
+
+            if ($submission) {
+                \Log::info('[SUBMISSION UPDATE]', [
+                    'submission_id' => $submission->submission_id,
+                    'reference_id'  => $submission->reference_id,
+                    'concept_id'    => $conceptId,
+                    'public_title'  => $validated['public_title'],
+                ]);
+            } else {
+                \Log::info('[SUBMISSION NEW]', [
+                    'concept_id'    => $conceptId,
+                    'reference_id'  => $programSubmissionId,
+                    'public_title'  => $validated['public_title'],
+                ]);
+            }
+
+            // If no valid submission found, attempt to create
+            if (!$submission) {
+                $existingQuery = Submissions::query()
+                    ->where('reference_id', $programSubmissionId);
+
+                if ($conceptId) {
+                    $existingQuery->where('concept_id', $conceptId);
+                } else {
+                    $existingQuery->where('agency_id', $validated['implementing_agency_id'] ?? 0)
+                        ->whereHas('submissionData', function($q) use ($validated){
+                            $q->where('public_title', $validated['public_title']);
+                        });
+                }
+
+                $existing = $existingQuery->first();
+
+                if ($existing && $existing->submission_id == $programSubmissionId) {
+                    \Log::warning('[BLOCKED - EXISTING CREATED MATCH] Would overwrite program submission.', [
+                        'concept_id' => $conceptId ?: 0,
+                        'submission_id' => $existing->submission_id,
+                        'reference_id' => $existing->reference_id,
+                    ]);
+
+                    return response()->json([
+                        'error' => 'This request would overwrite the Program submission. Aborting.',
+                    ], 400);
+                }
+
+                // ✅ Safe to create new submission
+                $submission = new Submissions();
+                $submission->concept_id   = $conceptId;
+                $submission->reference_id = $programSubmissionId;
+                $submission->user_id      = $request->input('user_id') ?? auth()->id();
+            }
+
+            // ✅ ALWAYS enforce inherited values on BOTH create + update
+            $submission->reference_id            = $programSubmissionId;
+            $submission->proposal_type           = (int) ($derivedProposalType ?: 0);
+            $submission->call_proposal_id        = (int) ($callProposalId ?? 0);
+            $submission->proposal_classification = (int) ($proposalClassification ?? 0);
+            $submission->evaluating_agency       = (int) ($evaluatingAgencyId ?? 0);
+
+            // 3) Update submission fields
+            $submission->agency_id            = $validated['implementing_agency_id'] ?? 0;
+            $submission->api_status           = 0;
+            $submission->pm_id                = 0;
+            $submission->voucher_code         = '';
+            $submission->revision_id          = 0;
+            $submission->draft_revision_id    = 0;
+            $submission->current_status       = 1;
+            $submission->submission_progress  = 3;
+            $submission->current_round        = 1;
+            $submission->last_modified        = now();
+            $submission->save();
+
+            $submissionId = $submission->submission_id;
+                $leaderUserId = $submission?->user_id ?? auth()->id();
+                if (empty($validated['researcher_id']) || (int)$validated['researcher_id'] === 0) {
+            $validated['researcher_id'] = $leaderUserId;
         }
-
-        // 3) Update submission fields
-        $submission->agency_id            = $validated['implementing_agency_id'] ?? 0;
-        $submission->api_status           = 0;
-        $submission->pm_id                = 0;
-        $submission->voucher_code         = '';
-        $submission->revision_id          = 0;
-        $submission->draft_revision_id    = 0;
-        $submission->current_status       = 1;
-        $submission->submission_progress  = 3;
-        $submission->current_round        = 1;
-        $submission->last_modified        = now();
-        $submission->save();
-
-        $submissionId = $submission->submission_id;
-        $leaderUserId = $submission?->user_id ?? auth()->id();
-        if (empty($validated['researcher_id']) || (int)$validated['researcher_id'] === 0) {
-    $validated['researcher_id'] = $leaderUserId;
-}
             // 4) Save submission_data
             SubmissionData::updateOrCreate(
                 ['submission_id' => $submissionId],
@@ -1424,7 +1451,7 @@ class FullBlownSubmissionsController extends Controller
                             ['submission_id' => $submissionId],
                             $sixPsData
                         );
-                        \Log::info("[SIXPS SAVED ✅] submission_id={$submissionId}");
+                       // \Log::info("[SIXPS SAVED ✅] submission_id={$submissionId}");
 
                         // ---- 🧠 Map enabled IDs to submission_data ----
                         $sixPsMapping = [
@@ -1542,10 +1569,10 @@ class FullBlownSubmissionsController extends Controller
 
         // 7) Link concept → submission (only if not yet linked)
     if ($concept && !$concept->submission_id && $programSubmissionId != $submissionId) {
-        \Log::info('[LINK] Attaching submission_id to component concept', [
-            'concept_id' => $concept->concept_id,
-            'new_submission_id' => $submissionId,
-        ]);
+        // \Log::info('[LINK] Attaching submission_id to component concept', [
+        //     'concept_id' => $concept->concept_id,
+        //     'new_submission_id' => $submissionId,
+        // ]);
         $concept->submission_id = $submissionId;
         $concept->save();
     }
@@ -1611,6 +1638,7 @@ try {
             'lib_rows'      => $libRows,
         ]);
     }
+
 
     public function createRevision(Request $request)
     {
@@ -2324,7 +2352,7 @@ try {
         if ($callId > 0) {
             $this->assertCallIsOpen($callId);
         } else {
-            abort(403, 'Call for Proposal not found.');
+            abort(403, 'Dito ba Call for Proposal not found.');
         }
 
         // ✅ OPTIONAL: also block if any component project has a closed call
@@ -2405,7 +2433,15 @@ try {
     }
     private function assertCallIsOpen(int $callProposalId): void
     {
-        $call = CallProposals::find($callProposalId);
+        \Log::info('DB CHECK', [
+    'default_connection' => config('database.default'),
+    'database_name' => \DB::connection()->getDatabaseName(),
+    'call_exists' => \DB::table('utxvj_pm_call_proposals')->where('call_proposal_id', $callProposalId)->exists(),
+]);
+
+        $call = CallProposals::query()
+            ->where('call_proposal_id', $callProposalId)
+            ->first();
 
         if (!$call) {
             abort(403, 'Call for Proposal not found.');
@@ -2413,13 +2449,24 @@ try {
 
         $now = now();
 
-        if (
-            !$call->enabled ||
-            ($call->end_date && $now->greaterThan($call->end_date))
-        ) {
+        // (optional but recommended) if there is a start_date
+        if ($call->start_date && $now->lt(Carbon::parse($call->start_date)->startOfDay())) {
+            abort(403, 'The Call for Proposal is not yet open.');
+        }
+
+        // enabled + end_date check
+        if ((int)$call->enabled !== 1) {
             abort(403, 'The Call for Proposal is already closed.');
         }
+
+        if ($call->end_date) {
+            $end = Carbon::parse($call->end_date)->endOfDay();
+            if ($now->gt($end)) {
+                abort(403, 'The Call for Proposal is already closed.');
+            }
+        }
     }
+
 
     protected function saveAPISubmissionLog($submissionId, $agencyId)
     {
@@ -2916,9 +2963,10 @@ try {
 
     public function saveStep6(Request $request)
     {
-        if (!$request->hasFile('files')) {
+        if (!$request->hasFile('files') && !$request->hasFile('files.0')) {
             return response()->json(['success' => true, 'saved_files' => []]);
         }
+
 
         $request->validate([
             'files'         => 'array|min:1',
@@ -2928,7 +2976,7 @@ try {
             'submission_id' => 'required|integer',
         ]);
 
-        $files = $request->file('files', []);
+        $files = $request->file('files') ?? [];
         $types = $request->input('types', []);
         $submission_id = $request->input('submission_id');
         $saved = [];
