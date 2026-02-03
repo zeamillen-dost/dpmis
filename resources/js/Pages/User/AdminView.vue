@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, reactive} from 'vue'
 import { router } from '@inertiajs/vue3'
 import { Link } from '@inertiajs/vue3'
 import { Head } from '@inertiajs/vue3'
@@ -14,6 +14,7 @@ const props = defineProps({
   auth: Object,
   errors: Object,
   impersonator_id: [String, Number, null],
+   filters: { type: Object, default: () => ({}) },
 })
 
 
@@ -30,17 +31,22 @@ const statusLabel = computed(() =>
   props.type?.toUpperCase().replace(/-/g, ' ') || 'All Submissions'
 )
 
-onMounted(() => {
-  if (props.submissions?.data) {
-    submissionLists.value = props.submissions.data
+watch(
+  () => props.submissions,
+  (val) => {
+    if (!val) return
+
+    submissionLists.value = val.data || []
     pagination.value = {
-      total: props.submissions.total,
-      from: props.submissions.from,
-      to: props.submissions.to,
-      last_page: props.submissions.last_page,
+      total: val.total ?? 0,
+      from: val.from ?? 0,
+      to: val.to ?? 0,
+      last_page: val.last_page ?? 1,
     }
-  }
-})
+  },
+  { immediate: true, deep: true }
+)
+
 
 const fetchSubmissions = async () => {
   isLoading.value = true
@@ -48,13 +54,27 @@ const fetchSubmissions = async () => {
     const response = await axios.get('/admin/proposals/view', {
       params: {
         type: props.type,
-        search: search.value,
-        sortBy: sortBy.value,
-        sortDir: sortDir.value,
+
+        // ✅ use your Joomla-style filter state
+        search: filter.search,
+        call_proposal_id: filter.call_proposal_id,
+        current_status: filter.current_status,
+
+        // ✅ THIS is your leader dropdown
+        leader_id: filter.user_id,
+
+        implementing_agency_id: filter.implementing_agency_id,
+        cfp_agency: filter.cfp_agency,
+        evaluating_agency: filter.evaluating_agency,
+
+        sortBy: filter.sortBy,
+        sortDir: filter.sortDir,
+
         page: page.value,
-        perPage: limit.value,
+        perPage: filter.perPage,
       }
     })
+
     submissionLists.value = response.data.data
     pagination.value = {
       total: response.data.total,
@@ -68,8 +88,6 @@ const fetchSubmissions = async () => {
     isLoading.value = false
   }
 }
-
-watch([search, sortBy, sortDir, page, limit], fetchSubmissions, { immediate: true })
 
 const toggleSort = (column) => {
   if (sortBy.value === column) {
@@ -284,6 +302,101 @@ const displaySubmissions = computed(() => {
   return (submissionLists.value || []).filter(s => !hasReferenceId(s.reference_id))
 })
 
+
+// ✅ filter state
+const filter = reactive({
+  search: props.filters?.search ?? '',
+  call_proposal_id: props.filters?.call_proposal_id ?? '',
+  current_status: props.filters?.current_status ?? '',
+  user_id: props.filters?.user_id ?? '',
+  implementing_agency_id: props.filters?.implementing_agency_id ?? '',
+  cfp_agency: props.filters?.cfp_agency ?? '',
+  evaluating_agency: props.filters?.evaluating_agency ?? '',
+
+  sortBy: props.filters?.sortBy ?? 'date_submitted',
+  sortDir: props.filters?.sortDir ?? 'desc',
+  perPage: props.filters?.perPage ?? 10,
+})
+
+// ✅ dropdown options (loaded via simple API calls)
+const options = reactive({
+  callProposals: [],
+  statuses: [],
+  leaders: [],
+  agencies: [],
+})
+
+// ✅ load libraries
+const loadFilters = async () => {
+  const { data } = await axios.get('/admin/proposals/filter-options')
+
+  options.callProposals = data.callProposals
+  options.statuses = data.statuses
+  options.agencies = data.agencies
+  options.leaders = data.leaders
+}
+
+
+loadFilters()
+
+const queryPayload = computed(() => ({
+  type: props.type,
+  page: page.value, // ✅ ADD THIS
+  search: filter.search || undefined,
+  call_proposal_id: filter.call_proposal_id || undefined,
+  current_status: filter.current_status || undefined,
+  leader_id: filter.user_id || undefined, // ✅ ADD THIS
+  implementing_agency_id: filter.implementing_agency_id || undefined,
+  cfp_agency: filter.cfp_agency || undefined,
+  evaluating_agency: filter.evaluating_agency || undefined,
+  sortBy: filter.sortBy || undefined,
+  sortDir: filter.sortDir || undefined,
+  perPage: filter.perPage || 10,
+}))
+
+
+const applyFilters = () => {
+  router.get('/admin/proposals/view', queryPayload.value, {
+    preserveScroll: true,
+    preserveState: true,
+    replace: true,
+  })
+}
+
+const resetFilters = () => {
+  filter.search = ''
+  filter.call_proposal_id = ''
+  filter.current_status = ''
+  filter.user_id = ''
+  filter.implementing_agency_id = ''
+  filter.cfp_agency = ''
+  filter.evaluating_agency = ''
+  filter.sortBy = 'date_submitted'
+  filter.sortDir = 'desc'
+  filter.perPage = 10
+
+  applyFilters()
+}
+
+// ✅ auto-run when dropdown changes (optional)
+// If you want ONLY Apply button, remove this watch.
+watch(
+  () => [
+    filter.call_proposal_id,
+    filter.current_status,
+    filter.user_id,
+    filter.implementing_agency_id,
+    filter.cfp_agency,
+    filter.evaluating_agency,
+    filter.sortBy,
+    filter.sortDir,
+    filter.perPage,
+  ],
+  () => applyFilters()
+)
+
+const isNewConceptReceived = computed(() => props.type === 'new-concept-received')
+
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -292,31 +405,121 @@ const displaySubmissions = computed(() => {
     <h2 class="text-2xl font-bold mb-4">Submissions: {{ statusLabel }}</h2>
 
     <!-- 💠 Forward to Council Button -->
-    <div class="mb-4 flex justify-between items-center gap-4">
-      <button
-        v-if="canDisapprove"
-        @click="disapproveSelected"
-        class="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
-        :disabled="!selectedIds.length"
-      >
-        <!-- X icon -->
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
-            viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round"
-                d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        Disapprove Proposal
-      </button>
+<!-- 💠 Actions + Search Tools -->
+<div class="mb-4 flex flex-col gap-4">
 
-      <div class="flex gap-2">
-        <input v-model="search" type="text" placeholder="Search by Proposal Title..." class="border border-gray-300 rounded px-4 py-2 w-full max-w-md" />
-        <select v-model="limit" class="border border-gray-300 rounded px-5 py-2">
-          <option :value="10">10</option>
-          <option :value="25">25</option>
-          <option :value="50">50</option>
-        </select>
-      </div>
+  <!-- Row 1: Action + Search -->
+  <div class="flex justify-between items-center gap-4">
+    <button
+     v-if="canDisapprove && isNewConceptReceived"
+
+      @click="disapproveSelected"
+      class="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
+      :disabled="!selectedIds.length"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+          viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+              d="M6 18L18 6M6 6l12 12" />
+      </svg>
+      Disapprove Proposal
+    </button>
+
+    <div class="flex gap-2 w-full max-w-lg">
+      <input
+        v-model="filter.search"
+        @keyup.enter="applyFilters"
+        type="text"
+        placeholder="Search title, code, leader, agency..."
+        class="border border-gray-300 rounded px-4 py-2 w-full"
+      />
+      <button
+        @click="applyFilters"
+        class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+      >
+        Apply
+      </button>
     </div>
+  </div>
+
+  <!-- Row 2: Joomla-style filters -->
+  <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
+
+    <!-- Call for Proposal -->
+    <select v-model="filter.call_proposal_id" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All CFP</option>
+      <option v-for="c in options.callProposals" :key="c.call_proposal_id" :value="c.call_proposal_id">
+        {{ c.title }}
+      </option>
+    </select>
+
+    <!-- Status -->
+    <select v-model="filter.current_status" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All Status</option>
+      <option v-for="s in options.statuses" :key="s.status_id" :value="s.status_id">
+        {{ s.title }}
+      </option>
+    </select>
+
+    <!-- Leader -->
+    <select v-model="filter.user_id" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All Leaders</option>
+      <option v-for="u in options.leaders" :key="u.id" :value="u.id">
+        {{ u.name }}
+      </option>
+    </select>
+
+    <!-- Implementing Agency -->
+    <select v-model="filter.implementing_agency_id" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All Agencies</option>
+      <option v-for="a in options.agencies" :key="a.agency_id" :value="a.agency_id">
+        {{ a.title }}
+      </option>
+    </select>
+
+    <!-- CFP Agency -->
+    <select v-model="filter.cfp_agency" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All CFP Agencies</option>
+      <option value="0">DOST Central / S4CP</option>
+      <option v-for="a in options.agencies" :key="a.agency_id" :value="a.agency_id">
+        {{ a.title }}
+      </option>
+    </select>
+
+    <!-- Sort -->
+    <select v-model="filter.sortBy" class="border border-gray-300 rounded px-3 py-2">
+      <option value="date_submitted">Sort: Date</option>
+      <option value="proposal_code">Proposal Code</option>
+      <option value="project_title">Project Title</option>
+      <option value="program_title">Program Title</option>
+      <option value="submitter_name">Leader</option>
+      <option value="implementing_agency">Agency</option>
+      <option value="current_status">Status</option>
+    </select>
+
+    <!-- Direction -->
+    <select v-model="filter.sortDir" class="border border-gray-300 rounded px-3 py-2">
+      <option value="desc">Desc</option>
+      <option value="asc">Asc</option>
+    </select>
+
+    <!-- Per Page -->
+    <select v-model="filter.perPage" class="border border-gray-300 rounded px-3 py-2">
+      <option :value="10">10</option>
+      <option :value="25">25</option>
+      <option :value="50">50</option>
+      <option :value="100">100</option>
+    </select>
+
+    <!-- Reset -->
+    <button
+      @click="resetFilters"
+      class="border border-gray-300 rounded px-3 py-2 hover:bg-gray-100"
+    >
+      Reset
+    </button>
+  </div>
+</div>
 
     <div v-if="isLoading" class="text-gray-500">Loading submissions...</div>
 
@@ -324,7 +527,7 @@ const displaySubmissions = computed(() => {
       <thead>
         <tr class="bg-blue-200 text-left text-lg uppercase text-black-600">
           <th class="px-4 py-3">
-            <input type="checkbox" v-model="selectAll" @change="toggleSelectAll" />
+            <input v-if="canDisapprove && isNewConceptReceived" type="checkbox" v-model="selectAll" @change="toggleSelectAll" />
           </th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">Proposal Code</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('public_title')">Project Title</th>
@@ -347,7 +550,7 @@ const displaySubmissions = computed(() => {
 
           <!-- Checkbox -->
           <td class="px-4 py-2">
-            <input type="checkbox" v-model="selectedIds" :value="submission.submission_id ?? submission.concept_id" />
+            <input  v-if="canDisapprove && isNewConceptReceived" type="checkbox" v-model="selectedIds" :value="submission.submission_id ?? submission.concept_id" />
           </td>
 
           <!-- Proposal Code -->
@@ -464,14 +667,22 @@ const displaySubmissions = computed(() => {
       </span>
       <span v-else>No submissions found.</span>
 
-      <div class="flex gap-2">
-        <button :disabled="page <= 1" @click="page--" class="bg-red-600 text-white px-4 py-1 px-3 py-1 border rounded hover:bg-gray-100">
-          Prev
-        </button>
-        <button :disabled="page >= pagination.last_page" @click="page++" class="bg-blue-600 text-white px-4 py-1 px-3 py-1 border rounded hover:bg-gray-100">
-          Next
-        </button>
-      </div>
+      <button
+        :disabled="page <= 1"
+        @click="page--; applyFilters()"
+        class="bg-red-600 text-white px-4 py-1 border rounded hover:bg-gray-100"
+      >
+        Prev
+      </button>
+
+      <button
+        :disabled="page >= pagination.last_page"
+        @click="page++; applyFilters()"
+        class="bg-blue-600 text-white px-4 py-1 border rounded hover:bg-gray-100"
+      >
+        Next
+      </button>
+
     </div>
   </div>
 </template>

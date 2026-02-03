@@ -589,3 +589,12 @@ Route::middleware(['auth'])->group(function () {
 Route::get('/listof/proponents', [FullBlownSubmissionsController::class, 'proponents']);
 
 
+Route::prefix('admin')->middleware(['auth'])->group(function () {
+    // Page (Inertia) + Ajax JSON (same URL)
+    Route::get('/proposals/view', [AdminUserController::class, 'view'])
+        ->name('admin.proposals.view');
+
+    // Dropdown options for filters (like Joomla SQL fields)
+    Route::get('/proposals/filter-options', [AdminUserController::class, 'filterOptions'])
+        ->name('admin.proposals.filterOptions');
+});
