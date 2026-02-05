@@ -199,4 +199,5 @@ class SubmissionData extends Model
     {
         return $this->hasMany(SubmissionProgramEquipments::class, 'submission_id', 'submission_id');
     }
+
 }

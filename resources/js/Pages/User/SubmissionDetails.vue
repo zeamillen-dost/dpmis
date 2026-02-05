@@ -13,6 +13,9 @@ import RevisionDiffModal from "../Submissions/FullBlownSteps/RevisionDiffModal.v
 import EquipmentTab from '@/Pages/User/FullblownTabs/EquipmentTab.vue'
 import FinancialReportTab from '@/Pages/User/FullblownTabs/FinancialReportTab.vue'
 import OrsDvTab from '@/Pages/User/FullblownTabs/OrsDvTab.vue'
+import ProgressReportTab from '@/Pages/User/FullblownTabs/ProgressReportTab.vue'
+import WorkplanReportTab from "@/Pages/User/FullblownTabs/WorkplanReportTab.vue";
+
 
 
 
@@ -118,6 +121,8 @@ const allTabs = [
   { name: 'ORS/DV', icon: 'fa-solid fa-receipt' },
   { name: 'FINANCIAL REPORT', icon: 'fa-solid fa-chart-line' },
   { name: 'EQUIPMENT', icon: 'fa-solid fa-tools' },
+  { name: 'PROGRESS REPORT', icon: 'fa-chart-line' },
+  { name: 'WORKPLAN REPORT', icon: 'fa-calendar-check' },
   
 ];
 
@@ -1648,10 +1653,6 @@ const showCouncilBox = computed(() => {
             :user-role-ids="userRoleIds"
           />
         </div>
-
-
-
-
         <!-- Edit Status Modal -->
         <Modal :show="showEditModal" @close="showEditModal = false">
 
@@ -1694,13 +1695,30 @@ const showCouncilBox = computed(() => {
           </div>
 
         </Modal>
-        <div v-if="activeTab === 'ORS/DV' && canForwardToCouncil" class="max-w-5xl mx-auto mt-4 px-4">
+        <div v-if="activeTab === 'ORS/DV'" class="max-w-5xl mx-auto mt-4 px-4">
           <OrsDvTab
             :submission-id="submissionId"
             :implementing-agency-id="submissionData?.implementing_agency_id ?? 0"
             :user-role-ids="userRoleIds"
           />
         </div>
+        <div v-if="activeTab === 'PROGRESS REPORT'" class="mt-4 w-full px-2 sm:px-4 lg:px-6">
+          <ProgressReportTab
+            :submission-id="submissionId"
+            :implementing-agency-id="submissionData?.implementing_agency_id ?? 0"
+            :user-role-ids="userRoleIds"
+          />
+        </div>
+
+        <div v-if="activeTab === 'WORKPLAN REPORT'" class="mt-4 w-full px-2 sm:px-4 lg:px-6">
+          <WorkplanReportTab
+            :submission-id="submissionId"
+            :implementing-agency-id="submissionData?.implementing_agency_id ?? 0"
+            :user-role-ids="userRoleIds"
+          />
+        </div>
+
+
 
 
 

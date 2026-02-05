@@ -13,7 +13,7 @@ const libYears = ref([])
 const selectedLibId = ref(null)
 
 const agencies = ref([])
-const selectedAgencyId = ref(0) // 0 = All Agencies
+const selectedAgencyId = ref(0) // 0 = DOST
 
 const summaryRows = ref([])
 const obligations = ref([])
@@ -27,7 +27,7 @@ const orsForm = ref({
   payee: '',
   office: '',
   address: '',
-  particulars: '',
+  particular: '',
   amount: '',
   for_year: '',
 })
@@ -39,7 +39,7 @@ const dvForm = ref({
   ors_id: null,
   payee: '',
   address: '',
-  particulars: '',
+  particular: '',
   amount: '',
 })
 const unreleasedAmount = ref(0)
@@ -96,6 +96,7 @@ async function refreshAll() {
   }
 }
 
+
 // Open ORS modal (like agency_details in Joomla)
 async function openOrsModal(agencyId) {
   orsAgencyId.value = Number(agencyId)
@@ -108,7 +109,7 @@ async function openOrsModal(agencyId) {
   orsForm.value.payee = data?.agency_name ?? ''
   orsForm.value.office = ''
   orsForm.value.address = ''
-  orsForm.value.particulars = ''
+  orsForm.value.particular = ''
   unobligatedAmount.value = Number(data?.unobligated ?? 0)
   orsForm.value.amount = (data?.unobligated_formatted ?? '0.00')
   orsForm.value.for_year = ''
@@ -144,7 +145,7 @@ async function submitORS() {
     payee: orsForm.value.payee,
     office: orsForm.value.office,
     address: orsForm.value.address,
-    particulars: orsForm.value.particulars,
+    particular: orsForm.value.particular,
     amount: amount,
     for_year: orsForm.value.for_year,
   })
@@ -172,7 +173,7 @@ async function openDvModal(orsId) {
   dvForm.value.ors_id = Number(orsId)
   dvForm.value.payee = data?.payee ?? ''
   dvForm.value.address = data?.address ?? ''
-  dvForm.value.particulars = data?.particular ?? ''
+  dvForm.value.particular = data?.particular ?? ''
   dvForm.value.amount = data?.obligated_amount ?? '0.00'
 
   // unreleased = (obligated - released) is already calculated on backend list,
@@ -209,7 +210,7 @@ async function submitDV() {
     ors_id: Number(dvForm.value.ors_id),
     payee: dvForm.value.payee,
     address: dvForm.value.address,
-    particulars: dvForm.value.particulars,
+    particular: dvForm.value.particular,
     amount: amount,
   })
 
@@ -233,17 +234,26 @@ function exportDV(dvId) {
   window.open(`/orsdv/export/dv/${dvId}`, '_blank')
 }
 
+const isBooting = ref(true)
+
 watch(selectedLibId, async () => {
+  if (isBooting.value) return
   await fetchSummary()
   await fetchObligations()
 })
 
 watch(selectedAgencyId, async () => {
+  if (isBooting.value) return
   await fetchSummary()
   await fetchObligations()
 })
 
-onMounted(refreshAll)
+onMounted(async () => {
+  isBooting.value = true
+  await refreshAll()
+  isBooting.value = false
+})
+
 </script>
 
 <template>
@@ -296,7 +306,7 @@ onMounted(refreshAll)
             </tr>
 
             <tr v-for="row in summaryRows" :key="row.agency_id" class="border-t">
-              <td class="px-3 py-2">{{ row.agency }}</td>
+              <td class="px-3 py-2">{{ Number(row.agency_id) === 0 ? 'DOST' : row.agency }}</td>
               <td class="px-3 py-2 text-right">{{ Number(row.approved).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
               <td class="px-3 py-2 text-right">{{ Number(row.unobligated).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
               <td class="px-3 py-2 text-right">{{ Number(row.obligated).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
@@ -325,7 +335,6 @@ onMounted(refreshAll)
               <th class="px-3 py-2 text-left">ORS No.</th>
               <th class="px-3 py-2 text-left">Payee</th>
               <th class="px-3 py-2 text-right">Obligated Amount</th>
-              <th class="px-3 py-2 text-left">for the year</th>
               <th class="px-3 py-2 text-right">Unreleased</th>
               <th class="px-3 py-2 text-right">Released</th>
               <th class="px-3 py-2"></th>
@@ -340,7 +349,6 @@ onMounted(refreshAll)
               <td class="px-3 py-2">{{ o.ors_no }}</td>
               <td class="px-3 py-2">{{ o.payee }}</td>
               <td class="px-3 py-2 text-right">{{ Number(o.obligated_amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
-              <td class="px-3 py-2">{{ o.for_year }}</td>
               <td class="px-3 py-2 text-right">{{ Number(o.unreleased).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
               <td class="px-3 py-2 text-right">{{ Number(o.released).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}</td>
               <td class="px-3 py-2 text-right space-x-2">
@@ -380,7 +388,7 @@ onMounted(refreshAll)
           </div>
           <div class="md:col-span-2">
             <label class="text-sm font-semibold">Particular</label>
-            <textarea v-model="orsForm.particulars" rows="4" class="mt-1 w-full rounded border px-3 py-2 text-sm"></textarea>
+            <textarea v-model="orsForm.particular" rows="4" class="mt-1 w-full rounded border px-3 py-2 text-sm"></textarea>
           </div>
           <div>
             <label class="text-sm font-semibold">Amount</label>
@@ -388,10 +396,6 @@ onMounted(refreshAll)
             <div class="text-xs text-gray-600 mt-1">
               Unobligated: {{ unobligatedAmount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }}
             </div>
-          </div>
-          <div>
-            <label class="text-sm font-semibold">for the year</label>
-            <input v-model="orsForm.for_year" class="mt-1 w-full rounded border px-3 py-2 text-sm" />
           </div>
         </div>
 
@@ -428,7 +432,7 @@ onMounted(refreshAll)
           </div>
           <div class="md:col-span-2">
             <label class="text-sm font-semibold">Particular</label>
-            <textarea v-model="dvForm.particulars" rows="4" class="mt-1 w-full rounded border px-3 py-2 text-sm"></textarea>
+            <textarea v-model="dvForm.particular" rows="4" class="mt-1 w-full rounded border px-3 py-2 text-sm"></textarea>
           </div>
         </div>
 

@@ -145,6 +145,12 @@ public $timestamps = false;  // ?? ADD THIS
         return $this->belongsTo(User::class, 'user_id');    
     }
 
+    // Submissions.php
+    public function userData()
+    {
+        return $this->hasOne(UserData::class, 'user_id', 'user_id');
+    }
+
 
 
 }

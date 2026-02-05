@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Services\OrsDvService;
+use App\Services\Equipment\OrsDvService;
 use Symfony\Component\HttpFoundation\Response;
 
 class OrsDvController extends Controller
@@ -93,10 +93,9 @@ class OrsDvController extends Controller
             'payee'         => ['nullable','string'],
             'office'        => ['nullable','string'],
             'address'       => ['nullable','string'],
-            'particulars'   => ['nullable','string'],
+            'particular'   => ['nullable','string'],
 
             'amount'        => ['required','numeric','min:0.01'],
-            'for_year'      => ['nullable','string'],
         ]);
 
         return response()->json(
@@ -122,7 +121,7 @@ class OrsDvController extends Controller
 
             'payee'         => ['nullable','string'],
             'address'       => ['nullable','string'],
-            'particulars'   => ['nullable','string'],
+            'particular'   => ['nullable','string'],
 
             'amount'        => ['required','numeric','min:0.01'],
         ]);

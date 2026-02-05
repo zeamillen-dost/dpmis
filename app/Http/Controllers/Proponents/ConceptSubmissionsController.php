@@ -1820,7 +1820,7 @@ class ConceptSubmissionsController extends Controller
             'siteOfImplementations.barangay',
         ])->findOrFail($conceptId);
 
-        $allowed = [40, 53, 45];
+        $allowed = [40, 53, 45,54];
         $statusId = (int) ($concept->status_id ?? $concept->current_status ?? 0);
 
         abort_if(!in_array($statusId, $allowed, true),403,'Export is only allowed when the proposal is Forwarded to Council, In-progress, or Endorsed.');

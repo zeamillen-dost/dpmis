@@ -27,26 +27,26 @@ class SiteOfImplementation extends Model
 
     public function country()
     {
-        return $this->belongsTo(\App\Models\Libraries\Country::class);
+        return $this->belongsTo(\App\Models\Libraries\Country::class, 'country_id', 'country_id');
     }
 
     public function region()
     {
-        return $this->belongsTo(\App\Models\Libraries\Region::class);
+        return $this->belongsTo(\App\Models\Libraries\Region::class, 'region_id', 'region_id');
     }
 
     public function province()
     {
-        return $this->belongsTo(\App\Models\Libraries\Province::class);
+        return $this->belongsTo(\App\Models\Libraries\Province::class, 'province_id', 'province_id');
     }
 
     public function municipality()
     {
-        return $this->belongsTo(\App\Models\Libraries\Municipality::class);
+        return $this->belongsTo(\App\Models\Libraries\Municipality::class, 'municipality_id', 'municipality_id');
     }
 
     public function barangay()
     {
-        return $this->belongsTo(\App\Models\Libraries\Barangay::class);
+        return $this->belongsTo(\App\Models\Libraries\Barangay::class, 'barangay_id', 'barangay_id');
     }
 }

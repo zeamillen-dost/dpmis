@@ -73,6 +73,9 @@ use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\OrsDvController;
 use App\Models\CallProposals;
 use App\Http\Controllers\CouncilDashboardController;
+use App\Http\Controllers\ProgressReportController;
+use App\Http\Controllers\WorkplanReportController;
+
 
 
 
@@ -598,3 +601,6 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     Route::get('/proposals/filter-options', [AdminUserController::class, 'filterOptions'])
         ->name('admin.proposals.filterOptions');
 });
+
+Route::get('/progress-report/{submissionId}', [ProgressReportController::class, 'show']);
+Route::get('/workplan-report/{submissionId}', [WorkplanReportController::class, 'show']);
