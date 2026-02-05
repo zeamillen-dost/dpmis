@@ -34,6 +34,199 @@
          *
          * @throws \Illuminate\Validation\ValidationException
          */
+        // public function store(Request $request)
+        // {
+        //     if ($request->expectsJson()) {
+        //         config(['inertia.response_type' => 'json']);
+        //     }
+
+        //     $request->validate([
+        //         // IMPORTANT: ensure uniqueness in BOTH tables
+        //         'username' => [
+        //             'required','string','max:255',
+        //             Rule::unique('users','username'),
+        //             Rule::unique('utxvj_users','username'),
+        //         ],
+        //         'email' => [
+        //             'required','string','email','max:255',
+        //             Rule::unique('users','email'),
+        //             Rule::unique('utxvj_users','email'),
+        //         ],
+
+        //         'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        //         'first_name' => 'required|string|max:100',
+        //         'middle_name' => 'nullable|string|max:100',
+        //         'last_name' => 'required|string|max:100',
+        //         'suffix_name' => 'nullable|string|max:50',
+        //         'gender' => 'nullable|string|max:10',
+        //         'landline' => 'nullable|string|max:50',
+        //         'mobile' => 'nullable|string|max:50',
+        //         'title_id' => 'required|integer',
+        //         'expertise' => 'nullable|string|max:255',
+        //         'institution_id' => 'nullable|integer',
+        //         'institution_other' => 'nullable|string|max:255',
+        //         'address' => 'nullable|string|max:255',
+        //         'designation' => 'nullable|string|max:255',
+        //         'employment_status' => 'nullable|string|max:100',
+        //         'area_assignment_ids' => 'nullable|string|max:255',
+        //         'image' => 'required|image|mimes:jpeg,jpg,png|max:10240',
+        //         'nrcp_member' => 'nullable|boolean',
+        //         'recaptcha_token' => 'required',
+
+        //         'educations' => 'nullable|array',
+        //         'educations.*.level' => 'required|string|max:255',
+        //         'educations.*.school' => 'required|string|max:255',
+        //         'educations.*.degree' => 'nullable|string|max:255',
+        //         'educations.*.year_graduated' => 'nullable|integer',
+        //         'educations.*.awards' => 'nullable|string|max:255',
+
+        //         'projects' => 'nullable|array',
+        //         'projects.*.title' => 'required|string',
+        //         'projects.*.start_date' => 'nullable|date',
+        //         'projects.*.end_date' => 'nullable|date',
+        //         'projects.*.funding_agency_id' => 'nullable|integer',
+        //         'projects.*.other_funding_agency' => 'nullable|string|max:255',
+        //         'projects.*.proponent_role_id' => 'nullable|integer',
+        //         'projects.*.project_status' => 'nullable|integer',
+        //         'projects.*.reference' => 'nullable|string|max:255',
+        //     ]);
+
+        //     DB::beginTransaction();
+
+        //     try {
+        //         // 1) Create in V1 table first (ID authority)
+        //         $legacyId = DB::table('utxvj_users')->insertGetId([
+        //             'name'         => $request->first_name . ' ' . $request->last_name,
+        //             'username'     => $request->username,
+        //             'email'        => $request->email,
+        //             'password'     => Hash::make($request->password),
+        //             'block'        => 1,
+        //             'sendEmail'    => 1,
+
+        //             // utxvj_users has NOT NULL datetime columns with zero defaults,
+        //             // so set valid dates to avoid strict-mode issues later:
+        //             'registerDate' => now(),
+        //             'lastvisitDate'=> '1970-01-01 00:00:00',
+        //             'lastResetTime'=> '1970-01-01 00:00:00',
+
+        //             'activation'   => '',
+        //             'params'       => json_encode(['activate' => 1]),
+        //             'resetCount'   => 0,
+        //             'otpKey'       => '',
+        //             'otep'         => '',
+        //             'requireReset' => 0,
+        //         ]);
+
+        //         // 2) Create in V2 users with SAME ID (no auto-increment!)
+        //         $user = new User();
+        //         $user->id = $legacyId;
+        //         $user->name = $request->first_name . ' ' . $request->last_name;
+        //         $user->username = $request->username;
+        //         $user->email = $request->email;
+        //         $user->password = Hash::make($request->password);
+        //         $user->block = 1;
+        //         $user->params = json_encode(['activate' => 1]);
+        //         $user->registerDate = now();
+        //         $user->save();
+
+        //         // 3) Role insert (use upsert to be safe)
+        //         DB::table('utxvj_pm_user_roles')->updateOrInsert(
+        //             ['user_id' => $legacyId, 'division_id' => 2, 'role_id' => 2],
+        //             ['enabled' => 1, 'notify' => 1]
+        //         );
+
+        //         // 4) Image upload (use legacyId = user id)
+        //         $imagePath = null;
+        //         if ($request->hasFile('image')) {
+        //             $file = $request->file('image');
+        //             $extension = $file->getClientOriginalExtension();
+        //             $filename = $legacyId . '.' . $extension;
+
+        //             $destinationPath = storage_path('images/profile');
+        //             if (!file_exists($destinationPath)) {
+        //                 mkdir($destinationPath, 0755, true);
+        //             }
+
+        //             $file->move($destinationPath, $filename);
+        //             $imagePath = $filename;
+        //         }
+
+        //         // 5) UserData (your connected table)
+        //         $user->userData()->create([
+        //             'dost_researcher_id' => now()->year . '-' . $legacyId,
+        //             'first_name' => $request->first_name,
+        //             'middle_name' => $request->middle_name,
+        //             'last_name' => $request->last_name,
+        //             'suffix_name' => $request->suffix_name,
+        //             'gender' => $request->gender,
+        //             'landline' => $request->landline,
+        //             'mobile' => $request->mobile,
+        //             'username' => $request->username,
+        //             'title_id' => $request->title_id,
+        //             'expertise' => $request->expertise,
+        //             'institution_id' => $request->institution_id,
+        //             'institution_other' => $request->institution_other,
+        //             'address' => $request->address,
+        //             'designation' => $request->designation,
+        //             'employment_status' => $request->employment_status,
+        //             'area_assignment_ids' => $request->area_assignment_ids,
+        //             'image' => $imagePath,
+        //             'nrcp_member' => $request->nrcp_member,
+        //         ]);
+
+        //         // 6) Educations
+        //         if (is_array($request->educations)) {
+        //             foreach ($request->educations as $education) {
+        //                 $user->userEducations()->create([
+        //                     'level' => $education['level'],
+        //                     'school' => $education['school'],
+        //                     'degree' => $education['degree'] ?? null,
+        //                     'year_graduated' => $education['year_graduated'] ?? null,
+        //                     'awards' => $education['awards'] ?? null,
+        //                 ]);
+        //             }
+        //         }
+
+        //         // 7) Projects
+        //         if (is_array($request->projects)) {
+        //             foreach ($request->projects as $project) {
+        //                 $user->userProjects()->create([
+        //                     'title' => $project['title'],
+        //                     'start_date' => $project['start_date'] ?? null,
+        //                     'end_date' => $project['end_date'] ?? null,
+        //                     'funding_agency_id' => $project['funding_agency_id'] ?? null,
+        //                     'other_funding_agency' => $project['other_funding_agency'] ?? null,
+        //                     'proponent_role_id' => $project['proponent_role_id'] ?? null,
+        //                     'project_status' => $project['project_status'] ?? null,
+        //                     'reference' => $project['reference'] ?? null,
+        //                 ]);
+        //             }
+        //         }
+
+        //         DB::commit();
+
+        //         // email verify (outside transaction is fine)
+        //         $verificationUrl = URL::temporarySignedRoute(
+        //             'verification.verify',
+        //             now()->addMinutes(60),
+        //             ['id' => $user->id, 'hash' => sha1($user->email)]
+        //         );
+        //         Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
+
+        //         return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+
+        //     } catch (\Throwable $e) {
+        //         DB::rollBack();
+
+        //         \Log::error('Registration error: '.$e->getMessage(), [
+        //             'request' => $request->except(['password','password_confirmation']),
+        //             'trace' => $e->getTraceAsString(),
+        //         ]);
+
+        //         return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
+        //     }
+        // }
+
         public function store(Request $request)
         {
             if ($request->expectsJson()) {
@@ -41,16 +234,14 @@
             }
 
             $request->validate([
-                // IMPORTANT: ensure uniqueness in BOTH tables
+                // ✅ Only check V2 table now
                 'username' => [
-                    'required','string','max:255',
-                    Rule::unique('users','username'),
-                    Rule::unique('utxvj_users','username'),
+                    'required', 'string', 'max:255',
+                    Rule::unique('users', 'username'),
                 ],
                 'email' => [
-                    'required','string','email','max:255',
-                    Rule::unique('users','email'),
-                    Rule::unique('utxvj_users','email'),
+                    'required', 'string', 'email', 'max:255',
+                    Rule::unique('users', 'email'),
                 ],
 
                 'password' => ['required', 'confirmed', Rules\Password::defaults()],
@@ -94,53 +285,32 @@
             DB::beginTransaction();
 
             try {
-                // 1) Create in V1 table first (ID authority)
-                $legacyId = DB::table('utxvj_users')->insertGetId([
-                    'name'         => $request->first_name . ' ' . $request->last_name,
-                    'username'     => $request->username,
-                    'email'        => $request->email,
-                    'password'     => Hash::make($request->password),
-                    'block'        => 1,
-                    'sendEmail'    => 1,
-
-                    // utxvj_users has NOT NULL datetime columns with zero defaults,
-                    // so set valid dates to avoid strict-mode issues later:
-                    'registerDate' => now(),
-                    'lastvisitDate'=> '1970-01-01 00:00:00',
-                    'lastResetTime'=> '1970-01-01 00:00:00',
-
-                    'activation'   => '',
-                    'params'       => json_encode(['activate' => 1]),
-                    'resetCount'   => 0,
-                    'otpKey'       => '',
-                    'otep'         => '',
-                    'requireReset' => 0,
-                ]);
-
-                // 2) Create in V2 users with SAME ID (no auto-increment!)
+                // ✅ 1) Create directly in users (AUTO-INCREMENT ID)
                 $user = new User();
-                $user->id = $legacyId;
                 $user->name = $request->first_name . ' ' . $request->last_name;
                 $user->username = $request->username;
                 $user->email = $request->email;
                 $user->password = Hash::make($request->password);
+
+                // Keep these only if they EXIST in your users table
                 $user->block = 1;
                 $user->params = json_encode(['activate' => 1]);
                 $user->registerDate = now();
-                $user->save();
 
-                // 3) Role insert (use upsert to be safe)
+                $user->save(); // ✅ now you have $user->id
+
+                // ✅ 2) Role insert using the new user id
                 DB::table('utxvj_pm_user_roles')->updateOrInsert(
-                    ['user_id' => $legacyId, 'division_id' => 2, 'role_id' => 2],
+                    ['user_id' => $user->id, 'division_id' => 2, 'role_id' => 2],
                     ['enabled' => 1, 'notify' => 1]
                 );
 
-                // 4) Image upload (use legacyId = user id)
+                // ✅ 3) Image upload (use $user->id)
                 $imagePath = null;
                 if ($request->hasFile('image')) {
                     $file = $request->file('image');
                     $extension = $file->getClientOriginalExtension();
-                    $filename = $legacyId . '.' . $extension;
+                    $filename = $user->id . '.' . $extension;
 
                     $destinationPath = storage_path('images/profile');
                     if (!file_exists($destinationPath)) {
@@ -151,9 +321,9 @@
                     $imagePath = $filename;
                 }
 
-                // 5) UserData (your connected table)
+                // ✅ 4) UserData
                 $user->userData()->create([
-                    'dost_researcher_id' => now()->year . '-' . $legacyId,
+                    'dost_researcher_id' => now()->year . '-' . $user->id,
                     'first_name' => $request->first_name,
                     'middle_name' => $request->middle_name,
                     'last_name' => $request->last_name,
@@ -174,7 +344,7 @@
                     'nrcp_member' => $request->nrcp_member,
                 ]);
 
-                // 6) Educations
+                // ✅ 5) Educations
                 if (is_array($request->educations)) {
                     foreach ($request->educations as $education) {
                         $user->userEducations()->create([
@@ -187,7 +357,7 @@
                     }
                 }
 
-                // 7) Projects
+                // ✅ 6) Projects
                 if (is_array($request->projects)) {
                     foreach ($request->projects as $project) {
                         $user->userProjects()->create([
@@ -205,12 +375,13 @@
 
                 DB::commit();
 
-                // email verify (outside transaction is fine)
+                // ✅ 7) Email verification
                 $verificationUrl = URL::temporarySignedRoute(
                     'verification.verify',
                     now()->addMinutes(60),
                     ['id' => $user->id, 'hash' => sha1($user->email)]
                 );
+
                 Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
 
                 return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
@@ -218,7 +389,7 @@
             } catch (\Throwable $e) {
                 DB::rollBack();
 
-                \Log::error('Registration error: '.$e->getMessage(), [
+                \Log::error('Registration error: ' . $e->getMessage(), [
                     'request' => $request->except(['password','password_confirmation']),
                     'trace' => $e->getTraceAsString(),
                 ]);
@@ -226,4 +397,5 @@
                 return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
             }
         }
+
     }

@@ -29,6 +29,8 @@ use App\Http\Controllers\TokenAuthController;
 use Illuminate\Support\Facades\Log;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
+use App\Http\Controllers\ChatbotController;
+
 
 
 
@@ -389,3 +391,6 @@ Route::post('/fake-partner/files',             [FakePartnerController::class, 'f
 Route::post('/fake-partner/lib/{proposalCode}',[FakePartnerController::class, 'lib']);
 
 Route::get('/apisubmit/preview', [CouncilAPIController::class, 'apisubmitPreview']);
+
+Route::post('/chatbot/ask', [ChatbotController::class, 'ask']);
+

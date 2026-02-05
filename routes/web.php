@@ -604,3 +604,6 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
 
 Route::get('/progress-report/{submissionId}', [ProgressReportController::class, 'show']);
 Route::get('/workplan-report/{submissionId}', [WorkplanReportController::class, 'show']);
+Route::get('/chatbot', function () {
+    return Inertia::render('Chatbot');
+});
