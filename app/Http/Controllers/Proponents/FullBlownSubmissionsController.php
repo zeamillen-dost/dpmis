@@ -2166,48 +2166,57 @@ try {
 
     private function sendSubmissionReceivedEmail($submission)
     {
-        //  Get values from related user model
-        $proponentEmail = $submission->user->email ?? 'noreply-dpmis@dost.gov.ph';
-        $salutation     = $submission->user->salutation ?? 'Mr./Ms.';
-        $surname        = $submission->user->surname ?? 'Proponent';
-        $proposal_code  = $submission->proposal_code ?? 'Submission-' . $submission->submission_id;
+        $user     = $submission->user;
+        $userData = $user?->userData;
+        $data     = $submission->submissionData;
 
-        $proponentName = trim(($submission->user->first_name ?? '') . ' ' . ($submission->user->last_name ?? ''));
+        // Email
+        $proponentEmail = $user?->email ?? 'noreply-dpmis@dost.gov.ph';
+
+        // Salutation from titles table
+        $salutation = $userData?->title?->title ?? 'Mr./Ms.';
+
+        // Names from utxvj_pm_user_data
+        $firstName = $userData?->first_name ?? '';
+        $lastName  = $userData?->last_name ?? '';
+
+        $proponentName = trim($firstName . ' ' . $lastName);
+        $surname       = $lastName ?: 'Proponent';
+
+        // Submission data (THIS is what prod was missing)
+        $proposalCode = $data?->proposal_code ?? ('Submission-' . $submission->submission_id);
+        $title        = $data?->public_title ?? 'N/A';
 
         $params = [
             '{$salutation}'    => $salutation,
             '{$name}'          => $surname,
-            '{$proposal_code}' => $proposal_code,
-            '{$title}'         => $submission->public_title,
+            '{$proposal_code}' => $proposalCode,
+            '{$title}'         => $title,
             '{$proponent}'     => $proponentName ?: 'N/A',
         ];
 
-
         /**
-         * ------------------------------
-         * 1. Submission_New (to staff)
-         * ------------------------------
+         * ==============================
+         * 1. Submission_New (Staff)
+         * ==============================
          */
-        $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
+        $newTemplate = DB::table('utxvj_pm_emails')
+            ->where('email_key', 'Submission_New')
+            ->first();
+
         if ($newTemplate) {
-            $toStaff = 'pmis@dost.gov.ph'; // ⛔ TEMP EMAIL OVERRIDE
+            $toStaff = 'pmis@dost.gov.ph';
+
             $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
             $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
-            // Send email to staff
-            Mail::send('mail.app', [
-                'subject' => $subject,
-                'body' => $body, // from DB
-            ], function ($message) use ($toStaff, $subject) {
-                $message->to($toStaff)
-                        ->subject($subject);
+            Mail::send('mail.app', compact('subject', 'body'), function ($message) use ($toStaff, $subject) {
+                $message->to($toStaff)->subject($subject);
             });
 
-
-            // Save to messages table
             DB::table('utxvj_pm_messages')->insert([
                 'sender_id'     => $submission->user_id,
-                'from'          => $proponentEmail,
+                'from'          => 'noreply-dpmis@dost.gov.ph',
                 'to'            => $toStaff,
                 'subject'       => $subject,
                 'body'          => $body,
@@ -2215,43 +2224,30 @@ try {
                 'date_modefied' => now(),
                 'status'        => 0,
             ]);
-
-            DB::table('utxvj_pm_submission_messages')->insert([
-                'email_id'         => $newTemplate->email_id,
-                'submission_id'    => $submission->submission_id,
-                'sender_role_id'   => 0,
-                'receiver_role_id' => $newTemplate->to_role ?? 3, // Project Staff role_id
-                'status'           => 0,
-                'created_at'       => now(),
-                'updated_at'       => now(),
-            ]);
         }
 
         /**
-         * ------------------------------
-         * 2. Submission_Received (to proponent)
-         * ------------------------------
+         * ==============================
+         * 2. Submission_Received (Proponent)
+         * ==============================
          */
-        $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
+        $receivedTemplate = DB::table('utxvj_pm_emails')
+            ->where('email_key', 'Submission_Received')
+            ->first();
+
         if ($receivedTemplate && $proponentEmail) {
             $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
             $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
 
-            // Send email to proponent (wrapped in DOST email layout)
-            Mail::send('mail.app', [
-                'subject' => $subject,
-                'body' => $body, // your message content from DB (already parsed with placeholders)
-            ], function ($message) use ($proponentEmail, $subject) {
+            Mail::send('mail.app', compact('subject', 'body'), function ($message) use ($proponentEmail, $subject) {
                 $message->to($proponentEmail)
-                        ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
-                        ->subject($subject);
+                    ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                    ->subject($subject);
             });
 
-
-            // Save to messages
             DB::table('utxvj_pm_messages')->insert([
                 'sender_id'     => $submission->user_id,
-                'from'          => $proponentEmail,
+                'from'          => 'noreply-dpmis@dost.gov.ph',
                 'to'            => $proponentEmail,
                 'subject'       => $subject,
                 'body'          => $body,
@@ -2259,18 +2255,9 @@ try {
                 'date_modefied' => now(),
                 'status'        => 0,
             ]);
-
-            DB::table('utxvj_pm_submission_messages')->insert([
-                'email_id'         => $receivedTemplate->email_id,
-                'submission_id'    => $submission->submission_id,
-                'sender_role_id'   => 0,
-                'receiver_role_id' => $receivedTemplate->to_role ?? 2, // Proponent role_id
-                'status'           => 0,
-                'created_at'       => now(),
-                'updated_at'       => now(),
-            ]);
         }
     }
+
 
 
 
@@ -2345,7 +2332,11 @@ try {
     public function saveStep7(Request $request, $id)
     {
         //  Load submission WITH related user
-        $submission = Submissions::with('user')->findOrFail($id);
+       $submission = Submissions::with([
+            'user.userData.title',
+            'submissionData',
+        ])->findOrFail($id);
+
 
                 // ✅ BLOCK if Call for Proposal is closed (Concept-style)
         $callId = (int) ($submission->call_proposal_id ?? 0);
@@ -2433,11 +2424,11 @@ try {
     }
     private function assertCallIsOpen(int $callProposalId): void
     {
-        \Log::info('DB CHECK', [
-    'default_connection' => config('database.default'),
-    'database_name' => \DB::connection()->getDatabaseName(),
-    'call_exists' => \DB::table('utxvj_pm_call_proposals')->where('call_proposal_id', $callProposalId)->exists(),
-]);
+//         \Log::info('DB CHECK', [
+//     'default_connection' => config('database.default'),
+//     'database_name' => \DB::connection()->getDatabaseName(),
+//     'call_exists' => \DB::table('utxvj_pm_call_proposals')->where('call_proposal_id', $callProposalId)->exists(),
+// ]);
 
         $call = CallProposals::query()
             ->where('call_proposal_id', $callProposalId)

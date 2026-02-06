@@ -184,6 +184,50 @@ class ChatbotController extends Controller
             ]);
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | DYNAMIC: BUDGET PER REGION (VISUAL / GRAPH)
+        | Examples:
+        | - "budget per region"
+        | - "graph budget per region"
+        | - "pakita budget per region"
+        |--------------------------------------------------------------------------
+        */
+        if (preg_match('/(budget\s+per\s+region|budget\s+by\s+region|graph\s+budget\s+per\s+region|pakita\s+budget\s+per\s+region)/i', $qLower)) {
+
+            $rows = Chatbot2::query()
+                ->selectRaw('region, SUM(budget) as total_budget')
+                ->whereNotNull('region')
+                ->groupBy('region')
+                ->orderByDesc('total_budget')
+                ->get();
+
+            if ($rows->isEmpty()) {
+                return response()->json([
+                    'answer' => "Wala pang data to show budget per region.",
+                    'matched' => true,
+                    'type' => 'chart_budget_per_region'
+                ]);
+            }
+
+            $labels = $rows->pluck('region')->values()->toArray();
+            $values = $rows->pluck('total_budget')->map(fn($v) => (float)$v)->values()->toArray();
+
+            return response()->json([
+                'answer' => "Here’s the budget per region (bar chart).",
+                'matched' => true,
+                'type' => 'chart_budget_per_region',
+                'chart' => [
+                    'chart_type' => 'bar',
+                    'title' => 'Budget per Region',
+                    'labels' => $labels,
+                    'values' => $values,
+                    'value_format' => 'currency_php'
+                ],
+            ]);
+        }
+
+
 
         /*
         |--------------------------------------------------------------------------
