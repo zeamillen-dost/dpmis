@@ -321,9 +321,37 @@ const canProceed = computed(() => missingMandatory.value.length === 0)
               </li>
 
               <span class="font-semibold text-red-700">For TECHNICOM proposals</span>
-              <li>Cash Program (monthly breakdown of the budget)</li>
-              <li>Endorsement Letter from DOST Sectoral Council (for startups)</li>
-              <li>Initial Assessment and Endorsement of DOST Regional Offices</li>
+                <ul class="list-decimal list-inside space-y-1 mt-1">
+                  <li>Monthly Cash Program</li>
+                  <li>Endorsement Letter from DOST Regional Office or DOST Sectoral Council</li>
+                  <li>Initial Assessment and Endorsement of DOST Regional Offices</li>
+                  <li>Letter of Intent to Avail Financial Assistance</li>
+                  <li>DOST Form 2 - Detailed TECHNICOM Proposal</li>
+                  <li>DOST Form 4 - Line Item Budget</li>
+                  <li>Letters of Interest from Cooperating Agencies</li>
+                  <li>Curriculum Vitae of the Project Leader and Project Management Team</li>
+                  <li>DOST Form 5 - Workplan</li>
+                </ul>
+
+                <span class="font-semibold text-red-700 block mt-4">For TECHNICOM Start-ups only</span>
+                <ul class="list-decimal list-inside space-y-1 mt-1">
+                  <li>Business Registration Certificate (DTI, CDA, or SEC), whichever is applicable</li>
+                  <li>Authenticated Articles of Incorporation (if applicable)</li>
+                  <li>Mayor's Business Permit</li>
+                  <li>Latest Audited Financial Statement</li>
+                  <li>Latest Income Tax Return</li>
+                  <li>
+                    Affidavit reflecting the following:
+                    (1) Authenticity (all submitted documents are valid and not falsified),
+                    (2) Disclosure of other business, and
+                    (3) Sworn affidavit that all start-up owners / incorporators / stockholders / organizers / partners,
+                    directors, and/or officers are not agents of or related by consanguinity or affinity up to the fourth civil degree
+                    to any DOST officer authorized to process and/or approve the grant and release of funds
+                  </li>
+                  <li>Secretary's Certificate indicating the authorized person to transact and sign documents for SEC-registered entities</li>
+                  <li>Endorsement Letter from a Technology Business Incubation Facility (if applicable)</li>
+                </ul>
+
             </ol>
 
           <p class="mt-4 text-gray-700 text-xs italic">
