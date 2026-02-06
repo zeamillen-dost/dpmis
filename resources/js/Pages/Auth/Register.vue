@@ -166,7 +166,9 @@
         if (!form.institution_id) errors.push('Invalid field: Primary Institution.');
         if (!form.address) errors.push('Invalid field: Address.');
         if (!form.designation) errors.push('Invalid field: Designation/Position.');
-        if (!form.area_assignment_ids) errors.push('Invalid field: Area of Assignment.');
+        if (!Array.isArray(form.area_assignment_ids) || form.area_assignment_ids.length === 0) {
+        errors.push('Invalid field: Area of Assignment.');
+        }        
         if (!form.expertise) {
             errors.push('Invalid field: Expertise.');
         } else if (form.expertise.length > 255) {
@@ -211,13 +213,13 @@
         payload.append('employment_status', form.employment_status);
         payload.append('nrcp_member', form.nrcp_member);
         payload.append('recaptcha_token', recaptchaToken.value);
-        payload.append('area_assignment_ids', areaAssignments);
 
         // Area assignments
         const areaAssignments = Array.isArray(form.area_assignment_ids)
             ? '"' + form.area_assignment_ids.map(item => item.pa_id).join('","') + '"'
             : '""';
-            
+                payload.append('area_assignment_ids', areaAssignments);
+
         // Image
         if (form.image) {
             payload.append('image', form.image);
