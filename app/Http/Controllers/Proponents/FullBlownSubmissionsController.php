@@ -3417,8 +3417,15 @@ try {
 
         // 3️⃣ De-dupe by (name + contact)
         $members = $members
-            ->unique(fn ($m) => mb_strtolower(($m['name'] ?? '') . '|' . ($m['contact'] ?? '')))
+            ->filter(fn ($m) => !empty($m['contact']) && $m['contact'] !== '—')
+            ->groupBy(fn ($m) => mb_strtolower(trim($m['contact'])))
+            ->map(function ($group) {
+                // Prefer "Project Leader" if exists
+                $leader = $group->first(fn ($m) => ($m['role'] ?? '') === 'Project Leader');
+                return $leader ?: $group->first(); // fallback
+            })
             ->values();
+
 
         return response()->json([
             'ok'      => true,
