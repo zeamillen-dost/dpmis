@@ -373,28 +373,45 @@
                     }
                 }
 
-                DB::commit();
+            DB::commit();
 
-                // ✅ 7) Email verification
-                $verificationUrl = URL::temporarySignedRoute(
-                    'verification.verify',
-                    now()->addMinutes(60),
-                    ['id' => $user->id, 'hash' => sha1($user->email)]
-                );
+            // ✅ Email verification
+            $verificationUrl = URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(60),
+                ['id' => $user->id, 'hash' => sha1($user->email)]
+            );
 
-                Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
+            Mail::to($user->email)->send(new VerifyEmailCustom($user, $verificationUrl));
 
-                return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+            // ✅ IMPORTANT: return JSON if request expects JSON
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => true,
+                    'user_id' => $user->id,
+                    'message' => 'Registered. Verification email sent.'
+                ], 201);
+            }
+
+            return redirect()->route('login')->with('status', 'Verification email sent. Please check your inbox.');
+
 
             } catch (\Throwable $e) {
                 DB::rollBack();
 
                 \Log::error('Registration error: ' . $e->getMessage(), [
                     'request' => $request->except(['password','password_confirmation']),
-                    'trace' => $e->getTraceAsString(),
                 ]);
 
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => $e->getMessage(), // (optional: hide this in prod)
+                    ], 500);
+                }
+
                 return back()->withErrors(['registration' => 'Registration failed. Please try again.']);
+
             }
         }
 

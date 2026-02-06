@@ -231,71 +231,46 @@
         }
         payload.append('projects', JSON.stringify(proposalList.value));
 
-        axios.post(route('register'), {
-            username: form.username,
-            email: form.email,
-            password: form.password,
-            password_confirmation: form.password_confirmation,
-            first_name: form.first_name,
-            middle_name: form.middle_name || '',
-            last_name: form.last_name,
-            suffix_name: form.suffix_name || '',
-            gender: form.gender,
-            landline: form.landline || '',
-            mobile: form.mobile,
-            title_id: form.title_id,
-            expertise: form.expertise,
-            institution_id: form.institution_id,
-            institution_other: form.institution_other || '',
-            address: form.address,
-            designation: form.designation,
-            employment_status: form.employment_status,
-            nrcp_member: form.nrcp_member,
-            recaptcha_token: recaptchaToken.value,
-            area_assignment_ids: areaAssignments,
-            educations: educationList.value,
-            image: form.image,
-            projects: proposalList.value.length > 0 ? proposalList.value : [],
-        }, {
-            headers: {
-            'Content-Type': 'multipart/form-data',                
-            'Accept': 'application/json'
-            }
-        })
-        .then(response => {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Successfully Registered!',
-                    html: '<span style="color: red; font-weight: bold;">Please check your email to verify your account.</span>',
-                }).then(() => {
-                    isSubmitting.value = false;
-                    router.visit(route('login'));
-                });
-            })
-            .catch(error => {
-                isSubmitting.value = false;
+// ✅ send the actual FormData you built
+axios.post(route('register'), payload, {
+  headers: {
+    'Accept': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  },
+})
+.then((res) => {
+  Swal.fire({
+    icon: 'success',
+    title: 'Successfully Registered!',
+    html: '<span style="color: red; font-weight: bold;">Please check your email to verify your account.</span>',
+  }).then(() => {
+    isSubmitting.value = false;
+    router.visit(route('login'));
+  });
+})
+.catch((error) => {
+  isSubmitting.value = false;
 
-                let errorList = '';
+  let errorList = '';
 
-                if (error.response && error.response.data && error.response.data.errors) {
-                    const errors = error.response.data.errors;
-                    errorList = Object.values(errors)
-                        .flat()
-                        .map(e => `<li>${e}</li>`)
-                        .join('');
-                }
+  if (error.response?.data?.errors) {
+    const errors = error.response.data.errors;
+    errorList = Object.values(errors).flat().map(e => `<li>${e}</li>`).join('');
+  } else if (error.response?.data?.message) {
+    errorList = `<li>${error.response.data.message}</li>`;
+  }
 
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Registration Failed',
-                    html: errorList
-                        ? `<ul class="text-left list-disc list-inside">${errorList}</ul>`
-                        : 'Please check the form for missing or incorrect fields.',
-                });
+  Swal.fire({
+    icon: 'error',
+    title: 'Registration Failed',
+    html: errorList
+      ? `<ul class="text-left list-disc list-inside">${errorList}</ul>`
+      : 'Registration failed. Please try again.',
+  });
 
-                console.error('Registration error:', error.response?.data || error);
-            });
-        };
+  console.error('Registration error:', error.response?.data || error);
+});
+
 
 
     const agencies = ref([]); //Fetch Agency Data
