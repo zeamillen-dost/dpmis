@@ -38,6 +38,12 @@ const titleOptions = {
   11: 'Prof.',
 }
 console.log('UserDetails:', userDetails.value)
+const profileImageUrl = computed(() => {
+  const filename = userDetails.value?.user_data?.image || null
+  if (!filename) return '/images/default-avatar.png'
+  return route('profile.image', { filename })
+})
+
 
 </script>
 
@@ -56,7 +62,9 @@ console.log('UserDetails:', userDetails.value)
         <div class="space-y-8">
 
             <div class="mt-6 flex flex-col items-center text-center text-sm font-semibold text-gray-700">
-            <img :src="route('profile.image', userDetails.user_data?.image)" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
+                <img :src="profileImageUrl" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
+
+
             <div>
                 DOST Researasdacher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
                 Date of Registration:
