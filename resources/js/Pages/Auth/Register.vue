@@ -211,6 +211,7 @@
         payload.append('employment_status', form.employment_status);
         payload.append('nrcp_member', form.nrcp_member);
         payload.append('recaptcha_token', recaptchaToken.value);
+        payload.append('area_assignment_ids', areaAssignments);
 
         // Area assignments
         const areaAssignments = Array.isArray(form.area_assignment_ids)
