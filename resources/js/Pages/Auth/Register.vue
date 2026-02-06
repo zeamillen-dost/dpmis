@@ -270,7 +270,7 @@ axios.post(route('register'), payload, {
 
   console.error('Registration error:', error.response?.data || error);
 });
-
+    };
 
 
     const agencies = ref([]); //Fetch Agency Data
