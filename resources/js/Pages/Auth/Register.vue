@@ -223,18 +223,33 @@
         }
 
         // Educations
-        payload.append('educations', JSON.stringify(educationList.value));
+       educationList.value.forEach((edu, i) => {
+            payload.append(`educations[${i}][level]`, edu.level ?? '');
+            payload.append(`educations[${i}][school]`, edu.school ?? '');
+            payload.append(`educations[${i}][degree]`, edu.degree ?? '');
+            payload.append(`educations[${i}][year_graduated]`, edu.year_graduated ?? '');
+            payload.append(`educations[${i}][awards]`, edu.awards ?? '');
+        });
 
         // Projects
         if (proposalList.value.length > 0 && form.funding_agency_id) {
             proposalList.value[0].funding_agency_id = form.funding_agency_id;
         }
-        payload.append('projects', JSON.stringify(proposalList.value));
+        proposalList.value.forEach((p, i) => {
+          payload.append(`projects[${i}][title]`, p.title ?? '');
+          payload.append(`projects[${i}][start_date]`, p.start_date ?? '');
+          payload.append(`projects[${i}][end_date]`, p.end_date ?? '');
+          payload.append(`projects[${i}][funding_agency_id]`, p.funding_agency_id ?? '');
+          payload.append(`projects[${i}][other_funding_agency]`, p.other_funding_agency ?? '');
+          payload.append(`projects[${i}][proponent_role_id]`, p.proponent_role_id ?? '');
+          payload.append(`projects[${i}][project_status]`, p.project_status ?? '');
+          payload.append(`projects[${i}][reference]`, p.reference ?? '');
+        });
 
 // ✅ send the actual FormData you built
 axios.post(route('register'), payload, {
   headers: {
-    'Accept': 'application/json',
+    Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
   },
 })
