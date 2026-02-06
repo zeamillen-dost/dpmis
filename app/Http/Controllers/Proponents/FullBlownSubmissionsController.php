@@ -60,7 +60,7 @@ use App\Models\EmailTemplate;
 use App\Models\Libraries\SixPsAdditional;
 use App\Models\SubmissionProgramEquipments;
 use Illuminate\Validation\Rule;
-use App\Models\FTMProgress;
+use App\Models\FtmProgress;
 
 
 
