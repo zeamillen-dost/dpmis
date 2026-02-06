@@ -60,7 +60,7 @@ use App\Models\EmailTemplate;
 use App\Models\Libraries\SixPsAdditional;
 use App\Models\SubmissionProgramEquipments;
 use Illuminate\Validation\Rule;
-
+use App\Models\FTMProgress;
 
 
 
@@ -2388,6 +2388,8 @@ try {
 
         // Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
+        
+        $this->createFTMProgress($submission->submission_id);
 
         //  Send email
         $this->sendSubmissionReceivedEmail($submission);
@@ -2680,6 +2682,31 @@ try {
         }
     }
     
+    private function createFTMProgress($submissionId)
+    {
+        // Get all LIB rows for this submission
+        $libs = SubmissionLib::where('submission_id', $submissionId)
+            ->orderBy('cyear')
+            ->get();
+
+        foreach ($libs as $index => $lib) {
+            // projectYear = 1,2,3... (based on order)
+            $projectYear = $index + 1;
+
+            FTMProgress::firstOrCreate(
+                [
+                    'submission_id' => $submissionId,
+                    'lib_id'        => $lib->lib_id,
+                ],
+                [
+                    'projectYear'   => $projectYear,
+                    'date_created'  => Carbon::now(),
+                    'is_deleted'    => 0,
+                ]
+            );
+        }
+    }
+
     //Delete Drafts
     public function destroy($id)
     {
@@ -4331,6 +4358,26 @@ public function uploadImageTinyEditor(Request $request)
 
         return response()->json($rows);
     }
+
+    public function byIds(Request $request)
+    {
+        $ids = collect($request->query('ids', []))
+            ->filter()
+            ->map(fn($v) => (int) $v)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return response()->json([]);
+        }
+
+        return response()->json(
+            Agencies::whereIn('agency_id', $ids)
+                ->where('is_deleted', 0)
+                ->get()
+        );
+    }
+
 
 
 

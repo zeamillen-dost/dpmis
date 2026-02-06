@@ -394,3 +394,4 @@ Route::get('/apisubmit/preview', [CouncilAPIController::class, 'apisubmitPreview
 
 Route::post('/chatbot/ask', [ChatbotController::class, 'ask']);
 
+

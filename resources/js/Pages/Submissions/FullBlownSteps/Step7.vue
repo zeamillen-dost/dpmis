@@ -24,7 +24,7 @@ const emit = defineEmits(['next', 'prev'])
 const userId = computed(() => page.props?.auth?.user?.id ?? null)
 
 const proposalFormStore = useProposalFormStore()
-const submissionId = proposalFormStore.submissionId
+const submissionId = computed(() => props.submissionId ?? proposalFormStore.submissionId ?? null)
 const { selectedConcept } = storeToRefs(proposalFormStore)
 const showCSFModal = ref(false);
 const csfQuestions = ref([]);
@@ -122,20 +122,58 @@ function parseIdsFlexible(val) {
   return [String(val)]
 }
 
+async function loadRequiredAgencies() {
+  if (!step2.value) return
+
+  const ids = new Set()
+
+  if (step2.value.implementing_agency_id) {
+    ids.add(String(step2.value.implementing_agency_id))
+  }
+
+  parseIdsFlexible(step2.value.co_implementing_agency_ids).forEach(x => ids.add(String(x)))
+
+  const coopRaw =
+    step2.value.cooperating_agencies ??
+    step2.value.cooperating_agency_ids ??
+    step2.value.cooperating_agency_id
+
+  parseIdsFlexible(coopRaw).forEach(x => ids.add(String(x)))
+
+  const finalIds = [...ids].filter(Boolean)
+
+  if (!finalIds.length) {
+    agencies.value = []
+    return
+  }
+
+  // ✅ force ids[]=425&ids[]=27
+  const params = new URLSearchParams()
+  finalIds.forEach(id => params.append('ids[]', id))
+
+  const { data } = await axios.get('/libraries/api/agencies/by-ids', { params })
+
+  agencies.value = Array.isArray(data) ? data : normalizeList(data)
+
+  console.log('[S7] agencies loaded:', agencies.value.map(a => a.agency_id))
+}
+
+
 
 /* ---------------- steps ---------------- */
 async function loadSteps() {
   try {
     const [s1, s2, s3, s6,teamRes, filesRes] = await Promise.all([
-      axios.get(`/submissions/${submissionId}/step1`),
-      axios.get(`/submissions/${submissionId}/step2b`),
-      axios.get(`/submissions/${submissionId}/step3`),
-      axios.get(`/submissions/${submissionId}/step6`),
-      axios.get(`/submissions/${submissionId}/team-members`),
-      axios.get(`/submission/${submissionId}/supplementary-files`)
+      axios.get(`/submissions/${submissionId.value}/step1`),
+      axios.get(`/submissions/${submissionId.value}/step2b`),
+      axios.get(`/submissions/${submissionId.value}/step3`),
+      axios.get(`/submissions/${submissionId.value}/step6`),
+      axios.get(`/submissions/${submissionId.value}/team-members`),
+      axios.get(`/submission/${submissionId.value}/supplementary-files`)
     ])
     step1.value = s1.data
     step2.value = s2.data
+
     step3.value = s3.data
     step6.value = s6.data
     team.value = teamRes.data?.members || []
@@ -149,8 +187,7 @@ async function loadSteps() {
 /* ---------------- libraries ---------------- */
 async function loadLibraries() {
   try {
-    const [a, g, p, pa, se, po, hi, h, nuhra, s] = await Promise.all([
-      axios.get('/libraries/api/agencies'),
+    const [g, p, pa, se, po, hi, h, nuhra, s] = await Promise.all([
       axios.get('/libraries/research-grant-types'),
       axios.get('/libraries/dost-pillars'),
       axios.get('/libraries/priority-areas'),
@@ -162,7 +199,6 @@ async function loadLibraries() {
       axios.get('/libraries/sdgs'),
     ])
 
-    agencies.value      = normalizeList(a.data)
     grantTypes.value    = normalizeList(g.data)
     pillars.value       = normalizeList(p.data)
     priorityAreas.value = normalizeList(pa.data)
@@ -172,18 +208,6 @@ async function loadLibraries() {
     hnrda.value         = normalizeList(h.data)
     nuhra.value         = normalizeList(nuhra.data)
     sdgs.value          = normalizeList(s.data)
-
-    // console.log('LIB samples:', {
-    //   agency: agencies.value[0],
-    //   grant: grantTypes.value[0],
-    //   pillar: pillars.value[0],
-    //   pa: priorityAreas.value[0],
-    //   socioE: socioeconomic.value[0],
-    //   portfolio: portfolios.value[0],
-    //   hnrdaItem: hnrdaItems.value[0],
-    //   hnrda: hnrda.value[0],
-    //   sdg: sdgs.value[0],
-    // })
   } catch (error) {
     console.warn('Failed to load libraries:', error)
   }
@@ -193,26 +217,22 @@ const sitesOfImplementation = ref([])
 const isLoadingSites = ref(false)
 
 async function fetchSitesOfImplementation() {
-  const sid = submissionId;
+  const sid = submissionId.value;     // ✅ IMPORTANT
   const cid = conceptId.value;
+
   if (!sid) {
     console.warn(`[S7] Missing submissionId`);
     return;
   }
 
-  // ✅ allow fallback if concept_id is missing
   const safeCid = cid || 0;
-  // console.log(`[S7] Using fallback concept_id=${safeCid}`);
-
 
   isLoadingSites.value = true;
   try {
-    // fallback concept id
     const { data } = await axios.get(`/submissions/${sid}/concepts/${safeCid}/sites-with-names`);
 
     if (data.ok) {
       sitesOfImplementation.value = data.sites || [];
-      //console.log('[S7] sites:', sitesOfImplementation.value);
     } else {
       console.warn('[S7] Failed to load sites:', data.message);
     }
@@ -222,6 +242,7 @@ async function fetchSitesOfImplementation() {
     isLoadingSites.value = false;
   }
 }
+
 
 
 const displaySites = computed(() =>
@@ -386,18 +407,22 @@ onMounted(async () => {
 
 const isLoadingStep7 = ref(true) 
 onMounted(async () => {
-  //console.time('init')
-   isLoadingStep7.value = true // show loading
-  await Promise.all([
-    loadSteps(),
-    loadLibraries(),
-    fetchSitesOfImplementation(),
-    fetchEquipments(),
-  ])
-  await fetchLineItemBudget()
-  isLoadingStep7.value = false 
- // console.timeEnd('init')
+  isLoadingStep7.value = true
+
+await loadLibraries()          // no agencies here now
+await loadSteps()              // step2 now exists
+await loadRequiredAgencies()   // fetch only needed agencies ✅
+
+await Promise.all([
+  fetchSitesOfImplementation(),
+  fetchEquipments(),
+])
+
+await fetchLineItemBudget()
+
+  isLoadingStep7.value = false
 })
+
 
 // --- Proposal-type gates (mirrors Step2b rules) ---
 const proposalType = computed(() => Number(step1.value?.proposal_type ?? selectedConcept.value?.concept?.proposal_type ?? 0))
@@ -420,9 +445,9 @@ async function fetchLineItemBudget() {
   try {
     let res
     if (isProgram.value) {
-      res = await axios.get(`/submissions/${submissionId}/program-lib-budget`)
+      res = await axios.get(`/submissions/${submissionId.value}/program-lib-budget`)
     } else {
-      res = await axios.get(`/submissions/${submissionId}/lib-budget`)
+      res = await axios.get(`/submissions/${submissionId.value}/lib-budget`)
     }
 
     if (res.data.ok) {
@@ -455,7 +480,7 @@ async function fetchEquipments() {
   if (!submissionId) return
   isLoadingEquipments.value = true
   try {
-    const { data } = await axios.get(`/submissions/${submissionId}/equipments`)
+    const { data } = await axios.get(`/submissions/${submissionId.value}/equipments`)
     if (data.ok) {
       equipmentList.value = data.equipments || []
     }
@@ -484,6 +509,58 @@ const filteredLineItemBudget = computed(() => {
 })
 
 
+async function ensureAgencyLoaded(id) {
+  if (!id) return
+  const exists = agencies.value.some(a => String(a.agency_id) === String(id))
+  if (exists) return
+
+  const { data } = await axios.get(`/libraries/api/agencies/${id}`)
+  if (data?.ok && data.agency) {
+    agencies.value.push(data.agency)
+  }
+}
+
+function parseWeirdJsonString(val) {
+  if (val == null || val === '') return null
+
+  // if it's already an array, return as-is
+  if (Array.isArray(val)) return val
+
+  if (typeof val === 'string') {
+    let s = val.trim()
+
+    // unwrap repeatedly: "\"27\"" -> "27"
+    for (let i = 0; i < 3; i++) {
+      try {
+        const parsed = JSON.parse(s)
+        if (typeof parsed === 'string') {
+          s = parsed
+          continue
+        }
+        return parsed
+      } catch (_) {
+        break
+      }
+    }
+
+    return s
+  }
+
+  return val
+}
+const cooperatingAgencyTitles = computed(() => {
+  const raw =
+    step2.value?.cooperating_agencies ??
+    step2.value?.cooperating_agency_ids ??
+    step2.value?.cooperating_agency_id
+
+  const ids = parseIdsFlexible(raw) // handles "\"27\"" etc.
+
+  // reuse the same working lookup
+  return ids
+    .map(id => getAgencyTitle(id))
+    .filter(t => t && t !== 'N/A')
+})
 
 
 </script>
@@ -516,22 +593,19 @@ const filteredLineItemBudget = computed(() => {
           <div><strong>End Date:</strong> {{ step2.target_completion_date?.split(' ')[0] }}</div>
           <div><strong>Implementing Agency:</strong> {{ getAgencyTitle(step2.implementing_agency_id) }}</div>
 
-          <div>
-            <strong>Co-implementing Agencies:</strong>
-            {{ getTitlesByIds(step2.co_implementing_agency_ids, agencies, 'agency_id', 'title').join(', ') || 'N/A' }}
-          </div>
 
           <div>
-            <strong>Cooperating Agency:</strong>
-            {{
-              getTitlesByIds(
-                step2.cooperating_agencies ?? step2.cooperating_agency_ids,
-                agencies,
-                'agency_id',
-                'title'
-              ).join(', ') || 'N/A'
-            }}
+            <strong>Co-implementing Agencies:</strong>
+            {{ getTitlesByIds(step2.co_implementing_agency_ids, agencies.value, 'agency_id', 'title').join(', ') || 'N/A' }}
+
           </div>
+          <div>
+            <strong>Cooperating Agency:</strong>
+            {{ cooperatingAgencyTitles.join(', ') || 'N/A' }}
+          </div>
+
+
+
           <template v-if="!isProgram">
             <div class="mt-2">
               <strong>Site(s) of Implementation:</strong>

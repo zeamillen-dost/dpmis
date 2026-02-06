@@ -607,3 +607,4 @@ Route::get('/workplan-report/{submissionId}', [WorkplanReportController::class, 
 Route::get('/chatbot', function () {
     return Inertia::render('Chatbot');
 });
+Route::get('/libraries/api/agencies/by-ids', [FullBlownSubmissionsController::class, 'byIds']);
