@@ -2193,6 +2193,7 @@ try {
             '{$proposal_code}' => $proposalCode,
             '{$title}'         => $title,
             '{$proponent}'     => $proponentName ?: 'N/A',
+             '{$tracking_id}'   => $proposalCode,     
         ];
 
         /**
@@ -2385,7 +2386,7 @@ try {
             
         );
 
-
+        $submission->load('submissionData');
         // Update component projects (if any)
         Submissions::where('reference_id', $id)->update(['current_status' => 3]);
         
