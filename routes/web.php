@@ -350,6 +350,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/proponent-activation-accounts', [AdminUserController::class, 'viewBlockedPage'])->middleware(['auth']);
     Route::get('/admin/proponent-activation-data', [AdminUserController::class, 'blockedUsers'])->middleware(['auth']);
     Route::post('/admin/activate-user/{id}', [AdminUserController::class, 'activateUser'])->middleware(['auth']);
+    // delete blocked user + related data
+    Route::delete('/admin/blocked-users/{id}', [AdminUserController::class, 'destroyBlockedUser'])->middleware(['auth']);
     Route::get('/admin/proponent-roles', function () {
         return Inertia::render('Libraries/ProponentRoles');    
     })->name('proponent-roles');
@@ -608,3 +610,5 @@ Route::get('/chatbot', function () {
     return Inertia::render('Chatbot');
 });
 Route::get('/libraries/api/agencies/by-ids', [FullBlownSubmissionsController::class, 'byIds']);
+
+
