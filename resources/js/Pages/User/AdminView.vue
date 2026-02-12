@@ -339,20 +339,30 @@ const loadFilters = async () => {
 
 loadFilters()
 
-const queryPayload = computed(() => ({
-  type: props.type,
-  page: page.value, // ✅ ADD THIS
-  search: filter.search || undefined,
-  call_proposal_id: filter.call_proposal_id || undefined,
-  current_status: filter.current_status || undefined,
-  leader_id: filter.user_id || undefined, // ✅ ADD THIS
-  implementing_agency_id: filter.implementing_agency_id || undefined,
-  cfp_agency: filter.cfp_agency || undefined,
-  evaluating_agency: filter.evaluating_agency || undefined,
-  sortBy: filter.sortBy || undefined,
-  sortDir: filter.sortDir || undefined,
-  perPage: filter.perPage || 10,
-}))
+const queryPayload = computed(() => {
+  const uiDir = filter.sortDir || 'desc'
+
+  // 🔁 Flip meaning based on your UX requirement
+  const apiDir = uiDir === 'desc' ? 'asc' : 'desc'
+
+  return {
+    type: props.type,
+    page: page.value,
+
+    search: filter.search || undefined,
+    call_proposal_id: filter.call_proposal_id || undefined,
+    current_status: filter.current_status || undefined,
+    leader_id: filter.user_id || undefined,
+    implementing_agency_id: filter.implementing_agency_id || undefined,
+    cfp_agency: filter.cfp_agency || undefined,
+    evaluating_agency: filter.evaluating_agency || undefined,
+
+    sortBy: filter.sortBy || undefined,
+    sortDir: apiDir, // ✅ send flipped value
+    perPage: filter.perPage || 10,
+  }
+})
+
 
 
 const applyFilters = () => {

@@ -122,6 +122,7 @@ public function index(Request $request): Response
             ->where('current_status', 3)
             ->count(),
         'all_concept_submissions' => (clone $adminConceptBase)
+            ->where('current_status', '>', 1)
             ->where('proposal_code', 'like', 'CP-%')
             ->count(),
         'forwarded_concept'=> (clone $adminConceptBase)

@@ -993,7 +993,8 @@ class AdminUserController extends Controller
             $query->whereIn('c.current_status', [15])
                 ->where('c.proposal_code', 'like', 'CP-%');
         }elseif ($type === 'all-concept-submissions') {
-            $query->where('c.proposal_code', 'like', 'CP-%');
+            $query->where('c.current_status', '>', 1)
+            ->where('c.proposal_code', 'like', 'CP-%');
         }
 
         return $query;
