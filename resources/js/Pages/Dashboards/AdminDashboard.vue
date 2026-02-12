@@ -266,7 +266,7 @@ const proponentTileChip = (subTitle) => {
                   v-for="item in sub.menus"
                   :key="item.name"
                   :href="item.link"
-                  class="relative w-full h-20 p-3 rounded-xl bg-white border border-gray-200 shadow-sm
+                  class="relative w-full min-h-[5rem] p-3 rounded-xl bg-white border border-gray-200 shadow-sm
                          flex items-center gap-3 transition hover:shadow-md hover:scale-[1.01] cursor-pointer overflow-hidden"
                 >
                   <div class="absolute left-0 top-0 h-full w-1.5" :class="barClass(item.color)"></div>
@@ -279,7 +279,7 @@ const proponentTileChip = (subTitle) => {
                   </div>
 
                   <div class="flex-1 min-w-0">
-                    <div class="font-semibold text-gray-900 text-sm leading-snug truncate">
+                    <div class="font-semibold text-gray-900 text-sm leading-snug break-words line-clamp-2">
                       {{ item.name }}
                     </div>
                   </div>
@@ -342,7 +342,7 @@ const proponentTileChip = (subTitle) => {
                 </div>
 
                 <div class="flex-1 min-w-0">
-                  <div class="font-semibold text-gray-900 text-sm leading-snug truncate">
+                  <div class="font-semibold text-gray-900 text-sm leading-snug break-words line-clamp-2">
                     {{ submenu.name }}
                   </div>
                 </div>
