@@ -87,95 +87,16 @@ function toggleSelectAll() {
 }
 
 const groupedProposals = computed(() => {
-  // small helper
-  const parseDate = (d) => new Date(d || '1970-01-01');
-
-  // 1️⃣ First apply the same title search filter you use in sortedProposals
-  const all = [...proposals.value].filter(p => {
-    const title = p.public_title ?? '';
-    return title.toLowerCase().includes(search.value.toLowerCase());
-  });
-
-  // 2️⃣ Identify main programs (types 1,3,5 with no reference_id)
-  const programById = new Map();
-  all.forEach(p => {
-    if ([1, 3, 5].includes(p.proposal_type) && !p.reference_id) {
-      programById.set(p.concept_id, p);
-    }
-  });
-
-  // 3️⃣ Group components by program (reference_id)
-  const componentsByProgram = new Map();
-  all.forEach(p => {
-    if (p.reference_id && programById.has(p.reference_id)) {
-      if (!componentsByProgram.has(p.reference_id)) {
-        componentsByProgram.set(p.reference_id, []);
-      }
-      componentsByProgram.get(p.reference_id).push(p);
-    }
-  });
-
-  const usedConceptIds = new Set();
-  const groups = [];
-
-  // 4️⃣ Build groups for each program: [program, its components...]
-  programById.forEach((program, programId) => {
-    const components = (componentsByProgram.get(programId) || [])
-      .slice()
-      .sort((a, b) => parseDate(b.date_submitted) - parseDate(a.date_submitted));
-
-    const rows = [
-      { ...program, isComponent: false },
-      ...components.map(c => ({
-        ...c,
-        isComponent: true,
-        parentProgram: program,
-      })),
-    ];
-
-    rows.forEach(r => usedConceptIds.add(r.concept_id));
-
-    // Group date = latest date among program + its components
-    const groupDate = rows.reduce((max, r) => {
-      const d = parseDate(r.date_submitted);
-      return d > max ? d : max;
-    }, parseDate(program.date_submitted));
-
-    groups.push({
-      date: groupDate,
-      rows,
-    });
-  });
-
-  // 5️⃣ Add standalone projects + orphan components as their own groups
-  all.forEach(p => {
-    if (usedConceptIds.has(p.concept_id)) return; // already in a program group
-
-    groups.push({
-      date: parseDate(p.date_submitted),
-      rows: [
-        {
-          ...p,
-          isComponent: false,
-          // no parentProgram for standalone/orphan
-        },
-      ],
-    });
-
-    usedConceptIds.add(p.concept_id);
-  });
-
-  // 6️⃣ Sort ALL groups by date (latest → oldest)
-  groups.sort((a, b) => b.date - a.date);
-
-  // 7️⃣ Flatten groups back into a simple array for the table
-  const result = [];
-  groups.forEach(g => {
-    result.push(...g.rows);
-  });
-
-  return result;
+  return [...proposals.value]
+    .filter(p => {
+      const title = p.public_title ?? '';
+      return title.toLowerCase().includes(search.value.toLowerCase());
+    })
+    // ✅ extra safety: exclude components if ever returned
+    .filter(p => !p.reference_id)
+    .sort((a, b) => new Date(b.date_submitted) - new Date(a.date_submitted));
 });
+
 
 
 
@@ -334,19 +255,14 @@ const selectCouncil = async (council) => {
           </td>
 
           <td class="px-4 py-2">
-            <template v-if="proposal.isComponent && proposal.parentProgram">
-              {{ proposal.parentProgram.proposal_code }}
-            </template>
-            <template v-else>
-              {{ proposal.proposal_code }}
-            </template>
+            {{ proposal.proposal_code }}
           </td>
+
 
           <!-- PROJECT TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <!-- show title if it's a project OR it's a component -->
             <Link
-              v-if="proposal.isComponent || [2, 4, 6].includes(proposal.proposal_type)"
+              v-if="[2,4,6].includes(proposal.proposal_type)"
               :href="route('concept.view', proposal.concept_id)"
             >
               {{ proposal.public_title }}
@@ -354,30 +270,20 @@ const selectCouncil = async (council) => {
             <span v-else>-</span>
           </td>
 
+
           <!-- PROGRAM TITLE -->
           <td class="px-4 py-2 text-blue-600 hover:underline">
-            <!-- component rows should always show parent program here -->
             <Link
-              v-if="proposal.isComponent && proposal.parentProgram"
-              :href="route('concept.view', proposal.parentProgram.concept_id)"
-            >
-              {{ proposal.parentProgram.public_title }}
-            </Link>
-
-            <!-- only non-component program rows show their own title here -->
-            <Link
-              v-else-if="[1, 3, 5].includes(proposal.proposal_type)"
+              v-if="[1,3,5].includes(proposal.proposal_type)"
               :href="route('concept.view', proposal.concept_id)"
             >
               {{ proposal.public_title }}
             </Link>
-
             <span v-else>-</span>
           </td>
 
           <td class="px-4 py-2 leading-tight whitespace-normal">
-            <!-- If program -->
-            <template v-if="[1, 3, 5].includes(proposal.proposal_type)">
+            <template v-if="[1,3,5].includes(proposal.proposal_type)">
               <div>
                 <strong>Program Leader:</strong>
                 {{ proposal.user?.user_data
@@ -385,24 +291,7 @@ const selectCouncil = async (council) => {
                   : '-' }}
               </div>
             </template>
-
-            <!-- If component project -->
-            <template v-else-if="proposal.isComponent">
-              <div>
-                <strong>Program Leader:</strong>
-                {{ proposal.parentProgram?.user?.user_data
-                  ? proposal.parentProgram.user.user_data.first_name + ' ' + proposal.parentProgram.user.user_data.last_name
-                  : '-' }}
-              </div>
-              <div>d
-                <strong>Project Leader:</strong>
-                {{ proposal.user?.user_data
-                  ? proposal.user.user_data.first_name + ' ' + proposal.user.user_data.last_name
-                  : '-' }}
-              </div>
-            </template>
-
-            <!-- If standalone project -->
+          
             <template v-else>
               <div>
                 <strong>Project Leader:</strong>
@@ -412,11 +301,6 @@ const selectCouncil = async (council) => {
               </div>
             </template>
           </td>
-
-
-
-
-
           <td class="px-4 py-2">  {{ proposal.user?.user_data?.institution?.title ?? '—' }}</td>
           <td class="px-4 py-2">{{ proposal.call_proposal?.title ?? '-' }}</td>
           <td class="px-4 py-2">{{ proposal.date_submitted }}</td>
@@ -425,7 +309,11 @@ const selectCouncil = async (council) => {
             <Link
               :href="
                 proposal.current_status === 1
-                  ? route('concept.edit', proposal.concept_id) + '?step=' + (proposal.last_step || 1)
+                  ? (
+                      proposal.isComponent && proposal.parentProgram
+                        ? route('concept.edit', proposal.concept_id) + '?step=' + Math.max(2, (proposal.last_step || 1)) + '&parent_call_id=' + (proposal.parentProgram.call_proposal_id || '')
+                        : route('concept.edit', proposal.concept_id) + '?step=' + (proposal.last_step || 1)
+                    )
                   : route('concept.view', proposal.concept_id)
               "
               class="text-blue-600 hover:underline"
@@ -433,6 +321,7 @@ const selectCouncil = async (council) => {
               {{ proposal.current_status === 1 ? 'Edit' : 'View' }}
             </Link>
           </td>
+
         </tr>
       </tbody>
     </table>

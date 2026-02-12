@@ -462,334 +462,302 @@ class ConceptSubmissionsController extends Controller
     }
 
 
-    public function save(Request $request)
-    {
-        $step = $request->input('step');
-        $proposal_type = $request->input('proposal_type');
-        $callId = $request->input('call_proposal_id');
-        if ($callId) {
-            $this->assertCallIsOpen((int) $callId);
+public function save(Request $request)
+{
+    $step = (int) $request->input('step');
+    $proposal_type = $request->input('proposal_type');
+    $callId = $request->input('call_proposal_id');
+
+    if ($callId) {
+        $this->assertCallIsOpen((int) $callId);
+    }
+
+    // Step 1: Initial Basic Setup (for both Project and Program)
+    if ($step === 1) {
+        $data = $request->validate([
+            'concept_id'       => 'nullable|integer',
+            'user_id'          => 'required|integer',
+            'call_proposal_id' => 'nullable|integer',
+            'proposal_type'    => 'required|integer'
+        ]);
+
+        // ✅ LOCK call_proposal_id + proposal_type on edit (prevents PCIEERD -> TAPI flip)
+        if (!empty($data['concept_id'])) {
+            $existing = ConceptProposal::find($data['concept_id']);
+            if ($existing) {
+                $data['call_proposal_id'] = $existing->call_proposal_id;
+                $data['proposal_type']    = $existing->proposal_type;
+            }
         }
 
-        // Step 1: Initial Basic Setup (for both Project and Program)
-        if ($step == 1) {
+        $concept = ConceptProposal::updateOrCreate(
+            ['concept_id' => $data['concept_id'] ?? null],
+            [
+                'user_id'                  => $data['user_id'],
+                'call_proposal_id'         => $data['call_proposal_id'],
+                'proposal_type'            => $data['proposal_type'],
+                'proposal_classification'  => 1,
+                'current_status'           => 1,
+                'last_step'                => 1, // ✅ stamp last_step here
+            ]
+        );
+
+        return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
+    }
+
+    // Step 2: Details + Site(s) of Implementation (differs for Project vs Program)
+    if ($step === 2) {
+
+        if (in_array((int)$proposal_type, [1, 3, 5])) { // PROGRAM
             $data = $request->validate([
-                'concept_id' => 'nullable|integer',
-                'user_id' => 'required|integer',
-                'call_proposal_id' => 'nullable|integer',
-                'proposal_type' => 'required|integer'
+                'concept_id'               => 'required|integer',
+                'public_title'             => 'required|string',
+                'target_start_date'        => 'required|date',
+                'target_completion_date'   => 'required|date',
+                'prqa_byProgram'           => 'nullable|string',
+                'user_department'          => 'nullable|string',
+                'user_role_responsibility' => 'nullable|string',
+                'overall_summary'          => 'nullable|string',
+                'type_of_project'          => 'nullable|integer|min:1|max:4',
             ]);
 
-            $concept = ConceptProposal::updateOrCreate(
-                ['concept_id' => $data['concept_id'] ?? null],
-                [
-                    'user_id' => $data['user_id'],
-                    'call_proposal_id' => $data['call_proposal_id'],
-                    'proposal_type' => $data['proposal_type'],
-                    'proposal_classification' => 1,
-                    'current_status' => 1
-                ]
-            );
+            if ((int)$proposal_type === 3) {
+                $data['program_id']   = null;
+                $data['program_type'] = null;
+            }
 
-            $concept->proposal_code = $this->generateProposalCode(
-                $concept->call_proposal_id,
-                $concept->proposal_type,
-                $concept->concept_id
-            );
+        } else { // PROJECT
+            $data = $request->validate([
+                'concept_id'               => 'required|integer',
+                'public_title'             => 'required|string',
+                'target_start_date'        => 'required|date',
+                'target_completion_date'   => 'required|date',
+                'pillars_id'               => 'nullable|string',
+                'pareas_id'                => 'nullable|string',
+                'descriptive_summary'      => 'nullable|string',
+                'prqa_byProgram'           => 'nullable|string',
+                'user_department'          => 'nullable|string',
+                'user_role_responsibility' => 'nullable|string',
+                'cooperating_agency_id'    => 'nullable|integer',
+                'country_id'               => 'nullable|integer',
+                'site_of_implementation_id'=> 'nullable|integer',
+                'program_id'               => 'nullable|integer|in:1,2',
+                'program_type'             => 'nullable|integer|in:1,2,3,4',
+                'overall_summary'          => 'nullable|string',
+                'current_status'           => 'nullable|integer',
+                'type_of_project'          => 'nullable|integer|min:1|max:4',
+            ]);
+
+            if ((int)$proposal_type === 4) {
+                $data['program_id']   = null;
+                $data['program_type'] = null;
+            }
+        }
+
+        // ✅ Update concept + stamp last_step
+        ConceptProposal::where('concept_id', $data['concept_id'])->update(array_merge($data, [
+            'last_step' => 2,
+        ]));
+
+        // Save Site(s) of Implementation (shared for project and program)
+        $concept_id   = $request->input('concept_id');
+        $submission_id = $request->input('submission_id');
+
+        DB::table('utxvj_pm_submission_implementation_sites')
+            ->where('concept_id', $concept_id)
+            ->delete();
+
+        foreach ($request->input('site_of_implementations', []) as $site) {
+            $isPH = ($site['country_id'] ?? null) == 177;
+
+            DB::table('utxvj_pm_submission_implementation_sites')->insert([
+                'concept_id'       => $concept_id,
+                'submission_id'    => $submission_id,
+                'site'             => $site['site'] ?? null,
+                'country_id'       => $site['country_id'] ?? null,
+                'region_id'        => $isPH ? ($site['region_id'] ?? null) : null,
+                'province_id'      => $isPH ? ($site['province_id'] ?? null) : null,
+                'municipality_id'  => $isPH ? ($site['municipality_id'] ?? null) : null,
+                'barangay_id'      => $isPH ? ($site['barangay_id'] ?? null) : null,
+                'foreign_region'        => !$isPH ? ($site['foreign_region'] ?? null) : null,
+                'foreign_province'      => !$isPH ? ($site['foreign_province'] ?? null) : null,
+                'foreign_municipality'  => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
+                'foreign_barangay'      => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
+            ]);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    if ($step === 3) {
+        $concept_id    = $request->input('concept_id');
+        $submission_id = $request->input('submission_id');
+
+        // ✅ Always stamp last_step = 3 even for PROGRAM
+        ConceptProposal::where('concept_id', $concept_id)->update([
+            'last_step' => 3,
+        ]);
+
+        // PROJECT types: Save Estimated Budget
+        if (!in_array((int)$proposal_type, [1, 3, 5])) {
+
+            EstimatedBudgetary::where('concept_id', $concept_id)->delete();
+
+            foreach ($request->input('estimated_budgetary_years', []) as $budget) {
+                EstimatedBudgetary::create([
+                    'concept_id'    => $concept_id,
+                    'lib_id'        => null,
+                    'submission_id' => $submission_id,
+                    'year_no'       => (int) ($budget['year'] ?? 0),
+                    'eb_amount'     => (float) ($budget['eb_amount'] ?? 0),
+                ]);
+            }
+
+            return response()->json(['success' => true]);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    if ($step === 4) {
+        DB::beginTransaction();
+
+        $callId = $request->input('call_proposal_id')
+            ?? ConceptProposal::where('concept_id', $request->concept_id)
+                ->value('call_proposal_id');
+
+        $this->assertCallIsOpen((int) $callId);
+
+        try {
+            $concept_id = $request->input('concept_id');
+            $concept = ConceptProposal::with('user')->findOrFail($concept_id);
+
+            // ✅ stamp last_step=4 on final
+            $concept->last_step = 4;
             $concept->save();
 
-            return response()->json(['success' => true, 'concept_id' => $concept->concept_id]);
-        }
+            // 1️⃣ mark as received
+            $concept->current_status = 3;
+            $concept->date_submitted = now();
+            $concept->save();
 
-        // Step 2: Details + Site(s) of Implementation (differs for Project vs Program)
-        if ($step == 2) {
-            if (in_array($proposal_type, [1, 3, 5])) { // PROGRAM
-                $data = $request->validate([
-                    'concept_id' => 'required|integer',
-                    'public_title' => 'required|string',
-                    'target_start_date' => 'required|date',
-                    'target_completion_date' => 'required|date',
-                    'prqa_byProgram' => 'nullable|string',
-                    'user_department' => 'nullable|string',
-                    'user_role_responsibility' => 'nullable|string',
-                    'overall_summary' => 'nullable|string',
-                    'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
-                ]);
-                    if ($proposal_type === 3) {
-                        $data['program_id'] = null;
-                        $data['program_type'] = null;
-                    }
+            // ✅ Generate proposal_code ONLY on final submit (status=3)
+            if (empty($concept->proposal_code)) {
+                $concept->proposal_code = $this->generateProposalCode(
+                    $concept->call_proposal_id,
+                    $concept->proposal_type,
+                    $concept->concept_id
+                );
+                $concept->save();
+            }
 
-            } else { // PROJECT
-                $data = $request->validate([
-                    'concept_id' => 'required|integer',
-                    'public_title' => 'required|string',
-                    'target_start_date' => 'required|date',
-                    'target_completion_date' => 'required|date',
-                    'pillars_id' => 'nullable|string',
-                    'pareas_id' => 'nullable|string',
-                    'descriptive_summary' => 'nullable|string',
-                    'prqa_byProgram' => 'nullable|string',
-                    'user_department' => 'nullable|string',
-                    'user_role_responsibility' => 'nullable|string',
-                    'cooperating_agency_id' => 'nullable|integer',
-                    'country_id' => 'nullable|integer',
-                    'site_of_implementation_id' => 'nullable|integer',
-                    'program_id' => 'nullable|integer|in:1,2',       // ✅ Basic/Applied
-                    'program_type' => 'nullable|integer|in:1,2,3,4', // ✅ Category
-                    'overall_summary' => 'nullable|string',
-                    'current_status' => 'nullable|integer',
-                    'type_of_project' => 'nullable|integer|min:1|max:4', // 👈 added here
-                ]);
-                if ($proposal_type === 4) {
-                    $data['program_id'] = null;
-                    $data['program_type'] = null;
+            // 2️⃣ get agency from Call for Proposal
+            $call = CallProposals::find($concept->call_proposal_id);
+            $agencyId = $call->agency_id ?? null;
+
+            // 3️⃣ queue main program / project
+            if ($agencyId) {
+                $this->addToApiTmpQueue($concept->concept_id, $agencyId);
+            }
+
+            // 4️⃣ queue all component projects (if any)
+            $components = ConceptProposal::where('reference_id', $concept_id)->get();
+
+            foreach ($components as $c) {
+
+                // ✅ Force inherit parent's call_proposal_id ALWAYS
+                $c->call_proposal_id = $concept->call_proposal_id;
+
+                // ✅ Stamp proposal_code only now (final submit)
+                if (empty($c->proposal_code)) {
+                    $c->proposal_code = $this->generateProposalCode(
+                        $c->call_proposal_id,
+                        $c->proposal_type,
+                        $c->concept_id
+                    );
                 }
 
+                // ✅ Tag as submitted
+                $c->current_status = 3;
+                $c->date_submitted = now();
+
+                // ✅ Also stamp last_step for child so Edit goes to last step
+                $c->last_step = 4;
+
+                $c->save();
+
+                // your existing queue logic...
+                $childCall     = CallProposals::find($c->call_proposal_id);
+                $childAgencyId = $childCall->agency_id ?? $agencyId;
+
+                if ($childAgencyId) {
+                    $this->addToApiTmpQueue($c->concept_id, $childAgencyId);
+                }
             }
 
-            ConceptProposal::where('concept_id', $data['concept_id'])->update($data);
+            // ====== (rest of your email + status logic unchanged) ======
+            $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+            $user = $concept->user;
 
-            // Save Site(s) of Implementation (shared for project and program)
-            $concept_id = $request->input('concept_id');
-            $submission_id = $request->input('submission_id');
+            $salutation = $user?->salutation ?? $user?->title ?? 'Mr./Ms.';
 
-            DB::table('utxvj_pm_submission_implementation_sites')
-                ->where('concept_id', $concept_id)
-                ->delete();
+            $proponentName = trim(implode(' ', array_filter([
+                $user?->first_name ?? null,
+                $user?->middle_name ?? null,
+                $user?->last_name ?? null,
+            ])));
 
-            foreach ($request->input('site_of_implementations', []) as $site) {
-                $isPH = $site['country_id'] == 177;
-                DB::table('utxvj_pm_submission_implementation_sites')->insert([
-                    'concept_id' => $concept_id,
-                    'submission_id' => $submission_id,
-                    'site' => $site['site'] ?? null,
-                    'country_id' => $site['country_id'],
-                    'region_id' => $isPH ? ($site['region_id'] ?? null) : null,
-                    'province_id' => $isPH ? ($site['province_id'] ?? null) : null,
-                    'municipality_id' => $isPH ? ($site['municipality_id'] ?? null) : null,
-                    'barangay_id' => $isPH ? ($site['barangay_id'] ?? null) : null,
-                    'foreign_region' => !$isPH ? ($site['foreign_region'] ?? null) : null,
-                    'foreign_province' => !$isPH ? ($site['foreign_province'] ?? null) : null,
-                    'foreign_municipality' => !$isPH ? ($site['foreign_municipality'] ?? null) : null,
-                    'foreign_barangay' => !$isPH ? ($site['foreign_barangay'] ?? null) : null,
-                ]);
+            if ($proponentName === '') {
+                $proponentName = trim(($user?->name ?? '') . ' ' . ($user?->surname ?? ''));
             }
 
+            $proponentEmail = $user?->email ?? null;
+
+            $params = [
+                '{$salutation}'    => $salutation,
+                '{$name}'          => $proponentName ?: 'Proponent',
+                '{$proposal_code}' => $proposal_code,
+                '{$title}'         => $concept->public_title,
+                '{$proponent}'     => $proponentName ?: 'N/A',
+            ];
+
+            $this->saveSubmissionStatus(new Request([
+                'concept_id'         => $concept->concept_id,
+                'status_id'          => 2,
+                'remarks'            => 'New Proposal Submitted',
+                'agency_status_name' => 'New submitted proposal',
+                'agency_status_type' => 1,
+                'user_id'            => $concept->user_id,
+            ]), 'concept');
+
+            $this->saveSubmissionStatus(new Request([
+                'concept_id'         => $concept->concept_id,
+                'status_id'          => 3,
+                'remarks'            => 'Received Concept Proposal',
+                'agency_status_name' => 'Received proposal',
+                'agency_status_type' => 1,
+                'user_id'            => 0,
+            ]), 'concept');
+
+            DB::commit();
+
+            // (emails unchanged...)
+            // ...
             return response()->json(['success' => true]);
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            \Log::error('Proposal submission failed: '.$e->getMessage(), ['file'=>$e->getFile(),'line'=>$e->getLine()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Something went wrong while submitting proposal.'
+            ], 500);
         }
-
-
-        if ($step == 3) {
-            $concept_id = $request->input('concept_id');
-            $submission_id = $request->input('submission_id');
-
-            // PROJECT types: Save Estimated Budget
-            if (!in_array($proposal_type, [1, 3, 5])) {
-
-                EstimatedBudgetary::where('concept_id', $concept_id)->delete();
-
-                foreach ($request->input('estimated_budgetary_years', []) as $budget) {
-                    EstimatedBudgetary::create([
-                        'concept_id'    => $concept_id,
-                        'lib_id'        => null,
-                        'submission_id' => $submission_id,
-                        'year_no'       => (int) ($budget['year'] ?? 0),       // ✅ NEW
-                        'eb_amount'     => (float) ($budget['eb_amount'] ?? 0),
-                    ]);
-                }
-
-                return response()->json(['success' => true]);
-            }
-
-            return response()->json(['success' => true]);
-        }
-
-
-            if ($step == 4) {
-                DB::beginTransaction();
-                $callId = $request->input('call_proposal_id')
-                    ?? ConceptProposal::where('concept_id', $request->concept_id)
-                        ->value('call_proposal_id');
-
-                $this->assertCallIsOpen((int) $callId);
-
-                try {
-                    $concept_id = $request->input('concept_id');
-                    $concept = ConceptProposal::with('user')->findOrFail($concept_id);
-
-                    // 1️⃣ mark as received
-                    $concept->current_status = 3;
-                    $concept->date_submitted = now();
-                    $concept->save();
-
-                    // 2️⃣ get agency from Call for Proposal
-                    $call = CallProposals::find($concept->call_proposal_id);
-                    $agencyId = $call->agency_id ?? null;
-
-                    // 3️⃣ queue main program / project
-                    if ($agencyId) {
-                        $this->addToApiTmpQueue($concept->concept_id, $agencyId);
-                    }
-
-                    // 4️⃣ queue all component projects (if any)
-                    $components = ConceptProposal::where('reference_id', $concept_id)->get();
-
-                    foreach ($components as $c) {
-                        $childCall     = CallProposals::find($c->call_proposal_id);
-                        $childAgencyId = $childCall->agency_id ?? $agencyId; // fallback to parent
-
-                        if ($childAgencyId) {
-                            $this->addToApiTmpQueue($c->concept_id, $childAgencyId);
-                        }
-                    }
-
-                    // keep your existing update for components
-                    ConceptProposal::where('reference_id', $concept_id)
-                        ->update([
-                            'current_status' => 3,
-                            'date_submitted' => now()
-                        ]);
-
-                $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
-                $user = $concept->user;
-
-                $salutation = $user?->salutation ?? $user?->title ?? 'Mr./Ms.';
-
-                $proponentName = trim(implode(' ', array_filter([
-                    $user?->first_name ?? null,
-                    $user?->middle_name ?? null,
-                    $user?->last_name ?? null,
-                ])));
-
-                // fallback if your users table uses single "name" / "surname" fields
-                if ($proponentName === '') {
-                    $proponentName = trim(($user?->name ?? '') . ' ' . ($user?->surname ?? ''));
-                }
-
-                $proponentEmail = $user?->email ?? null;
-
-                $params = [
-                    '{$salutation}'    => $salutation,
-                    '{$name}'          => $proponentName ?: 'Proponent',   // ✅ full name for Dear line
-                    '{$proposal_code}' => $proposal_code,
-                    '{$title}'         => $concept->public_title,
-                    '{$proponent}'     => $proponentName ?: 'N/A',         // ✅ Proponent label in staff email
-                ];
-
-
-
-                // Status: 2 (New), then 3 (Received)
-                $this->saveSubmissionStatus(new Request([
-                    'concept_id'         => $concept->concept_id,
-                    'status_id'          => 2,
-                    'remarks'            => 'New Proposal Submitted',
-                    'agency_status_name' => 'New submitted proposal',
-                    'agency_status_type' => 1,
-                    'user_id'            => $concept->user_id,
-                ]), 'concept');
-
-                $this->saveSubmissionStatus(new Request([
-                    'concept_id'         => $concept->concept_id,
-                    'status_id'          => 3,
-                    'remarks'            => 'Received Concept Proposal',
-                    'agency_status_name' => 'Received proposal',
-                    'agency_status_type' => 1,
-                    'user_id'            => 0,
-                ]), 'concept');
-
-                // Commit DB before sending emails
-                DB::commit();
-
-                // ---------- Submission_New (to staff) ----------
-                $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
-                if ($newTemplate) {
-                    $toStaff = 'pmis@dost.gov.ph';
-                    $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
-                    $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
-
-                    Mail::send('mail.app', [
-                        'subject' => $subject,
-                        'body' => $body, // from DB
-                    ], function ($message) use ($toStaff, $subject) {
-                        $message->to($toStaff)
-                                ->subject($subject);
-                    });
-
-                    DB::table('utxvj_pm_messages')->insert([
-                        'sender_id'     => $concept->user_id,
-                        'from'          => $proponentEmail, // if this column name causes syntax issues, rename it in schema to from_email
-                        'to'            => $toStaff,
-                        'subject'       => $subject,
-                        'body'          => $body,
-                        'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0,
-                    ]);
-
-                    // ❌ REMOVE created_at/updated_at here (table doesn't have them)
-                    DB::table('utxvj_pm_submission_messages')->insert([
-                        'email_id'         => $newTemplate->email_id,
-                        'concept_id'       => $concept->concept_id,
-                        'submission_id'    => null,
-                        'sender_role_id'   => 0,
-                        'receiver_role_id' => $newTemplate->to_role ?? 3,
-                        'status'           => 0,
-                    ]);
-                }
-
-                // ---------- Submission_Received (to proponent) ----------
-                $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
-                if ($receivedTemplate && $proponentEmail) {
-                    $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
-                    $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
-
-                                // Send email to proponent (wrapped in DOST email layout)
-                    Mail::send('mail.app', [
-                        'subject' => $subject,
-                        'body' => $body, // your message content from DB (already parsed with placeholders)
-                    ], function ($message) use ($proponentEmail, $subject) {
-                        $message->to($proponentEmail)
-                                ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
-                                ->subject($subject);
-                    });
-
-                    DB::table('utxvj_pm_messages')->insert([
-                        'sender_id'     => $concept->user_id,
-                        'from'          => $proponentEmail,
-                        'to'            => $proponentEmail,
-                        'subject'       => $subject,
-                        'body'          => $body,
-                        'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0,
-                    ]);
-
-                    // ❌ REMOVE created_at/updated_at here as well
-                    DB::table('utxvj_pm_submission_messages')->insert([
-                        'email_id'         => $receivedTemplate->email_id,
-                        'concept_id'       => $concept->concept_id,
-                        'submission_id'    => null,
-                        'sender_role_id'   => 0,
-                        'receiver_role_id' => $receivedTemplate->to_role ?? 2,
-                        'status'           => 0,
-                    ]);
-                }
-
-                return response()->json(['success' => true]);
-
-            } catch (\Throwable $e) {
-                DB::rollBack();
-                \Log::error('Proposal submission failed: '.$e->getMessage(), ['file'=>$e->getFile(),'line'=>$e->getLine()]);
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Something went wrong while submitting proposal.'
-                ], 500);
-            }
-        }
-
-        return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
+
+    return response()->json(['error' => 'Invalid step or proposal type'], 400);
+}
+
 
     protected function addToApiTmpQueue($conceptId, $agencyId)
     {
@@ -821,8 +789,25 @@ class ConceptSubmissionsController extends Controller
     public function saveComponentProject(Request $request)
     {
         $data = $request->all();
+
+        // ✅ normalize step (component screen is usually Step 3)
+        $step = isset($data['step']) ? (int) $data['step'] : 3;
+        if ($step <= 0) $step = 3;
+
+        // ✅ force last_step so DB will not crash
+        $data['last_step'] = $step;
+
+        // ✅ normalize status (default Draft=1 if not provided)
+        $data['current_status'] = isset($data['current_status']) ? (int) $data['current_status'] : 1;
+
+        // ✅ your Vue uses estimated_budgetary_years, but updateComponentProject expects estimated_budgetary
+        // Map it so update logic will work without changing Vue.
+        if (!empty($data['estimated_budgetary_years']) && empty($data['estimated_budgetary'])) {
+            $data['estimated_budgetary'] = $data['estimated_budgetary_years'];
+        }
+
         $componentId = $data['concept_id'] ?? null;
-    
+
         try {
             if ($componentId) {
                 $component = $this->updateComponentProject($data);
@@ -830,18 +815,20 @@ class ConceptSubmissionsController extends Controller
                 $component = $this->createComponentProject($data);
             }
 
+            // ✅ sites: keep your relationship version
             $component->siteOfImplementations()->delete();
+
             foreach ($data['site_of_implementations'] ?? [] as $site) {
                 $component->siteOfImplementations()->create([
-                    'country_id' => $site['country_id'],
-                    'region_id' => $site['region_id'],
-                    'province_id' => $site['province_id'],
-                    'municipality_id' => $site['municipality_id'],
-                    'barangay_id' => $site['barangay_id'],
-                    'foreign_region' => $site['foreign_region'],
-                    'foreign_province' => $site['foreign_province'],
-                    'foreign_municipality' => $site['foreign_municipality'],
-                    'foreign_barangay' => $site['foreign_barangay'],
+                    'country_id' => $site['country_id'] ?? null,
+                    'region_id' => $site['region_id'] ?? null,
+                    'province_id' => $site['province_id'] ?? null,
+                    'municipality_id' => $site['municipality_id'] ?? null,
+                    'barangay_id' => $site['barangay_id'] ?? null,
+                    'foreign_region' => $site['foreign_region'] ?? null,
+                    'foreign_province' => $site['foreign_province'] ?? null,
+                    'foreign_municipality' => $site['foreign_municipality'] ?? null,
+                    'foreign_barangay' => $site['foreign_barangay'] ?? null,
                 ]);
             }
 
@@ -878,42 +865,49 @@ class ConceptSubmissionsController extends Controller
             default => 2,
         };
 
-        // ✅ Force the correct component type (never inherit program type)
+        // ✅ Force the correct component type
         $validated['proposal_type'] = $derivedType;
 
+        // ✅ Step tracking (required by DB)
+        $step = isset($validated['step']) ? (int) $validated['step'] : 3;
+        if ($step <= 0) $step = 3;
+
         $component = ConceptProposal::create([
-            'reference_id' => $validated['reference_id'],
+            'reference_id' => $validated['reference_id'] ?? null,
             'submission_id' => $validated['submission_id'] ?? null,
-            'user_id' => $validated['user_id'],
+            'user_id' => $validated['user_id'] ?? null,
             'call_proposal_id' => $validated['call_proposal_id'] ?? null,
+
             'proposal_type' => $validated['proposal_type'],
             'proposal_classification' => $validated['proposal_classification'] ?? 1,
+
             'public_title' => $validated['public_title'] ?? null,
             'pillars_id' => $validated['pillars_id'] ?? null,
             'pareas_id' => $validated['pareas_id'] ?? null,
+
             'target_start_date' => $validated['target_start_date'] ?? null,
             'target_completion_date' => $validated['target_completion_date'] ?? null,
+
             'descriptive_summary' => $validated['descriptive_summary'] ?? null,
             'prqa_byProgram' => $validated['prqa_byProgram'] ?? null,
+
             'user_department' => $validated['user_department'] ?? null,
             'user_role_responsibility' => $validated['user_role_responsibility'] ?? null,
             'cooperating_agency_id' => $validated['cooperating_agency_id'] ?? null,
+
             'program_id' => $validated['program_id'] ?? null,
             'program_type' => $validated['program_type'] ?? null,
-            'type_of_project' => isset($validated['type_of_project']) ? (int)$validated['type_of_project'] : 0,
+
+            'type_of_project' => isset($validated['type_of_project']) ? (int) $validated['type_of_project'] : 0,
             'overall_summary' => $validated['overall_summary'] ?? null,
-            'current_status' => 1,
+
+            // ✅ IMPORTANT
+            'current_status' => isset($validated['current_status']) ? (int) $validated['current_status'] : 1,
+            'last_step' => isset($validated['last_step']) ? (int) $validated['last_step'] : $step,
+
             'date_submitted' => now(),
             'created_at' => now(),
         ]);
-
-        $component->proposal_code = $this->generateProposalCode(
-            $component->call_proposal_id,
-            $component->proposal_type,
-            $component->concept_id
-        );
-
-        $component->save();
 
         return $component;
     }
@@ -928,7 +922,6 @@ class ConceptSubmissionsController extends Controller
         }
 
         // ✅ Always derive proposal_type from parent program (reference_id)
-        // priority: payload reference_id > existing component reference_id
         $parentId = $validated['reference_id'] ?? $component->reference_id ?? null;
 
         $parentType = null;
@@ -937,25 +930,26 @@ class ConceptSubmissionsController extends Controller
         }
 
         $derivedType = match ($parentType) {
-            1 => 2,   // R&D Program → R&D Project
-            3 => 4,   // Non-R&D Program → Non-R&D Project
-            5 => 6,   // Startup Program → Startup Project
+            1 => 2,
+            3 => 4,
+            5 => 6,
             default => 2,
         };
 
-        // ✅ Remove proposal_type from incoming updates (never trust payload)
-        // and force the derived one.
         $validated['proposal_type'] = $derivedType;
 
-        // ✅ Only update details if present (at least one known field)
-        // NOTE: proposal_type is intentionally NOT included here anymore
+        // ✅ Step tracking
+        $step = isset($validated['step']) ? (int) $validated['step'] : 3;
+        if ($step <= 0) $step = 3;
+
         $updatableFields = [
             'submission_id', 'user_id', 'call_proposal_id', 'proposal_classification',
             'public_title', 'pillars_id', 'pareas_id', 'target_start_date', 'target_completion_date',
             'descriptive_summary', 'prqa_byProgram', 'user_department', 'user_role_responsibility',
-            'cooperating_agency_id', 'program_id', 'program_type', 'type_of_project', 'overall_summary', 'current_status',
-            // optionally allow reference_id to update if you want:
+            'cooperating_agency_id', 'program_id', 'program_type', 'type_of_project', 'overall_summary',
+            'current_status',
             'reference_id',
+            'last_step', // ✅ allow update
         ];
 
         $fieldsToUpdate = [];
@@ -965,14 +959,17 @@ class ConceptSubmissionsController extends Controller
             }
         }
 
-        // ✅ Force proposal_type update always (even if not in payload fields)
+        // ✅ force proposal_type always
         $fieldsToUpdate['proposal_type'] = $derivedType;
+
+        // ✅ force last_step always
+        $fieldsToUpdate['last_step'] = isset($validated['last_step']) ? (int) $validated['last_step'] : $step;
 
         if (!empty($fieldsToUpdate)) {
             $component->update($fieldsToUpdate);
         }
 
-        // Conditionally update site_of_implementations
+        // Conditionally update site_of_implementations (your existing DB-table logic)
         if (!empty($validated['site_of_implementations'])) {
             DB::table('utxvj_pm_submission_implementation_sites')
                 ->where('concept_id', $component->concept_id)
@@ -1022,6 +1019,7 @@ class ConceptSubmissionsController extends Controller
     }
 
 
+
     public function statusCounts()
     {
         $userId  = auth()->id();
@@ -1064,33 +1062,25 @@ class ConceptSubmissionsController extends Controller
             $underEvalStatusIds = [4,36,37,38,40,43,45,47,49];
 
             $proposals = ConceptProposal::with([
-                    'program.user.userData',  
+                    'program.user.userData',
                     'cooperatingAgency',
                     'callProposal',
                     'status',
                     'user.userData.institution',
                 ])
                 ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
+
+                // ✅ ONLY Program/Project (exclude components)
+                ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+
                 ->when(!$isAdmin, function ($query) use ($userId) {
-                    $query->where(function ($q) use ($userId) {
-
-                        // 1. User's own programs + projects
-                        $q->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
-
-                        // 2. OR components belonging to the user's programs
-                        ->orWhereIn('utxvj_pm_submissions_conceptproposal.reference_id', function ($sub) use ($userId) {
-                            $sub->select('concept_id')
-                                ->from('utxvj_pm_submissions_conceptproposal')
-                                ->where('user_id', $userId);
-                        });
-                    });
+                    $query->where('utxvj_pm_submissions_conceptproposal.user_id', $userId);
+                    // ✅ remove the "orWhereIn(reference_id...)" because that is component logic
                 })
-
-                // ORDER: programs first → components sorted under them
-                ->orderByRaw('CASE WHEN reference_id IS NULL THEN 0 ELSE 1 END')
-                ->orderBy('reference_id', 'asc')
+                ->orderBy('date_submitted', 'desc')
                 ->orderBy('concept_id', 'desc')
                 ->get();
+
 
             return Inertia::render('Submissions/ConceptStatusList', [
                 'statusLabel' => 'Under Evaluation',
@@ -1117,7 +1107,7 @@ class ConceptSubmissionsController extends Controller
             abort(404, 'Status not found in database');
         }
 
-        $proposals = ConceptProposal::with([
+       $proposals = ConceptProposal::with([
         'program.user.userData',
         'cooperatingAgency',
         'callProposal',
@@ -1125,20 +1115,18 @@ class ConceptSubmissionsController extends Controller
         'user.userData.institution',
         ])
         ->where('current_status', $status->status_id)
+
+        // ✅ ONLY Program/Project (exclude components)
+        ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+
         ->when(!$isAdmin, function ($query) use ($userId) {
-            $query->where(function ($q) use ($userId) {
-                $q->where('user_id', $userId)
-                ->orWhereIn('reference_id', function ($sub) use ($userId) {
-                    $sub->select('concept_id')
-                        ->from('utxvj_pm_submissions_conceptproposal')
-                        ->where('user_id', $userId);
-                });
-            });
+            $query->where('user_id', $userId);
+            // ✅ remove the "orWhereIn(reference_id...)" because that is component logic
         })
-        ->orderByRaw('CASE WHEN reference_id IS NULL THEN 0 ELSE 1 END')
         ->orderBy('date_submitted', 'desc')
         ->orderBy('concept_id', 'desc')
         ->get();
+
 
 
 

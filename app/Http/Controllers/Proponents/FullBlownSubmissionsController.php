@@ -3761,60 +3761,52 @@ try {
         $statusIds = $this->getStatusGroup($type);
         $userId = auth()->id();
 
-        $submissions = Submissions::with([
+        $limit = (int) $request->get('limit', 10);
+        $page  = (int) $request->get('page', 1);
+
+        // ✅ ONLY: programs + standalone projects (NO components)
+        $query = Submissions::with([
                 'submissionData',
-                'program.submissionData',
                 'submissionData.implementingAgency.region',
                 'cfp',
                 'currentStatus',
-                'user'
+                'user',
             ])
-            ->when(!empty($statusIds), fn ($q) => $q->whereIn('current_status', $statusIds))
             ->where('user_id', $userId)
-            ->orderBy(
-                $request->get('sortBy', 'submission_id'),
-                $request->get('sortDir', 'desc')
-            )
-            ->get();
+            ->when(!empty($statusIds), fn ($q) => $q->whereIn('current_status', $statusIds))
+            ->where(function ($q) {
+                $q->whereIn('proposal_type', [1, 3, 5]) // ✅ programs
+                ->orWhere(function ($q2) {
+                    $q2->whereNotIn('proposal_type', [1, 3, 5]) // ✅ projects
+                        // ✅ standalone only: no parent reference
+                        ->where(function ($q3) {
+                            $q3->whereNull('reference_id')
+                                ->orWhere('reference_id', 0);
+                        });
+                });
+            });
 
-        // group by reference
-        $grouped = [];
-        $programs = $submissions->whereIn('proposal_type', [1, 3, 5]);
-        $components = $submissions->whereNotIn('proposal_type', [1, 3, 5]);
+        // ✅ sorting
+        $sortBy  = $request->get('sortBy', 'submission_id');
+        $sortDir = $request->get('sortDir', 'desc');
 
-        foreach ($programs as $program) {
-            $grouped[] = [
-                'type' => 'program',
-                'data' => $program
-            ];
-            foreach ($components->where('reference_id', $program->submission_id) as $component) {
-                $grouped[] = [
-                    'type' => 'component',
-                    'parent' => $program,
-                    'data' => $component
-                ];
-            }
-        }
+        // If sorting by related columns, keep submission_id fallback
+        $query->orderBy($sortBy, $sortDir);
 
-        // add standalones or orphaned components
-        foreach ($components as $component) {
-            if (!$programs->where('submission_id', $component->reference_id)->count()) {
-                $grouped[] = [
-                    'type' => 'component-orphan',
-                    'data' => $component
-                ];
-            }
-        }
-
-        $paginated = collect($grouped)->forPage($request->get('page', 1), $request->get('limit', 10))->values();
+        // ✅ paginate properly (so your frontend "from/to/last_page" can work if you want)
+        $paginator = $query->paginate($limit, ['*'], 'page', $page);
 
         return response()->json([
-            'data' => $paginated,
-            'total' => count($grouped),
-            'limit' => $request->get('limit', 10),
-            'page' => $request->get('page', 1)
+            'data' => $paginator->items(),
+            'total' => $paginator->total(),
+            'per_page' => $paginator->perPage(),
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
         ]);
     }
+
 
 
     private function getSubmissionDetails($id)

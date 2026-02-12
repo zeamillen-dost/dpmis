@@ -166,37 +166,37 @@ const statusLabel = computed(() => {
         </tr>
       </thead>
 <tbody>
-  <tr v-for="item in submissionLists" :key="item.data.submission_id" class="border-t">
+  <tr v-for="item in submissionLists" :key="item.submission_id" class="border-t">
     <!-- Proposal Code -->
     <td class="px-4 py-2">
       <template v-if="item.type === 'component' && item.parent">
         {{ item.parent.submission_data?.proposal_code ?? '-' }}
       </template>
       <template v-else>
-        {{ item.data.submission_data?.proposal_code ?? '-' }}
+        {{ item.submission_data?.proposal_code ?? '-' }}
       </template>
     </td>
 
     <!-- Project Title -->
     <td class="px-4 py-2 text-blue-600 hover:underline">
       <template v-if="item.type === 'component'">
-        <Link :href="`/submissions/${item.data.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
-          {{ item.data.submission_data?.public_title ?? '-' }}
+        <Link :href="`/submissions/${item.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
+          {{ item.submission_data?.public_title ?? '-' }}
         </Link>
       </template>
       <template v-else>
-        <span v-if="[1,3,5].includes(item.data.proposal_type)">-</span>
-        <Link v-else :href="`/submissions/${item.data.submission_id}/view`">
-          {{ item.data.submission_data?.public_title ?? '-' }}
+        <span v-if="[1,3,5].includes(item.proposal_type)">-</span>
+        <Link v-else :href="`/submissions/${item.submission_id}/view`">
+          {{ item.submission_data?.public_title ?? '-' }}
         </Link>
       </template>
     </td>
 
     <!-- Program Title -->
     <td class="px-4 py-2 text-blue-600 hover:underline">
-      <template v-if="[1,3,5].includes(item.data.proposal_type)">
-        <Link :href="`/submissions/${item.data.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
-          {{ item.data.submission_data?.public_title ?? '-' }}
+      <template v-if="[1,3,5].includes(item.proposal_type)">
+        <Link :href="`/submissions/${item.submission_id}/${isDraftPage ? 'edit' : 'view'}`">
+          {{ item.submission_data?.public_title ?? '-' }}
         </Link>
       </template>
       <template v-else-if="item.type === 'component' && item.parent">
@@ -211,22 +211,22 @@ const statusLabel = computed(() => {
 
     <!-- Implementing Agency -->
     <td class="px-4 py-2">
-      {{ item.data.submission_data?.implementing_agency?.title ?? '-' }}
-      <span v-if="item.data.submission_data?.implementing_agency?.region?.title">
-        ({{ item.data.submission_data.implementing_agency.region.title }})
+      {{ item.submission_data?.implementing_agency?.title ?? '-' }}
+      <span v-if="item.submission_data?.implementing_agency?.region?.title">
+        ({{ item.submission_data.implementing_agency.region.title }})
       </span>
     </td>
 
     <!-- Proposal Leader -->
     <td class="px-4 py-2 leading-tight whitespace-normal">
       <!-- If it's a PROGRAM -->
-      <template v-if="[1, 3, 5].includes(item.data.proposal_type)">
+      <template v-if="[1, 3, 5].includes(item.proposal_type)">
         <strong>Program Leader:</strong>
         {{
-          item.data.user
+          item.user
             ? (
-                item.data.user.name ||
-                `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                item.user.name ||
+                `${item.user.first_name ?? ''} ${item.user.last_name ?? ''}`.trim() ||
                 '-'
               )
             : '-'
@@ -250,10 +250,10 @@ const statusLabel = computed(() => {
         <div>
           <strong>Project Leader:</strong>
           {{
-            item.data.user
+            item.user
               ? (
-                  item.data.user.name ||
-                  `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                  item.user.name ||
+                  `${item.user.first_name ?? ''} ${item.user.last_name ?? ''}`.trim() ||
                   '-'
                 )
               : '-'
@@ -265,10 +265,10 @@ const statusLabel = computed(() => {
       <template v-else>
         <strong>Project Leader:</strong>
         {{
-          item.data.user
+          item.user
             ? (
-                item.data.user.name ||
-                `${item.data.user.first_name ?? ''} ${item.data.user.last_name ?? ''}`.trim() ||
+                item.user.name ||
+                `${item.user.first_name ?? ''} ${item.user.last_name ?? ''}`.trim() ||
                 '-'
               )
             : '-'
@@ -278,13 +278,13 @@ const statusLabel = computed(() => {
 
 
     <!-- Call for Proposal -->
-    <td class="px-4 py-2">{{ item.data.cfp?.title ?? '-' }}</td>
+    <td class="px-4 py-2">{{ item.cfp?.title ?? '-' }}</td>
 
     <!-- Date Submitted -->
     <td class="px-4 py-2">
       {{
-        item.data.submission_data?.date_submitted
-          ? new Date(item.data.submission_data.date_submitted)
+        item.submission_data?.date_submitted
+          ? new Date(item.submission_data.date_submitted)
               .toISOString()
               .slice(0,16)
               .replace('T',' ')
@@ -293,18 +293,18 @@ const statusLabel = computed(() => {
     </td>
 
     <!-- Status -->
-    <td class="px-4 py-2">{{ item.data.current_status?.title ?? '-' }}</td>
+    <td class="px-4 py-2">{{ item.current_status?.title ?? '-' }}</td>
 
     <!-- Action -->
     <td class="px-4 py-2">
       <Link
-        :href="`/submissions/${item.data.submission_id}/${item.data.current_status?.status_id === 1 ? 'edit' : 'view'}`"
+        :href="`/submissions/${item.submission_id}/${item.current_status?.status_id === 1 ? 'edit' : 'view'}`"
         class="text-blue-600 hover:underline"
       >
-        {{ item.data.current_status?.status_id === 1 ? 'Resume' : 'View' }}
+        {{ item.current_status?.status_id === 1 ? 'Resume' : 'View' }}
       </Link>
       <Link
-        :href="`/submissions/${item.data.submission_id}/delete`"
+        :href="`/submissions/${item.submission_id}/delete`"
         class="text-red-500 hover:underline ml-2"
       >
         Delete

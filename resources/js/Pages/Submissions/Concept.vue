@@ -34,8 +34,20 @@ function syncUrl(step) {
 const conceptId = ref(Number(page.props.concept?.concept_id) || null);
 
 // --- Step state ---
+// --- Step state ---
 const stepFromUrl = new URLSearchParams(window.location.search).get('step');
-const mainStep = ref(stepFromUrl ? Number(stepFromUrl) : 1);
+
+const dbLastStep = computed(() => {
+  const s = Number(props.concept?.last_step || 0);
+  return s >= 1 && s <= 4 ? s : 0;
+});
+
+const mainStep = ref(
+  stepFromUrl
+    ? Number(stepFromUrl)
+    : (dbLastStep.value || 1)
+);
+
 const currentStep = ref(1);
 const currentStepInner = ref(1);
 watch(mainStep, (step) => {
@@ -145,6 +157,22 @@ function hydrateLeaderFromUser(user, keepDepartment = true) {
   }
 }
 
+watch(
+  () => props.concept?.last_step,
+  (s) => {
+    // if user already has ?step= in URL, don't override
+    const urlStep = new URLSearchParams(window.location.search).get('step');
+    if (urlStep) return;
+
+    const last = Number(s || 0);
+    if (last >= 1 && last <= 4) {
+      mainStep.value = last;
+      currentStepInner.value = last === 2 ? 2 : 1;
+      syncUrl(last);
+    }
+  },
+  { immediate: true }
+);
 
 // ✅ IMPORTANT: run on first load AND when Inertia updates props without remounting
 watch(
@@ -172,7 +200,14 @@ async function hydrateStep2(c) {
 // console.log('🧩 Project Type from backend:', c.project_type);
 // console.log('[Hydrate] Concept Payload:', c);
 
-  selectedCallProposal.value = c.call_proposal_id;
+  // ✅ call proposal
+  if (isComponentConcept.value) {
+    // lock to parent call if component
+    lockComponentCallProposalIfNeeded();
+  } else {
+    selectedCallProposal.value = c.call_proposal_id;
+  }
+
   selectedProposalType.value = String(c.proposal_type);
   selectedProposalClassification.value = String(c.proposal_classification);
 
@@ -270,6 +305,7 @@ async function hydrateStep2(c) {
   } else {
     calculateYears();
   }
+  lockComponentCallProposalIfNeeded();
 }
 
 watch(
@@ -485,9 +521,15 @@ async function goToMainStep(step) {
       showValidationError(["Step 1", ...missing]);
       return;
     }
-    const saved = await saveConceptProposal(1);
-    if (!saved) return;
+
+    // ✅ Only save Step 1 if concept does not exist yet
+    // (prevents re-touching call proposal/proposal type on edit)
+    if (!conceptId.value) {
+      const saved = await saveConceptProposal(1);
+      if (!saved) return;
+    }
   }
+
 
   if (step >= 3 ) {
     const errorsBeforeStep3 = [];
@@ -796,7 +838,10 @@ async function saveConceptProposal(status = 1) {
       concept_id: conceptId.value,
       submission_id: props.userInfo.submission_id || null,
       user_id: props.userInfo.id,
-      call_proposal_id: selectedCallProposal.value,
+      call_proposal_id: isComponentConcept.value
+      ? (lockedCallProposalId.value || selectedCallProposal.value)
+      : selectedCallProposal.value,
+
       proposal_type: selectedProposalType.value,
       proposal_classification: selectedProposalClassification.value,
       public_title: isProgramType.value ? programTitle.value : projectTitle.value,
@@ -916,6 +961,31 @@ async function saveConceptProposal(status = 1) {
 
 // Step 5 review helpers
 const selectedCallProposal = ref(null);
+// ✅ detect component (child of a program)
+const isComponentConcept = computed(() => !!props.concept?.reference_id);
+
+// ✅ parent call id passed via URL (?parent_call_id=123) OR (?call_proposal_id=123)
+const parentCallIdFromUrl = computed(() => {
+  const q = new URLSearchParams(window.location.search);
+  return Number(q.get('parent_call_id') || q.get('call_proposal_id') || 0) || null;
+});
+
+// ✅ single source of truth for component's call proposal
+const lockedCallProposalId = computed(() => {
+  if (!isComponentConcept.value) return null;
+  // priority: URL → backend field (if you later add it) → current selected
+  return parentCallIdFromUrl.value
+    || Number(props.concept?.parent_call_proposal_id || 0) || null;
+});
+
+// ✅ apply locking (call this after hydrate + after callProposals loaded)
+function lockComponentCallProposalIfNeeded() {
+  if (!isComponentConcept.value) return;
+  if (!lockedCallProposalId.value) return;
+
+  selectedCallProposal.value = lockedCallProposalId.value;  // lock UI
+}
+
 const selectedProposalType = ref('');
 const selectedProposalClassification = ref('');
 const callProposalId = computed(() => selectedCallProposal.value || null);
@@ -1502,12 +1572,21 @@ async function checkCallStatus() {
                 <div class="grid grid-cols-1 gap-4 mt-4">
                   <div>
                     <label class="block text-medium font-medium text-gray-700 mb-1">Call for Proposal <span class="text-red-500">*</span></label>
-                    <select v-model="selectedCallProposal" class="w-full border rounded p-2 focus:outline-none focus:ring focus:border-blue-300">
+                    <select
+                      v-model="selectedCallProposal"
+                      class="w-full border rounded p-2 focus:outline-none focus:ring focus:border-blue-300"
+                      :disabled="isComponentConcept"
+                      :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': isComponentConcept }"
+                    >
                       <option value="">Select Call</option>
                       <option v-for="call in callProposals" :key="call.call_proposal_id" :value="call.call_proposal_id">
                         {{ call.title }}
                       </option>
                     </select>
+                    <p v-if="isComponentConcept" class="text-xs text-gray-500 mt-1">
+                      Call for Proposal is locked to the parent Program.
+                    </p>
+
                   </div>
 
                   <div>
