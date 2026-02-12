@@ -593,6 +593,10 @@ class AdminUserController extends Controller
                 $query = $this->buildConceptQuery($type);
                 break;
 
+            case 'all-concept-submissions':
+                $query = $this->buildConceptQuery($type);
+                break;
+
             case 'forwarded-concept':
                 $query = $this->buildConceptQuery($type);
                 break;
@@ -988,6 +992,8 @@ class AdminUserController extends Controller
         } elseif ($type === 'disapprove-concept-proposals') {
             $query->whereIn('c.current_status', [15])
                 ->where('c.proposal_code', 'like', 'CP-%');
+        }elseif ($type === 'all-concept-submissions') {
+            $query->where('c.proposal_code', 'like', 'CP-%');
         }
 
         return $query;

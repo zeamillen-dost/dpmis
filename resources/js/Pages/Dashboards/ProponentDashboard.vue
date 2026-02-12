@@ -35,12 +35,12 @@ const menus = ref([
     classification: 'Concept Proposals',
     icon: 'lightbulb',
     menus: [
-    {name: 'ADD NEW', link: route('concept.add'), icon: 'plus-circle', color: 'bg-red-200'},
-    {name: 'Drafts', link: route('concept.status', 'draft'), icon: 'file-pen', color: 'bg-red-200', key: 'drafts', section: 'concept' },
-    {name: 'Received', link: route('concept.status', 'received'), icon: 'check-circle', color: 'bg-red-200', key: 'received', section: 'concept' },
-    {name: 'Under Evaluation', link: route('concept.status', 'under-evaluation'), icon: 'hourglass-half', color: 'bg-red-200', key: 'under_evaluation', section: 'concept' },
-    {name: 'Endorsed', link: route('concept.status', 'endorsed'), icon: 'thumbs-up', color: 'bg-red-200', key: 'endorsed', section: 'concept' },
-    {name: 'Not Endorsed', link: route('concept.status', 'not-endorsed'), icon: 'thumbs-down', color: 'bg-red-200', key: 'not-endorsed', section: 'concept'}
+    {name: 'ADD NEW', link: route('concept.add'), icon: 'plus-circle', color: 'bg-purple-200'},
+    {name: 'Drafts', link: route('concept.status', 'draft'), icon: 'file-pen', color: 'bg-purple-200', key: 'drafts', section: 'concept' },
+    {name: 'Received', link: route('concept.status', 'received'), icon: 'check-circle', color: 'bg-purple-200', key: 'received', section: 'concept' },
+    {name: 'Under Evaluation', link: route('concept.status', 'under-evaluation'), icon: 'hourglass-half', color: 'bg-purple-200', key: 'under_evaluation', section: 'concept' },
+    {name: 'Endorsed', link: route('concept.status', 'endorsed'), icon: 'thumbs-up', color: 'bg-purple-200', key: 'endorsed', section: 'concept' },
+    {name: 'Not Endorsed', link: route('concept.status', 'not-endorsed'), icon: 'thumbs-down', color: 'bg-purple-200', key: 'not-endorsed', section: 'concept'}
   ]
 
   },
@@ -54,12 +54,41 @@ const menus = ref([
       { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
       { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },
       { name: 'Approved', link: '/fullblown/status?type=approved', icon: 'check-double', color: 'bg-blue-200', key: 'approved', section: 'fullblown' },
-      { name: 'Deferred', link: '/fullblown/status?type=deferred', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferred', section: 'fullblown' },
+      { name: 'Deferpurple', link: '/fullblown/status?type=deferpurple', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferpurple', section: 'fullblown' },
       { name: 'Disapproved', link: '/fullblown/status?type=disapproved', icon: 'circle-xmark', color: 'bg-blue-200', key: 'disapproved', section: 'fullblown' },
       { name: 'All Submissions', link: '/fullblown/status?type=all', icon: 'folder-open', color: 'bg-blue-200', key: 'all_submissions', section: 'fullblown'}
     ]
   }
 ])
+
+const sectionTheme = (title) => {
+  const t = (title || '').toLowerCase()
+
+  if (t.includes('concept')) {
+    return {
+      tag: 'CONCEPT',
+      headerBg: 'bg-purple-600',
+      headerSub: 'bg-purple-50',
+      accent: 'bg-purple-600',
+      chipBg: 'bg-purple-100',
+      chipText: 'text-purple-700',
+      iconBg: 'bg-purple-50',
+      iconText: 'text-purple-700',
+    }
+  }
+
+  return {
+    tag: 'FULL BLOWN',
+    headerBg: 'bg-blue-600',
+    headerSub: 'bg-blue-50',
+    accent: 'bg-blue-600',
+    chipBg: 'bg-blue-100',
+    chipText: 'text-blue-700',
+    iconBg: 'bg-blue-50',
+    iconText: 'text-blue-700',
+  }
+}
+
 </script>
 
 <template>
@@ -70,7 +99,7 @@ const menus = ref([
       <button
         v-if="isImpersonating"
         @click="logoutAs"
-        class="bg-red-600 text-white px-4 py-1 rounded hover:bg-red-700 transition"
+        class="bg-purple-600 text-white px-4 py-1 rounded hover:bg-purple-700 transition"
       >
         Back as ADMIN
       </button>
@@ -81,39 +110,84 @@ const menus = ref([
       <hr class="border-t border-gray-300 my-4" />
     </div>
 
-    <div v-for="menu in menus" :key="menu.classification" class="mb-6">
-      <div class="bg-blue-600 text-white p-4 rounded-lg shadow-lg mb-2">
-        <h2 class="text-lg font-semibold">
-          <font-awesome-icon :icon="menu.icon" /> {{ menu.classification }}
-        </h2>
+<div v-for="menu in menus" :key="menu.classification" class="mb-8">
+
+  <!-- Strong section header -->
+  <div class="rounded-xl overflow-hidden border border-gray-200 shadow-sm">
+    <div class="px-4 py-3 flex items-center justify-between" :class="sectionTheme(menu.classification).headerBg">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center">
+          <font-awesome-icon :icon="menu.icon" class="text-white" />
+        </div>
+
+        <div class="leading-tight">
+          <div class="text-white font-bold text-base">
+            {{ menu.classification }}
+          </div>
+          <div class="text-white/80 text-xs">
+            Track your submissions & statuses
+          </div>
+        </div>
       </div>
+
+      <!-- <span class="text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-white">
+        {{ sectionTheme(menu.classification).tag }}
+      </span> -->
+    </div>
+
+    <!-- tiles container with soft background -->
+    <div class="p-4" :class="sectionTheme(menu.classification).headerSub">
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+
         <a
           v-for="menuItem in menu.menus"
           :key="menuItem.name"
           :href="menuItem.link"
-          class="w-full h-28 p-4 rounded-lg shadow-lg flex flex-col items-center justify-center text-center transition transform hover:scale-105 cursor-pointer relative"
-          :class="menuItem.color"
+          class="relative w-full h-20 p-3 rounded-xl bg-white border border-gray-200 shadow-sm
+                 flex items-center gap-3 transition hover:shadow-md hover:scale-[1.01] cursor-pointer overflow-hidden"
         >
-          <font-awesome-icon :icon="menuItem.icon" class="text-3xl mb-2 text-gray-700" />
-          <span class="font-semibold text-gray-900 text-xl">{{ menuItem.name }}</span>
+          <!-- left accent bar shows Concept vs Full blown -->
+          <div class="absolute left-0 top-0 h-full w-1.5" :class="sectionTheme(menu.classification).accent"></div>
 
-          <!-- Badge -->
-        <!-- <span  v-if="menuItem.key" class="absolute top-2 right-2 text-white text-md font-bold bg-red-600 rounded-full px-2">
-        {{
-            (counts?.[menuItem.section] &&
-            counts[menuItem.section][menuItem.key] !== undefined)
-            ? counts[menuItem.section][menuItem.key]
-            : 0
-        }}
-        </span> WITH ZERO VALUE--> 
-        <span v-if="menuItem.key && counts?.[menuItem.section]?.[menuItem.key] > 0" class="absolute top-2 right-2 text-white text-md font-bold bg-red-600 rounded-full px-2">
-        {{ counts[menuItem.section][menuItem.key] }}
-        </span>
+          <!-- icon badge -->
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center ring-1"
+               :class="[sectionTheme(menu.classification).iconBg, 'ring-gray-200']">
+            <font-awesome-icon :icon="menuItem.icon" class="text-xl" :class="sectionTheme(menu.classification).iconText" />
+          </div>
 
+          <!-- text -->
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-gray-900 text-sm leading-snug truncate">
+              {{ menuItem.name }}
+            </div>
+            <!-- <div class="text-[11px] text-gray-500 mt-0.5">
+              {{ sectionTheme(menu.classification).tag }}
+            </div> -->
+          </div>
 
+          <!-- count badge -->
+          <span
+            v-if="menuItem.key && counts?.[menuItem.section]?.[menuItem.key] > 0"
+           class="absolute top-2 right-2 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow"
+          :class="sectionTheme(menu.classification).accent"
+          >
+            {{ counts[menuItem.section][menuItem.key] }}
+          </span>
+
+          <!-- type chip (extra clarity) -->
+          <span
+            class="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full"
+            :class="[sectionTheme(menu.classification).chipBg, sectionTheme(menu.classification).chipText]"
+          >
+            {{ sectionTheme(menu.classification).tag }}
+          </span>
         </a>
+
       </div>
     </div>
+  </div>
+
+</div>
+
   </div>
 </template>

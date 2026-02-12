@@ -75,6 +75,7 @@ use App\Models\CallProposals;
 use App\Http\Controllers\CouncilDashboardController;
 use App\Http\Controllers\ProgressReportController;
 use App\Http\Controllers\WorkplanReportController;
+use App\Http\Controllers\RdPlanController;
 
 
 
@@ -610,5 +611,22 @@ Route::get('/chatbot', function () {
     return Inertia::render('Chatbot');
 });
 Route::get('/libraries/api/agencies/by-ids', [FullBlownSubmissionsController::class, 'byIds']);
+
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/admin/rd-plan', [RdPlanController::class, 'index'])->name('admin.rd-plan');
+
+    // ✅ add this
+    Route::get('/admin/getProjects', [RdPlanController::class, 'getProjects'])
+        ->name('admin.getProjects');
+
+    // ✅ (optional) if you really use this PATCH route from Vue and it’s NOT in api.php
+    Route::patch('/admin/saveProjectClassification/{project}', [RdPlanController::class, 'saveProjectClassification'])
+        ->name('admin.saveProjectClassification');
+});
+Route::get('/admin/reports/projects.xlsx', [RdPlanController::class, 'exportRdPlanExcel'])
+    ->name('admin.reports.rdplan.excel');
+Route::post('/admin/rdplan/save', [RdPlanController::class, 'save']);
+
 
 

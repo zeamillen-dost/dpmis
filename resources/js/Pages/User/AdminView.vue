@@ -660,30 +660,38 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
 
 
 
-    <!-- Pagination -->
-    <div class="mt-4 flex justify-between items-center text-lg text-red-600">
-      <span v-if="pagination.total > 0">
-        Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}
-      </span>
-      <span v-else>No submissions found.</span>
+<!-- Pagination -->
+<div class="mt-4 flex justify-between items-center text-lg">
 
-      <button
-        :disabled="page <= 1"
-        @click="page--; applyFilters()"
-        class="bg-red-600 text-white px-4 py-1 border rounded hover:bg-gray-100"
-      >
-        Prev
-      </button>
+  <!-- Left side -->
+  <div class="text-red-600">
+    <span v-if="pagination.total > 0">
+      Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}
+    </span>
+    <span v-else>No submissions found.</span>
+  </div>
 
-      <button
-        :disabled="page >= pagination.last_page"
-        @click="page++; applyFilters()"
-        class="bg-blue-600 text-white px-4 py-1 border rounded hover:bg-gray-100"
-      >
-        Next
-      </button>
+  <!-- Right side (buttons grouped) -->
+  <div class="flex gap-2">
+    <button
+      :disabled="page <= 1"
+      @click="page--; applyFilters()"
+      class="bg-red-600 text-white px-4 py-1 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      Prev
+    </button>
 
-    </div>
+    <button
+      :disabled="page >= pagination.last_page"
+      @click="page++; applyFilters()"
+      class="bg-blue-600 text-white px-4 py-1 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      Next
+    </button>
+  </div>
+
+</div>
+
   </div>
 </template>
 
