@@ -17,7 +17,7 @@ const menus = ref([
     classification: 'Proposals',
     icon: 'lightbulb',
     menus: [
-      { divider: true, title: '🟢 NEW & RECEIVED PROPOSALS' },
+      { divider: true, title: 'NEW & RECEIVED PROPOSALS' },
       { name: 'New Submitted Fullblown Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
       { name: 'All Concept Submissions', link: '/admin/proposals/view?type=all-concept-submissions', icon: 'folder-open', color: 'bg-green-100' },
       { name: 'New Submitted Concept Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
@@ -25,7 +25,7 @@ const menus = ref([
       { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
       { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
 
-      { divider: true, title: '📊 PROJECT STATUS FLOW' },
+      { divider: true, title: 'PROJECT STATUS FLOW' },
       { name: 'Forwarded Concept Proposals', link: '/admin/proposals/view?type=forwarded-concept', icon: 'folder-open', color: 'bg-green-100' },
       { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
       { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
@@ -38,18 +38,18 @@ const menus = ref([
       { name: 'In-Progress Evaluation by Project', link: '/admin/proposals/view?type=in-progress-evaluation', icon: 'hourglass-half', color: 'bg-indigo-200' },
       { name: 'For Revision', link: '/admin/proposals/view?type=for-revision', icon: 'file-pen', color: 'bg-indigo-200' },
 
-      { divider: true, title: '✅ ENDORSEMENTS' },
+      { divider: true, title: 'ENDORSEMENTS' },
       { name: 'Endorsed for DOST-GIA Funding (S4CP AND OTHERS)', link: '/admin/proposals/view?type=endorsed-s4cp', icon: 'thumbs-up', color: 'bg-blue-100' },
       { name: 'Endorsed Proposals for Review of SPD–PH', link: '/admin/proposals/view?type=endorsed-spdph', icon: 'file-lines', color: 'bg-blue-100' },
       { name: 'Endorsed FOR DOST-GIA Funding (Council CFP)', link: '/admin/proposals/view?type=endorsed-cfp', icon: 'folder-open', color: 'bg-green-100' },
 
-      { divider: true, title: '🏛️ COUNCIL-YEAR CATEGORIES' },
+      { divider: true, title: 'COUNCIL-YEAR CATEGORIES' },
       { name: 'NRCP-2027', link: '/admin/proposals/view?type=nrcp-2027', icon: 'folder-open', color: 'bg-yellow-200' },
       { name: 'PCAARRD-2027', link: '/admin/proposals/view?type=pcaard-2027', icon: 'folder-open', color: 'bg-yellow-200' },
       { name: 'PCHRD-2027', link: '/admin/proposals/view?type=pchrd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
       { name: 'PCIEERD-2027', link: '/admin/proposals/view?type=pcieerd-2027', icon: 'folder-open', color: 'bg-yellow-200' },
 
-      { divider: true, title: '📂 SUMMARY & AGGREGATES' },
+      { divider: true, title: 'SUMMARY & AGGREGATES' },
       { name: 'Submissions by Proponent', link: '/admin/proposals/view?type=submissions-by-proponent', icon: 'user', color: 'bg-orange-200' },
       { name: 'Submissions by Project', link: '/admin/proposals/view?type=submissions-by-project', icon: 'diagram-project', color: 'bg-orange-200' },
       { name: 'Advanced Search', link: '/admin/proposals/view?type=advanced-search', icon: 'search', color: 'bg-blue-100' },

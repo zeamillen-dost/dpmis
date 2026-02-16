@@ -227,16 +227,20 @@ const hasReal = (v) =>
     String(v).trim() !== "Untitled";
 
 async function onCountryChange(site) {
+    // reset local selections
     site.region = site.province = site.municipality = site.barangay = "";
-    site.regions = site.provinces = site.municipalities = site.barangays = [];
 
-    if (site.country === 177) {
-        const { data } = await axios.get(
-            `/api/locations/regions/${site.country}`
-        );
-        site.regions = data;
+    // reset option lists
+    site.regions = [];
+    site.provinces = [];
+    site.municipalities = [];
+    site.barangays = [];
+
+    if (Number(site.country) === 177) {
+        await ensurePhilippinesOptions(site); // ✅ loads regions immediately
     }
 }
+
 
 async function onRegionChange(site) {
     site.province = site.municipality = site.barangay = "";
@@ -268,8 +272,8 @@ async function onMunicipalityChange(site) {
         site.barangays = data;
     }
 }
-function addSite() {
-    sitesOfImplementation.value.push({
+async function addSite() {
+    const newSite = {
         country: 177,
         region: "",
         province: "",
@@ -284,8 +288,14 @@ function addSite() {
         foreign_municipality: "",
         foreign_barangay: "",
         foreign_district: "",
-    });
+    };
+
+    sitesOfImplementation.value.push(newSite);
+
+    // ✅ preload regions for PH so Region dropdown is immediately usable
+    await ensurePhilippinesOptions(newSite);
 }
+
 
 async function hydrateSitesFromPayload(c) {
     const rows = c?.site_of_implementations || [];
@@ -428,6 +438,10 @@ onMounted(async () => {
 
     await loadSavedStep2bIfAny();
     await prefillFromConcept();
+    // ✅ make Region visible immediately for PH-default sites
+    for (const site of sitesOfImplementation.value) {
+        await ensurePhilippinesOptions(site);
+    }
 
     const s = localData.value.six_ps || {};
 
@@ -887,6 +901,33 @@ watch(
     }
   }
 );
+async function ensurePhilippinesOptions(site) {
+    if (Number(site.country) !== 177) return;
+
+    // Load Regions if empty
+    if (!Array.isArray(site.regions) || site.regions.length === 0) {
+        const { data } = await axios.get(`/api/locations/regions/177`);
+        site.regions = data;
+    }
+
+    // If region already selected, load provinces (useful for hydration)
+    if (site.region && (!Array.isArray(site.provinces) || site.provinces.length === 0)) {
+        const { data } = await axios.get(`/api/locations/provinces/${site.region}`);
+        site.provinces = data;
+    }
+
+    // If province already selected, load municipalities
+    if (site.province && (!Array.isArray(site.municipalities) || site.municipalities.length === 0)) {
+        const { data } = await axios.get(`/api/locations/municipalities/${site.province}`);
+        site.municipalities = data;
+    }
+
+    // If municipality already selected, load barangays
+    if (site.municipality && (!Array.isArray(site.barangays) || site.barangays.length === 0)) {
+        const { data } = await axios.get(`/api/locations/barangays/${site.municipality}`);
+        site.barangays = data;
+    }
+}
 
 </script>
 
