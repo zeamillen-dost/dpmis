@@ -685,8 +685,8 @@ axios.post(route('register'), payload, {
                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                 >
                     <option value="" disabled selected>Select employment status</option>
-                    <option value="Permanent">Permanent</option>
-                    <option value="Contract of Service">Contract of Service</option>
+                    <option value="Regular">Regular</option>
+                    <option value="S&T Fellow">S&T Fellow</option>
                 </select>
 
                 <InputError class="mt-2" :message="form.errors.employment_status" />

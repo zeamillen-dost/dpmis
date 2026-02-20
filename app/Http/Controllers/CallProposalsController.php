@@ -8,7 +8,7 @@ use Inertia\Inertia;
 
 class CallProposalsController extends Controller
 {
-   public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $callsQuery = CallProposals::with('agency')
             ->where('enabled', 1)
@@ -22,8 +22,16 @@ class CallProposalsController extends Controller
 
         $calls = $callsQuery
             ->orderBy('call_proposal_id', 'desc')
-            ->select('call_proposal_id', 'title')
-            ->get();
+            ->get([
+                'call_proposal_id',
+                'title',
+                'cfp_classification',     // ✅ ADD
+                'accepted_proposal_type', // optional but useful
+                'agency_id',              // optional
+                'is_fullblown',           // optional
+                'start_date',             // optional
+                'end_date',               // optional
+            ]);
 
         return response()->json($calls);
     }

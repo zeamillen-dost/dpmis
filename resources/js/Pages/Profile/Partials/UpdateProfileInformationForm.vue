@@ -578,8 +578,8 @@ const removeEducation = async (index, edu) => {
                       <div v-else>
                         <select v-model="form.employment_status" class="w-full border p-1 rounded">
                           <option value="">Select Status</option>
-                          <option value="Permanent">Permanent</option>
-                          <option value="Contract of Service">Contract of Service</option>
+                          <option value="Regular">Regular</option>
+                          <option value="S&T Fellow">S&T Fellow</option>
                         </select>
                       </div>
                     </td>

@@ -300,8 +300,8 @@ const submitProfileImage = async () => {
                     <div v-else>
                         <select v-model="form.employment_status" class="input">
                         <option value="">Select Status</option>
-                        <option value="Permanent">Permanent</option>
-                        <option value="Contract of Service">Contract of Service</option>
+                          <option value="Regular">Regular</option>
+                          <option value="S&T Fellow">S&T Fellow</option>
                         </select>
                     </div>
                 </div>

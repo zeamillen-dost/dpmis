@@ -415,9 +415,9 @@ const componentKey = computed(() => {
                                 <th class="text-left p-3 font-semibold">
                                     PROJECT TITLE
                                 </th>
-                                <th class="text-right p-3 font-semibold">
+                                <!-- <th class="text-right p-3 font-semibold">
                                     CONCEPT ESTIMATED BUDGETARY
-                                </th>
+                                </th> -->
                                 <th class="text-right p-3 font-semibold">
                                     COUNTERPART FUND
                                 </th>
@@ -447,13 +447,13 @@ const componentKey = computed(() => {
                                         }}
                                     </div>
                                 </td>
-                                <td class="p-3 text-right">
+                                <!-- <td class="p-3 text-right">
                                     {{
                                         peso(
                                             row.lib_total ?? row.total_lib ?? 0
                                         )
                                     }}
-                                </td>
+                                </td> -->
                                 <td class="p-3 text-right">
                                     {{ peso(row.counterpart_total ?? 0) }}
                                 </td>
