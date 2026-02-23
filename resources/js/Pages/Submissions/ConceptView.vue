@@ -61,6 +61,40 @@ const getStatuses = async (conceptId) => {
   );
   const concept = computed(() => page.props.concept);
   const userInfo = computed(() => page.props.userInfo);
+
+  // ✅ safe list
+const userProjects = computed(() => userInfo.value?.userProjects ?? [])
+
+// ✅ ONGOING ONLY (status = 17 or 'ongoing')
+const ongoingUserProjects = computed(() => {
+  return userProjects.value.filter((p) => {
+    // try common fields
+    let raw =
+      p?.project_status ??
+      p?.project_status_id ??
+      p?.status_id ??
+      p?.status ??
+      p?.project_status_title ??
+      p?.status_title ??
+      p?.status?.title ??
+      null
+
+    // if object (rare), try extract
+    if (raw && typeof raw === 'object') {
+      raw = raw.status_id ?? raw.id ?? raw.title ?? raw.name ?? null
+    }
+
+    if (raw === null || raw === undefined || String(raw).trim() === '') return false
+
+    // numeric
+    const n = Number(raw)
+    if (!Number.isNaN(n)) return n === 17
+
+    // string
+    return String(raw).trim().toLowerCase() === 'ongoing'
+  })
+})
+
   const componentProjects = computed(() => page.props.componentProjects);
   // masterlists
   const countries = computed(() => page.props.countries);
@@ -514,7 +548,7 @@ const projectDurationMonths = computed(() => {
                   6) Other Ongoing Projects Being Handled by the Project Leader:
                 </td>
                 <td class="border border-black p-2 text-center">
-                  {{ userInfo.userProjects.length }}
+                  {{ ongoingUserProjects.length }}
                 </td>
               </tr>
 
@@ -526,7 +560,7 @@ const projectDurationMonths = computed(() => {
               </tr>
 
               <!-- No projects -->
-              <tr v-if="userInfo.userProjects.length === 0">
+              <tr v-if="ongoingUserProjects.length === 0">
                 <td colspan="5" class="border border-black p-2 text-center italic">
                   No ongoing projects found
                 </td>
@@ -534,7 +568,7 @@ const projectDurationMonths = computed(() => {
 
               <!-- Project rows -->
               <tr
-                v-for="(proj, index) in userInfo.userProjects"
+                v-for="(proj, index) in ongoingUserProjects"
                 :key="index"
               >
                 <td class="border border-black p-2 break-words">
