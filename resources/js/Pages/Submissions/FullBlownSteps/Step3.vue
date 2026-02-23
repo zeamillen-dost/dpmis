@@ -8,7 +8,6 @@ import Swal from "sweetalert2";
 import { useProposalFormStore } from "@/stores/proposalFormStore";
 import AddnewButton from "@/Components/AddnewButton.vue";
 
-
 const proposalFormStore = useProposalFormStore();
 const emit = defineEmits(["update:modelValue", "next", "prev"]);
 
@@ -69,32 +68,31 @@ const programConceptId = computed(
 );
 
 const isStandaloneProgram = computed(() => {
-  return isProgram.value && !programConceptId.value
-})
+    return isProgram.value && !programConceptId.value;
+});
 
 async function fetchProgramRows() {
-  const parentSubmissionId = props.submissionId ?? proposalFormStore.submissionId
-  if (!parentSubmissionId) {
-    programRows.value = []
-    return
-  }
+    const parentSubmissionId = props.submissionId ?? proposalFormStore.submissionId;
+    if (!parentSubmissionId) {
+        programRows.value = [];
+        return;
+    }
 
-  try {
-    isUpdatingProgramRows.value = true
-    const { data } = await axios.get(`/submissions/${parentSubmissionId}/components`)
-    programRows.value = extractRows(data)
-  } catch (err) {
-    console.error("[fetchProgramRows] Error:", err)
-    Swal.fire({
-      icon: "error",
-      title: "Failed to refresh data",
-      text: "Please try again later.",
-    })
-  } finally {
-    isUpdatingProgramRows.value = false
-  }
+    try {
+        isUpdatingProgramRows.value = true;
+        const { data } = await axios.get(`/submissions/${parentSubmissionId}/components`);
+        programRows.value = extractRows(data);
+    } catch (err) {
+        console.error("[fetchProgramRows] Error:", err);
+        Swal.fire({
+            icon: "error",
+            title: "Failed to refresh data",
+            text: "Please try again later.",
+        });
+    } finally {
+        isUpdatingProgramRows.value = false;
+    }
 }
-
 
 /* ---------- Program rows ---------- */
 const programRows = ref([]);
@@ -107,18 +105,10 @@ const peso = (v) =>
     })}`;
 
 const grandTotals = computed(() => {
-    const tBudget = programRows.value.reduce(
-        (s, r) => s + (Number(r.lib_total) || 0),
-        0
-    );
-    const tCounter = programRows.value.reduce(
-        (s, r) => s + (Number(r.counterpart_total) || 0),
-        0
-    );
-    const tDost = programRows.value.reduce(
-        (s, r) => s + (Number(r.dost_total) || 0),
-        0
-    );
+    const tBudget = programRows.value.reduce((s, r) => s + (Number(r.lib_total) || 0), 0);
+    const tCounter = programRows.value.reduce((s, r) => s + (Number(r.counterpart_total) || 0), 0);
+    const tDost = programRows.value.reduce((s, r) => s + (Number(r.dost_total) || 0), 0);
+
     return {
         totalBudget: tBudget,
         totalCounterpart: tCounter,
@@ -130,8 +120,7 @@ const grandTotals = computed(() => {
 function extractRows(payload) {
     if (Array.isArray(payload)) return payload;
     if (payload?.rows && Array.isArray(payload.rows)) return payload.rows;
-    if (payload?.components && Array.isArray(payload.components))
-        return payload.components;
+    if (payload?.components && Array.isArray(payload.components)) return payload.components;
     if (payload?.data && Array.isArray(payload.data)) return payload.data;
     return [];
 }
@@ -200,46 +189,43 @@ async function fetchProjectLibBySubmissionId(subId) {
 
 /* ---------- Lifecycle ---------- */
 onMounted(async () => {
-  isLoadingStep3.value = true;
-  try {
-    if (proposalFormStore.submissionId) {
-      await hydrateProgramMetaFromSubmission();
-    }
+    isLoadingStep3.value = true;
+    try {
+        if (proposalFormStore.submissionId) {
+            await hydrateProgramMetaFromSubmission();
+        }
 
-    if (isProgram.value) {
-      await fetchProgramRows();
-    } else {
-      await fetchProjectLibBySubmissionId(proposalFormStore.submissionId);
+        if (isProgram.value) {
+            await fetchProgramRows();
+        } else {
+            await fetchProjectLibBySubmissionId(proposalFormStore.submissionId);
+        }
+    } catch (err) {
+        console.error("Step3 init error:", err);
+        Swal.fire({
+            icon: "error",
+            title: "Failed to load",
+            text: "Something went wrong while loading Line-Item Budget data.",
+        });
+    } finally {
+        isLoadingStep3.value = false;
     }
-  } catch (err) {
-    console.error("Step3 init error:", err);
-    Swal.fire({
-      icon: "error",
-      title: "Failed to load",
-      text: "Something went wrong while loading Line-Item Budget data.",
-    });
-  } finally {
-    isLoadingStep3.value = false;
-  }
 });
-
 
 /* When we learn the concept id later (after hydration), refetch components */
 watch(
-  [isProgram, () => proposalFormStore.submissionId],
-  async ([nowProgram, subId], [prevNowProgram, prevSubId]) => {
-    if (!nowProgram) return;
-    if (!subId) return;
+    [isProgram, () => proposalFormStore.submissionId],
+    async ([nowProgram, subId], [prevNowProgram, prevSubId]) => {
+        if (!nowProgram) return;
+        if (!subId) return;
 
-    if (subId !== prevSubId || nowProgram !== prevNowProgram) {
-      isLoadingStep3.value = true;
-      await fetchProgramRows();
-      isLoadingStep3.value = false;
+        if (subId !== prevSubId || nowProgram !== prevNowProgram) {
+            isLoadingStep3.value = true;
+            await fetchProgramRows();
+            isLoadingStep3.value = false;
+        }
     }
-  }
 );
-
-
 
 /* Keep LIB in sync for non-program drafts */
 watch(
@@ -311,9 +297,7 @@ async function closeEditModal() {
     if (isProgram.value) {
         await fetchProgramRows();
     }
-
 }
-
 
 /* ---------- Validation ---------- */
 const isBelowThreshold = ref(false);
@@ -335,28 +319,66 @@ const allComponentsHaveData = computed(() =>
 );
 
 const hasAtLeastTwoComponents = computed(() => {
-  if (!isProgram.value) return true; // non-program should not be blocked here
-  return programRows.value.length >= 2;
+    if (!isProgram.value) return true; // non-program should not be blocked here
+    return programRows.value.length >= 2;
 });
 
 function DoneRevision() {
-  const id = props.submissionId ?? proposalFormStore.submissionId;
-  if (id) {
-    window.location.href = `/submissions/${id}/view`;
-  } else {
-    Swal.fire({
-      icon: "error",
-      title: "Missing Submission ID",
-      text: "Cannot redirect without a valid submission ID.",
-    });
-  }
+    const id = props.submissionId ?? proposalFormStore.submissionId;
+    if (id) {
+        window.location.href = `/submissions/${id}/view`;
+    } else {
+        Swal.fire({
+            icon: "error",
+            title: "Missing Submission ID",
+            text: "Cannot redirect without a valid submission ID.",
+        });
+    }
 }
+
 const componentKey = computed(() => {
-  // Force remount when switching between concept-based and standalone
-  return `component-${selectedComponentConcept?.concept_id ?? 'standalone'}-${selectedComponentConcept?.submission_id ?? 'new'}`
-})
+    // Force remount when switching between concept-based and standalone
+    return `component-${selectedComponentConcept?.concept_id ?? "standalone"}-${
+        selectedComponentConcept?.submission_id ?? "new"
+    }`;
+});
 
+/* ================================
+   ✅ NEW: Block Next if ANY YEAR total is 0 (Project View)
+   Source of truth: proposalFormStore.formData.step3 (LIB years)
+================================ */
+const projectLibRows = computed(() => {
+    const raw = proposalFormStore.formData?.step3;
+    if (!raw) return [];
+    return Array.isArray(raw) ? raw : Object.values(raw);
+});
 
+function getYearTotal(row) {
+    const list = Array.isArray(row?.items) ? row.items : [];
+    return list.reduce((sum, i) => {
+        const isCp = Number(i?.counterpart_agency_id) > 0;
+        const amtRaw = isCp
+            ? i?.counterpart_amount ?? i?.amount ?? 0
+            : i?.amount ?? 0;
+
+        const amt = parseFloat(amtRaw);
+        return sum + (Number.isFinite(amt) ? amt : 0);
+    }, 0);
+}
+
+const missingYearLabels = computed(() => {
+    return projectLibRows.value
+        .filter((r) => getYearTotal(r) <= 0)
+        .map((r) => r?.cyear ?? r?.year ?? r?.lib_year ?? "")
+        .filter(Boolean);
+});
+
+const allYearsHaveData = computed(() => {
+    // If no years yet, block.
+    if (projectLibRows.value.length === 0) return false;
+    // Block if any year total is 0
+    return missingYearLabels.value.length === 0;
+});
 </script>
 
 <template>
@@ -364,10 +386,7 @@ const componentKey = computed(() => {
         <h2 class="text-lg font-bold mb-2">Step 3: Line-Item Budget</h2>
         <hr />
 
-        <div
-            v-show="isLoadingStep3"
-            class="flex flex-col items-center justify-center py-20"
-        >
+        <div v-show="isLoadingStep3" class="flex flex-col items-center justify-center py-20">
             <img src="/loading.gif" alt="Loading..." class="w-20 h-20 mb-4" />
             <p class="text-gray-600 text-lg">Loading your data...</p>
         </div>
@@ -376,34 +395,30 @@ const componentKey = computed(() => {
             <!-- PROGRAM VIEW -->
             <div v-if="isProgram" class="mt-4">
                 <div class="flex justify-between items-center mb-3">
-                <h3 class="text-xl font-bold">Component Projects</h3>
+                    <h3 class="text-xl font-bold">Component Projects</h3>
 
-                <AddnewButton @click="openCreateComponentProject">
-                    Add Component Project
-                </AddnewButton>
+                    <AddnewButton @click="openCreateComponentProject">
+                        Add Component Project
+                    </AddnewButton>
                 </div>
+
                 <div
-                v-if="isProgram && programRows.length < 2"
-                class="bg-yellow-50 border border-yellow-300 p-4 text-medium text-gray-700 rounded mb-4"
+                    v-if="isProgram && programRows.length < 2"
+                    class="bg-yellow-50 border border-yellow-300 p-4 text-medium text-gray-700 rounded mb-4"
                 >
-                <strong class="block text-red-700 mb-2">
-                    ⚠ Please be advised that the program must contain a
-                    <strong> minimum of two (2) component projects</strong>.
-                    Failure to comply with this requirement may affect the evaluation and approval process.
-                </strong>
+                    <strong class="block text-red-700 mb-2">
+                        ⚠ Please be advised that the program must contain a
+                        <strong> minimum of two (2) component projects</strong>.
+                        Failure to comply with this requirement may affect the evaluation and approval process.
+                    </strong>
                 </div>
-
 
                 <div class="rounded shadow relative">
                     <div
                         v-if="isUpdatingProgramRows"
                         class="absolute inset-0 flex flex-col items-center justify-center bg-white bg-opacity-80 z-10"
                     >
-                        <img
-                            src="/loading.gif"
-                            alt="Updating..."
-                            class="w-12 h-12 mb-2"
-                        />
+                        <img src="/loading.gif" alt="Updating..." class="w-12 h-12 mb-2" />
                         <p class="text-gray-700 font-medium">
                             Updating component project data...
                         </p>
@@ -412,24 +427,13 @@ const componentKey = computed(() => {
                     <table class="min-w-full border-collapse">
                         <thead>
                             <tr class="bg-blue-200">
-                                <th class="text-left p-3 font-semibold">
-                                    PROJECT TITLE
-                                </th>
-                                <!-- <th class="text-right p-3 font-semibold">
-                                    CONCEPT ESTIMATED BUDGETARY
-                                </th> -->
-                                <th class="text-right p-3 font-semibold">
-                                    COUNTERPART FUND
-                                </th>
-                                <th class="text-right p-3 font-semibold">
-                                    DOST FUND
-                                </th>
+                                <th class="text-left p-3 font-semibold">PROJECT TITLE</th>
+                                <th class="text-right p-3 font-semibold">COUNTERPART FUND</th>
+                                <th class="text-right p-3 font-semibold">DOST FUND</th>
                                 <th class="text-right p-3 font-semibold">
                                     TOTAL (LINE-ITEM BUDGET/LIB)
                                 </th>
-                                <th class="text-center p-3 font-semibold">
-                                    ACTION
-                                </th>
+                                <th class="text-center p-3 font-semibold">ACTION</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -440,20 +444,10 @@ const componentKey = computed(() => {
                             >
                                 <td class="p-3">
                                     <div class="font-medium">
-                                        {{
-                                            row.title ||
-                                            row.project_title ||
-                                            "Untitled"
-                                        }}
+                                        {{ row.title || row.project_title || "Untitled" }}
                                     </div>
                                 </td>
-                                <!-- <td class="p-3 text-right">
-                                    {{
-                                        peso(
-                                            row.lib_total ?? row.total_lib ?? 0
-                                        )
-                                    }}
-                                </td> -->
+
                                 <td class="p-3 text-right">
                                     {{ peso(row.counterpart_total ?? 0) }}
                                 </td>
@@ -461,11 +455,7 @@ const componentKey = computed(() => {
                                     {{ peso(row.dost_total ?? 0) }}
                                 </td>
                                 <td class="p-3 text-right">
-                                    {{
-                                        peso(
-                                            row.lib_total ?? row.total_lib ?? 0
-                                        )
-                                    }}
+                                    {{ peso(row.lib_total ?? row.total_lib ?? 0) }}
                                 </td>
                                 <td class="p-3 text-center">
                                     <button
@@ -480,67 +470,37 @@ const componentKey = computed(() => {
                                         class="px-2 py-1 rounded text-red-600 hover:underline hover:text-red-800"
                                         @click="
                                             confirmDeleteComponentProject &&
-                                                confirmDeleteComponentProject(
-                                                    row
-                                                )
+                                                confirmDeleteComponentProject(row)
                                         "
                                     >
                                         Delete
                                     </button>
                                 </td>
                             </tr>
-                            <!-- <tr v-if="programRows.length === 0">
-                                <td colspan="6" class="p-6 text-center text-gray-500">
-                                    <div class="flex flex-col items-center gap-3">
-                                        <div>No component projects found for this program.</div>
-
-                                        <button
-                                            type="button"
-                                            class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700"
-                                            @click="openCreateComponentProject"
-                                        >
-                                            + Add Component Project
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr> -->
-
                         </tbody>
                     </table>
                 </div>
 
                 <div class="mt-4 space-y-1">
                     <div class="text-right">
-                        <span class="font-bold text-xl mr-3"
-                            >Total Proposed Budget:</span
-                        >
-                        <span class="font-bold text-xl">{{
-                            peso(grandTotals.totalBudget)
-                        }}</span>
+                        <span class="font-bold text-xl mr-3">Total Proposed Budget:</span>
+                        <span class="font-bold text-xl">{{ peso(grandTotals.totalBudget) }}</span>
                     </div>
                     <div class="text-right">
-                        <span class="font-bold text-xl mr-3"
-                            >Total Proposed Counterpart Fund:</span
-                        >
-                        <span class="font-bold text-xl">{{
-                            peso(grandTotals.totalCounterpart)
-                        }}</span>
+                        <span class="font-bold text-xl mr-3">Total Proposed Counterpart Fund:</span>
+                        <span class="font-bold text-xl">{{ peso(grandTotals.totalCounterpart) }}</span>
                     </div>
                     <div class="text-right">
-                        <span class="font-bold text-xl mr-3"
-                            >Total Proposed DOST Fund:</span
-                        >
-                        <span class="font-bold text-xl">{{
-                            peso(grandTotals.totalDost)
-                        }}</span>
+                        <span class="font-bold text-xl mr-3">Total Proposed DOST Fund:</span>
+                        <span class="font-bold text-xl">{{ peso(grandTotals.totalDost) }}</span>
                     </div>
+
                     <div
                         v-if="isBelowRequiredCounterpart"
                         class="bg-red-100 border-l-4 border-red-500 text-black-800 p-4 mt-4 text-sm"
                     >
                         ⚠️ The total Counterpart Fund must be at least
-                        <strong>15%</strong> of the total DOST Fund. Please
-                        adjust the amounts before proceeding.
+                        <strong>15%</strong> of the total DOST Fund. Please adjust the amounts before proceeding.
                     </div>
                 </div>
 
@@ -552,22 +512,20 @@ const componentKey = computed(() => {
                     >
                         ← Back
                     </button>
-                    <a href="/dashboard" class="px-4 py-2 border rounded"
-                        >Cancel</a
-                    >
+                    <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
                     <button
                         type="button"
                         @click="handleNext"
                         :disabled="isBelowRequiredCounterpart || !allComponentsHaveData || !hasAtLeastTwoComponents"
                         class="px-4 py-2 border rounded text-white"
-                        :class="isBelowRequiredCounterpart || !allComponentsHaveData || !hasAtLeastTwoComponents
-                            ? 'bg-gray-400 cursor-not-allowed'
-                            : 'bg-blue-600 hover:bg-blue-700'
+                        :class="
+                            isBelowRequiredCounterpart || !allComponentsHaveData || !hasAtLeastTwoComponents
+                                ? 'bg-gray-400 cursor-not-allowed'
+                                : 'bg-blue-600 hover:bg-blue-700'
                         "
-                        >
+                    >
                         Next →
                     </button>
-
                 </div>
 
                 <div
@@ -594,7 +552,6 @@ const componentKey = computed(() => {
                         />
                     </div>
                 </div>
-
             </div>
 
             <!-- PROJECT VIEW -->
@@ -615,8 +572,20 @@ const componentKey = computed(() => {
                     @save="saveCounterpart"
                 />
 
+                <!-- ✅ NEW: show message if some years are still zero -->
+                <div
+                    v-if="!allYearsHaveData"
+                    class="bg-red-100 border-l-4 border-red-500 text-black-800 p-4 mt-4 text-sm"
+                >
+                    ⚠️ Please add Line-Item Budget entries for all years.
+                    <template v-if="missingYearLabels.length">
+                        Missing year(s): <strong>{{ missingYearLabels.join(", ") }}</strong>
+                    </template>
+                </div>
+
                 <div class="mt-6 flex justify-between">
-                    <button v-if="!isRevisionMode"
+                    <button
+                        v-if="!isRevisionMode"
                         @click="handlePrev"
                         type="button"
                         class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
@@ -625,19 +594,20 @@ const componentKey = computed(() => {
                     </button>
 
                     <button
-                        v-if="!isRevisionMode"  
+                        v-if="!isRevisionMode"
                         type="submit"
                         @click="handleNext"
-                        :disabled="isBelowThreshold"
-                        class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"
+                        :disabled="isBelowThreshold || !allYearsHaveData"
+                        class="px-4 py-2 border rounded text-white"
                         :class="
-                            isBelowThreshold
+                            isBelowThreshold || !allYearsHaveData
                                 ? 'bg-gray-400 cursor-not-allowed'
                                 : 'bg-blue-600 hover:bg-blue-700'
                         "
                     >
                         Next →
                     </button>
+
                     <button
                         v-if="isRevisionMode"
                         @click="DoneRevision"
@@ -645,8 +615,6 @@ const componentKey = computed(() => {
                     >
                         Done Revision
                     </button>
-
-
                 </div>
             </div>
         </div>
