@@ -363,6 +363,49 @@ const formatMoney = (value) => {
     });
 };
 
+const yearTotal = (row) => {
+  const arr = Array.isArray(row?.items) ? row.items : [];
+  const total = arr.reduce((s, i) => {
+    const isCp = Number(i.counterpart_agency_id) > 0;
+    const amt = isCp
+      ? parseFloat(i.counterpart_amount ?? i.amount ?? 0)
+      : parseFloat(i.amount ?? 0);
+    return s + (isNaN(amt) ? 0 : amt);
+  }, 0);
+
+  // avoid float noise
+  return Math.abs(total) < 0.000001 ? 0 : total;
+};
+
+const missingYears = computed(() => {
+  const list = Array.isArray(items.value) ? items.value : Object.values(items.value || {});
+  return list
+    .filter((row) => yearTotal(row) === 0)
+    .map((row) => row.cyear || `LIB #${row.lib_id}`);
+});
+
+const hasZeroYearTotal = computed(() => missingYears.value.length > 0);
+const emit = defineEmits([
+  "edit",
+  "delete",
+  "update:isBelowThreshold",
+  "update:hasZeroYearTotal",
+  "update:missingYears",
+]);
+// emit to parent (so parent can disable Next)
+watch(
+  hasZeroYearTotal,
+  (val) => emit("update:hasZeroYearTotal", val),
+  { immediate: true }
+);
+
+watch(
+  missingYears,
+  (yrs) => emit("update:missingYears", yrs),
+  { immediate: true }
+);
+
+
 // ---------- NEW: tri-modal state ----------
 const COST_TYPES = [
     { id: 0, label: "Direct" },
@@ -821,7 +864,8 @@ const deleteLibItem = async (lib) => {
     }
 };
 
-const emit = defineEmits(["edit", "delete", "update:isBelowThreshold"]);
+
+
 watch(
     isBelowRequiredCounterpart,
     (val) => {
@@ -1920,6 +1964,15 @@ const updateRevisionLib = async () => {
                 ⚠️ The total Counterpart Fund must be at least
                 <strong>15%</strong> of the total DOST Fund. Please adjust the
                 amounts before proceeding.
+            </div>
+            <div
+              v-if="hasZeroYearTotal"
+              class="bg-yellow-100 border-l-4 border-yellow-500 text-black p-4 mt-4 text-sm"
+            >
+              ⚠️ Please add at least one budget item for the following year(s) before proceeding:
+              <ul class="list-disc ml-6 mt-2">
+                <li v-for="y in missingYears" :key="y">{{ y }}</li>
+              </ul>
             </div>
         </div>
 
