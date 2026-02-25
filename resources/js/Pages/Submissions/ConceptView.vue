@@ -312,8 +312,6 @@ const projectDurationMonths = computed(() => {
 
   return years * 12 + months + 1; // inclusive
 });
-
-
   </script>
 
 
