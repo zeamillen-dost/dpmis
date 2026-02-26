@@ -257,17 +257,17 @@ const discoveryOther = ref('');
         </div>
         <div class="mb-4">
           <label class="block font-medium mb-1">
-            10. How did you learn about DPMIS? <span class="text-red-500">*</span>
+            10. How did you learn about this Call Proposal? <span class="text-red-500">*</span>
           </label>
 
           <select v-model="discoverySource" class="w-full p-2 border rounded bg-white">
             <option value="" disabled selected>Select an option</option>
+             <option value="Training">Call Conference</option>
             <option value="Email">Email</option>
             <option value="Office">Office Memo</option>
             <option value="Social">Social Media</option>
             <option value="Colleague">Colleague/Referral</option>
             <option value="DOST">DOST Website</option>
-            <option value="Training">Training/Seminar</option>
             <option value="Others">Others</option>
           </select>
 
