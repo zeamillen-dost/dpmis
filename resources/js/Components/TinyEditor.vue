@@ -71,7 +71,7 @@ const editorConfig = computed(() => {
     'fullscreen',
     'link',
     'lists',
-    'media',
+   
     'nonbreaking',
     'preview',
     'searchreplace',
@@ -87,7 +87,7 @@ const editorConfig = computed(() => {
     'bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | ' +
     'styleselect | formatselect fontselect fontsizeselect | searchreplace | ' +
     'bullist numlist | outdent indent | undo redo | link unlink anchor image | ' +
-    'code forecolor backcolor fullscreen table subscript superscript charmap emoticons media hr ltr rtl | ' +
+    'code forecolor backcolor fullscreen table subscript superscript charmap emoticons  hr ltr rtl | ' +
     'cut copy paste pastetext visualchars visualblocks nonbreaking blockquote template print preview codesample insertdatetime removeformat'
 
   const cleanToolbar = toolbar.replace('image |', '')

@@ -496,9 +496,15 @@ function validateRequiredFields() {
     if (!selectedPriorityAreas.value) errors.push("Priority Area");
     if (!localData.value.executive_summary) errors.push("Executive Summary");
     if (!localData.value.objectives) errors.push("General Objectives");
-    if (!localData.value.specific_objectives)
-        errors.push("Specific Objectives");
-    if (!localData.value.rationale) errors.push("Rationale / Significance");
+    if (!localData.value.specific_objectives)errors.push("Specific Objectives");
+    const rationaleText = htmlToText(localData.value.rationale);
+    const wc = countWords(rationaleText);
+
+    if (!rationaleText) {
+    errors.push("Rationale / Significance");
+    } else if (wc > 300) {
+    errors.push(`Rationale / Significance must not exceed 300 words (currently ${wc}).`);
+    }
     if (!localData.value.gad_score) errors.push("GAD Score");
     if (!localData.value.methodology) errors.push("Methodology");
 
@@ -515,11 +521,11 @@ function validateRequiredFields() {
             errors.push("Summary of Equipment Relevant to the Program");
     }
 
-    if (
-        checkIsRDProject(type) ||
-        checkIsNonRDProject(type) ||
-        checkIsStartupProject(type)
-    ) {
+    if (checkIsTechnicomProject(type)) {
+        if (!localData.value.results_rd_conducted.length)
+            errors.push("Results of Previous R&D Conducted");
+    }
+    if (checkIsRDProject(type) || checkIsNonRDProject(type) || checkIsStartupProject(type)) {
         if (!sitesOfImplementation.value.length)
             errors.push("Site(s) of Implementation");
         else {
@@ -545,7 +551,6 @@ function validateRequiredFields() {
         if (!localData.value.economic_impact) errors.push("Economic Impact");
         if (!localData.value.beneficiaries) errors.push("Target Beneficiaries");
         if (!localData.value.sustainability) errors.push("Sustainability Plan");
-        if (!localData.value.literature_cited) errors.push("Literature Cited");
 
         // ✅ 6Ps validation: At least one output anywhere across all categories
         const sixPs = localData.value.six_ps || {};
@@ -644,11 +649,21 @@ function validateRequiredFields() {
             errors.push("Limitations of the Project");
         if (!localData.value.risks_assumptions)
             errors.push("Risk Management Plan");
+        if (!localData.value.literature_cited) errors.push("Literature Cited");
+
     }
 
     if (checkIsStartupProject(type)) {
         if (!localData.value.marketing_commercial_viability)
             errors.push("Marketing and Commercial Viability");
+        if (!localData.value.startup_background)
+            errors.push("Startup Background");
+
+    }
+
+    if (checkIsNonRDProject(type)) {
+        if (!localData.value.project_management)
+            errors.push("Project Management");
     }
 
     return errors;
@@ -758,6 +773,10 @@ function checkIsNonRDProject(type) {
 
 function checkIsStartupProject(type) {
     return type === 6;
+}
+
+function checkIsTechnicomProject(type) {
+    return type === 7;
 }
 const { formData } = storeToRefs(proposalFormStore);
 
@@ -928,7 +947,25 @@ async function ensurePhilippinesOptions(site) {
         site.barangays = data;
     }
 }
+const htmlToText = (html) => {
+  if (!html) return "";
+  const el = document.createElement("div");
+  el.innerHTML = html;
 
+  // convert &nbsp; to space and trim
+  return (el.textContent || el.innerText || "")
+    .replace(/\u00A0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+const countWords = (text) => {
+  if (!text) return 0;
+  return text.trim().split(/\s+/).filter(Boolean).length;
+};
+
+const rationalePlainText = computed(() => htmlToText(localData.value.rationale));
+const rationaleWordCount = computed(() => countWords(rationalePlainText.value));
 </script>
 
 <template>
@@ -1542,44 +1579,61 @@ async function ensurePhilippinesOptions(site) {
                 </div>
             </div>
 
+            
+            <div v-if=" checkIsStartupProject(proposalType)">
+                <div class="border rounded shadow-lg bg-white">
+                    <div
+                        class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
+                    >
+                        STARTUP BACKGROUND <span class="text-red-500">*</span>
+                    </div>
+                    <div class="p-6">
+                        <TinyEditor
+                            v-model="localData.startup_background"
+                            :submission-id="submissionId"
+                            class="border border-gray-300"
+                            required
+                        />
+                    </div>
+                </div>
+            </div>
+
+
             <!-- (8) INTRODUCTION -->
             <div class="border rounded shadow-lg bg-white">
-                <div
-                    class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
-                >
+                <div class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200">
                     INTRODUCTION
                 </div>
                 <div class="p-6 space-y-4">
-                    <div
-                        v-if="
-                            checkIsRDProject(proposalType) ||
-                            checkIsNonRDProject(proposalType) ||
-                            checkIsStartupProject(proposalType)
-                        "
-                    >
-                        <div>
-                            <label class="block font-bold text-left"
-                                >INTRODUCTION :
-                                <span class="text-red-500">*</span></label
-                            >
-                            <TinyEditor
-                                v-model="localData.introduction"
-                                :submission-id="submissionId"
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label class="block font-bold text-left"
-                                >SCIENTIFIC BASIS / THEORETICAL FRAMEWORK :
-                                <span class="text-red-500">*</span></label
-                            >
-                            <TinyEditor
-                                v-model="localData.scientific_framework"
-                                :submission-id="submissionId"
-                                required
-                            />
-                        </div>
-                    </div>
+                <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType) || checkIsTechnicomProject(proposalType)"
+                     class="space-y-2">
+                  <div>
+                    <label class="block font-bold text-left">
+                      INTRODUCTION : <span class="text-red-500">*</span>
+                    </label>
+                
+                    <!-- remove/override any default bottom margin from TinyEditor -->
+                    <TinyEditor
+                      class="!mb-1"
+                      v-model="localData.introduction"
+                      :submission-id="submissionId"
+                      required
+                    />
+                  </div>
+              
+                  <div>
+                    <label class="block font-bold text-left">
+                      SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span>
+                    </label>
+                
+                    <TinyEditor
+                      class="!mb-0"
+                      v-model="localData.scientific_framework"
+                      :submission-id="submissionId"
+                      required
+                    />
+                  </div>
+                </div>
                     <div>
                         <label class="block font-bold text-left"
                             >GENERAL OBJECTIVES :
@@ -1603,31 +1657,54 @@ async function ensurePhilippinesOptions(site) {
                         />
                     </div>
                     <div>
-                        <label class="block font-bold text-left"
-                            >RATIONALE / SIGNIFICANCE :
-                            <span class="text-red-500">*</span></label
-                        >
-                        <TinyEditor
-                            v-model="localData.rationale"
-                            :submission-id="submissionId"
-                            required
-                        />
+                      <label class="block font-bold text-left">
+                        RATIONALE / SIGNIFICANCE (not to exceed 300 words) :
+                        <span class="text-red-500">*</span>
+                      </label>
+                  
+                      <TinyEditor
+                        v-model="localData.rationale"
+                        :submission-id="submissionId"
+                        required
+                      />
+                  
+                      <!-- word counter -->
+                      <div class="mt-1 flex justify-end text-xs">
+                        <span :class="rationaleWordCount > 300 ? 'text-red-600 font-semibold' : 'text-gray-500'">
+                          {{ rationaleWordCount }}/300 words
+                        </span>
+                      </div>
+                  
+                      <p v-if="rationaleWordCount > 300" class="text-sm text-red-600">
+                        Maximum 300 words only.
+                      </p>
                     </div>
+                </div>
+            </div>
+
+            <div v-if="checkIsTechnicomProject(proposalType)">
+                <div>
+                    <label class="block font-bold text-left"
+                        >RESULTS OF PREVIOUSR&D CONDUCTED:
+                        <span class="text-red-500">*</span></label
+                    >
+                    <TinyEditor
+                        v-model="localData.results_rd_conducted"
+                        :submission-id="submissionId"
+                        required
+                    />
                 </div>
             </div>
 
             <!-- REVIEW OF LITERATURE -->
             <div
-                v-if="
-                    checkIsRDProject(proposalType) ||
-                    checkIsStartupProject(proposalType)
-                "
+                v-if=" checkIsRDProject(proposalType) ||checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)"
             >
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
                     >
-                        REVIEW OF LITERATURE <span class="text-red-500">*</span>
+                        REVIEW OF RELATED LITERATURE <span class="text-red-500">*</span>
                     </div>
                     <div class="p-6">
                         <TinyEditor
@@ -1658,13 +1735,7 @@ async function ensurePhilippinesOptions(site) {
             </div>
 
             <!-- (11) POTENTIAL OUTCOMES & IMPACTS -->
-            <div
-                v-if="
-                    checkIsRDProject(proposalType) ||
-                    checkIsNonRDProject(proposalType) ||
-                    checkIsStartupProject(proposalType)
-                "
-            >
+            <div v-if="checkIsRDProject(proposalType) || checkIsNonRDProject(proposalType) || checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
@@ -3262,45 +3333,59 @@ async function ensurePhilippinesOptions(site) {
                         />
                     </div>
                 </div>
+                            <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
+                <div class="border rounded shadow-lg bg-white">
+                    <div
+                        class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
+                    >
+                        GENDER AND DEVELOPMENT (GAD) SCORE
+                        <span class="text-red-500">*</span>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <AlertBox type="warning" margin="mb-2">
+                            <h2 class="text-lg font-semibold">Note:</h2>
+                            <p>
+                                To get GAD Score, please
+                                <a
+                                    href="https://dpmis.dost.gov.ph/images/gad_score.xlsx"
+                                    target="_blank"
+                                    class="underline text-blue-800 hover:text-blue-600"
+                                    >CLICK HERE</a
+                                >
+                                to download the file and then upload in Step 6.
+                            </p>
+                        </AlertBox>
+                        <input
+                            type="number"
+                            v-model="localData.gad_score"
+                            step="any"
+                            class="w-full border p-2 rounded"
+                            required
+                        />
+                    </div>
+                </div>
             </div>
 
-            <!-- (15) GENDER AND DEVELOPMENT (GAD) SCORE -->
-            <div class="border rounded shadow-lg bg-white">
-                <div
-                    class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
-                >
-                    GENDER AND DEVELOPMENT (GAD) SCORE
-                    <span class="text-red-500">*</span>
+
+            <div v-if=" checkIsNonRDProject(proposalType)">
+                <div class="border rounded shadow-lg bg-white">
+                    <div
+                        class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
+                    >
+                       PROJECT MANAGEMENT (not to exceed one page)
+                        <span class="text-red-500">*</span>
+                    </div>
+                    <div class="p-6">
+                        <TinyEditor
+                            v-model="localData.project_management"
+                            :submission-id="submissionId"
+                        />
+                    </div>
                 </div>
-                <div class="p-6 space-y-4">
-                    <AlertBox type="warning" margin="mb-2">
-                        <h2 class="text-lg font-semibold">Note:</h2>
-                        <p>
-                            To get GAD Score, please
-                            <a
-                                href="https://dpmis.dost.gov.ph/images/gad_score.xlsx"
-                                target="_blank"
-                                class="underline text-blue-800 hover:text-blue-600"
-                                >CLICK HERE</a
-                            >
-                            to download the file and then upload in Step 6.
-                        </p>
-                    </AlertBox>
-                    <input
-                        type="number"
-                        v-model="localData.gad_score"
-                        step="any"
-                        class="w-full border p-2 rounded"
-                        required
-                    />
-                </div>
+
             </div>
 
-            <div
-                v-if="
-                    checkIsRDProject(proposalType) ||
-                    checkIsStartupProject(proposalType)
-                "
+            <div v-if=" checkIsRDProject(proposalType) || checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)"
             >
                 <!-- (16) LIMITATIONS OF THE PROJECT -->
                 <div class="border rounded shadow-lg bg-white">
@@ -3335,13 +3420,7 @@ async function ensurePhilippinesOptions(site) {
                 </div>
             </div>
 
-            <div
-                v-if="
-                    checkIsRDProject(proposalType) ||
-                    checkIsNonRDProject(proposalType) ||
-                    checkIsStartupProject(proposalType)
-                "
-            >
+            <div v-if=" checkIsRDProject(proposalType)|| checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)">
                 <!-- (18) LITERATURE CITED -->
                 <div class="border rounded shadow-lg bg-white">
                     <div
@@ -3359,7 +3438,7 @@ async function ensurePhilippinesOptions(site) {
             </div>
 
             <!-- (19) MARKETING -->
-            <div v-if="checkIsStartupProject(proposalType)">
+            <div v-if="checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
