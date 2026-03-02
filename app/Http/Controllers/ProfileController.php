@@ -111,9 +111,10 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+        $created = [];
 
         foreach ($request->input('projects') as $project) {
-            $user->userProjects()->create([
+            $p = $user->userProjects()->create([
                 'title' => $project['title'],
                 'start_date' => $project['start_date'],
                 'end_date' => $project['end_date'],
@@ -121,11 +122,19 @@ class ProfileController extends Controller
                 'proponent_role_id' => $project['proponent_role_id'],
                 'reference' => $project['reference'],
                 'funding_agency_id' => $project['funding_agency']['agency_id'] ?? null,
-                'other_funding_agency' => $project['funding_agency']['agency_id'] ? null : ($project['funding_agency']['title'] ?? null),
+                'other_funding_agency' => !empty($project['funding_agency']['agency_id'])
+                    ? null
+                    : ($project['funding_agency']['title'] ?? null),
             ]);
+
+            // load relations so frontend immediately has funding_agency + proponent_role
+            $created[] = $p->load(['fundingAgency', 'proponentRole']);
         }
 
-        return response()->json(['message' => 'Projects saved successfully.'], 200);
+        return response()->json([
+            'message' => 'Projects saved successfully.',
+            'projects' => $created,
+        ], 200);
     }
 
     public function updateProjectRoles(Request $request)
@@ -133,18 +142,61 @@ class ProfileController extends Controller
         $request->validate([
             'updates' => 'required|array',
             'updates.*.usr_project_id' => 'required|integer|exists:utxvj_pm_user_data_projects,usr_project_id',
+
+            // ✅ new fields
+            'updates.*.title' => 'required|string|max:255',
+            'updates.*.start_date' => 'required|date',
+            'updates.*.end_date' => 'required|date',
+
+            'updates.*.funding_agency_id' => 'nullable|integer',
+            'updates.*.other_funding_agency' => 'nullable|string|max:255',
+
             'updates.*.project_status' => 'required|in:17,22',
             'updates.*.proponent_role_id' => 'required|integer',
+
+            'updates.*.reference' => 'nullable|string|max:255',
         ]);
 
+        $userId = $request->user()->id;
+
         foreach ($request->input('updates') as $update) {
-            \App\Models\UserProjects::where('usr_project_id', $update['usr_project_id'])->update([
-                'project_status' => $update['project_status'],
-                'proponent_role_id' => $update['proponent_role_id'],
-            ]);
+
+            // if funding_agency_id is set, force other to null
+            if (!empty($update['funding_agency_id'])) {
+                $update['other_funding_agency'] = null;
+            }
+
+            \App\Models\UserProjects::where('usr_project_id', $update['usr_project_id'])
+                ->where('user_id', $userId) // IMPORTANT: prevent editing other users
+                ->update([
+                    'title' => $update['title'],
+                    'start_date' => $update['start_date'],
+                    'end_date' => $update['end_date'],
+                    'funding_agency_id' => $update['funding_agency_id'] ?? null,
+                    'other_funding_agency' => $update['other_funding_agency'] ?? null,
+                    'project_status' => $update['project_status'],
+                    'proponent_role_id' => $update['proponent_role_id'],
+                    'reference' => $update['reference'] ?? null,
+                ]);
         }
 
         return response()->json(['message' => 'Projects updated.']);
+    }
+
+    public function destroyProject(Request $request, $usr_project_id)
+    {
+        $user = $request->user();
+
+        // delete ONLY the logged-in user's project (prevents deleting others)
+        $deleted = \App\Models\UserProjects::where('usr_project_id', $usr_project_id)
+            ->where('user_id', $user->id)   // adjust column if different
+            ->delete();
+
+        if (!$deleted) {
+            return response()->json(['message' => 'Project not found.'], 404);
+        }
+
+        return response()->json(['message' => 'Project deleted.'], 200);
     }
 
 }

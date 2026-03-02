@@ -159,6 +159,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/projects', [ProfileController::class, 'storeProjects'])->name('profile.projects.store');
     Route::put('/profile/projects/update', [ProfileController::class, 'updateProjectRoles'])->name('profile.projects.update');
+    Route::delete('/profile/projects/{usr_project_id}', [ProfileController::class, 'destroyProject'])
+        ->name('profile.projects.destroy');
 
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
 

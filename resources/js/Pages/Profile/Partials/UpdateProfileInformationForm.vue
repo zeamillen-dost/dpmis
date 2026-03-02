@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -53,24 +53,37 @@ const removeExistingProject = async (projectId) => {
     confirmButtonText: 'Yes, delete it!',
   });
 
-  if (confirm.isConfirmed) {
-    try {
-      await axios.delete(`/profile/projects/${projectId}`);
-      Swal.fire('Deleted!', 'Project has been removed.', 'success');
-      await router.reload();
-    } catch (err) {
-      console.error(err);
-      Swal.fire('Error', 'Failed to delete project.', 'error');
-    }
+  if (!confirm.isConfirmed) return;
+
+  try {
+    await axios.delete(route('profile.projects.destroy', projectId));
+
+    // ✅ REAL-TIME remove from UI
+    existingProjects.value = existingProjects.value.filter(
+      p => p.usr_project_id !== projectId
+    );
+
+    // reset edit state (avoid wrong index)
+    editingRowIndex.value = null;
+
+    Swal.fire('Deleted!', 'Project has been removed.', 'success');
+  } catch (err) {
+    console.error(err);
+    Swal.fire('Error', 'Failed to delete project.', 'error');
   }
 };
 
 
 const saveProposals = async () => {
   try {
-    await axios.post(route('profile.projects.store'), {
+    const { data } = await axios.post(route('profile.projects.store'), {
       projects: proposalList.value
     });
+
+    // ✅ REAL-TIME append new projects to UI list
+    if (data?.projects?.length) {
+      existingProjects.value.push(...data.projects);
+    }
 
     Swal.fire({
       icon: 'success',
@@ -79,9 +92,7 @@ const saveProposals = async () => {
       confirmButtonColor: '#10B981',
     });
 
-    proposalList.value = [];
-    router.reload({ only: ['userDetails'] });
-
+    proposalList.value = []; // clear new-entry rows
   } catch (error) {
     console.error(error);
     Swal.fire({
@@ -91,26 +102,52 @@ const saveProposals = async () => {
     });
   }
 };
-
 const saveProjectUpdates = async (i) => {
-  const project = editableProjects.value[i];
+  const row = editableProjects.value[i];
+
+  // build payload for backend
+  const payload = {
+    usr_project_id: row.usr_project_id,
+    title: row.title,
+    start_date: row.start_date,
+    end_date: row.end_date,
+    project_status: row.project_status,
+    proponent_role_id: row.proponent_role_id,
+    reference: row.reference,
+
+    funding_agency_id: row.funding_agency?.agency_id ?? null,
+    other_funding_agency: row.funding_agency?.agency_id
+      ? null
+      : (row.other_funding_agency || null),
+  };
 
   try {
-    const response = await axios.put('/profile/projects/update', { updates: [project] });
+    await axios.put('/profile/projects/update', { updates: [payload] });
 
-    // Get updated role from role list
+    // update role object for display
     const updatedRole = proponent_role.value.find(
-      r => r.role_id === project.proponent_role_id
+      r => r.role_id === payload.proponent_role_id
     );
 
-    // Find and update the project in userDetails
-    const index = userDetails.user_projects.findIndex(
-      p => p.usr_project_id === project.usr_project_id
+    // ✅ REAL-TIME update existingProjects
+    const idx = existingProjects.value.findIndex(
+      p => p.usr_project_id === payload.usr_project_id
     );
 
-    if (index !== -1) {
-      userDetails.user_projects[index].project_status = project.project_status;
-      userDetails.user_projects[index].proponent_role = updatedRole;
+    if (idx !== -1) {
+      existingProjects.value[idx] = {
+        ...existingProjects.value[idx],
+        title: payload.title,
+        start_date: payload.start_date,
+        end_date: payload.end_date,
+        project_status: payload.project_status,
+        reference: payload.reference,
+
+        funding_agency: payload.funding_agency_id ? row.funding_agency : null,
+        other_funding_agency: payload.funding_agency_id ? null : payload.other_funding_agency,
+
+        proponent_role: updatedRole || existingProjects.value[idx].proponent_role,
+      };
     }
 
     editingRowIndex.value = null;
@@ -131,19 +168,31 @@ const editingRowIndex= ref(null);
 const editableProjects = ref([]);
 const updateProposal = (index) => {
   if (editingRowIndex.value === index) {
-    // Cancel editing
-    editingRowIndex.value = null;
-  } else {
-    // Enter editing mode for specific row
-    editingRowIndex.value = index;
-    editableProjects.value = userDetails.user_projects.map(proj => ({
-      usr_project_id: proj.usr_project_id,
-      project_status: proj.project_status,
-      proponent_role_id: proj.proponent_role?.role_id ?? null,
-      original_status: proj.project_status,
-      original_role: proj.proponent_role?.role_id ?? null,
-    }));
+    editingRowIndex.value = null; // cancel
+    return;
   }
+
+  editingRowIndex.value = index;
+
+  editableProjects.value = existingProjects.value.map((proj) => ({
+    usr_project_id: proj.usr_project_id,
+
+    // ✅ make all editable
+    title: proj.title ?? '',
+    start_date: (proj.start_date ?? '').toString().slice(0, 10), // date input needs YYYY-MM-DD
+    end_date: (proj.end_date ?? '').toString().slice(0, 10),
+    project_status: String(proj.project_status ?? ''),
+
+    // funding agency
+    funding_agency: proj.funding_agency ?? null,         // object from your list if exists
+    other_funding_agency: proj.other_funding_agency ?? '',
+
+    // role
+    proponent_role_id: proj.proponent_role?.role_id ?? null,
+
+    // reference
+    reference: proj.reference ?? '',
+  }));
 };
 
 
@@ -153,6 +202,17 @@ defineProps({
 });
 
 const userDetails = usePage().props.userDetails;
+const existingProjects = ref([]);
+
+// keep in sync if the page props ever change (optional but safe)
+watch(
+  () => usePage().props.userDetails?.user_projects,
+  (projects) => {
+    existingProjects.value = (projects || []).map(p => ({ ...p }));
+  },
+  { immediate: true }
+);
+
 const user = usePage().props.userDetails;
 const isEditing = ref(false);
 const areaAssignments = usePage().props.areaAssignments;
@@ -689,57 +749,106 @@ const removeEducation = async (index, edu) => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(proj, i) in userDetails.user_projects" :key="proj.usr_project_id">
-                    <td class="px-4 py-2">{{ proj.title }}</td>
-                    <td class="px-4 py-2">{{ proj.start_date }} - {{ proj.end_date }}</td>
-                    <td class="px-4 py-2">{{ proj.funding_agency?.title || proj.other_funding_agency }}</td>
+                <tr v-for="(proj, i) in existingProjects" :key="proj.usr_project_id">
+                  <!-- Title -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i">
+                      <input v-model="editableProjects[i].title" class="border p-1 rounded w-full text-sm" />
+                    </div>
+                    <div v-else>{{ proj.title }}</div>
+                  </td>
 
-                    <!-- Project Status -->
-                    <td class="px-4 py-2">
-                      <div v-if="editingRowIndex === i">
-                        <select v-model="editableProjects[i].project_status" class="border p-1 rounded text-sm">
-                          <option value="22">Completed</option>
-                          <option value="17">Ongoing</option>
-                        </select>
-                      </div>
-                      <div v-else>
-                       {{ Number(proj.project_status) === 22 ? 'Completed' : 'Ongoing' }}
-                      </div>
-                    </td>
+                  <!-- Period -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i" class="flex gap-2">
+                      <input type="date" v-model="editableProjects[i].start_date" class="border p-1 rounded text-sm" />
+                      <input type="date" v-model="editableProjects[i].end_date" class="border p-1 rounded text-sm" />
+                    </div>
+                    <div v-else>
+                      {{ (proj.start_date || '').toString().slice(0,10) }} - {{ (proj.end_date || '').toString().slice(0,10) }}
+                    </div>
+                  </td>
 
-                    <!-- Editable Role -->
-                    <td class="px-4 py-2">
-                      <div v-if="editingRowIndex === i">
-                        <select v-model="editableProjects[i].proponent_role_id" class="border p-1 rounded text-sm">
-                          <option disabled value="">Select Role</option>
-                          <option v-for="role in proponent_role" :key="role.role_id" :value="role.role_id">
-                            {{ role.title }}
-                          </option>
-                        </select>
-                      </div>
-                      <div v-else>
-                        {{ proj.proponent_role?.title || '—' }}
-                      </div>
-                    </td>
-                    <td class="px-4 py-2">{{ proj.reference || '—' }}</td>
-                    <!-- Actions -->
-                    <td class="px-4 py-2 flex items-center space-x-2">
-                      <!-- Update/Cancel toggle -->
-                      <button @click="updateProposal(i)" class="text-blue-600 hover:text-blue-800" :title="editingRowIndex === i ? 'Cancel Edit' : 'Edit'">
-                        <component :is="editingRowIndex === i ? XMarkIcon : PencilIcon" class="w-5 h-5" />
-                      </button>
+                  <!-- Funding Agency -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i" class="space-y-2">
+                      <Multiselect
+                        v-model="editableProjects[i].funding_agency"
+                        :options="agencies"
+                        :searchable="true"
+                        label="title"
+                        track-by="agency_id"
+                        placeholder="Select Funding Agency"
+                        class="w-full"
+                      />
+                      <!-- if no selected agency, allow "other" -->
+                      <input
+                        v-if="!editableProjects[i].funding_agency"
+                        v-model="editableProjects[i].other_funding_agency"
+                        type="text"
+                        class="border p-1 rounded w-full text-sm"
+                        placeholder="Other funding agency (optional)"
+                      />
+                    </div>
+                    <div v-else>
+                      {{ proj.funding_agency?.title || proj.other_funding_agency || '—' }}
+                    </div>
+                  </td>
 
-                      <!-- Save button (only visible when editing) -->
-                      <button v-if="editingRowIndex === i" @click="saveProjectUpdates(i)" class="text-green-600 hover:text-green-800" title="Save Changes">
-                        <CheckIcon class="w-5 h-5" />
-                      </button>
+                  <!-- Project Status -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i">
+                      <select v-model="editableProjects[i].project_status" class="border p-1 rounded text-sm">
+                        <option value="22">Completed</option>
+                        <option value="17">Ongoing</option>
+                      </select>
+                    </div>
+                    <div v-else>
+                      {{ Number(proj.project_status) === 22 ? 'Completed' : 'Ongoing' }}
+                    </div>
+                  </td>
 
-                      <!-- Trash icon (always visible) -->
-                      <button @click="removeExistingProject(proj.usr_project_id)" class="text-red-500 hover:text-red-700" title="Delete Project">
-                        <TrashIcon class="w-5 h-5" />
-                      </button>
-                    </td>
-                  </tr>
+                  <!-- Role -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i">
+                      <select v-model="editableProjects[i].proponent_role_id" class="border p-1 rounded text-sm">
+                        <option disabled value="">Select Role</option>
+                        <option v-for="role in proponent_role" :key="role.role_id" :value="role.role_id">
+                          {{ role.title }}
+                        </option>
+                      </select>
+                    </div>
+                    <div v-else>
+                      {{ proj.proponent_role?.title || '—' }}
+                    </div>
+                  </td>
+
+                  <!-- Reference -->
+                  <td class="px-4 py-2">
+                    <div v-if="editingRowIndex === i">
+                      <input v-model="editableProjects[i].reference" class="border p-1 rounded w-full text-sm" />
+                    </div>
+                    <div v-else>{{ proj.reference || '—' }}</div>
+                  </td>
+
+                  <!-- Actions -->
+                  <td class="px-4 py-2 flex items-center space-x-2">
+                    <button @click="updateProposal(i)" class="text-blue-600 hover:text-blue-800"
+                            :title="editingRowIndex === i ? 'Cancel Edit' : 'Edit'">
+                      <component :is="editingRowIndex === i ? XMarkIcon : PencilIcon" class="w-5 h-5" />
+                    </button>
+
+                    <button v-if="editingRowIndex === i" @click="saveProjectUpdates(i)"
+                            class="text-green-600 hover:text-green-800" title="Save Changes">
+                      <CheckIcon class="w-5 h-5" />
+                    </button>
+
+                    <button @click="removeExistingProject(proj.usr_project_id)"
+                            class="text-red-500 hover:text-red-700" title="Delete Project">
+                      <TrashIcon class="w-5 h-5" />
+                    </button>
+                  </td>
+                </tr>
                 </tbody>
               </table>
 
