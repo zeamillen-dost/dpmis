@@ -726,6 +726,7 @@ class ConceptSubmissionsController extends Controller
                     '{$proposal_code}' => $proposal_code,
                     '{$title}'         => $concept->public_title,
                     '{$proponent}'     => $proponentName ?: 'N/A',
+                     '{$tracking_id}'   => $proposal_code,
                 ];
 
                 $this->saveSubmissionStatus(new Request([
