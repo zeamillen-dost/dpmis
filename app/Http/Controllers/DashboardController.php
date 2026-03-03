@@ -109,7 +109,8 @@ public function index(Request $request): Response
         in_array('Administrator', $roleNames) ||
         in_array('SPD Records Staff', $roleNames) ||
         in_array('Division Chief', $roleNames) ||
-        in_array('Project Monitoring Staff', $roleNames)
+        in_array('Project Monitoring Staff', $roleNames) ||
+        in_array('Project Proposal Staff', $roleNames)
     ) {
     $adminCounts = [
         // 🟢 NEW & RECEIVED PROPOSALS

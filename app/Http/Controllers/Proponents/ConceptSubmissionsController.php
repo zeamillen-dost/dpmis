@@ -1130,95 +1130,81 @@ class ConceptSubmissionsController extends Controller
 
 
 
-    public function status($statusSlug): Response
-    {
-        
-        $userId = auth()->id();
-        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
-        $isAdmin = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
-        $isRegularUser = collect($roleIds)->contains(2);
+public function status($statusSlug): Response
+{
+    $userId  = auth()->id();
+    $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
 
-        // Special case: Under Evaluation
-       if ($statusSlug === 'under-evaluation') {
+    // Special case: Under Evaluation
+    if ($statusSlug === 'under-evaluation') {
 
-            $underEvalStatusIds = [4,36,37,38,40,43,45,47,49];
+        $underEvalStatusIds = [4,36,37,38,40,43,45,47,49];
 
-            $proposals = ConceptProposal::with([
-                    'program.user.userData',
-                    'cooperatingAgency',
-                    'callProposal',
-                    'status',
-                    'user.userData.institution',
-                ])
-                ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
+        $proposals = ConceptProposal::with([
+                'program.user.userData',
+                'cooperatingAgency',
+                'callProposal',
+                'status',
+                'user.userData.institution',
+            ])
+            ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
 
-                // ✅ ONLY Program/Project (exclude components)
-                ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+            // ✅ ONLY Program/Project (exclude components)
+            ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
 
-                ->when(!$isAdmin, function ($query) use ($userId) {
-                    $query->where('utxvj_pm_submissions_conceptproposal.user_id', $userId);
-                    // ✅ remove the "orWhereIn(reference_id...)" because that is component logic
-                })
-                ->orderBy('date_submitted', 'desc')
-                ->orderBy('concept_id', 'desc')
-                ->get();
+            // ✅ ALWAYS mine (even if admin)
+            ->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
 
+            ->orderBy('date_submitted', 'desc')
+            ->orderBy('concept_id', 'desc')
+            ->get();
 
-            return Inertia::render('Submissions/ConceptStatusList', [
-                'statusLabel' => 'Under Evaluation',
-                'proposals'   => $proposals,
-                'roleId'      => $roleIds,
-                'statusId'    => -1,
-            ]);
-        }
+        return Inertia::render('Submissions/ConceptStatusList', [
+            'statusLabel' => 'Under Evaluation',
+            'proposals'   => $proposals,
+            'roleId'      => $roleIds,
+            'statusId'    => -1,
+        ]);
+    }
 
+    $slugMap = [
+        'not-endorsed'  => 'Not Endorsed',
+    ];
 
-        $slugMap = [
-            'not-endorsed'  => 'Not Endorsed',  // REQUIRED
-        ];
+    $lookupTitle = $slugMap[$statusSlug] ?? str_replace('-', ' ', ucfirst($statusSlug));
 
-        // use mapping or fallback to slug itself
-        $lookupTitle = $slugMap[$statusSlug] ?? str_replace('-', ' ', ucfirst($statusSlug));
+    $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($lookupTitle)])->first();
 
-        // ------------------------------
-        // FIND STATUS
-        // ------------------------------
-        $status = Statuses::whereRaw('LOWER(title) = ?', [strtolower($lookupTitle)])->first();
+    if (!$status) {
+        abort(404, 'Status not found in database');
+    }
 
-        if (!$status) {
-            abort(404, 'Status not found in database');
-        }
-
-       $proposals = ConceptProposal::with([
-        'program.user.userData',
-        'cooperatingAgency',
-        'callProposal',
-        'status',
-        'user.userData.institution',
+    $proposals = ConceptProposal::with([
+            'program.user.userData',
+            'cooperatingAgency',
+            'callProposal',
+            'status',
+            'user.userData.institution',
         ])
-        ->where('current_status', $status->status_id)
+        ->where('utxvj_pm_submissions_conceptproposal.current_status', $status->status_id)
 
         // ✅ ONLY Program/Project (exclude components)
         ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
 
-        ->when(!$isAdmin, function ($query) use ($userId) {
-            $query->where('user_id', $userId);
-            // ✅ remove the "orWhereIn(reference_id...)" because that is component logic
-        })
+        // ✅ ALWAYS mine (even if admin)
+        ->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+
         ->orderBy('date_submitted', 'desc')
         ->orderBy('concept_id', 'desc')
         ->get();
 
-
-
-
-        return Inertia::render('Submissions/ConceptStatusList', [
-            'statusLabel' => $status->title,
-            'proposals'   => $proposals,
-            'roleId'      => $roleIds,
-            'statusId'    => $status->status_id,
-        ]);
-    }
+    return Inertia::render('Submissions/ConceptStatusList', [
+        'statusLabel' => $status->title,
+        'proposals'   => $proposals,
+        'roleId'      => $roleIds,
+        'statusId'    => $status->status_id,
+    ]);
+}
 
 
 
