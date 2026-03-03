@@ -121,10 +121,6 @@ public function index(Request $request): Response
         'new_concept_received' => (clone $adminConceptBase)
             ->where('current_status', 3)
             ->count(),
-        'all_concept_submissions' => (clone $adminConceptBase)
-            ->where('current_status', '>', 1)
-            ->where('proposal_code', 'like', 'CP-%')
-            ->count(),
         'forwarded_concept'=> (clone $adminConceptBase)
              ->whereIn('current_status', [40, 45])
             ->count(),
@@ -155,6 +151,14 @@ public function index(Request $request): Response
 
 
         // 📊 PROJECT STATUS FLOW
+        'drafts' => (clone $adminFullblownBase)
+            ->where('current_status', 1)
+            ->count(),
+
+        'concept_drafts' => (clone $adminConceptBase)
+            ->where('current_status', 1)
+            ->count(),
+
         'for_initial_review' => DB::table('utxvj_pm_submissions as a')
             ->where(function ($q) {
                 $q->whereNull('a.reference_id')

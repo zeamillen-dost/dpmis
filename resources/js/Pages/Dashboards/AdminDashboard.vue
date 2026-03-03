@@ -26,6 +26,8 @@ const menus = ref([
       { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
 
       { divider: true, title: 'PROJECT STATUS FLOW' },
+      { name: 'Draft Fullblown Proposals', link: '/admin/proposals/view?type=drafts', icon: 'file-pen', color: 'bg-indigo-200' },
+      { name: 'Draft Concept Proposals', link: '/admin/proposals/view?type=concept-drafts', icon: 'file-pen', color: 'bg-indigo-200' },
       { name: 'Forwarded Concept Proposals', link: '/admin/proposals/view?type=forwarded-concept', icon: 'folder-open', color: 'bg-green-100' },
       { name: "Forwarded Proposals", link: '/admin/proposals/view?type=forwarded', icon: 'folder-open', color: 'bg-green-100' },
       { name: "Endorsed by the Councils", link: '/admin/proposals/view?type=endorsed-by-the-council', icon: 'folder-open', color: 'bg-green-200' },
@@ -37,6 +39,7 @@ const menus = ref([
       { name: 'Returned for Referral to Other Council', link: '/admin/proposals/view?type=returned-other-council', icon: 'reply', color: 'bg-blue-100' },
       { name: 'In-Progress Evaluation by Project', link: '/admin/proposals/view?type=in-progress-evaluation', icon: 'hourglass-half', color: 'bg-indigo-200' },
       { name: 'For Revision', link: '/admin/proposals/view?type=for-revision', icon: 'file-pen', color: 'bg-indigo-200' },
+      
 
       { divider: true, title: 'ENDORSEMENTS' },
       { name: 'Endorsed for DOST-GIA Funding (S4CP AND OTHERS)', link: '/admin/proposals/view?type=endorsed-s4cp', icon: 'thumbs-up', color: 'bg-blue-100' },
@@ -88,7 +91,7 @@ const menus = ref([
         icon: 'lightbulb',
         menus: [
             { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-purple-200' },
-            { name: 'Drafts', link: '/concept/draft', icon: 'file-pen', color: 'bg-purple-200', key: 'drafts', section: 'concept' },
+            { name: 'Drafts', link: '/concept/draft?scope=mine', icon: 'file-pen', color: 'bg-purple-200', key: 'drafts', section: 'concept' },
             { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-purple-200', key: 'received', section: 'concept' },
             { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half', color: 'bg-purple-200', key: 'under_evaluation', section: 'concept' },
             { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-purple-200', key: 'endorsed', section: 'concept' },
@@ -101,7 +104,7 @@ const menus = ref([
         icon: 'file-signature',
         menus: [
           { name: 'ADD NEW', link: '/submissions/create', icon: 'plus-circle', color: 'bg-blue-200' },
-          { name: 'Drafts', link: '/fullblown/status?type=drafts', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
+          { name: 'Drafts', link: '/fullblown/status?type=drafts&scope=mine', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
           { name: 'Received', link: '/fullblown/status?type=received', icon: 'check-circle', color: 'bg-blue-200', key: 'received', section: 'fullblown' },
           { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
           { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },

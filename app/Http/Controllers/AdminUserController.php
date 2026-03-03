@@ -544,6 +544,7 @@ class AdminUserController extends Controller
         $filterCfpAgency    = $request->input('cfp_agency');             // dropdown (cp.agency_id)
         $filterEvalAgency   = $request->input('evaluating_agency');      // dropdown (sd.evaluating_agency_id)
 
+        
         // 🧩 Base query (fullblown submissions)
         $query = DB::table('utxvj_pm_submissions as a')
             ->where(function ($q) {
@@ -583,6 +584,15 @@ class AdminUserController extends Controller
 
         // 🧩 Apply filter logic by type
         switch ($type) {
+            case 'drafts': // ✅ Fullblown drafts (current_status = 1)
+                $query->where('a.current_status', 1);
+                $whereNullOrZero($query, 'a.program_id'); // optional (keep consistent w/ others)
+                break;
+
+            case 'concept-drafts': // ✅ Concept drafts (current_status = 1)
+                $query = $this->buildConceptQuery($type);
+                break;
+
             case 'new-fullblown-received':
                 $query->where('a.current_status', 3);
                 $whereNullOrZero($query, 'a.program_id');
@@ -844,18 +854,14 @@ class AdminUserController extends Controller
                 $query->where('sd.evaluating_agency_id', (int) $filterEvalAgency);
             }
         }
+            $scopeMine = $request->query('scope') === 'mine';
 
         // ✅ PURE Proponent restriction (only when user has ONLY role_id 2)
-        if ($restrictToUser) {
+        if ($restrictToUser || $scopeMine) {
             if ($isConceptQuery) {
-                $query->where(function ($q) use ($user) {
-                    $q->where('c.user_id', $user->id)
-                        ->orWhereIn('c.reference_id', function ($sub) use ($user) {
-                            $sub->select('concept_id')
-                                ->from('utxvj_pm_submissions_conceptproposal')
-                                ->where('user_id', $user->id);
-                        });
-                });
+                $query->where('c.user_id', $user->id);
+                // NOTE: since your concept query already excludes component (reference_id null/0/''),
+                // c.user_id is enough.
             } else {
                 $query->where('a.user_id', $user->id);
             }
@@ -995,6 +1001,8 @@ class AdminUserController extends Controller
         }elseif ($type === 'all-concept-submissions') {
             $query->where('c.current_status', '>', 1)
             ->where('c.proposal_code', 'like', 'CP-%');
+        } elseif ($type === 'concept-drafts') {
+            $query->where('c.current_status', 1);
         }
 
         return $query;
