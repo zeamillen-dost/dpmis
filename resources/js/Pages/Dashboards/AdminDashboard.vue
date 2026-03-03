@@ -91,7 +91,7 @@ const menus = ref([
         icon: 'lightbulb',
         menus: [
             { name: 'ADD NEW', link: '/concept/add', icon: 'plus-circle', color: 'bg-purple-200' },
-            { name: 'Drafts', link: '/concept/draft?scope=mine', icon: 'file-pen', color: 'bg-purple-200', key: 'drafts', section: 'concept' },
+            { name: 'Drafts', link: '/concept/draft/', icon: 'file-pen', color: 'bg-purple-200', key: 'drafts', section: 'concept' },
             { name: 'Received', link: '/concept/received', icon: 'check-circle', color: 'bg-purple-200', key: 'received', section: 'concept' },
             { name: 'Under Evaluation', link: '/concept/under-evaluation', icon: 'hourglass-half', color: 'bg-purple-200', key: 'under_evaluation', section: 'concept' },
             { name: 'Endorsed', link: '/concept/endorsed', icon: 'thumbs-up', color: 'bg-purple-200', key: 'endorsed', section: 'concept' },
@@ -104,7 +104,7 @@ const menus = ref([
         icon: 'file-signature',
         menus: [
           { name: 'ADD NEW', link: '/submissions/create', icon: 'plus-circle', color: 'bg-blue-200' },
-          { name: 'Drafts', link: '/fullblown/status?type=drafts&scope=mine', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
+          { name: 'Drafts', link: '/fullblown/status?type=drafts', icon: 'file-pen', color: 'bg-blue-200', key: 'drafts', section: 'fullblown' },
           { name: 'Received', link: '/fullblown/status?type=received', icon: 'check-circle', color: 'bg-blue-200', key: 'received', section: 'fullblown' },
           { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
           { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },

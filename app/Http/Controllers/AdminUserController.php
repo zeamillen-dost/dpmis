@@ -854,14 +854,18 @@ class AdminUserController extends Controller
                 $query->where('sd.evaluating_agency_id', (int) $filterEvalAgency);
             }
         }
-            $scopeMine = $request->query('scope') === 'mine';
-
+            
         // ✅ PURE Proponent restriction (only when user has ONLY role_id 2)
-        if ($restrictToUser || $scopeMine) {
+        if ($restrictToUser) {
             if ($isConceptQuery) {
-                $query->where('c.user_id', $user->id);
-                // NOTE: since your concept query already excludes component (reference_id null/0/''),
-                // c.user_id is enough.
+                $query->where(function ($q) use ($user) {
+                    $q->where('c.user_id', $user->id)
+                        ->orWhereIn('c.reference_id', function ($sub) use ($user) {
+                            $sub->select('concept_id')
+                                ->from('utxvj_pm_submissions_conceptproposal')
+                                ->where('user_id', $user->id);
+                        });
+                });
             } else {
                 $query->where('a.user_id', $user->id);
             }

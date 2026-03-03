@@ -31,7 +31,7 @@
           <tr>
             <td style="background-color:#e6f0ff; padding:15px; text-align:center; font-size:12px; color:#333;">
               <p><strong>DOST Project Management Information System</strong><br>
-              <a href="https://dpmis.dost.gov.ph/" style="color:#003366;">https://dpmis.dost.gov.ph/</a></p>
+              <a href="https://dpmisv2.dost.gov.ph/" style="color:#003366;">https://dpmisv2.dost.gov.ph/</a></p>
               <hr style="border:0; border-top:1px solid #ccc; margin:10px 0;">
               <p><em>
                 Please do not reply to this email. For assistance, call (02) 8837-2071 local 2031 / 7532 
