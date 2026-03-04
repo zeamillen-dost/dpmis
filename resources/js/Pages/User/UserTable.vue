@@ -347,11 +347,11 @@ const deleteSelectedUsers = async () => {
                       <!-- <i class="fas fa-eye h-5 w-5"></i> -->
                       <font-awesome-icon  icon="eye"/> 
                     </button>
-                    <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
+                    <button v-if="authUser.roles.some(role => role.role_id === 1 )" @click="loginAs(user.id)" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition" title="Login As">
                       <font-awesome-icon  icon="sign-in-alt"/> 
                     </button>
                     <button
-                      v-if="authUser.roles.some(role => role.role_id === 1)"
+                      v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)"
                       @click="toggleBlockUser(user)"
                       :class="[
                         user.block
@@ -366,7 +366,7 @@ const deleteSelectedUsers = async () => {
                     <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEmailModal(user)" class="bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition" title="Send Email">
                       <font-awesome-icon  icon="fa-envelope"/> 
                     </button>
-                    <button v-if="authUser.roles.some(role => role.role_id === 1)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
+                    <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
                       <font-awesome-icon  icon="fa-edit"/> 
                     </button>
                   </div>
