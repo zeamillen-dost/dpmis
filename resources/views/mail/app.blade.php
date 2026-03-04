@@ -34,8 +34,7 @@
               <a href="https://dpmisv2.dost.gov.ph/" style="color:#003366;">https://dpmisv2.dost.gov.ph/</a></p>
               <hr style="border:0; border-top:1px solid #ccc; margin:10px 0;">
               <p><em>
-                Please do not reply to this email. For assistance, call (02) 8837-2071 local 2031 / 7532 
-                or email <a href="mailto:pmis@dost.gov.ph">pmis@dost.gov.ph</a>.
+                Please do not reply to this email. For assistance, email <a href="mailto:pmis@dost.gov.ph">pmis@dost.gov.ph</a>.
               </em></p>
               <p style="color:#555; font-size:11px;">
                 The message (including attachments) contains confidential information intended only for the named recipient(s). 
