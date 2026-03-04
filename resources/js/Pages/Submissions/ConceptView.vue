@@ -706,7 +706,7 @@ const projectDurationMonths = computed(() => {
                   <input
                     type="checkbox"
                     disabled
-                    :checked="+concept.program_type === 1 && +concept.program_id === +type"
+                    :checked="+concept.program_id === 1 && +concept.program_type === +type"
                   />
                 </td>
 
@@ -715,7 +715,7 @@ const projectDurationMonths = computed(() => {
                   <input
                     type="checkbox"
                     disabled
-                    :checked="+concept.program_type === 2 && +concept.program_id === +type"
+                    :checked="+concept.program_id === 2 && +concept.program_type === +type"
                   />
                 </td>
               </tr>
