@@ -1188,13 +1188,13 @@ const updateRevisionLib = async () => {
                                                                     icon="pencil"
                                                                 />
                                                             </button>
-                                                            <button
+                                                            <!-- <button
                                                                 class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
                                                             >
                                                                 <font-awesome-icon
                                                                     icon="trash"
                                                                 />
-                                                            </button>
+                                                            </button> -->
                                                         </div>
                                                     </td>
                                                 </tr>

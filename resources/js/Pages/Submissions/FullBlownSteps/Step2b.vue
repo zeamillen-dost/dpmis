@@ -879,7 +879,7 @@ async function updateRevision() {
     Swal.fire({
       icon: "success",
       title: "Revision Saved",
-      text: "Your changes have been saved to the audit trail.",
+      text: "Your changes have been saved.",
       timer: 2000,
       showConfirmButton: false,
     });
