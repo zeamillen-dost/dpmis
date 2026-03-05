@@ -730,6 +730,7 @@ const projectDurationMonths = computed(() => {
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('5')" /> Governance</label></li>
                   </ul>
                 </div>
 
@@ -742,9 +743,9 @@ const projectDurationMonths = computed(() => {
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('3')" /> Food and Agriculture</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('4')" /> Industrial Solutions and Competitiveness Development</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('5')" /> Transport and Mobility</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Energy and Utilities System</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Environment & Natural Resources</label></li>
-                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Climate, Disaster Resilience, and Human Security</label></li>
+                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Energy and Utilities System</label></li>
+                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Environment & Natural Resources</label></li>
+                    <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Climate, Disaster Resilience, and Human Security</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('9')" /> Governance</label></li>
                     <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('Others')" /> Others (please specify)</label></li>
                 </ul>
@@ -1266,6 +1267,7 @@ const projectDurationMonths = computed(() => {
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('2')" /> Wealth Creation</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('3')" /> Wealth Protection</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('4')" /> Sustainability</label></li>
+                       <li><label><input type="checkbox" disabled :checked="concept.pillars_id?.includes('5')" /> Governance</label></li>
                   </ul>
                   </div>
 
@@ -1278,9 +1280,9 @@ const projectDurationMonths = computed(() => {
                       <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('3')" /> Food and Agriculture</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('4')" /> Industrial Solutions and Competitiveness Development</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('5')" /> Transport and Mobility</label></li>
-                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Energy and Utilities System</label></li>
-                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Environment & Natural Resources</label></li>
-                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Climate, Disaster Resilience, and Human Security</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('8')" /> Energy and Utilities System</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('6')" /> Environment & Natural Resources</label></li>
+                      <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('7')" /> Climate, Disaster Resilience, and Human Security</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('9')" /> Governance</label></li>
                       <li><label><input type="checkbox" disabled :checked="concept.pareas_id?.includes('Others')" /> Others (please specify)</label></li>
                   </ul>
