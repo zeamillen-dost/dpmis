@@ -66,6 +66,7 @@ const fetchSubmissions = async () => {
         implementing_agency_id: filter.implementing_agency_id,
         cfp_agency: filter.cfp_agency,
         evaluating_agency: filter.evaluating_agency,
+        region_id: filter.region_id,
 
         sortBy: filter.sortBy,
         sortDir: filter.sortDir,
@@ -90,12 +91,13 @@ const fetchSubmissions = async () => {
 }
 
 const toggleSort = (column) => {
-  if (sortBy.value === column) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  if (filter.sortBy === column) {
+    filter.sortDir = filter.sortDir === 'asc' ? 'desc' : 'asc'
   } else {
-    sortBy.value = column
-    sortDir.value = 'asc'
+    filter.sortBy = column
+    filter.sortDir = 'asc'
   }
+  applyFilters()
 }
 
 // --- Added checkbox selection and council forwarding logic ---
@@ -312,7 +314,7 @@ const filter = reactive({
   implementing_agency_id: props.filters?.implementing_agency_id ?? '',
   cfp_agency: props.filters?.cfp_agency ?? '',
   evaluating_agency: props.filters?.evaluating_agency ?? '',
-
+  region_id: props.filters?.region_id ?? '',
   sortBy: props.filters?.sortBy ?? 'date_submitted',
   sortDir: props.filters?.sortDir ?? 'desc',
   perPage: props.filters?.perPage ?? 10,
@@ -324,6 +326,7 @@ const options = reactive({
   statuses: [],
   leaders: [],
   agencies: [],
+  regions: [],
 })
 
 // ✅ load libraries
@@ -334,6 +337,7 @@ const loadFilters = async () => {
   options.statuses = data.statuses
   options.agencies = data.agencies
   options.leaders = data.leaders
+  options.regions = data.regions || []
 }
 
 
@@ -356,7 +360,7 @@ const queryPayload = computed(() => {
     implementing_agency_id: filter.implementing_agency_id || undefined,
     cfp_agency: filter.cfp_agency || undefined,
     evaluating_agency: filter.evaluating_agency || undefined,
-
+    region_id: filter.region_id || undefined,
     sortBy: filter.sortBy || undefined,
     sortDir: apiDir, // ✅ send flipped value
     perPage: filter.perPage || 10,
@@ -381,6 +385,7 @@ const resetFilters = () => {
   filter.implementing_agency_id = ''
   filter.cfp_agency = ''
   filter.evaluating_agency = ''
+    filter.region_id = ''
   filter.sortBy = 'date_submitted'
   filter.sortDir = 'desc'
   filter.perPage = 10
@@ -398,6 +403,7 @@ watch(
     filter.implementing_agency_id,
     filter.cfp_agency,
     filter.evaluating_agency,
+    filter.region_id,
     filter.sortBy,
     filter.sortDir,
     filter.perPage,
@@ -407,6 +413,173 @@ watch(
 
 const isNewConceptReceived = computed(() => props.type === 'new-concept-received')
 
+function csvEscape(val) {
+  if (val === null || val === undefined) return ''
+  const s = String(val).replace(/\r?\n/g, ' ') // keep 1 line per row
+  // wrap in quotes if it contains comma, quote, or newline
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
+  return s
+}
+
+function buildExportRows(list) {
+  return (list || []).map((s) => {
+    const proposalType = Number(s.proposal_type)
+
+    // Project Title column (same rule as your UI)
+    const projectTitle = [2, 4, 6].includes(proposalType) ? (s.project_title ?? '-') : '-'
+
+    // Program Title column (same rule as your UI)
+    let programTitle = '-'
+    if ([1, 3, 5].includes(proposalType)) {
+      programTitle = s.project_title ?? '-'
+    } else if (s.program_title) {
+      programTitle = s.program_title
+    }
+
+    // Leader text (same rule as your UI)
+    let leaderText = ''
+    if ([1, 3, 5].includes(proposalType)) {
+      leaderText = `Program Leader: ${s.submitter_name ?? '-'}`
+    } else if ([2, 4, 6].includes(proposalType)) {
+      leaderText =
+        `Program Leader: ${s.program_leader_name ?? '-'} | ` +
+        `Project Leader: ${s.submitter_name ?? '-'}`
+    } else {
+      leaderText = `Project Leader: ${s.submitter_name ?? '-'}`
+    }
+
+    return [
+      s.proposal_code ?? '-',
+      projectTitle,
+      programTitle,
+      s.implementing_agency_title ?? '-',
+      s.region_titles ?? '-', // ✅ requires your backend select/addSelect from earlier
+      leaderText,
+      s.call_proposal_title ?? '-',
+      s.date_submitted ?? '-',
+      s.current_status_title ?? '-',
+    ]
+  })
+}
+
+async function exportAllMatchingToExcel() {
+  try {
+    Swal.fire({
+      title: 'Exporting...',
+      html: 'Preparing export...',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      didOpen: () => Swal.showLoading(),
+    })
+
+    // ✅ use the same filters you already send to the table
+    const baseParams = { ...queryPayload.value }
+
+    // we will control page/perPage in the loop
+    delete baseParams.page
+
+    const PER_PAGE = 1000 // you can set 500 if server is slow
+    let currentPage = 1
+    let lastPage = 1
+    let allRows = []
+
+    while (currentPage <= lastPage) {
+      Swal.update({
+        html: `Fetching page ${currentPage} of ${lastPage}...`,
+      })
+
+      const res = await axios.get('/admin/proposals/view', {
+        params: {
+          ...baseParams,
+          page: currentPage,
+          perPage: PER_PAGE,
+        },
+        // ✅ ensure controller returns JSON paginator
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json',
+        },
+      })
+
+      const payload = res.data || {}
+      const rows = payload.data || []
+
+      allRows = allRows.concat(rows)
+      lastPage = payload.last_page || 1
+      currentPage++
+    }
+
+    // ✅ keep consistent with your UI: hide component projects (reference_id)
+    allRows = (allRows || []).filter(s => !hasReferenceId(s.reference_id))
+
+    // ✅ reuse your CSV builder
+    const rows = buildExportRows(allRows)
+
+    const headers = [
+      'Proposal Code',
+      'Project Title',
+      'Program Title',
+      'Implementing Agency',
+      'Region',
+      'Proposal Leader',
+      'Call for Proposal',
+      'Date Submitted',
+      'Current Status',
+    ]
+
+    const csvLines = [
+      headers.map(csvEscape).join(','),
+      ...rows.map((r) => r.map(csvEscape).join(',')),
+    ]
+
+    const csv = '\ufeff' + csvLines.join('\r\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+
+    const d = new Date()
+    const yyyy = d.getFullYear()
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    const dd = String(d.getDate()).padStart(2, '0')
+
+    const filename = `Submissions_${props.type || 'all'}_${yyyy}-${mm}-${dd}.csv`
+
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    Swal.close()
+    Swal.fire('Done', `Exported ${allRows.length} rows.`, 'success')
+  } catch (err) {
+    Swal.close()
+    Swal.fire('Error', err.response?.data?.message || err.message || 'Export failed.', 'error')
+  }
+}
+// 🆕 UI toggles
+const showAdvanced = ref(false)
+const showActions = ref(false)
+
+function toggleAdvanced() {
+  showAdvanced.value = !showAdvanced.value
+}
+
+function toggleActions() {
+  showActions.value = !showActions.value
+}
+
+// 🆕 compact region display
+function formatRegionShort(submission) {
+  const raw = (submission?.region_titles || '').trim()
+  if (!raw) return '-'
+
+  const parts = raw.split(',').map(s => s.trim()).filter(Boolean)
+  if (parts.length <= 1) return parts[0] || '-'
+
+  return `${parts[0]} (+${parts.length - 1})`
+}
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -414,28 +587,14 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
   <div class="w-full px-6"><br /><br />
     <h2 class="text-2xl font-bold mb-4">Submissions: {{ statusLabel }}</h2>
 
-    <!-- 💠 Forward to Council Button -->
-<!-- 💠 Actions + Search Tools -->
-<div class="mb-4 flex flex-col gap-4">
+<!-- 💠 Cleaner: Search + Actions + Basic Filters -->
+<div class="mb-4 bg-white border rounded p-4 shadow-sm">
 
-  <!-- Row 1: Action + Search -->
-  <div class="flex justify-between items-center gap-4">
-    <button
-     v-if="canDisapprove && isNewConceptReceived"
+  <!-- Row 1: Search + Actions -->
+  <div class="flex flex-col lg:flex-row lg:items-center gap-3">
 
-      @click="disapproveSelected"
-      class="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
-      :disabled="!selectedIds.length"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
-          viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-              d="M6 18L18 6M6 6l12 12" />
-      </svg>
-      Disapprove Proposal
-    </button>
-
-    <div class="flex gap-2 w-full max-w-lg">
+    <!-- Search -->
+    <div class="flex gap-2 w-full">
       <input
         v-model="filter.search"
         @keyup.enter="applyFilters"
@@ -443,18 +602,55 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
         placeholder="Search title, code, leader, agency..."
         class="border border-gray-300 rounded px-4 py-2 w-full"
       />
+
       <button
         @click="applyFilters"
-        class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+        class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 whitespace-nowrap"
       >
         Apply
       </button>
+
+      <!-- Actions dropdown (instead of crowding buttons) -->
+      <div class="relative">
+        <button
+          @click="toggleActions"
+          class="bg-gray-800 text-white px-4 py-2 rounded hover:bg-gray-900 whitespace-nowrap"
+        >
+          Actions ▾
+        </button>
+
+        <div
+          v-if="showActions"
+          class="absolute right-0 mt-2 w-48 bg-white border rounded shadow-lg z-50"
+        >
+        <button
+          @click="exportAllMatchingToExcel(); showActions=false"
+          class="w-full text-left px-4 py-2 hover:bg-gray-100"
+        >
+          Export to Excel
+        </button>
+
+          <button
+            @click="resetFilters(); showActions=false"
+            class="w-full text-left px-4 py-2 hover:bg-gray-100"
+          >
+            Reset Filters
+          </button>
+        </div>
+      </div>
     </div>
+
+    <!-- Advanced toggle -->
+    <button
+      @click="toggleAdvanced"
+      class="border border-gray-300 px-4 py-2 rounded hover:bg-gray-100 whitespace-nowrap"
+    >
+      {{ showAdvanced ? 'Hide Advanced' : 'Advanced Filters' }}
+    </button>
   </div>
 
-  <!-- Row 2: Joomla-style filters -->
-  <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
-
+  <!-- Row 2: BASIC filters (always visible) -->
+  <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
     <!-- Call for Proposal -->
     <select v-model="filter.call_proposal_id" class="border border-gray-300 rounded px-3 py-2">
       <option value="">All CFP</option>
@@ -470,6 +666,18 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
         {{ s.title }}
       </option>
     </select>
+
+    <!-- Region -->
+    <select v-model="filter.region_id" class="border border-gray-300 rounded px-3 py-2">
+      <option value="">All Regions</option>
+      <option v-for="r in options.regions" :key="r.region_id" :value="r.region_id">
+        {{ r.title }}
+      </option>
+    </select>
+  </div>
+
+  <!-- Row 3: ADVANCED filters (collapsible) -->
+  <div v-show="showAdvanced" class="mt-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
 
     <!-- Leader -->
     <select v-model="filter.user_id" class="border border-gray-300 rounded px-3 py-2">
@@ -504,6 +712,7 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
       <option value="program_title">Program Title</option>
       <option value="submitter_name">Leader</option>
       <option value="implementing_agency">Agency</option>
+      <option value="region">Region</option>
       <option value="current_status">Status</option>
     </select>
 
@@ -521,13 +730,6 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
       <option :value="100">100</option>
     </select>
 
-    <!-- Reset -->
-    <button
-      @click="resetFilters"
-      class="border border-gray-300 rounded px-3 py-2 hover:bg-gray-100"
-    >
-      Reset
-    </button>
   </div>
 </div>
 
@@ -543,6 +745,7 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('public_title')">Project Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('program_title')">Program Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('implementing_agency')">Implementing Agency</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('region')">Region</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_leader')">Proposal Leader</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('cfp')">Call for Proposal</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('date_submitted')">Date Submitted</th>
@@ -614,6 +817,9 @@ const isNewConceptReceived = computed(() => props.type === 'new-concept-received
             {{ submission.implementing_agency_title ?? '-' }}
           </td>
 
+          <td class="px-4 py-2 text-lg">
+            {{ submission.region_titles ?? '-' }}
+          </td>
           <!-- Proposal Leader -->
           <td class="px-4 py-2 leading-tight whitespace-normal text-lg">
             <!-- If Program -->

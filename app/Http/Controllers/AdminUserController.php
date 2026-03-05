@@ -8,6 +8,7 @@ use App\Models\Libraries\HNRDA;
 use App\Models\Libraries\HNRDAItems;
 use App\Models\Libraries\Portfolio;
 use App\Models\Libraries\PriorityAreas;
+use App\Models\Libraries\Region;
 use App\Models\Libraries\ResearchGrantTypes;
 use App\Models\Libraries\SDG;
 use App\Models\Libraries\Socioeconomic;
@@ -543,6 +544,7 @@ class AdminUserController extends Controller
         $filterImplAgencyId = $request->input('implementing_agency_id'); // dropdown
         $filterCfpAgency    = $request->input('cfp_agency');             // dropdown (cp.agency_id)
         $filterEvalAgency   = $request->input('evaluating_agency');      // dropdown (sd.evaluating_agency_id)
+        $filterRegionId = $request->input('region_id'); // 🆕 region dropdown
 
         
         // 🧩 Base query (fullblown submissions)
@@ -759,6 +761,40 @@ class AdminUserController extends Controller
         $firstTable = $query->from;
         $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
         
+        // 🆕 REGION AGGREGATION (for display + search)
+        $regionsBySubmission = DB::table('utxvj_pm_submission_implementation_sites as sis')
+            ->select(
+                'sis.submission_id',
+                DB::raw("GROUP_CONCAT(DISTINCT r.title ORDER BY r.title SEPARATOR ', ') AS region_titles")
+            )
+            ->leftJoin('utxvj_pm_regions as r', 'r.region_id', '=', 'sis.region_id')
+            ->whereNotNull('sis.submission_id')
+            ->whereNotNull('sis.region_id')
+            ->groupBy('sis.submission_id');
+
+        $regionsByConcept = DB::table('utxvj_pm_submission_implementation_sites as sis')
+            ->select(
+                'sis.concept_id',
+                DB::raw("GROUP_CONCAT(DISTINCT r.title ORDER BY r.title SEPARATOR ', ') AS region_titles")
+            )
+            ->leftJoin('utxvj_pm_regions as r', 'r.region_id', '=', 'sis.region_id')
+            ->whereNotNull('sis.concept_id')
+            ->whereNotNull('sis.region_id')
+            ->groupBy('sis.concept_id');
+
+        if ($isConceptQuery) {
+            // assumes your concept query alias is `c`
+            $query->leftJoinSub($regionsByConcept, 'regagg', function ($join) {
+                $join->on('regagg.concept_id', '=', 'c.concept_id');
+            });
+            $query->addSelect('regagg.region_titles as region_titles');
+        } else {
+            $query->leftJoinSub($regionsBySubmission, 'regagg', function ($join) {
+                $join->on('regagg.submission_id', '=', 'a.submission_id');
+            });
+            $query->addSelect('regagg.region_titles as region_titles');
+        }
+
         // ✅ FILTER: Program/Project Leader (literal filter like Joomla)
         if ($leaderId = $request->input('leader_id')) {
 
@@ -781,6 +817,27 @@ class AdminUserController extends Controller
             }
         }
 
+        // 🆕 FILTER: region_id (exists in implementation sites)
+        if (!empty($filterRegionId)) {
+            $regionId = (int) $filterRegionId;
+
+            if ($isConceptQuery) {
+                $query->whereExists(function ($q) use ($regionId) {
+                    $q->select(DB::raw(1))
+                    ->from('utxvj_pm_submission_implementation_sites as sis')
+                    ->whereColumn('sis.concept_id', 'c.concept_id')
+                    ->where('sis.region_id', $regionId);
+                });
+            } else {
+                $query->whereExists(function ($q) use ($regionId) {
+                    $q->select(DB::raw(1))
+                    ->from('utxvj_pm_submission_implementation_sites as sis')
+                    ->whereColumn('sis.submission_id', 'a.submission_id')
+                    ->where('sis.region_id', $regionId);
+                });
+            }
+        }
+
         /**
          * ✅ NEW: apply Joomla filters AFTER type-switch (so they work for both concept and fullblown)
          */
@@ -792,7 +849,9 @@ class AdminUserController extends Controller
                     ->orWhere('cp.title', 'like', "%{$search}%")
                     ->orWhere('inst.title', 'like', "%{$search}%")
                     ->orWhere('u.name', 'like', "%{$search}%")
+                    ->orWhere('regagg.region_titles', 'like', "%{$search}%")
                     ->orWhere('puser.name', 'like', "%{$search}%");
+                    
                 });
             } else {
                 $query->where(function ($q) use ($search) {
@@ -801,6 +860,7 @@ class AdminUserController extends Controller
                     ->orWhere('cp.title', 'like', "%{$search}%")
                     ->orWhere('agen.title', 'like', "%{$search}%")
                     ->orWhere('u.name', 'like', "%{$search}%")
+                    ->orWhere('regagg.region_titles', 'like', "%{$search}%")
                     ->orWhere('program_user.name', 'like', "%{$search}%");
                 });
             }
@@ -883,6 +943,7 @@ class AdminUserController extends Controller
                 'implementing_agency'=> 'inst.title',
                 'submitter_name'     => 'u.name',
                 'program_leader_name'=> 'puser.name',
+                'region' => 'regagg.region_titles',
                 'call_proposal_title'=> 'cp.title',
                 'current_status'     => 'stat.title',
                 'date_submitted'     => 'c.date_submitted',
@@ -894,6 +955,7 @@ class AdminUserController extends Controller
                 'implementing_agency'=> 'agen.title',
                 'submitter_name'     => 'u.name',
                 'program_leader_name'=> 'program_user.name',
+                'region' => 'regagg.region_titles',
                 'call_proposal_title'=> 'cp.title',
                 'current_status'     => 'stat.title',
                 'date_submitted'     => 'sd.date_submitted',
@@ -929,6 +991,7 @@ class AdminUserController extends Controller
                 'section_id',
                 'senior_id',
                 'implementing_agency_id',
+                 'region_id',
                 'cfp_agency',
                 'evaluating_agency',
                 'sortBy',
@@ -1411,6 +1474,7 @@ private function getMessages($submissionId)
     public function filterOptions()
     {
         return response()->json([
+            
             'callProposals' => CallProposals:: where('enabled', 1)
                 ->orderByDesc('call_proposal_id')
                 ->select('call_proposal_id', 'title')
@@ -1433,6 +1497,10 @@ private function getMessages($submissionId)
                 ->orderBy('u.name')
                 ->select('u.id', 'u.name')
                 ->get(),
+
+            'regions' => Region::orderBy('title')
+            ->select('region_id', 'title')
+            ->get(),
         ]);
     }
 
