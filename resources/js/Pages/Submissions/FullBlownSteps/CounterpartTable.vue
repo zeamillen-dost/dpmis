@@ -377,11 +377,18 @@ const yearTotal = (row) => {
   return Math.abs(total) < 0.000001 ? 0 : total;
 };
 
+const getYearLabel = (row) => {
+  if (row?.projectYear !== null && row?.projectYear !== undefined && row?.projectYear !== '') {
+    return `Year ${row.projectYear}`;
+  }
+  return row?.cyear || `LIB #${row.lib_id}`;
+};
+
 const missingYears = computed(() => {
   const list = Array.isArray(items.value) ? items.value : Object.values(items.value || {});
   return list
     .filter((row) => yearTotal(row) === 0)
-    .map((row) => row.cyear || `LIB #${row.lib_id}`);
+    .map((row) => getYearLabel(row));
 });
 
 const hasZeroYearTotal = computed(() => missingYears.value.length > 0);
@@ -1035,7 +1042,7 @@ const updateRevisionLib = async () => {
                             <td
                                 class="p-3 border border-blue-800 font-semibold"
                             >
-                                {{ item.cyear }}
+                                {{ item.projectYear ? `Year ${item.projectYear}` : item.cyear }}
                             </td>
 
                             <!-- COUNTERPART TOTAL -->

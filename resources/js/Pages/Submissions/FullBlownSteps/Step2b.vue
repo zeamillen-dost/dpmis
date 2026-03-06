@@ -369,56 +369,189 @@ async function prefillFromConcept() {
     const c = selectedConcept.value?.concept;
     if (!c) return;
 
-    const current = localData.value;
-    // console.log('[S2B] current.pillars_id:', current.pillars_id)
-    // console.log('[S2B] c.pillars_id:', c.pillars_id)
+    const current = localData.value || {};
+
     proposalFormStore.updateStep("step2b", {
         public_title: hasReal(current.public_title)
             ? current.public_title
             : c.public_title || "",
-        target_start_date: fmtDate(c.target_start_date),
-        target_completion_date: fmtDate(c.target_completion_date),
+
+        target_start_date: hasReal(current.target_start_date)
+            ? fmtDate(current.target_start_date)
+            : fmtDate(c.target_start_date),
+
+        target_completion_date: hasReal(current.target_completion_date)
+            ? fmtDate(current.target_completion_date)
+            : fmtDate(c.target_completion_date),
 
         implementing_agency_id: hasReal(current.implementing_agency_id)
             ? current.implementing_agency_id
-            : null,
+            : c.implementing_agency_id ?? null,
+
+        co_implementing_agency_ids: hasReal(current.co_implementing_agency_ids)
+            ? current.co_implementing_agency_ids
+            : c.co_implementing_agency_ids ?? "",
+
         cooperating_agencies: hasReal(current.cooperating_agencies)
             ? current.cooperating_agencies
             : c.cooperating_agency_id
-            ? `"\${c.cooperating_agency_id}"`
+            ? `"${c.cooperating_agency_id}"`
             : "",
+
+        research_type: hasReal(current.research_type)
+            ? current.research_type
+            : c.research_type ?? null,
+
+        hnrda_id: hasReal(current.hnrda_id)
+            ? current.hnrda_id
+            : c.hnrda_id ?? null,
+
+        hnrda_item_id: hasReal(current.hnrda_item_id)
+            ? current.hnrda_item_id
+            : c.hnrda_item_id ?? null,
+
+        sdg_ids: hasReal(current.sdg_ids)
+            ? current.sdg_ids
+            : c.sdg_ids ?? "",
+
+        socioE_ids: hasReal(current.socioE_ids)
+            ? current.socioE_ids
+            : c.socioE_ids ?? "",
+
+        portfolio_ids: hasReal(current.portfolio_ids)
+            ? current.portfolio_ids
+            : c.portfolio_ids ?? "",
+
         pillars_id: hasReal(current.pillars_id)
             ? Number(current.pillars_id)
             : hasReal(c.pillars_id)
             ? Number(c.pillars_id)
             : null,
+
         pareas_id: hasReal(current.pareas_id)
             ? Number(current.pareas_id)
-            : Number(c.pareas_id ?? 0),
+            : hasReal(c.pareas_id)
+            ? Number(c.pareas_id)
+            : null,
+
+        executive_summary: hasReal(current.executive_summary)
+            ? current.executive_summary
+            : c.executive_summary || "",
+
+        introduction: hasReal(current.introduction)
+            ? current.introduction
+            : c.introduction || "",
+
+        rationale: hasReal(current.rationale)
+            ? current.rationale
+            : c.rationale || "",
+
+        scientific_framework: hasReal(current.scientific_framework)
+            ? current.scientific_framework
+            : c.scientific_framework || "",
+
+        objectives: hasReal(current.objectives)
+            ? current.objectives
+            : c.objectives || "",
+
+        specific_objectives: hasReal(current.specific_objectives)
+            ? current.specific_objectives
+            : c.specific_objectives || "",
+
+        literature: hasReal(current.literature)
+            ? current.literature
+            : c.literature || "",
+
+        methodology: hasReal(current.methodology)
+            ? current.methodology
+            : c.methodology || "",
+
+        expected_outcome: hasReal(current.expected_outcome)
+            ? current.expected_outcome
+            : c.expected_outcome || "",
+
+        social_impact: hasReal(current.social_impact)
+            ? current.social_impact
+            : c.social_impact || "",
+
+        economic_impact: hasReal(current.economic_impact)
+            ? current.economic_impact
+            : c.economic_impact || "",
+
+        beneficiaries: hasReal(current.beneficiaries)
+            ? current.beneficiaries
+            : c.beneficiaries || "",
+
+        sustainability: hasReal(current.sustainability)
+            ? current.sustainability
+            : c.sustainability || "",
+
+        limitations: hasReal(current.limitations)
+            ? current.limitations
+            : c.limitations || "",
+
+        risks_assumptions: hasReal(current.risks_assumptions)
+            ? current.risks_assumptions
+            : c.risks_assumptions || "",
+
+        literature_cited: hasReal(current.literature_cited)
+            ? current.literature_cited
+            : c.literature_cited || "",
+
+        project_management: hasReal(current.project_management)
+            ? current.project_management
+            : c.project_management || "",
+
+        startup_background: hasReal(current.startup_background)
+            ? current.startup_background
+            : c.startup_background || "",
+
+        marketing_commercial_viability: hasReal(current.marketing_commercial_viability)
+            ? current.marketing_commercial_viability
+            : c.marketing_commercial_viability || "",
+
+        results_rd_conducted: hasReal(current.results_rd_conducted)
+            ? current.results_rd_conducted
+            : c.results_rd_conducted || "",
+
+        gad_score: hasReal(current.gad_score)
+            ? current.gad_score
+            : c.gad_score || "",
     });
-    await hydrateSitesFromPayload(c);
+
+    // ✅ only hydrate concept sites if saved sites are still empty
+    const hasSavedSites =
+        Array.isArray(sitesOfImplementation.value) &&
+        sitesOfImplementation.value.length > 0 &&
+        sitesOfImplementation.value.some((site) => hasReal(site.country));
+
+    if (!hasSavedSites && Array.isArray(c.site_of_implementations) && c.site_of_implementations.length) {
+        await hydrateSitesFromPayload(c);
+    }
 }
 
 async function loadSavedStep2bIfAny() {
     if (!proposalFormStore.submissionId) return false;
+
     try {
         const { data } = await axios.get(
             `/submissions/${proposalFormStore.submissionId}/step2b`
         );
 
         if (hasAnyStep2bData(data)) {
-            //  merge program_equipments into store
             proposalFormStore.updateStep("step2b", {
+                ...proposalFormStore.formData.step2b,
                 ...data,
+                target_start_date: fmtDate(data.target_start_date),
+                target_completion_date: fmtDate(data.target_completion_date),
                 program_equipments: Array.isArray(data.program_equipments)
                     ? data.program_equipments
                     : [],
             });
 
-            if (Array.isArray(data.submission?.site_of_implementations)) {
+            if (Array.isArray(data.submission?.implementation_sites)) {
                 await hydrateSitesFromPayload({
-                    site_of_implementations:
-                        data.submission.site_of_implementations,
+                    site_of_implementations: data.submission.implementation_sites,
                 });
             }
 
@@ -427,6 +560,7 @@ async function loadSavedStep2bIfAny() {
     } catch (e) {
         console.warn("No saved step2b yet:", e);
     }
+
     return false;
 }
 
@@ -436,8 +570,10 @@ onMounted(async () => {
         countries.value = data;
     } catch {}
 
+    // ✅ call both
     await loadSavedStep2bIfAny();
     await prefillFromConcept();
+
     // ✅ make Region visible immediately for PH-default sites
     for (const site of sitesOfImplementation.value) {
         await ensurePhilippinesOptions(site);
@@ -480,7 +616,8 @@ onMounted(async () => {
 
 // If the user changes concept after coming back from step1
 watch(selectedConcept, async (v) => {
-    if (v) await prefillFromConcept();
+    if (!v) return;
+    await prefillFromConcept();
 });
 
 function validateRequiredFields() {
@@ -910,16 +1047,17 @@ function DoneRevision() {
 
 
 watch(
-  () => localData.target_start_date,
+  () => localData.value.target_start_date,
   (newStart) => {
     if (
-      localData.target_completion_date &&
-      localData.target_completion_date < newStart
+      localData.value.target_completion_date &&
+      localData.value.target_completion_date < newStart
     ) {
-      localData.target_completion_date = newStart; // auto-fix
+      localData.value.target_completion_date = newStart;
     }
   }
 );
+
 async function ensurePhilippinesOptions(site) {
     if (Number(site.country) !== 177) return;
 
