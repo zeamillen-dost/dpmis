@@ -109,7 +109,7 @@ const viewProfile = (id) => {
               </button>
 
               <!-- Activate -->
-              <button
+              <!-- <button
                 @click="activateUser(user.id)"
                 class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md
                       bg-green-600 text-white text-sm font-medium
@@ -117,7 +117,7 @@ const viewProfile = (id) => {
               >
                 <font-awesome-icon icon="check" />
                 Activate
-              </button>
+              </button> -->
 
               <!-- Remove -->
               <button
