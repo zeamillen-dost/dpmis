@@ -1084,9 +1084,9 @@ const selectedThemeLabel = computed(() => {
     '3': 'Food and Agriculture',
     '4': 'Industrial Solutions and Competitiveness Development',
     '5': 'Transport and Mobility',
-    '6': 'Climate, Disaster Resilience, and Human Security',
-    '7': 'Energy and Utilities System',
-    '8': 'Environment and Natural Resources',
+    '7': 'Climate, Disaster Resilience, and Human Security',
+    '8': 'Energy and Utilities System',
+    '6': 'Environment and Natural Resources',
     '9': 'Governance'
   };
   const key = String(selectedThemes.value);
