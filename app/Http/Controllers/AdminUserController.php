@@ -175,6 +175,7 @@ class AdminUserController extends Controller
     {
         $users = User::with('roles')
             ->where('block', 1)
+            ->whereNotNull('email_verified_at') // ✅ only email-verified users
             ->where('registerDate', '>=', now()->subDays(30))
             ->orderByDesc('registerDate')
             ->get()
@@ -196,7 +197,6 @@ class AdminUserController extends Controller
             'auth_user' => Auth::user(),
         ]);
     }
-
 
     public function destroyBlockedUser($id)
     {
