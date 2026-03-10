@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Gate;   // ⬅️ add this
+use Illuminate\Support\Facades\URL;
 
 // ⬇️ add these:
 use Laravel\Passport\Passport;
@@ -32,37 +33,36 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
+
     public function boot(): void
     {
+        // 🔴 ADD THIS FIRST
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
 
+        config([
+            'passport.password.enabled'  => true,
+            'passport.password.provider' => 'users',
+        ]);
 
-  	  config([
-        'passport.password.enabled'  => true,
-        'passport.password.provider' => 'users',
-    ]);
         Vite::prefetch(concurrency: 3);
+
         Inertia::share([
             'auth' => fn () => [
                 'user' => Auth::user(),
-            'can'  => fn () => [
-            // will be true only if the signed-in user passes the Gate
-            'editAgenda' => Auth::check() ? Gate::allows('edit-agenda') : false,
-        ],
+                'can'  => fn () => [
+                    'editAgenda' => Auth::check() ? Gate::allows('edit-agenda') : false,
+                ],
             ],
         ]);
 
-
-
-        
-        //  Define scopes shown / enforced by Passport
         Passport::tokensCan([
             'dpmis:read'  => 'Read DPMIS resources',
             'dpmis:write' => 'Write DPMIS resources',
-        ]); // docs: Token Scopes → Defining Scopes. :contentReference[oaicite:1]{index=1}
+        ]);
 
-        // (Optional) Shorten token lifetimes
         Passport::tokensExpireIn(CarbonInterval::hours(2));
         Passport::refreshTokensExpireIn(CarbonInterval::days(30));
-        // docs: Configuration → Token Lifetimes. :contentReference[oaicite:2]{index=2}
     }
 }
