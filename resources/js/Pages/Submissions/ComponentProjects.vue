@@ -364,10 +364,10 @@ const isReadyToShowProjects = ref(false)
 
           await Swal.fire({
             icon: 'success',
-            title: conceptId ? 'Component Updated' : 'Component Saved',
+            title: conceptId ? 'Component Updated' : 'Details Saved',
             text: conceptId
               ? 'The component project has been updated successfully.'
-              : 'The component project has been saved successfully.',
+              : 'Proceed to Estimated Budgetary.',
           });
 
           // switch to LIB tab
@@ -1144,8 +1144,39 @@ const wordCountSummary = computed(() => {
 
 const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500)
 
+const canProceedToNextStep = computed(() => {
+  if (componentProjects.value.length < 2) return false;
 
+  return componentProjects.value.every(proj => {
+    const amount = totaldisplayBudget(proj);
+    return amount && amount > 0;
+  });
+});
+function handleNextStep() {
+  if (componentProjects.value.length < 2) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Minimum Components Required',
+      text: 'A Program proposal must contain at least two Component Projects.',
+    });
+    return;
+  }
 
+  const missingBudget = componentProjects.value.find(
+    proj => totaldisplayBudget(proj) <= 0
+  );
+
+  if (missingBudget) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Estimated Budgetary Required',
+      text: 'Each Component Project must have an Estimated Budgetary before proceeding.',
+    });
+    return;
+  }
+
+  emit('goToNextStep');
+}
 </script>
 
 
@@ -1197,8 +1228,13 @@ const isOverLimitSummary = computed(() => wordCountSummary.value >= 1500)
               </tbody>
             </table>
             <!-- Save and Next button -->
-            <div class="flex justify-end gap-4 pt-6" v-if="componentProjects.length >= 2">
-              <button type="button" @click="emit('goToNextStep')" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
+            <div class="flex justify-end gap-4 pt-6">
+              <button
+                type="button"
+                @click="handleNextStep"
+                :disabled="!canProceedToNextStep"
+                class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 Save and Next →
               </button>
             </div>
