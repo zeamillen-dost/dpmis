@@ -10,7 +10,7 @@ const userRoleIds = computed(() =>
 )
 
 const canAccessCouncilDashboard = computed(() => {
-  const allowed = [1, 11, 12, 13, 14]
+  const allowed = [1, 11, 12, 13, 14,15]
   return userRoleIds.value.some(id => allowed.includes(id))
 })
 
@@ -19,6 +19,7 @@ const councilKey = computed(() => {
   if (userRoleIds.value.includes(12)) return 'pcieerd'
   if (userRoleIds.value.includes(13)) return 'pchrd'
   if (userRoleIds.value.includes(14)) return 'pcaarrd'
+  if (userRoleIds.value.includes(15)) return 'tapi'
   if (userRoleIds.value.includes(1)) return 'all'
   return ''
 })

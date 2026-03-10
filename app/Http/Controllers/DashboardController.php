@@ -351,15 +351,24 @@ public function index(Request $request): Response
     }
 
 //  Choose which dashboard to render:
+        // 🏛️ COUNCIL USERS (11–15) → Council Dashboard
+        if (collect($roleIds)->intersect([11,12,13,14,15])->isNotEmpty()) {
 
-        // 🏛️ COUNCIL USERS (11–14) → Council Dashboard
-        if (collect($roleIds)->intersect([11, 12, 13, 14])->isNotEmpty()) {
+            $councilMap = [
+                11 => 'nrcp',
+                12 => 'pcieerd',
+                13 => 'pchrd',
+                14 => 'pcaarrd',
+                15 => 'tapi',
+            ];
+
+            $councilKey = collect($roleIds)
+                ->map(fn ($role) => $councilMap[$role] ?? null)
+                ->first(fn ($val) => $val !== null);
+
             return Inertia::render('Dashboards/CouncilDashboard', [
                 'user'       => $user,
-                'councilKey' => collect($roleIds)->contains(11) ? 'nrcp'
-                            : (collect($roleIds)->contains(12) ? 'pcieerd'
-                            : (collect($roleIds)->contains(13) ? 'pchrd'
-                            : (collect($roleIds)->contains(14) ? 'pcaarrd' : null))),
+                'councilKey' => $councilKey,
                 'counts'     => [],
             ]);
         }

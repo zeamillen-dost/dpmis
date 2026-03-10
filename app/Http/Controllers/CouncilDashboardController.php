@@ -178,7 +178,7 @@ class CouncilDashboardController extends Controller
             switch($type){
 
                 case 'received':
-                    $query->whereIn('s.current_status',[2,3]);
+                    $query->whereIn('s.current_status',[3]);
                     break;
 
                 case 'under-evaluation':
@@ -285,18 +285,5 @@ class CouncilDashboardController extends Controller
         ]);
     }
 
-    public function showSubmission($submission_id)
-    {
-        $submission = Submissions::with([
-            'details',
-            'files',
-            'messages',
-            'projectTeamMembers',
-            'statuses'
-        ])->findOrFail($submission_id);
 
-        return Inertia::render('User/SubmissionDetails', [
-            'submission' => $submission,
-        ]);
-    }
 }
