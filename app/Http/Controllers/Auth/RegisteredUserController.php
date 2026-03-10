@@ -4,6 +4,7 @@
 
     use App\Http\Controllers\Controller;
     use App\Models\User;
+    use App\Models\UserData;
     use Illuminate\Auth\Events\Registered;
     use Illuminate\Http\RedirectResponse;
     use Illuminate\Http\Request;
@@ -282,6 +283,17 @@
                 'projects.*.reference' => 'nullable|string|max:255',
             ]);
 
+            // 🔍 Check if same full name already exists
+            $existingUser = UserData::where('first_name', $request->first_name)
+                ->where('last_name', $request->last_name)
+                ->where(DB::raw('COALESCE(middle_name,"")'), $request->middle_name ?? '')
+                ->exists();
+
+            if ($existingUser) {
+                throw ValidationException::withMessages([
+                    'first_name' => ['A user with the same data already exists.']
+                ]);
+            }
             DB::beginTransaction();
 
             try {
