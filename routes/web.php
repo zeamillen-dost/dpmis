@@ -592,6 +592,7 @@ Route::middleware(['auth'])->group(function () {
     // ✅ NEW: counts endpoint (like /dashboard-counts)
     Route::get('/council/dashboard-counts', [CouncilDashboardController::class, 'getCounts'])
         ->name('council.dashboard.counts');
+        
 });
 
 Route::get('/listof/proponents', [FullBlownSubmissionsController::class, 'proponents']);

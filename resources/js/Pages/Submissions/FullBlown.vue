@@ -365,18 +365,37 @@ async function loadFullblownCfp() {
 <template>
     <div class="container mx-auto p-2">
         <div>
-            <h3 class="text-2xl font-bold text-gray-700">
+            <h3 class="text-2xl font-bold text-black-700">
                 Full-blown Proposal Submission
             </h3>
+
             <hr class="border-t border-gray-300 my-4" />
+
             <AlertBox type="error" margin="mb-2">
-                <h2 class="text-lg font-semibold">Note:</h2>
-                <p>
-                    Email inquiries and concerns will be answered during office
-                    hours from Monday to Friday at 8:00a.m. to 5:00p.m.
-                    Proposals will only be accepted until 5PM on the last day of
-                    submission.
+
+                <!-- Memorandum Notice -->
+                <p class="text-sm text-black-600 mb-2">
+                    In line with <strong>Memorandum Circular No. 114, s. 2026</strong> issued by the Office of the President,
+                    the Department of Science and Technology will implement a
+                    <strong>Compressed Four-Day Workweek starting March 9, 2026.</strong>
                 </p>
+
+                <!-- Email Schedule -->
+                <div class="bg-yellow-100 p-3 rounded-md text-center mb-2">
+                    <p class="font-semibold text-black-700">
+                        📧 Email inquiries and concerns will be accommodated during office hours:
+                    </p>
+
+                    <p class="text-red-600 font-bold text-lg">
+                        7:00 AM – 7:00 PM | Monday to Thursday ONLY
+                    </p>
+                </div>
+
+                <!-- Deadline -->
+                <p class="text-red-600 font-semibold text-center">
+                    Proposals will only be accepted until <strong>5:00 PM</strong> on the last day of submission.
+                </p>
+
             </AlertBox>
         </div>
 

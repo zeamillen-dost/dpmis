@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Submissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,16 @@ use Inertia\Inertia;
 
 class CouncilDashboardController extends Controller
 {
+    private function councilAgencyMap(): array
+    {
+        return [
+            'pchrd'   => 4387,
+            'pcieerd' => 4388,
+            'pcaarrd' => 4389,
+            'nrcp'    => 4390,
+            'tapi'    => 4471,
+        ];
+    }
     private function getRoleIds($user): array
     {
         return $user->roles->pluck('role_id')->map(fn ($v) => (int) $v)->toArray();
@@ -16,12 +27,14 @@ class CouncilDashboardController extends Controller
 
     private function resolveRoleBasedCouncilKey(array $roleIds): ?string
     {
-        return
-            in_array(11, $roleIds, true) ? 'nrcp' :
-            (in_array(12, $roleIds, true) ? 'pcieerd' :
-            (in_array(13, $roleIds, true) ? 'pchrd' :
-            (in_array(14, $roleIds, true) ? 'pcaarrd' :
-            (in_array(1,  $roleIds, true) ? 'all' : null))));
+        if (in_array(11, $roleIds, true)) return 'nrcp';
+        if (in_array(12, $roleIds, true)) return 'pcieerd';
+        if (in_array(13, $roleIds, true)) return 'pchrd';
+        if (in_array(14, $roleIds, true)) return 'pcaarrd';
+        if (in_array(15, $roleIds, true)) return 'tapi';
+        if (in_array(1,  $roleIds, true)) return 'all';
+
+        return null;
     }
 
     private function codeTokenMap(): array
@@ -31,181 +44,198 @@ class CouncilDashboardController extends Controller
             'pcieerd' => 'PCIEERD',
             'pchrd'   => 'PCHRD',
             'pcaarrd' => 'PCAARRD',
+            'tapi'    => 'TAPI',
             'all'     => null,
         ];
     }
 
-    /**
-     * ✅ Base query used by BOTH:
-     * - dashboard counts
-     * - list view
-     */
-    private function baseCouncilConceptQuery(): \Illuminate\Database\Query\Builder
+    private function baseCouncilConceptQuery()
     {
         return DB::table('utxvj_pm_submissions_conceptproposal as c')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'c.call_proposal_id')
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'c.current_status')
-            // ✅ exclude component projects
             ->where(function ($q) {
                 $q->whereNull('c.reference_id')
-                  ->orWhere('c.reference_id', 0)
-                  ->orWhere('c.reference_id', '');
+                ->orWhere('c.reference_id', 0);
             })
-            // ✅ ALWAYS concept proposals only
+            // ✅ ensure this is a Concept Proposal
             ->where('c.proposal_code', 'like', 'CP-%');
     }
 
-    /**
-     * ✅ Apply council restriction (role_id 11-14 must always be forced)
-     */
-    private function applyCouncilFilter(
-        \Illuminate\Database\Query\Builder $query,
-        array $roleIds,
-        ?string $councilKeyFromQuery
-    ): array {
-        $allowedRoles = [1, 11, 12, 13, 14];
-        if (count(array_intersect($roleIds, $allowedRoles)) === 0) {
-            abort(403, 'Unauthorized');
-        }
-
-        $roleBasedCouncilKey = $this->resolveRoleBasedCouncilKey($roleIds);
-        $isAdmin = in_array(1, $roleIds, true);
-        $isCouncilUser = count(array_intersect($roleIds, [11, 12, 13, 14])) > 0;
-
-        $map = $this->codeTokenMap();
-
-        // ✅ council users: IGNORE query param and FORCE council by role
-        if ($isCouncilUser) {
-            $forcedToken = $map[$roleBasedCouncilKey] ?? null;
-            if ($forcedToken) {
-                // ✅ SAME as your working SQL:
-                // proposal_code LIKE '%-NRCP-%'
-                $query->where('c.proposal_code', 'like', "%-{$forcedToken}-%");
-            }
-            return [$roleBasedCouncilKey, $forcedToken];
-        }
-
-        // ✅ admin: can use council query param, or "all"
-        $resolvedCouncilKey = $councilKeyFromQuery ?: ($roleBasedCouncilKey ?: 'all');
-
-        if ($isAdmin && $resolvedCouncilKey === 'all') {
-            return [$resolvedCouncilKey, null];
-        }
-
-        $token = $map[$resolvedCouncilKey] ?? null;
-        if ($token) {
-            $query->where('c.proposal_code', 'like', "%-{$token}-%");
-        }
-
-        return [$resolvedCouncilKey, $token];
+    private function baseCouncilFullblownQuery()
+    {
+        return DB::table('utxvj_pm_submissions as s')
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 's.submission_id')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 's.call_proposal_id')
+            ->leftJoin('users as u', 'u.id', '=', 's.user_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 's.current_status')
+            ->where(function ($q) {
+                $q->whereNull('s.reference_id')
+                ->orWhere('s.reference_id', 0);
+            });
     }
 
+    private function applyCouncilFilter($query, array $roleIds, ?string $councilKeyFromQuery)
+    {
+        $allowedRoles = [1,11,12,13,14,15];
+
+        if (!array_intersect($roleIds, $allowedRoles)) {
+            abort(403);
+        }
+
+        $roleCouncil = $this->resolveRoleBasedCouncilKey($roleIds);
+        $agencyMap = $this->councilAgencyMap();
+
+        if ($roleCouncil !== 'all' && isset($agencyMap[$roleCouncil])) {
+
+            $agencyId = $agencyMap[$roleCouncil];
+
+            $query->where('cp.agency_id', $agencyId);
+
+        }
+
+        return [$roleCouncil];
+    }
     /**
-     * ✅ Council Dashboard page (tiles + counts)
-     * Route this to something like: /council/dashboard
+     * Dashboard
      */
     public function dashboard(Request $request)
     {
-        
         $user = Auth::user()->load('roles');
         $roleIds = $this->getRoleIds($user);
 
-        $councilParam = $request->query('council'); // optional
-        $base = $this->baseCouncilConceptQuery();
+        $conceptBase = $this->baseCouncilConceptQuery();
+        $fullblownBase = $this->baseCouncilFullblownQuery();
 
-        [$councilKey] = $this->applyCouncilFilter($base, $roleIds, $councilParam);
+        [$councilKey] = $this->applyCouncilFilter($conceptBase, $roleIds, null);
+        [$councilKey] = $this->applyCouncilFilter($fullblownBase, $roleIds, null);
 
-        // ✅ compute counts using SAME filters
         $counts = [
-            'new_concept_received' => (clone $base)->where('c.current_status', 3)->count(),
-            'forwarded_concept'    => (clone $base)->where('c.current_status', 40)->count(),
-            'under_evaluation'     => (clone $base)->where('c.current_status', 45)->count(),
-            'endorsed'             => (clone $base)->where('c.current_status', 53)->count(),
-            'not_endorsed'         => (clone $base)->where('c.current_status', 54)->count(),
+
+            // Concept
+            'new_concept_received' => (clone $conceptBase)->where('c.current_status',3)->count(),
+            'forwarded_concept' => (clone $conceptBase)->where('c.current_status',40)->count(),
+            'under_evaluation' => (clone $conceptBase)->where('c.current_status',45)->count(),
+            'endorsed' => (clone $conceptBase)->where('c.current_status',53)->count(),
+            'not_endorsed' => (clone $conceptBase)->where('c.current_status',54)->count(),
+
+            // Fullblown
+            'received' => (clone $fullblownBase)->whereIn('s.current_status',[2,3])->count(),
+            'under_evaluation_fullblown' => (clone $fullblownBase)->whereIn('s.current_status',[4,6,9,10,14,17,20,24,27,29,30,32,36,37,38,39,40,41,42,43,45,46,50,51])->count(),
+            'for_revisions' => (clone $fullblownBase)->whereIn('s.current_status',[11,52])->count(),
+            'approved' => (clone $fullblownBase)->whereIn('s.current_status',[16,22])->count(),
+            'deferred' => (clone $fullblownBase)->where('s.current_status',19)->count(),
+            'disapproved' => (clone $fullblownBase)->whereIn('s.current_status',[8,15,44])->count(),
         ];
 
-        return Inertia::render('User/CouncilDashboard', [
-            'council' => $councilKey,
-            'counts'  => $counts,
+        return Inertia::render('User/CouncilDashboard',[
+            'council'=>$councilKey,
+            'counts'=>$counts
         ]);
     }
 
     /**
-     * ✅ Council list page (table)
-     * Your existing endpoint: /council/proposals/view
+     * List view
      */
     public function view(Request $request)
     {
-        $type = $request->query('type', 'new-concept-received');
-        $council = $request->query('council'); // optional
+        $type = $request->query('type');
+        $section = $request->query('section','concept');
 
         $user = Auth::user()->load('roles');
         $roleIds = $this->getRoleIds($user);
 
-        $query = $this->baseCouncilConceptQuery()
-            ->select(
-                'c.concept_id',
-                'c.reference_id',
-                'c.proposal_type',
-                'c.proposal_code',
-                'c.public_title',
-                'c.date_submitted',
-                'stat.title as current_status_title',
-                'stat.legend as current_status_legend',
-                'stat.status_id as current_status_id',
-                'u.name as submitter_name'
-            );
+        if($section === 'fullblown'){
 
-        [$councilKey] = $this->applyCouncilFilter($query, $roleIds, $council);
+            $query = $this->baseCouncilFullblownQuery()
+                ->select(
+                    's.submission_id',
+                    'sd.proposal_code',
+                    'sd.public_title',
+                    'sd.date_submitted',
+                    'stat.title as current_status_title',
+                    'u.name as submitter_name'
+                );
 
-        // ✅ status filter by tile type
-        switch ($type) {
-            case 'new-concept-received':
-                $query->where('c.current_status', 3);
-                break;
-            case 'forwarded-concept':
-                $query->where('c.current_status', 40);
-                break;
-            case 'under-evaluation':
-                $query->where('c.current_status', 45);
-                break;
-            case 'endorsed':
-                $query->where('c.current_status', 53);
-                break;
-            case 'not-endorsed':
-                $query->where('c.current_status', 54);
-                break;
-            default:
-                $query->where('c.current_status', 3);
-                break;
+        } else {
+
+            $query = $this->baseCouncilConceptQuery()
+                ->select(
+                    'c.concept_id',
+                    'c.proposal_code',
+                    'c.public_title',
+                    'c.date_submitted',
+                    'stat.title as current_status_title',
+                    'u.name as submitter_name'
+                );
         }
 
-        // ✅ sorting
-        $sortBy = $request->input('sortBy', 'date_submitted');
-        $sortDir = $request->input('sortDir', 'desc');
+        [$councilKey] = $this->applyCouncilFilter($query,$roleIds,null);
 
-        $sortable = [
-            'proposal_code'  => 'c.proposal_code',
-            'project_title'  => 'c.public_title',
-            'date_submitted' => 'c.date_submitted',
-        ];
+        if($section === 'fullblown'){
 
-        $column = $sortable[$sortBy] ?? 'c.date_submitted';
+            switch($type){
 
-        $query->orderByRaw("CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END")
-              ->orderBy($column, $sortDir)
-              ->orderByDesc('c.concept_id');
+                case 'received':
+                    $query->whereIn('s.current_status',[2,3]);
+                    break;
 
-        $submissions = $query->paginate($request->input('perPage', 10));
+                case 'under-evaluation':
+                    $query->whereIn('s.current_status',[4,6,9,10,14,17,20,24,27,29,30,32,36,37,38,39,40,41,42,43,45,46,50,51]);
+                    break;
 
-        if ($request->wantsJson()) {
-            return response()->json($submissions);
+                case 'for-revisions':
+                    $query->whereIn('s.current_status',[11,52]);
+                    break;
+
+                case 'approved':
+                    $query->whereIn('s.current_status',[16,22]);
+                    break;
+
+                case 'deferred':
+                    $query->where('s.current_status',19);
+                    break;
+
+                case 'disapproved':
+                    $query->whereIn('s.current_status',[8,15,44]);
+                    break;
+            }
+
+        } else {
+
+            switch($type){
+
+                case 'new-concept-received':
+                    $query->where('c.current_status',3);
+                    break;
+
+                case 'forwarded-concept':
+                    $query->where('c.current_status',40);
+                    break;
+
+                case 'under-evaluation':
+                    $query->where('c.current_status',45);
+                    break;
+
+                case 'endorsed':
+                    $query->where('c.current_status',53);
+                    break;
+
+                case 'not-endorsed':
+                    $query->where('c.current_status',54);
+                    break;
+            }
         }
 
-        return Inertia::render('User/CouncilView', [
-            'type'        => $type,
-            'council'     => $councilKey,
-            'submissions' => $submissions,
+        $submissions = $query->orderByDesc('date_submitted')
+            ->paginate(10);
+
+        return Inertia::render('User/CouncilView',[
+            'type'=>$type,
+            'section'=>$section,
+            'council'=>$councilKey,
+            'submissions'=>$submissions
         ]);
     }
 
@@ -214,24 +244,59 @@ class CouncilDashboardController extends Controller
         $user = Auth::user()->load('roles');
         $roleIds = $this->getRoleIds($user);
 
-        $councilParam = $request->query('council'); // optional: admin can pass council=all etc.
+        $conceptBase = $this->baseCouncilConceptQuery();
+        $fullblownBase = $this->baseCouncilFullblownQuery();
 
-        $base = $this->baseCouncilConceptQuery();
+        [$councilKey] = $this->applyCouncilFilter($conceptBase, $roleIds, null);
+        [$councilKey] = $this->applyCouncilFilter($fullblownBase, $roleIds, null);
 
-        // ✅ apply council restriction (role-based council users forced)
-        [$councilKey] = $this->applyCouncilFilter($base, $roleIds, $councilParam);
-
-        // ✅ IMPORTANT: use SAME filters as list view, but counts per tile status
         return response()->json([
             'council' => $councilKey,
             'counts' => [
-                'new_concept_received' => (clone $base)->where('c.current_status', 3)->count(),
-                'forwarded_concept'    => (clone $base)->where('c.current_status', 40)->count(),
-                'under_evaluation'     => (clone $base)->where('c.current_status', 45)->count(),
-                'endorsed'             => (clone $base)->where('c.current_status', 53)->count(),
-                'not_endorsed'         => (clone $base)->where('c.current_status', 54)->count(),
-            ],
+
+                // CONCEPT
+                'new_concept_received' => (clone $conceptBase)->where('c.current_status',3)->count(),
+                'forwarded_concept' => (clone $conceptBase)->where('c.current_status',40)->count(),
+                'under_evaluation' => (clone $conceptBase)->where('c.current_status',45)->count(),
+                'endorsed' => (clone $conceptBase)->where('c.current_status',53)->count(),
+                'not_endorsed' => (clone $conceptBase)->where('c.current_status',54)->count(),
+
+                // FULLBLOWN
+                'received' => (clone $fullblownBase)->whereIn('s.current_status',[2,3])->count(),
+
+                'under_evaluation_fullblown' => (clone $fullblownBase)
+                    ->whereIn('s.current_status',[
+                        4,6,9,10,14,17,20,24,27,29,30,32,
+                        36,37,38,39,40,41,42,43,45,46,50,51
+                    ])->count(),
+
+                'for_revisions' => (clone $fullblownBase)
+                    ->whereIn('s.current_status',[11,52])->count(),
+
+                'approved' => (clone $fullblownBase)
+                    ->whereIn('s.current_status',[16,22])->count(),
+
+                'deferred' => (clone $fullblownBase)
+                    ->where('s.current_status',19)->count(),
+
+                'disapproved' => (clone $fullblownBase)
+                    ->whereIn('s.current_status',[8,15,44])->count(),
+            ]
         ]);
     }
 
+    public function showSubmission($submission_id)
+    {
+        $submission = Submissions::with([
+            'details',
+            'files',
+            'messages',
+            'projectTeamMembers',
+            'statuses'
+        ])->findOrFail($submission_id);
+
+        return Inertia::render('User/SubmissionDetails', [
+            'submission' => $submission,
+        ]);
+    }
 }

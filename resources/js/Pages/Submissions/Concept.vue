@@ -1532,10 +1532,31 @@ async function checkCallStatus() {
             </div>
 
             <div v-if="mainStep === 1" class="p-6 space-y-6">
-              <div class="bg-yellow-50 border border-yellow-300 p-4 text-medium text-gray-700 rounded">
-                <strong class="block text-red-700 mb-2">
-                  ⚠ Email inquiries and concerns will be answered during office hours (Monday to Friday, 8:00 AM – 5:00 PM). Submissions will only be accepted until <strong>5:00 PM</strong> on the last day.
-                </strong>
+              <div class="bg-blue-100 border-l-4 border-yellow-500 text-gray-700 p-6 text-center rounded">
+
+                <!-- Memorandum Notice -->
+                <p class="text-sm text-gray-600">
+                  In line with <strong>Memorandum Circular No. 114, s. 2026</strong> issued by the Office of the President,
+                  the Department of Science and Technology will implement a
+                  <strong>Compressed Four-Day Workweek starting March 9, 2026.</strong>
+                </p>
+
+                <!-- Email Schedule Highlight -->
+                <div class="bg-yellow-100 mt-4 p-4 rounded-md inline-block">
+                  <p class="font-semibold text-gray-800">
+                    📧 Email inquiries and concerns will be accommodated during office hours:
+                  </p>
+
+                  <p class="text-lg font-bold text-red-600">
+                    7:00 AM – 7:00 PM | Monday to Thursday ONLY
+                  </p>
+                </div>
+
+                <!-- Proposal Deadline -->
+                <p class="mt-4 font-semibold text-red-600">
+                  Proposals will only be accepted until 5:00 PM on the last day of submission.
+                </p>
+
               </div>
 
               <div>

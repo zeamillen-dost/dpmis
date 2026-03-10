@@ -150,7 +150,7 @@ const profileImageUrl = computed(() => {
           <img :src="profileImageUrl" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
 
           <div>
-            DOST Researasdacher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
+            DOST Researcher ID: {{ userDetails.user_data?.dost_researcher_id }}<br />
             Date of Registration:
             {{ new Date(userDetails.created_at).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
           </div>
