@@ -11,6 +11,7 @@ use App\Models\SubmissionLibItems;
 use App\Models\SubmissionStatuses;
 use App\Models\Transitions;
 use App\Models\Submissions;
+use App\Models\APISubmissionTmpLogs;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -97,15 +98,14 @@ class ActionController extends Controller
             'submission_id'  => 'required|integer|exists:utxvj_pm_submissions,submission_id',
             'transition_id'  => 'required|integer|exists:utxvj_z_ajtechs_transitions,transition_id',
             'date_actual'    => 'required|date',
+            'agency_id'      => 'nullable|integer',
             'remarks'        => 'nullable|string',
             'notify'         => 'boolean',
         ]);
 
-        // 1️⃣ Load submission and transition
         $submission = Submissions::find($validated['submission_id']);
 
-        $transition = Transitions::where('transition_id', $validated['transition_id'])
-            ->first();
+        $transition = Transitions::where('transition_id', $validated['transition_id'])->first();
 
         if (!$transition) {
             return response()->json([
@@ -114,54 +114,93 @@ class ActionController extends Controller
             ], 404);
         }
 
-        // 2️⃣ Create new submission status entry
-        $status = new SubmissionStatuses();
-        $status->agency_status_id   = 0;       // fixed value
-        $status->submission_id      = $submission->submission_id;
-        $status->status_id          = $transition->outgoing_status_id;
-        $status->transition_id      = $transition->transition_id;
-        $status->date_actual        = $validated['date_actual'];
-        $status->remarks            = strip_tags($validated['remarks'] ?? '');
-        $status->agency_status_name = '';      // blank
-        $status->agency_status_type = 0;       // fixed
-        $status->evaluation_level   = 0;       // fixed
-        $status->is_closed          = 0;       // fixed
-        $status->is_council_notified = 1;      // fixed
-        $status->agency_created_by  = '';      // blank
-        $status->user_id            = auth()->id() ?? 0;
-        $status->created_at         = now();
-        $status->updated_at         = now();
-        $status->date_created         = now();
-        $status->save();
-
-        // 3️⃣ Sync submission’s current_status with latest entry
-        $submission->current_status        = $transition->outgoing_status_id;
-        $submission->date_status_modified  = now();
-        $submission->save();
-
-        // 4️⃣ Optional: send notification
-        if (!empty($validated['notify'])) {
-            // 🔜 will wire up later for external API / email
+        // require agency if forwarding to council
+        if ((int) $validated['transition_id'] === 79 && empty($validated['agency_id'])) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Agency/Council is required for forwarding.'
+            ], 422);
         }
 
+        DB::beginTransaction();
+
+        try {
+            // 1️⃣ Create submission status
+            $status = new SubmissionStatuses();
+            $status->agency_status_id    = 0;
+            $status->submission_id       = $submission->submission_id;
+            $status->status_id           = $transition->outgoing_status_id;
+            $status->transition_id       = $transition->transition_id;
+            $status->date_actual         = $validated['date_actual'];
+            $status->remarks             = strip_tags($validated['remarks'] ?? '');
+            $status->agency_status_name  = '';
+            $status->agency_status_type  = 0;
+            $status->evaluation_level    = 0;
+            $status->is_closed           = 0;
+            $status->is_council_notified = 1;
+            $status->agency_created_by   = '';
+            $status->user_id             = auth()->id() ?? 0;
+            $status->created_at          = now();
+            $status->updated_at          = now();
+            $status->date_created        = now();
+            $status->save();
+
+            // 2️⃣ ALSO insert into API tmp logs when forwarding to council
+            if (in_array((int) $validated['transition_id'], [79, 83])) {
+                APISubmissionTmpLogs::create([
+                    'submission_id' => $submission->submission_id,
+                    'agency_id'     => $validated['agency_id'],
+                    'sending'       => 0,
+                ]);
+            }
+
+            // 3️⃣ Update submission current status
+            $submission->current_status       = $transition->outgoing_status_id;
+            $submission->date_status_modified = now();
+            $submission->save();
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            \Log::error('saveAction failed', [
+                'message' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+            ]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'Failed to save action.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+
+        // 4️⃣ Optional notification
+        if (!empty($validated['notify'])) {
+            // future notification logic
+        }
+
+        // 5️⃣ Forward AFTER db save
         if ((int) $validated['transition_id'] === 79) {
-            $agencyId = $request->input('agency_id');
-            $remarks = $validated['remarks'] ?? '';
+            $agencyId = $validated['agency_id'];
+            $remarks  = $validated['remarks'] ?? '';
+
             return $this->forwardToCouncil($agencyId, $submission->submission_id, $remarks);
         }
 
-        // 5️⃣ Return success response
         return response()->json([
             'ok' => true,
             'message' => 'Action saved and submission status updated.',
             'submission_status_id' => $status->submission_status_id,
-            'transition_id' => $status->transition_id, 
+            'transition_id' => $status->transition_id,
             'current_status' => [
                 'id' => $submission->currentStatus?->status_id,
                 'title' => $submission->currentStatus?->title
             ]
         ]);
     }
+
 
     public function getStatuses($id)
     {

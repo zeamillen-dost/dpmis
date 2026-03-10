@@ -154,37 +154,7 @@ function exportToPDF() {
   html2pdf().from(element).save('proposal.pdf');
 }
 
-// watch(selectedAction, async (newVal) => {
-//   if (!newVal) {
-//     dynamicFieldsHtml.value = ''
-//     return
-//   }
 
-//   try {
-//     const { data } = await axios.get(`/api/action/get-status-form?status_id=${newVal}`)
-//     dynamicFieldsHtml.value = data.html
-//   } catch (err) {
-//     console.error('❌ Failed to load dynamic status form:', err)
-//   }
-// })
-
-
-
-
-
-// const saveAction = async () => {
-//   try {
-//     await axios.post('/api/action/save', {
-//       transition_id: transition_id.value,
-//       date_actual: date_actual.value,
-//       remarks: remarks.value,
-//       notify: notify.value,
-//     });
-//     // Show toast or redirect
-//   } catch (error) {
-//     console.error(error)
-//   }
-// }
 function normalizeList(x) {
   // return an array no matter how the API wraps it
   if (Array.isArray(x)) return x
@@ -490,7 +460,7 @@ const updateStatus = async () => {
     Swal.fire({
       icon: 'success',
       title: 'Saved!',
-      text: 'Status successfully recorded in submission statuses.',
+      text: '',
     })
 
     await refreshStatuses()
@@ -514,7 +484,7 @@ async function refreshStatuses() {
     const res = await axios.get(`/api/submissions/${submission.value.submission_id}/statuses`)
     if (Array.isArray(res.data)) {
       page.props.statuses = res.data
-      console.log('🔄 Status tab refreshed:', res.data)
+     // console.log('🔄 Status tab refreshed:', res.data)
     }
   } catch (err) {
     console.error('❌ Failed to refresh statuses:', err)
@@ -527,7 +497,7 @@ async function refreshSubmissionHeader() {
     const res = await axios.get(`/api/submissions/${submission.value.submission_id}/header`)
     if (res.data) {
       Object.assign(submission.value, res.data)
-      console.log('🔄 Header refreshed:', res.data)
+    //  console.log('🔄 Header refreshed:', res.data)
     }
   } catch (err) {
     console.error('❌ Failed to refresh submission header:', err)
@@ -539,7 +509,7 @@ watch(
   () => statuses.value,
   async (newVal, oldVal) => {
     if (newVal.length && newVal !== oldVal) {
-      console.log('🌀 Detected status change — refreshing header...')
+      ///console.log('🌀 Detected status change — refreshing header...')
       await refreshSubmissionHeader()
     }
   },
@@ -561,7 +531,7 @@ const COUNCIL_MAP = {
 // 3️⃣ When a button is clicked, assign the mapped agency_id
 function selectCouncil(councilCode) {
   selectedCouncil.value = COUNCIL_MAP[councilCode]
-  console.log('✅ Selected Council:', councilCode, '→ Agency ID:', selectedCouncil.value)
+ // console.log('✅ Selected Council:', councilCode, '→ Agency ID:', selectedCouncil.value)
 }
 
 const loading = ref(false)
@@ -595,7 +565,6 @@ const forward = async () => {
     const tokenInfo = await getCouncilToken(selectedCouncil.value)
     console.log('✅ TOKEN OK:', JSON.stringify(tokenInfo, null, 2))
 
-    // 📨 Call Laravel’s /api/action/save
     const { data } = await axios.post('/api/action/save', {
       submission_id: submission.value.submission_id,
       transition_id: selectedAction.value, // should be 79

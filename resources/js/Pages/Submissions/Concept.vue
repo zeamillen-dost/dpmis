@@ -1660,7 +1660,9 @@ async function checkCallStatus() {
                       :init="{
                         height: 300,
                         menubar: false,
-                        plugins: 'lists link image table code wordcount',
+                        plugins: 'lists link image table code wordcount', 
+                        paste_as_text: true, 
+                        contextmenu: false, 
                         toolbar: 'undo redo | bold italic underline | bullist numlist | link | removeformat',
                         branding: false,
                         setup(editor) {
@@ -1733,8 +1735,12 @@ async function checkCallStatus() {
                       :init="{
                         height: 300,
                         menubar: false,
-                        plugins: 'lists link image table code wordcount',
+                        plugins: 'lists link table code wordcount paste autoresize',
+                        paste_as_text: true,
+                        contextmenu: false,
                         toolbar: 'undo redo | bold italic underline | bullist numlist | link | removeformat',
+                        //contextmenu: false,
+                        
                         branding: false,
                         setup(editor) {
                           editor.on('Paste', (e) => {
@@ -2240,7 +2246,9 @@ async function checkCallStatus() {
                       menubar: false,
                       branding: false,
                       plugins: 'lists link image table code wordcount',
-                      toolbar: 'undo redo | bold italic underline | bullist numlist | link | removeformat',
+                        paste_as_text: true,
+                        contextmenu: false,
+                        toolbar: 'undo redo | bold italic underline | bullist numlist | link | removeformat',
                       setup(editor) {
                         editor.on('Paste', (e) => {
                           const pastedText = (e.clipboardData || e.originalEvent.clipboardData).getData('text/plain');
