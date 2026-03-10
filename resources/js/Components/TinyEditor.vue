@@ -109,8 +109,9 @@ const editorConfig = computed(() => {
     plugins: enabledPlugins,
     toolbar: props.showImage ? toolbar : cleanToolbar,
 
-    // only enable image handlers when allowed
-    ...(props.showImage && {
+// only enable image handlers when allowed
+...(props.showImage
+  ? {
       file_picker_callback: (cb, value, meta) => {
         if (meta.filetype === 'image') {
           const input = document.createElement('input')
@@ -127,7 +128,7 @@ const editorConfig = computed(() => {
               }
             } catch (err) {
               console.error('Image upload failed:', err)
-              alert('Image upload failed. Check console.')
+              alert('Image upload failed.')
             }
           }
           input.click()
@@ -141,12 +142,12 @@ const editorConfig = computed(() => {
           else failure('Upload failed — no image URL returned.')
         } catch (err) {
           console.error('Image upload failed:', err)
-          failure('Image upload failed. Check console.')
+          failure('Image upload failed.')
         }
       },
 
       setup: (editor) => {
-        // overwrite image button to directly open file picker (no dialog)
+        // overwrite image button
         editor.ui.registry.addButton('image', {
           icon: 'image',
           tooltip: 'Insert image',
@@ -160,15 +161,31 @@ const editorConfig = computed(() => {
                 const data = await uploadImage(file, props.submissionId)
                 if (data.location) {
                   editor.insertContent(`<img src="${data.location}" alt="${file.name}" />`)
-                } else {
-                  alert('Upload failed — no image URL returned.')
                 }
               } catch (err) {
-                console.error('Image upload failed:', err)
-                alert('Image upload failed. Check console.')
+                console.error(err)
               }
             }
             input.click()
+          }
+        })
+      }
+    }
+  : {
+      // 🚫 BLOCK IMAGE PASTE
+      setup: (editor) => {
+        editor.on('paste', (e) => {
+          const clipboard = e.clipboardData || e.originalEvent?.clipboardData
+          if (!clipboard) return
+
+          const items = clipboard.items || []
+
+          for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+              e.preventDefault()
+              alert('Pasting images is not allowed here.')
+              return false
+            }
           }
         })
       }
