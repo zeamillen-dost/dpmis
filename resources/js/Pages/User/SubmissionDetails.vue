@@ -15,15 +15,8 @@ import FinancialReportTab from '@/Pages/User/FullblownTabs/FinancialReportTab.vu
 import OrsDvTab from '@/Pages/User/FullblownTabs/OrsDvTab.vue'
 import ProgressReportTab from '@/Pages/User/FullblownTabs/ProgressReportTab.vue'
 import WorkplanReportTab from "@/Pages/User/FullblownTabs/WorkplanReportTab.vue";
-
-
-
-
-
-
-
-
-
+import axios from 'axios';
+import AddnewButton from '@/Components/AddnewButton.vue';
 
 const props = defineProps({
   projectProposalStaff: Array
@@ -34,7 +27,7 @@ const page = usePage();
 const submission = computed(() => page.props.submission);
 //console.log("submission data: ", submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
-const files = computed(() => page.props.files || []);
+const files = ref([]);
 const messages = computed(() => page.props.messages || []);
 const projectTeamMembers = computed(() => page.props.projectTeamMembers || []);
 const statuses = computed(() => page.props.statuses || [])
@@ -60,6 +53,14 @@ const grantTypes = ref([]);
 const agencies = ref([]);
 const dynamicFieldsHtml = ref('')
 const availableActions = ref([])
+
+watch(
+  () => page.props.files,
+  (newFiles) => {
+    files.value = Array.isArray(newFiles) ? [...newFiles] : [];
+  },
+  { immediate: true, deep: true }
+);
 
 // ✅ 1. Create reusable function
 async function fetchAvailableActions() {
@@ -91,7 +92,9 @@ async function fetchAvailableActions() {
 
 // ✅ 2. Run on mounted
 onMounted(fetchAvailableActions);
-
+onMounted(async () => {
+  await fetchSupplementaryTypes();
+});
 
 
 
@@ -118,11 +121,11 @@ const allTabs = [
   { name: 'MESSAGES', icon: 'fa-solid fa-envelope' },
   { name: 'PROJECT TEAM', icon: 'fa-solid fa-users' },
   { name: 'STATUS', icon: 'fa-solid fa-flag' },
-  { name: 'ORS/DV', icon: 'fa-solid fa-receipt' },
-  { name: 'FINANCIAL REPORT', icon: 'fa-solid fa-chart-line' },
-  { name: 'EQUIPMENT', icon: 'fa-solid fa-tools' },
-  { name: 'PROGRESS REPORT', icon: 'fa-chart-line' },
-  { name: 'WORKPLAN REPORT', icon: 'fa-calendar-check' },
+  // { name: 'ORS/DV', icon: 'fa-solid fa-receipt' },
+  // { name: 'FINANCIAL REPORT', icon: 'fa-solid fa-chart-line' },
+  // { name: 'EQUIPMENT', icon: 'fa-solid fa-tools' },
+  // { name: 'PROGRESS REPORT', icon: 'fa-chart-line' },
+  // { name: 'WORKPLAN REPORT', icon: 'fa-calendar-check' },
   
 ];
 
@@ -721,6 +724,193 @@ const showCouncilBox = computed(() => {
 
   return out === 40 || out === 37 || t.includes('council')
 })
+
+const supplementaryFiles = ref([]);
+const supplementaryTypes = ref([]);
+const isUploadingSupplementary = ref(false);
+const supplementaryUploadProgress = ref(0);
+
+const supplementaryTypeTitleById = computed(() => {
+  const map = new Map();
+  for (const t of supplementaryTypes.value || []) {
+    map.set(String(t.id), t.title);
+  }
+  return map;
+});
+
+async function fetchSupplementaryTypes() {
+  try {
+    const { data } = await axios.get('/supplementaries');
+    supplementaryTypes.value = Array.isArray(data) ? data : [];
+  } catch (error) {
+    console.error('[FILES] Failed to load supplementary types:', error);
+    supplementaryTypes.value = [];
+  }
+}
+
+function addSupplementaryFileRow() {
+  supplementaryFiles.value.push({
+    type: '',
+    file: null,
+  });
+}
+
+function removeSupplementaryFileRow(index) {
+  supplementaryFiles.value.splice(index, 1);
+}
+
+function clearSupplementaryQueue() {
+  supplementaryFiles.value = [];
+}
+
+function updateSupplementaryFile(index, event) {
+  const file = event.target.files?.[0] || null;
+  if (!file) return;
+
+  if (file.type !== 'application/pdf') {
+    Swal.fire('Invalid file', 'Only PDF files are allowed.', 'warning');
+    event.target.value = '';
+    return;
+  }
+
+  const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+  if (file.size > MAX_SIZE) {
+    Swal.fire('File too large', 'Maximum file size is 10 MB.', 'warning');
+    event.target.value = '';
+    return;
+  }
+
+  supplementaryFiles.value[index].file = file;
+}
+
+function formatBytes(bytes, decimals = 2) {
+  if (!+bytes) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
+}
+
+async function refreshSubmissionSupplementaryFiles() {
+  try {
+    if (!submissionId.value) return;
+
+    // make sure types are loaded so we can map upload_type -> title
+    if (!supplementaryTypes.value.length) {
+      await fetchSupplementaryTypes();
+    }
+
+    const { data } = await axios.get(`/submissions/${submissionId.value}/step6`);
+    const raw = Array.isArray(data)
+      ? data
+      : (Array.isArray(data?.files) ? data.files : []);
+
+    const mappedSubmissionFiles = raw.map(f => ({
+      file_id: f.file_id ?? f.id ?? null,
+      category: 'Supplementary File',
+      type_title:
+        supplementaryTypeTitleById.value.get(String(f.upload_type ?? '')) ||
+        f.type_title ||
+        f.type ||
+        '—',
+      file_name:
+        f.title_orig ??
+        f.title ??
+        f.filename ??
+        f.name ??
+        f.submission_file_name ??
+        '—',
+      sf_date_uploaded:
+        f.date_uploaded ??
+        f.created_at ??
+        f.uploaded_at ??
+        '',
+      revision: f.revision ?? 0,
+      submission_id: submissionId.value,
+      submission_file_name:
+        f.submission_file_name ??
+        f.title_orig ??
+        f.title ??
+        f.filename ??
+        f.name ??
+        '',
+      concept_title: null,
+      concept_id: null,
+    }));
+
+    // preserve concept files already loaded from props
+    const conceptFiles = (files.value || []).filter(file => !!file.concept_title);
+
+    const merged = [...conceptFiles, ...mappedSubmissionFiles];
+
+    const seen = new Set();
+    files.value = merged.filter(file => {
+      const key =
+        file.file_id != null
+          ? `id:${file.file_id}`
+          : `${file.file_name}|${file.sf_date_uploaded}|${file.submission_file_name}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  } catch (error) {
+    console.error('[FILES] Failed to refresh supplementary files:', error);
+  }
+}
+
+async function uploadSupplementaryFilesFromDetails() {
+  if (!submissionId.value) {
+    Swal.fire('Missing submission', 'No submission ID found.', 'error');
+    return;
+  }
+
+  if (!supplementaryFiles.value.length) {
+    Swal.fire('No files selected', 'Please add at least one supplementary file.', 'warning');
+    return;
+  }
+
+  const hasIncomplete = supplementaryFiles.value.some(row => !row.type || !row.file);
+  if (hasIncomplete) {
+    Swal.fire('Incomplete entry', 'Please select a file type and PDF file for all rows.', 'warning');
+    return;
+  }
+
+  const formData = new FormData();
+
+  supplementaryFiles.value.forEach((item, index) => {
+    formData.append(`files[${index}]`, item.file);
+    formData.append(`types[${index}]`, item.type);
+  });
+
+  formData.append('submission_id', parseInt(submissionId.value) || 0);
+
+  isUploadingSupplementary.value = true;
+
+  try {
+    const res = await axios.post('/submissions/step6/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (e) => {
+        if (e.lengthComputable) {
+          supplementaryUploadProgress.value = Math.round((e.loaded * 100) / e.total);
+        }
+      }
+    });
+
+    if (res?.data?.success) {
+      Swal.fire('Success', 'Supplementary file(s) uploaded successfully.', 'success');
+      clearSupplementaryQueue();
+      await refreshSubmissionSupplementaryFiles();
+    } else {
+      Swal.fire('Error', 'Upload failed.', 'error');
+    }
+  } catch (error) {
+    console.error('[FILES] Upload error:', error);
+    Swal.fire('Error', 'Upload failed.', 'error');
+  } finally {
+    isUploadingSupplementary.value = false;
+    supplementaryUploadProgress.value = 0;
+  }
+}
 
 </script>
 
@@ -1403,56 +1593,143 @@ const showCouncilBox = computed(() => {
 
 
         </div>
-        <div v-else-if="activeTab === 'FILES'" class="max-w-7xl mx-auto mt-4 px-4">
-            <div class="overflow-auto">
-                <table class="min-w-full border border-gray-300 text-sm">
-                <thead class="bg-blue-100 uppercase text-xs text-left tracking-wide">
-                    <tr>
-                    <th class="border px-3 py-2">Category</th>
-                    <th class="border px-3 py-2">Type</th>
-                    <th class="border px-3 py-2">File Name</th>
-                    <th class="border px-3 py-2">Date Uploaded</th>
-                    <th class="border px-3 py-2">Revision</th>
-                    <th class="border px-3 py-2">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="file in files" :key="file.file_id" class="odd:bg-gray-50">
-                      <td class="border px-3 py-2">{{ file.category || 'Supplementary File' }}</td>
-                      <td class="border px-3 py-2">{{ file.type_title || '—' }}</td>
-                      <td class="border px-3 py-2">{{ file.file_name }}</td>
-                      <td class="border px-3 py-2">
-                          {{ formatDate(file.cf_date_uploaded ?? file.sf_date_uploaded) }}
-                      </td>
-                      <td class="border px-3 py-2">{{ file.revision ?? 0 }}</td>
-                      <td class="border px-3 py-2 space-x-2 text-center">
-                        <!-- View Button -->
-                        <a
-                          :href="file.concept_title
-                            ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
-                            : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
-                          target="_blank"
-                          class="text-blue-600 hover:text-blue-800"
-                        >
-                          <font-awesome-icon icon="fa-solid fa-eye" />
-                        </a>
+<div v-else-if="activeTab === 'FILES'" class="max-w-7xl mx-auto mt-4 px-4 space-y-4">
+    <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-gray-800">Files</h3>
+        <AddnewButton @click="addSupplementaryFileRow">
+          New Supplementary File
+        </AddnewButton>
+    </div>
 
-                        <!-- Download Button -->
-                        <a
-                          :href="file.concept_title
-                            ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
-                            : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
-                          :download="file.submission_file_name"
-                          class="text-green-600 hover:text-green-800"
-                        >
-                          <font-awesome-icon icon="fa-solid fa-download" />
-                        </a>
-                      </td>
-                    </tr>
-                </tbody>
-                </table>
-            </div>
+    <!-- Upload Queue -->
+    <div v-if="supplementaryFiles.length > 0" class="bg-white border border-gray-300 shadow rounded-xl p-4 space-y-4">
+      <div
+        v-for="(entry, index) in supplementaryFiles"
+        :key="index"
+        class="space-y-3 border p-4 rounded-md bg-gray-50"
+      >
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Supplementary File Type
+          </label>
+          <select
+            v-model="entry.type"
+            class="block w-full border border-gray-300 rounded-md text-sm px-3 py-2"
+          >
+            <option disabled value="">Select Supplementary File Type</option>
+            <option v-for="t in supplementaryTypes" :key="t.id" :value="t.id">
+              {{ t.title }}
+            </option>
+          </select>
         </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Supplementary File
+          </label>
+          <input
+            type="file"
+            accept="application/pdf"
+            @change="(e) => updateSupplementaryFile(index, e)"
+            class="block w-full text-sm border border-gray-300 rounded-md"
+          />
+          <p class="text-xs text-gray-600 mt-1">
+            Only <span class="font-semibold">PDF</span> files are allowed.
+            <span class="font-semibold text-red-600">Maximum size: 10 MB</span>.
+          </p>
+          <p v-if="entry.file" class="text-xs text-gray-600 mt-1">
+            Selected: {{ entry.file.name }} ({{ formatBytes(entry.file.size) }})
+          </p>
+        </div>
+
+        <button
+          @click="removeSupplementaryFileRow(index)"
+          class="text-red-600 text-xs underline"
+        >
+          Remove
+        </button>
+      </div>
+
+      <div class="flex justify-end gap-3">
+        <button
+          @click="uploadSupplementaryFilesFromDetails"
+          :disabled="isUploadingSupplementary || supplementaryFiles.length === 0"
+          class="px-4 py-2 bg-blue-600 text-white rounded-md disabled:opacity-50"
+        >
+          <span v-if="!isUploadingSupplementary">Upload File</span>
+          <span v-else>Uploading… {{ supplementaryUploadProgress }}%</span>
+        </button>
+
+        <button
+          v-if="!isUploadingSupplementary"
+          @click="clearSupplementaryQueue"
+          class="px-3 py-2 bg-gray-200 rounded-md text-sm"
+        >
+          Clear queued files
+        </button>
+      </div>
+    </div>
+
+    <!-- Existing Files Table -->
+    <div class="overflow-auto">
+        <table class="min-w-full border border-gray-300 text-sm">
+          <thead class="bg-blue-100 uppercase text-xs text-left tracking-wide">
+              <tr>
+                <th class="border px-3 py-2">Category</th>
+                <th class="border px-3 py-2">Type</th>
+                <th class="border px-3 py-2">File Name</th>
+                <th class="border px-3 py-2">Date Uploaded</th>
+                <th class="border px-3 py-2">Revision</th>
+                <th class="border px-3 py-2">Action</th>
+              </tr>
+          </thead>
+          <tbody>
+              <tr
+                v-for="file in files"
+                :key="file.file_id ?? `${file.file_name}-${file.submission_file_name}`"
+                class="odd:bg-gray-50"
+              >
+                <td class="border px-3 py-2">{{ file.category || 'Supplementary File' }}</td>
+                <td class="border px-3 py-2">{{ file.type_title || '—' }}</td>
+                <td class="border px-3 py-2">{{ file.file_name }}</td>
+                <td class="border px-3 py-2">
+                    {{ formatDate(file.cf_date_uploaded ?? file.sf_date_uploaded) }}
+                </td>
+                <td class="border px-3 py-2">{{ file.revision ?? 0 }}</td>
+                <td class="border px-3 py-2 space-x-2 text-center">
+                  <!-- View Button -->
+                  <a
+                    :href="file.concept_title
+                      ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
+                      : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
+                    target="_blank"
+                    class="text-blue-600 hover:text-blue-800"
+                  >
+                    <font-awesome-icon icon="fa-solid fa-eye" />
+                  </a>
+
+                  <!-- Download Button -->
+                  <a
+                    :href="file.concept_title
+                      ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
+                      : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
+                    :download="file.submission_file_name"
+                    class="text-green-600 hover:text-green-800"
+                  >
+                    <font-awesome-icon icon="fa-solid fa-download" />
+                  </a>
+                </td>
+              </tr>
+
+              <tr v-if="!files.length">
+                <td colspan="6" class="border px-3 py-4 text-center text-gray-500">
+                  No files uploaded yet.
+                </td>
+              </tr>
+          </tbody>
+        </table>
+    </div>
+</div>
         <div v-else-if="activeTab === 'MESSAGES'" class="max-w-7xl mx-auto mt-4 px-4">
           <div class="flex justify-between items-center mb-4">
             <h3 class="text-lg font-semibold">Messages</h3>
