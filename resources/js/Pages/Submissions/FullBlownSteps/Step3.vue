@@ -214,20 +214,31 @@ const selectedComponentConcept = ref(null);
 
 function openCreateComponentProject() {
   isEditingComponent.value = false;
-  selectedComponentConcept.value = { concept_id: null, submission_id: null };
+  selectedComponentConcept.value = {
+    concept_id: null,
+    submission_id: null,
+    proposal_type: resolvedComponentProposalType.value,
+  };
   showEditModal.value = true;
 }
-
 const editProject = (row) => {
   isEditingComponent.value = true;
+
+  const forcedType =
+    Number(row.proposal_type || 0) || resolvedComponentProposalType.value;
 
   proposalFormStore.formData.component = {
     ...(proposalFormStore.formData.component || {}),
     concept_id: row.concept_id,
     submission_id: row.submission_id,
+    proposal_type: forcedType,
   };
 
-  selectedComponentConcept.value = row;
+  selectedComponentConcept.value = {
+    ...row,
+    proposal_type: forcedType,
+  };
+
   showEditModal.value = true;
 };
 
@@ -432,6 +443,20 @@ function DoneRevision() {
     });
   }
 }
+
+const resolvedComponentProposalType = computed(() => {
+  const rowType = Number(selectedComponentConcept.value?.proposal_type || 0);
+  if (rowType) return rowType;
+
+  const parentType = Number(proposalType.value || 0);
+
+  if (parentType === 1) return 2; // R&D Program -> R&D Project
+  if (parentType === 3) return 4; // Non-R&D Program -> Non-R&D Project
+  if (parentType === 5) return 6; // Startup Program -> Startup Project
+
+  return parentType;
+});
+
 </script>
 
 <template>
@@ -607,14 +632,15 @@ function DoneRevision() {
               &times;
             </button>
 
-            <FullblownComponentProject
-              :key="`comp-${selectedComponentConcept?.concept_id ?? 'standalone'}-${selectedComponentConcept?.submission_id ?? 'new'}`"
-              :program-id="props.submissionId ?? proposalFormStore.submissionId"
-              :concept-id="selectedComponentConcept?.concept_id ?? null"
-              :submission-id="selectedComponentConcept?.submission_id ?? null"
-              :is-editing="isEditingComponent"
-              :all-users="allUsers"
-            />
+<FullblownComponentProject
+  :key="`comp-${selectedComponentConcept?.concept_id ?? 'standalone'}-${selectedComponentConcept?.submission_id ?? 'new'}-${resolvedComponentProposalType}`"
+  :program-id="props.submissionId ?? proposalFormStore.submissionId"
+  :concept-id="selectedComponentConcept?.concept_id ?? null"
+  :submission-id="selectedComponentConcept?.submission_id ?? null"
+  :component-proposal-type="resolvedComponentProposalType"
+  :is-editing="isEditingComponent"
+  :all-users="allUsers"
+/>
           </div>
         </div>
       </div>

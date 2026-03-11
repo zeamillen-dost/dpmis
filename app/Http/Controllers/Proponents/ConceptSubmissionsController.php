@@ -400,7 +400,7 @@ class ConceptSubmissionsController extends Controller
             'agency_status_id'      => 'nullable|integer',
             'agency_status_name'    => 'nullable|string',
             'agency_status_type'    => 'nullable|integer',
-            'evaluation_level'      => 'nullable|string',
+            'evaluation_level'      => 'nullable|integer',
             'is_closed'             => 'nullable|boolean',
             'is_council_notified'   => 'nullable|boolean',
         ]);
@@ -448,6 +448,8 @@ class ConceptSubmissionsController extends Controller
         if ($type === 'concept' && $validated['concept_id']) {
             ConceptProposal::where('concept_id', $validated['concept_id'])->update([
                 'current_status' => $validated['status_id'],
+                'updated_at'     => now(),
+                'last_modified'  => now(),
             ]);
         }
 
@@ -1969,77 +1971,24 @@ public function status($statusSlug): Response
         return $pdf->stream($filename);
     }
 
-   public function disapprove(Request $request)
+    public function disapprove(Request $request)
     {
-        $userId = auth()->id();
+        return $this->applyConceptStatusAction(
+            $request,
+            15,   // status_id
+            94,   // transition_id
+            'Disapproved'
+        );
+    }
 
-        // 🔐 role check (same as canDisapprove: 1, 3, 8)
-        $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
-        if (!array_intersect($roleIds, [1, 3, 8])) {
-            return response()->json(['ok' => false, 'message' => 'Unauthorized'], 403);
-        }
-
-        $validated = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['numeric'],
-        ]);
-
-        $conceptIds = $validated['ids'];
-
-        DB::beginTransaction();
-        try {
-            // 1) update conceptproposal status
-            DB::table('utxvj_pm_submissions_conceptproposal')
-                ->whereIn('concept_id', $conceptIds)
-                ->update([
-                    'current_status' => 15,
-                    'updated_at' => now(),
-                ]);
-
-            // 2) status history (bulk insert)
-            $now = now();
-            $rows = [];
-
-            foreach ($conceptIds as $conceptId) {
-                $rows[] = [
-                    'submission_id' => null,
-                    'concept_id' => $conceptId,
-                    'status_id' => 15,
-                    'date_modified' => $now,
-                    'date_actual' => $now,
-                    'user_id' => $userId,
-                    'round' => 1,
-                    'transition_id' => null,
-                    'date_created' => $now,
-                    'remarks' => 'Disapproved',
-                    'agency_status_id' => 3,
-                    'agency_status_name' => 'Disapproved',
-                    'agency_status_type' => 3,
-                    'agency_created_by' => 'SPD Staff',
-                    'evaluation_level' => 0,
-                    'is_closed' => 0,
-                    'is_council_notified' => 0,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-            }
-
-            DB::table('utxvj_pm_submission_statuses')->insert($rows);
-
-            DB::commit();
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Proposal(s) successfully disapproved.',
-            ]);
-
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            return response()->json([
-                'ok' => false,
-                'message' => $e->getMessage(),
-            ], 500);
-        }
+    public function withdraw(Request $request)
+    {
+        return $this->applyConceptStatusAction(
+            $request,
+            18,   // status_id
+            89,   // transition_id
+            'Withdrawn'
+        );
     }
 
     private function assertCallIsOpen(int $callProposalId): void
@@ -2060,7 +2009,71 @@ public function status($statusSlug): Response
         }
     }
 
+private function applyConceptStatusAction(
+    Request $request,
+    int $statusId,
+    int $transitionId,
+    string $defaultRemarks
+) {
+    $userId = auth()->id();
 
+    // same role check style as your existing disapprove
+    $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->toArray();
+    if (!array_intersect($roleIds, [1, 3, 8])) {
+        return response()->json(['ok' => false, 'message' => 'Unauthorized'], 403);
+    }
+
+    $validated = $request->validate([
+        'ids' => ['required', 'array', 'min:1'],
+        'ids.*' => ['numeric'],
+        'remarks' => ['nullable', 'string'],
+    ]);
+
+    $conceptIds = $validated['ids'];
+    $remarks = trim($validated['remarks'] ?? '') ?: $defaultRemarks;
+
+    DB::beginTransaction();
+
+    try {
+        foreach ($conceptIds as $conceptId) {
+            $concept = ConceptProposal::find($conceptId);
+
+            if (!$concept) {
+                continue;
+            }
+
+            $this->saveSubmissionStatus(new Request([
+                'concept_id'           => $conceptId,
+                'submission_id'        => $concept->submission_id ?? null,
+                'status_id'            => $statusId,
+                'transition_id'        => $transitionId,
+                'remarks'              => $remarks,
+                'date_actual'          => now(),
+                'user_id'              => $userId,
+                'agency_status_id'     => $statusId,
+                'agency_status_name'   => $defaultRemarks,
+                'agency_status_type'   => 3,
+                'evaluation_level'     => 0,
+                'is_closed'            => 0,
+                'is_council_notified'  => 0,
+            ]), 'concept');
+        }
+
+        DB::commit();
+
+        return response()->json([
+            'ok' => true,
+            'message' => $defaultRemarks . ' action applied successfully.',
+        ]);
+    } catch (\Throwable $e) {
+        DB::rollBack();
+
+        return response()->json([
+            'ok' => false,
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+}
 
     
 

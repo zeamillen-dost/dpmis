@@ -25,6 +25,10 @@ const props = defineProps({
         type: [Number, null],
         default: null,
     },
+    componentProposalType: {
+        type: [Number, String, null],
+        default: null,
+    },
     isEditing: Boolean,
     allUsers: {
         type: Array,
@@ -572,101 +576,6 @@ const hasAnyStep2bData = (d) =>
             d.pareas_id)
     );
 
-// async function prefillFromConcept() {
-//   const c = componentConcept.value
-//   if (!c) return
-
-//   const current = localData.value
-
-//   proposalFormStore.updateStep('component', {
-//     public_title:           hasReal(current.public_title)           ? current.public_title           : (c.public_title || ''),
-//     target_start_date:      fmtDate(c.target_start_date),
-//     target_completion_date: fmtDate(c.target_completion_date),
-
-//     implementing_agency_id: hasReal(current.implementing_agency_id) ? current.implementing_agency_id : null,
-//     cooperating_agencies:   hasReal(current.cooperating_agencies)
-//                               ? current.cooperating_agencies
-//                               : (c.cooperating_agency_id ? `"${c.cooperating_agency_id}"` : ''),
-//     pillars_id: hasReal(current.pillars_id) ? Number(current.pillars_id) : hasReal(c.pillars_id) ? Number(c.pillars_id) : null,
-//     pareas_id:  hasReal(current.pareas_id)  ? Number(current.pareas_id)  : Number(c.pareas_id ?? 0),
-//     executive_summary:      hasReal(current.executive_summary)
-//                               ? current.executive_summary
-//                               : (c.executive_summary || c.descriptive_summary || ''),
-//     proposal_type: Number(c.proposal_type),
-//   })
-
-//   await hydrateSitesFromPayload(c)
-// }
-
-// async function loadSavedStep2bIfAny() {
-//   if (!proposalFormStore.submissionId || !props.projectId) return false
-//   try {
-//     const { data } = await axios.get(`/submissions/${proposalFormStore.submissionId}/components/${props.projectId}/edit`)
-
-//     console.log('[DEBUG] Step2B Loaded for Project ID:', props.projectId)
-//     // console.log('[DEBUG] Received Step2b data:', JSON.stringify(data, null, 2))
-//     console.log('[DEBUG] Submission ID:', proposalFormStore.submissionId)
-
-//     if (hasAnyStep2bData(data)) {
-//       proposalFormStore.updateStep('component', data)
-
-//       if (Array.isArray(data.submission?.site_of_implementations)) {
-//         await hydrateSitesFromPayload({ site_of_implementations: data.submission.site_of_implementations })
-//       }
-
-//       return true
-//     }
-//   } catch (e) {
-//     console.warn('No saved component yet:', e)
-//   }
-//   return false
-// }
-
-// onMounted(async () => {
-//   try {
-//     const { data } = await axios.get('/api/locations/countries')
-//     countries.value = data
-//   } catch {}
-
-//   if (!props.submission) {
-//     await loadSavedStep2bIfAny() || await prefillFromConcept()
-//   }
-
-//    const s = localData.value.six_ps || {}
-
-//   if (s.pub_highimpact?.trim()) s.pub_highimpact_enabled = true
-//   if (s.pub_industry?.trim()) s.pub_industry_enabled = true
-//   if (Number(s.pub_isoscopus) > 0) s.pub_isoscopus_enabled = true
-//   if (Number(s.pat_volume) > 0) s.pat_volume_enabled = true
-//   if (Number(s.pat_success) > 0) s.pat_success_enabled = true
-//   if (Number(s.pat_globalPat) > 0) s.pat_globalPat_enabled = true
-//   if (Number(s.pat_um) > 0) s.pat_um_enabled = true
-//   if (Number(s.pat_citations) > 0) s.pat_citations_enabled = true
-//   if (Number(s.pat_percentCited) > 0) s.pat_percentCited_enabled = true
-//   if (Number(s.pat_umFiled) > 0) s.pat_umFiled_enabled = true
-//   if (Number(s.pat_umGranted) > 0) s.pat_umGranted_enabled = true
-//   if (Number(s.pat_ipFiled) > 0) s.pat_ipFiled_enabled = true
-//   if (Number(s.pat_granted) > 0) s.pat_granted_enabled = true
-//   if (s.prod_rdIdeation?.trim()) s.prod_rdIdeation_enabled = true
-//   if (s.prod_techReadiness?.trim()) s.prod_techReadiness_enabled = true
-//   if (Number(s.ppl_gradStudies) > 0) s.ppl_gradStudies_enabled = true
-//   if (Number(s.ppl_profDev) > 0) s.ppl_profDev_enabled = true
-//   if (Number(s.ppl_policies) > 0) s.ppl_policies_enabled = true
-//   if (Number(s.ppl_stMsmes) > 0) s.ppl_stMsmes_enabled = true
-//   if (Number(s.ppl_stiJobs) > 0) s.ppl_stiJobs_enabled = true
-//   if (Number(s.ppl_extension) > 0) s.ppl_extension_enabled = true
-//   if (Number(s.pp_projects) > 0) s.pp_projects_enabled = true
-//   if (Number(s.pp_incubatees) > 0) s.pp_incubatees_enabled = true
-//   if (Number(s.pp_investment) > 0) s.pp_investment_enabled = true
-//   if (Number(s.pp_pesoValue) > 0) s.pp_pesoValue_enabled = true
-//   if (Number(s.pp_privateS) > 0) s.pp_privateS_enabled = true
-//   if (Number(s.pp_industryCollab) > 0) s.pp_industryCollab_enabled = true
-//   if (Number(s.pp_commCollab) > 0) s.pp_commCollab_enabled = true
-//   if (Number(s.pp_grants) > 0) s.pp_grants_enabled = true
-//   if (Number(s.pp_umCommercialized) > 0) s.pp_umCommercialized_enabled = true
-//   if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true
-
-// })
 
 onMounted(async () => {
     try {
@@ -712,18 +621,6 @@ onMounted(async () => {
     if (Number(s.pol_policies) > 0) s.pol_policies_enabled = true;
 });
 
-function checkIsRDProject(type) {
-    return type === 2;
-}
-
-function checkIsNonRDProject(type) {
-    return type === 4;
-}
-
-function checkIsStartupProject(type) {
-    return type === 6;
-}
-
 function validateRequiredFields() {
     const type = proposalType.value;
     const errors = [];
@@ -752,11 +649,7 @@ function validateRequiredFields() {
         errors.push("8-Point Socio-Economic Agenda");
     if (!selectedPortfolio.value) errors.push("DOST Portfolio");
 
-    if (
-        checkIsRDProject(type) ||
-        checkIsNonRDProject(type) ||
-        checkIsStartupProject(type)
-    ) {
+    if ( checkIsRDProject(type) || checkIsNonRDProject(type) || checkIsStartupProject(type)) {
         if (!sitesOfImplementation.value.length)
             errors.push("Site(s) of Implementation");
         else {
@@ -888,6 +781,7 @@ function validateRequiredFields() {
     if (checkIsStartupProject(type)) {
         if (!localData.value.marketing_commercial_viability)
             errors.push("Marketing and Commercial Viability");
+        if (!localData.value.startup_background) errors.push("Startup Background");
     }
 
     return errors;
@@ -958,8 +852,11 @@ async function handleNext() {
             ...localData.value,
             concept_id: localData.value.concept_id,
             submission_id: localData.value.submission_id,
-            reference_id: (props.programId ?? proposalFormStore.submissionId) ? (proposalFormStore.submissionId || props.programId) : null,
-
+            proposal_type: proposalType.value,
+            reference_id:
+                (props.programId ?? proposalFormStore.submissionId)
+                    ? (proposalFormStore.submissionId || props.programId)
+                    : null,
         });
 
         //  Step 3: Save component
@@ -1105,23 +1002,63 @@ const trlLabels = {
 };
 const selectedTrl = ref(null);
 
-function checkIsProgram(type) {
-    return [1, 3, 5].includes(type);
+
+function normalizeComponentType(type) {
+    const n = Number(type || 0);
+
+    if (n === 1) return 2; // R&D Program -> R&D Project
+    if (n === 3) return 4; // Non-R&D Program -> Non-R&D Project
+    if (n === 5) return 6; // Startup Program -> Startup Project
+
+    return n;
 }
 
-const isRDProject = computed(() => localData.value?.proposal_type === 2);
-const isNonRDProject = computed(() => localData.value?.proposal_type === 4);
-const isStartupProject = computed(() => localData.value?.proposal_type === 6);
+function checkIsProgram(type) {
+    return [1, 3, 5].includes(Number(type));
+}
 
-const proposalType = computed(() => {
-    const fromComponent = componentConcept.value?.proposal_type;
-    const fromStep2b = localData.value?.proposal_type;
-    const fromMain = selectedConcept.value?.concept?.proposal_type;
-    return Number(fromComponent ?? fromStep2b ?? fromMain ?? 0);
-});
+function checkIsRDProject(type) {
+    return Number(type) === 2;
+}
+
+function checkIsNonRDProject(type) {
+    return Number(type) === 4;
+}
+
+function checkIsStartupProject(type) {
+    return Number(type) === 6;
+}
 
 const componentConcept = ref(null);
 
+const proposalType = computed(() => {
+    const fromProp = normalizeComponentType(props.componentProposalType);
+    const fromLocal = normalizeComponentType(localData.value?.proposal_type);
+    const fromSubmission = normalizeComponentType(componentConcept.value?.proposal_type);
+    const fromMain = normalizeComponentType(selectedConcept.value?.concept?.proposal_type);
+
+    return fromProp || fromLocal || fromSubmission || fromMain || 0;
+});
+
+const isProgram = computed(() => checkIsProgram(proposalType.value));
+const isRDProject = computed(() => checkIsRDProject(proposalType.value));
+const isNonRDProject = computed(() => checkIsNonRDProject(proposalType.value));
+const isStartupProject = computed(() => checkIsStartupProject(proposalType.value));
+
+watch(
+    proposalType,
+    (val) => {
+        const n = normalizeComponentType(val);
+        if (!n) return;
+
+        if (Number(localData.value?.proposal_type || 0) !== n) {
+            proposalFormStore.updateStep("component", {
+                proposal_type: n,
+            });
+        }
+    },
+    { immediate: true }
+);
 onMounted(async () => {
     // 1) EDIT MODE – we have a saved submission from the server
     if (props.submission) {
@@ -1136,9 +1073,12 @@ onMounted(async () => {
             concept_id:
                 s.concept_id ||
                 s.submission_data?.concept_id ||
-                selectedConcept.value?.concept?.concept_id || // 👈 fallback here
-                props.projectId, // 👈 fallback to prop
+                selectedConcept.value?.concept?.concept_id ||
+                props.projectId,
             submission_id: s.submission_id,
+            proposal_type: normalizeComponentType(
+                props.componentProposalType ?? s.proposal_type
+            ),
             target_start_date: fmtDate(
                 s.submission_data?.target_start_date || s.target_start_date
             ),
@@ -1182,33 +1122,29 @@ async function hydrateFromSubmission(submission) {
     proposalFormStore.componentSubmissionId = submission.submission_id;
 
     // 🧠 Use proposal_type from submission if available, otherwise fallback to concept (e.g., submission.concept.proposal_type)
-    const proposalType =
+    const normalizedProposalType = normalizeComponentType(
+        props.componentProposalType ??
         submission?.submission?.proposal_type ??
         submission?.proposal_type ??
         submission?.concept?.proposal_type ??
-        null;
+        null
+    );
 
     proposalFormStore.updateStep("component", {
-        ...(submission.submission_data || {}),
-        concept_id: submission.concept_id,
-        submission_id: submission.submission_id,
-        proposal_type: proposalType,
-        target_start_date: fmtDate(
-            submission.submission_data?.target_start_date ||
-                submission.target_start_date
+        ...concept,
+        concept_id: concept.concept_id,
+        proposal_type: normalizeComponentType(
+            props.componentProposalType ?? concept.proposal_type
         ),
-        target_completion_date: fmtDate(
-            submission.submission_data?.target_completion_date ||
-                submission.target_completion_date
-        ),
+        target_start_date: fmtDate(concept.target_start_date),
+        target_completion_date: fmtDate(concept.target_completion_date),
     });
-
-    if (Array.isArray(submission.implementation_sites)) {
-        await hydrateSitesFromPayload({
-            site_of_implementations: submission.implementation_sites,
-        });
+        if (Array.isArray(submission.implementation_sites)) {
+            await hydrateSitesFromPayload({
+                site_of_implementations: submission.implementation_sites,
+            });
+        }
     }
-}
 
 async function hydrateFromConcept(concept) {
     componentConcept.value = concept;
@@ -1226,49 +1162,6 @@ async function hydrateFromConcept(concept) {
         });
     }
 }
-
-// onMounted(async () => {
-
-//   try {
-//     // 1) If props.submission is directly passed
-//     if (props.submission && props.submission.submission_id) {
-//       console.log('[S2B]  Hydrating from props.submission')
-//       await hydrateFromSubmission(props.submission)
-//       return
-//     }
-
-//     // 2) If submissionId is passed (Edit mode)
-//     if (props.submissionId) {
-//       const { data } = await axios.get(`/submissions/component-project/${props.submissionId}/edit`)
-//       console.log('[S2B]  heyHydrating from submissionId via API:', data)
-//       await hydrateFromSubmission(data)
-//       syncImplementingAgenciesToStore()
-
-//       return
-//     }
-
-//     // 3) If conceptId is passed but no submission yet (New Mode)
-//     if (props.conceptId) {
-//       const { data: check } = await axios.get(`/api/concepts/${props.conceptId}/submission-check`)
-//       const submissionId = check?.submission_id ?? null
-//       console.log('[S2B] 🔍 Check result:', check)
-
-//       if (submissionId) {
-//         const { data } = await axios.get(`/submissions/component-project/${submissionId}/edit`)
-//         console.log('[S2B]  Hydrating from concept → submission:', submissionId)
-//         await hydrateFromSubmission(data)
-//         syncImplementingAgenciesToStore()
-
-//       } else {
-//         const { data } = await axios.get(`/components/${props.conceptId}`)
-//         console.log('[S2B] 🟡 Fallback to concept only:', data)
-//         await hydrateFromConcept(data)
-//       }
-//     }
-//   } catch (err) {
-//     console.error('[S2B ❌ Error in onMounted hydration]', err)
-//   }
-// })
 
 function goBackToStep3() {
     const programConceptId = proposalFormStore.submissionId;
@@ -1303,34 +1196,7 @@ onMounted(() => {
 });
 
 const isLoadingLib = ref(false);
-// OCTOBER 23
-// watch(
-//     () => activeTab.value,
-//     async (tab) => {
-//         if (tab === "lib" && finalSubmissionId.value) {
-//             try {
-//                 isLoadingLib.value = true;
-//                 console.log(
-//                     "[LIB WATCHER] Fetching LIB rows for",
-//                     finalSubmissionId.value
-//                 );
 
-//                 const { data } = await axios.get(
-//                     `/lib/by-submission/${finalSubmissionId.value}`
-//                 );
-//                 const normalized = proposalFormStore.normalizeLibRows(data);
-
-//                 console.log("[LIB WATCHER] Normalized:", normalized);
-//                 proposalFormStore.updateStep("step3", normalized);
-//             } catch (error) {
-//                 console.error("[LIB WATCHER ERROR]", error);
-//             } finally {
-//                 isLoadingLib.value = false;
-//             }
-//         }
-//     },
-//     { immediate: true }
-// );
 
 watch(
     () => activeTab.value,
@@ -1405,12 +1271,14 @@ watch(
       }
 
       const blankComponent = {
+        proposal_type: normalizeComponentType(props.componentProposalType) || null,
         concept_id: newConceptId || null,
         submission_id: null,
         reference_id: props.programId ?? null,
         public_title: "",
         executive_summary: "",
         introduction: "",
+        startup_background: "",
         literature: "",
         methodology: "",
         scientific_framework: "",
@@ -1762,7 +1630,7 @@ function removeSite(index) {
             </div>
 
             <!-- Site of Implementation -->
-            <div v-if="checkIsRDProject || checkIsNonRDProject || isStartupProject">
+            <div v-if="isRDProject || isNonRDProject || isStartupProject">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200 flex items-center justify-between"
@@ -1941,68 +1809,6 @@ function removeSite(index) {
                                             </select>
                                         </div>
                                     </template>
-
-                                    <!-- ELSE: non-Philippines -->
-                                    <!-- <template v-else>
-                                        <div>
-                                            <label
-                                                >Region
-                                                <span class="text-red-500"
-                                                    >*</span
-                                                ></label
-                                            >
-                                            <input
-                                                v-model="site.foreign_region"
-                                                type="text"
-                                                class="w-full border rounded p-2"
-                                                placeholder="Enter Region"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label
-                                                >Province
-                                                <span class="text-red-500"
-                                                    >*</span
-                                                ></label
-                                            >
-                                            <input
-                                                v-model="site.foreign_province"
-                                                type="text"
-                                                class="w-full border rounded p-2"
-                                                placeholder="Enter Province"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label
-                                                >Municipality
-                                                <span class="text-red-500"
-                                                    >*</span
-                                                ></label
-                                            >
-                                            <input
-                                                v-model="
-                                                    site.foreign_municipality
-                                                "
-                                                type="text"
-                                                class="w-full border rounded p-2"
-                                                placeholder="Enter Municipality"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label
-                                                >Barangay
-                                                <span class="text-red-500"
-                                                    >*</span
-                                                ></label
-                                            >
-                                            <input
-                                                v-model="site.foreign_barangay"
-                                                type="text"
-                                                class="w-full border rounded p-2"
-                                                placeholder="Enter District"
-                                            />
-                                        </div>
-                                    </template> -->
                                 </div>
                             </template>
                         </div>
@@ -2201,6 +2007,24 @@ function removeSite(index) {
                         v-model="localData.executive_summary"
                         class="border border-gray-300"
                     />
+                </div>
+            </div>
+
+            <div v-if="isStartupProject">
+                <div class="border rounded shadow-lg bg-white">
+                    <div
+                        class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
+                    >
+                        STARTUP BACKGROUND <span class="text-red-500">*</span>
+                    </div>
+                    <div class="p-6">
+                        <TinyEditor
+                            v-model="localData.startup_background"
+                            :submission-id="submissionId"
+                            class="border border-gray-300"
+                            required
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -4069,7 +3893,7 @@ function removeSite(index) {
             <br />
 
             <!-- (20) Project Management -->
-            <div v-if="checkIsNonRDProject">
+            <div v-if="isNonRDProject">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"

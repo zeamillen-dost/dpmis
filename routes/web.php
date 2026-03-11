@@ -316,7 +316,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->where('filename', '.*');
 
 
-
+    Route::post('/concepts/disapprove', [ConceptSubmissionsController::class, 'disapprove']);
+    Route::post('/concepts/withdraw', [ConceptSubmissionsController::class, 'withdraw']);
     // Submission LIB resource routes
     Route::resource('lib', SubmissionLibController::class);
     Route::post('/lib/{lib}/counterpartAgency', [SubmissionLibController::class, 'createCounterpartAgency']);

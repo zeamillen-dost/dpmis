@@ -312,6 +312,110 @@ const projectDurationMonths = computed(() => {
 
   return years * 12 + months + 1; // inclusive
 });
+
+const canManageAdminDecision = computed(() =>
+  userRoleIds.value.some(id => [1, 3].includes(id))
+)
+
+const isFinalDecisionStatus = computed(() => {
+  const current =
+    latestStatus.value?.status ||
+    concept.value?.status?.title ||
+    ''
+
+  return ['withdrawn', 'disapproved'].includes(
+    String(current).trim().toLowerCase()
+  )
+})
+
+async function submitAdminDecision(action) {
+  const proposal = concept.value
+  if (!proposal?.concept_id) return
+
+  const actionMap = {
+    withdrawn: {
+      title: 'Withdraw Proposal',
+      button: 'Yes, withdraw it',
+      loading: 'Withdrawing proposal...',
+      success: 'Proposal has been withdrawn.',
+      url: '/concepts/withdraw',
+      remarksFallback: 'Withdrawn',
+    },
+    disapproved: {
+      title: 'Disapprove Proposal',
+      button: 'Yes, disapprove it',
+      loading: 'Disapproving proposal...',
+      success: 'Proposal has been disapproved.',
+      url: '/concepts/disapprove',
+      remarksFallback: 'Disapproved',
+    },
+  }
+
+  const meta = actionMap[action]
+  if (!meta) return
+
+  const result = await Swal.fire({
+    title: meta.title,
+    input: 'textarea',
+    inputLabel: 'Remarks',
+    inputPlaceholder: 'Enter remarks here...',
+    inputAttributes: {
+      'aria-label': 'Enter remarks',
+    },
+    showCancelButton: true,
+    confirmButtonText: meta.button,
+    cancelButtonText: 'Cancel',
+    reverseButtons: true,
+    inputValidator: (value) => {
+      if (!value || !value.trim()) {
+        return 'Remarks is required.'
+      }
+      return null
+    },
+  })
+
+  if (!result.isConfirmed) return
+
+  try {
+    Swal.fire({
+      title: 'Please wait...',
+      text: meta.loading,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => Swal.showLoading(),
+    })
+
+    const { data } = await axios.post(meta.url, {
+      ids: [proposal.concept_id],
+      remarks: result.value?.trim() || meta.remarksFallback,
+    })
+
+    Swal.close()
+
+    if (data?.ok || data?.success) {
+      await Swal.fire('Success', meta.success, 'success')
+
+      await router.reload({
+        only: ['concept'],
+        preserveScroll: true,
+        preserveState: false,
+      })
+
+      await fetchStatuses(proposal.concept_id)
+    } else {
+      Swal.fire('Error', data?.message || 'Action failed.', 'error')
+    }
+  } catch (err) {
+    Swal.close()
+    console.error(err)
+    Swal.fire(
+      'Request Failed',
+      err.response?.data?.message || err.message || 'Something went wrong.',
+      'error'
+    )
+  }
+}
   </script>
 
 
@@ -464,11 +568,36 @@ const projectDurationMonths = computed(() => {
   </div>
 
   <!-- Export Button Aligned to Left -->
-  <br/><div v-if="activeTile === 'actions'" class="max-w-6xl mx-auto flex justify-end mt-2 mb-6 px-4 gap-4">
-    <Exportbutton @click="exportToPDF"> EXPORT TO PDF </Exportbutton>
-    <ForwardProposalButton v-if="canForwardToCouncil" @click="autoForwardToCouncil">
-      FORWARD TO COUNCIL
-    </ForwardProposalButton>
+  <br/>
+    <div v-if="activeTile === 'actions'" class="max-w-6xl mx-auto flex justify-end mt-2 mb-6 px-4 gap-4 flex-wrap">
+      <Exportbutton @click="exportToPDF">
+        EXPORT TO PDF
+      </Exportbutton>
+
+      <ForwardProposalButton
+        v-if="canForwardToCouncil"
+        @click="autoForwardToCouncil"
+      >
+        FORWARD TO COUNCIL
+      </ForwardProposalButton>
+
+      <button
+        v-if="canManageAdminDecision"
+        @click="submitAdminDecision('withdrawn')"
+        :disabled="isFinalDecisionStatus"
+        class="px-4 py-2 rounded shadow font-semibold text-white bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        WITHDRAW
+      </button>
+
+      <button
+        v-if="canManageAdminDecision"
+        @click="submitAdminDecision('disapproved')"
+        :disabled="isFinalDecisionStatus"
+        class="px-4 py-2 rounded shadow font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        DISAPPROVE
+      </button>
   </div>
 
     <!-- Project (2, 4, 6, 7) -->

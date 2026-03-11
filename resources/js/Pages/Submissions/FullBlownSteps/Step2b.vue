@@ -680,8 +680,7 @@ function validateRequiredFields() {
             });
         }
         if (!localData.value.introduction) errors.push("Introduction");
-        if (!localData.value.scientific_framework)
-            errors.push("Scientific Basis / Theoretical Framework");
+
         if (!localData.value.expected_outcome)
             errors.push("Potential Outcomes");
         if (!localData.value.social_impact) errors.push("Social Impact");
@@ -787,6 +786,8 @@ function validateRequiredFields() {
         if (!localData.value.risks_assumptions)
             errors.push("Risk Management Plan");
         if (!localData.value.literature_cited) errors.push("Literature Cited");
+        if (!localData.value.scientific_framework)
+            errors.push("Scientific Basis / Theoretical Framework");
 
     }
 
@@ -1758,7 +1759,8 @@ const rationaleWordCount = computed(() => countWords(rationalePlainText.value));
                       required
                     />
                   </div>
-              
+                </div>
+                <div v-if="checkIsRDProject(proposalType) || checkIsStartupProject(proposalType) || checkIsTechnicomProject(proposalType)">       
                   <div>
                     <label class="block font-bold text-left">
                       SCIENTIFIC BASIS / THEORETICAL FRAMEWORK : <span class="text-red-500">*</span>
@@ -1772,6 +1774,7 @@ const rationaleWordCount = computed(() => countWords(rationalePlainText.value));
                     />
                   </div>
                 </div>
+
                     <div>
                         <label class="block font-bold text-left"
                             >GENERAL OBJECTIVES :

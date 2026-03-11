@@ -378,12 +378,17 @@ const yearTotal = (row) => {
 };
 
 const getYearLabel = (row) => {
-  if (row?.projectYear !== null && row?.projectYear !== undefined && row?.projectYear !== '') {
+  if (row?.projectYear != null) {
     return `Year ${row.projectYear}`;
   }
+
+  if (typeof row?.cyear === "number") {
+    const firstYear = Math.min(...items.value.map(r => r.cyear).filter(n => typeof n === "number"));
+    return `Year ${row.cyear - firstYear + 1}`;
+  }
+
   return row?.cyear || `LIB #${row.lib_id}`;
 };
-
 const missingYears = computed(() => {
   const list = Array.isArray(items.value) ? items.value : Object.values(items.value || {});
   return list
@@ -962,7 +967,52 @@ const updateRevisionLib = async () => {
   }
 };
 
+async function copyYearLib(sourceLibId, targetLibId) {
 
+  const rows = Object.values(proposalFormStore.formData.step3 || {});
+  const source = rows.find(r => +r.lib_id === +sourceLibId);
+
+  if (!source) return;
+
+  const confirm = await Swal.fire({
+    title: "Copy LIB?",
+    text: "This will copy all budget items to the selected year.",
+    icon: "warning",
+    showCancelButton: true
+  });
+
+  if (!confirm.isConfirmed) return;
+
+  try {
+
+    Swal.fire({
+      title: "Copying...",
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading()
+    });
+
+    for (const item of (source.items || [])) {
+
+      const payload = {
+        ...item,
+        lib_item_id: null,
+        lib_id: targetLibId,
+        category: item.item === 1 ? "ps" : item.item === 2 ? "mooe" : "co"
+      };
+
+      await axios.post(`/lib/${targetLibId}/createItem`, payload);
+    }
+
+    Swal.fire({
+      icon: "success",
+      title: "Year copied successfully!"
+    }).then(() => window.location.reload());
+
+  } catch (err) {
+    console.error(err);
+    Swal.fire("Error", "Failed to copy LIB items.", "error");
+  }
+}
 </script>
 
 <template>
@@ -1042,7 +1092,7 @@ const updateRevisionLib = async () => {
                             <td
                                 class="p-3 border border-blue-800 font-semibold"
                             >
-                                {{ item.projectYear ? `Year ${item.projectYear}` : item.cyear }}
+                                {{ getYearLabel(item) }}
                             </td>
 
                             <!-- COUNTERPART TOTAL -->
@@ -1121,6 +1171,14 @@ const updateRevisionLib = async () => {
                           class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700">
                     <font-awesome-icon icon="trash" />
                   </button> -->
+
+                        <button
+                        v-if="getYearLabel(item) !== 'Year 1'"
+                        @click="copyYearLib(items.find(i => getYearLabel(i) === 'Year 1')?.lib_id, item.lib_id)"
+                        class="bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700"
+                        >
+                        Copy From Year 1
+                        </button>
                                 </div>
                             </td>
                         </tr>

@@ -25,7 +25,7 @@ class EmailVerificationNotificationController extends Controller
         // Generate signed URL
         $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
-            now()->addMinutes(60),
+            now()->addHours(24),
             ['id' => $user->id, 'hash' => sha1($user->email)]
         );
 
