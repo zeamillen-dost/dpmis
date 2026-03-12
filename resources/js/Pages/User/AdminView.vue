@@ -103,6 +103,7 @@ const toggleSort = (column) => {
 // --- Added checkbox selection and council forwarding logic ---
 const userRoleIds = computed(() => props.auth?.user?.roles?.map(r => r.role_id) || []) // 🆕
 const canDisapprove = computed(() => userRoleIds.value.some(id => [1, 3, 8].includes(id))) // 🆕
+const isAdmin = computed(() => userRoleIds.value.includes(1))
 
 const selectedIds = ref([])
 const selectAll = ref(false)
@@ -299,8 +300,19 @@ function hasReferenceId(val) {
   return val !== null && val !== undefined && val !== '' && Number(val) !== 0
 }
 
+const roleIds = computed(() =>
+  (props.auth?.user?.roles || []).map(r => Number(r.role_id))
+)
+
+const isPureProponent = computed(() =>
+  roleIds.value.includes(2) && roleIds.value.length === 1
+)
+
 const displaySubmissions = computed(() => {
-  // ✅ Hide component projects (those with reference_id)
+  if (!isPureProponent.value) {
+    return submissionLists.value || []
+  }
+
   return (submissionLists.value || []).filter(s => !hasReferenceId(s.reference_id))
 })
 
@@ -510,8 +522,9 @@ async function exportAllMatchingToExcel() {
     }
 
     // ✅ keep consistent with your UI: hide component projects (reference_id)
-    allRows = (allRows || []).filter(s => !hasReferenceId(s.reference_id))
-
+if (!isAdmin.value) {
+  allRows = (allRows || []).filter(s => !hasReferenceId(s.reference_id))
+}
     // ✅ reuse your CSV builder
     const rows = buildExportRows(allRows)
 
@@ -580,6 +593,7 @@ function formatRegionShort(submission) {
 
   return `${parts[0]} (+${parts.length - 1})`
 }
+
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -760,76 +774,83 @@ function formatRegionShort(submission) {
           :key="submission.submission_id ?? submission.concept_id"
           class="border-t"
         >
-
           <!-- Checkbox -->
           <td class="px-4 py-2">
-            <input  v-if="canDisapprove && isNewConceptReceived" type="checkbox" v-model="selectedIds" :value="submission.submission_id ?? submission.concept_id" />
+            <input
+              v-if="canDisapprove && isNewConceptReceived"
+              type="checkbox"
+              v-model="selectedIds"
+              :value="submission.submission_id ?? submission.concept_id"
+            />
           </td>
 
           <!-- Proposal Code -->
-          <td class="px-4 py-2 text-lg">{{ submission.proposal_code ?? '-' }}</td>
+          <td class="px-4 py-2 text-lg">
+            {{ submission.proposal_code ?? '-' }}
+          </td>
 
-        <!--  PROJECT TITLE -->
-        <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-          <template v-if="[2, 4, 6].includes(submission.proposal_type)">
-            <Link
-              :href="submission.submission_id
-                ? `/submissions/${submission.submission_id}/view`
-                : `/concept/${submission.concept_id}/view`"
-            >
-              {{ submission.project_title ?? '-' }}
-            </Link>
-          </template>
-          <span v-else>-</span>
-        </td>
+          <!-- Project Title -->
+          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+            <template v-if="[2, 4, 6, 7].includes(Number(submission.proposal_type))">
+              <Link
+                :href="submission.submission_id
+                  ? `/submissions/${submission.submission_id}/view`
+                  : `/concept/${submission.concept_id}/view`"
+              >
+                {{ submission.project_title ?? '-' }}
+              </Link>
+            </template>
+            <span v-else>-</span>
+          </td>
 
-        <!--  PROGRAM TITLE -->
-        <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-          <!-- For Program -->
-          <template v-if="[1, 3, 5].includes(submission.proposal_type)">
-            <Link
-              :href="submission.submission_id
-                ? `/submissions/${submission.submission_id}/view`
-                : `/concept/${submission.concept_id}/view`"
-            >
-              {{ submission.project_title ?? '-' }}
-            </Link>
-          </template>
+          <!-- Program Title -->
+          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
+            <!-- Program row -->
+            <template v-if="[1, 3, 5].includes(Number(submission.proposal_type))">
+              <Link
+                :href="submission.submission_id
+                  ? `/submissions/${submission.submission_id}/view`
+                  : `/concept/${submission.concept_id}/view`"
+              >
+                {{ submission.program_title ?? '-' }}
+              </Link>
+            </template>
 
-          <!-- For Component Project -->
-          <template v-else-if="submission.program_title">
-            <Link
-              :href="submission.reference_id
-                ? `/submissions/${submission.reference_id}/view`
-                : `/concept/${submission.reference_id}/view`"
-            >
-              {{ submission.program_title }}
-            </Link>
-          </template>
+            <!-- Component project row -->
+            <template v-else-if="hasReferenceId(submission.reference_id) && submission.program_title && submission.program_title !== '-'">
+              <Link
+                :href="submission.submission_id
+                  ? `/submissions/${submission.reference_id}/view`
+                  : `/concept/${submission.reference_id}/view`"
+              >
+                {{ submission.program_title }}
+              </Link>
+            </template>
 
-          <!-- Otherwise -->
-          <span v-else>-</span>
-        </td>
-
+            <!-- Standalone project -->
+            <span v-else>-</span>
+          </td>
 
           <!-- Implementing Agency -->
           <td class="px-4 py-2 text-lg">
             {{ submission.implementing_agency_title ?? '-' }}
           </td>
 
+          <!-- Region -->
           <td class="px-4 py-2 text-lg">
             {{ submission.region_titles ?? '-' }}
           </td>
+
           <!-- Proposal Leader -->
           <td class="px-4 py-2 leading-tight whitespace-normal text-lg">
-            <!-- If Program -->
-            <template v-if="[1,3,5].includes(submission.proposal_type)">
+            <!-- Program -->
+            <template v-if="[1,3,5].includes(Number(submission.proposal_type))">
               <strong>Program Leader:</strong>
               {{ submission.submitter_name ?? '-' }}
             </template>
 
-            <!-- If Component Project -->
-            <template v-else-if="[2,4,6].includes(submission.proposal_type)">
+            <!-- Component project -->
+            <template v-else-if="hasReferenceId(submission.reference_id)">
               <div>
                 <strong>Program Leader:</strong>
                 {{ submission.program_leader_name ?? '-' }}
@@ -840,7 +861,7 @@ function formatRegionShort(submission) {
               </div>
             </template>
 
-            <!-- Otherwise (Standalone) -->
+            <!-- Standalone project -->
             <template v-else>
               <strong>Project Leader:</strong>
               {{ submission.submitter_name ?? '-' }}
@@ -863,12 +884,17 @@ function formatRegionShort(submission) {
               {{ submission.current_status_title ?? '-' }}
             </span>
           </td>
+
           <!-- Action -->
           <td class="px-4 py-2 text-lg">
-           <Link :href="submission.submission_id ? `/submissions/${submission.submission_id}/view` : `/concept/${submission.concept_id}/view`" class="text-blue-600 hover:underline">
-            View
-          </Link>
-
+            <Link
+              :href="submission.submission_id
+                ? `/submissions/${submission.submission_id}/view`
+                : `/concept/${submission.concept_id}/view`"
+              class="text-blue-600 hover:underline"
+            >
+              View
+            </Link>
           </td>
         </tr>
       </tbody>
