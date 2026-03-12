@@ -158,23 +158,82 @@ onMounted(async () => {
 watch(selectedConcept, (v) => {
 }, { immediate: true })
 
-function mergeUniqueMembers(rows = []) {
-  const seen = new Set()
+function normalizeMemberRow(row, rootSubmissionId) {
+  const normalized = { ...row }
 
-  return rows.filter((row) => {
-    const key =
-      row.proponent_id
-        ? `proponent:${row.proponent_id}`
-        : row.submission_id
-          ? `submission:${row.submission_id}:${row.role_title || ''}:${row.email || ''}`
-          : `email:${row.email || ''}:${row.role_title || ''}`
+  const resolvedSubmissionId =
+    Number(row.submission_id || row.linked_submission_id || rootSubmissionId || 0) || null
 
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  const resolvedResearcherId =
+    row.researcher_id ??
+    row.dost_researcher_id ??
+    row.user_researcher_id ??
+    row.user_data?.dost_researcher_id ??
+    ''
+
+  normalized.submission_id = resolvedSubmissionId
+  normalized.linked_submission_id = row.linked_submission_id ?? null
+  normalized.researcher_id = resolvedResearcherId
+  normalized.dost_researcher_id = resolvedResearcherId
+
+  // ✅ normalize display name fallback
+  normalized.name =
+    row.name ||
+    row.user_name ||
+    `${row.last_name || ''}, ${row.first_name || ''} ${row.middle_name || ''}`.trim() ||
+    '—'
+
+  // ✅ normalize role based on proposal type
+  let role = row.role_title || row.role || ''
+
+  if (isProgram.value) {
+    // Program root leader stays Program Leader
+    if (!role) {
+      role = Number(resolvedSubmissionId) === Number(rootSubmissionId)
+        ? 'Program Leader'
+        : 'Project Leader'
+    }
+  } else {
+    // Project submission should NEVER show Program Leader
+    if (!role || role === 'Program Leader') {
+      role = 'Project Leader'
+    }
+  }
+
+  normalized.role_title = role
+
+  return normalized
 }
 
+function mergeUniqueMembers(rows = [], rootSubmissionId = null) {
+  const seen = new Set()
+
+  return rows
+    .map(row => normalizeMemberRow(row, rootSubmissionId))
+    .filter((row) => {
+      const researcherKey = String(row.researcher_id || '').trim()
+      const userKey = String(row.user_id || '').trim()
+      const emailKey = String(row.email || '').toLowerCase().trim()
+      const roleKey = String(row.role_title || '').trim()
+      const submissionKey = String(row.submission_id || rootSubmissionId || '').trim()
+
+      // ✅ prefer stable identity keys
+      const identityKey =
+        researcherKey
+          ? `rid:${researcherKey}`
+          : userKey
+            ? `uid:${userKey}`
+            : emailKey
+              ? `email:${emailKey}`
+              : `name:${String(row.name || '').toLowerCase().trim()}`
+
+      const key = `${submissionKey}|${roleKey}|${identityKey}`
+
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
 // ----- Fetch Team Members -----
 async function fetchTeamMembers(submissionIdOverride = null) {
   const submissionId = submissionIdOverride || proposalFormStore.submissionId
@@ -191,28 +250,29 @@ async function fetchTeamMembers(submissionIdOverride = null) {
         ? res.data.data
         : []
 
-    // ✅ PROGRAM: always merge leaders from publicTitles (components)
+    // ✅ PROGRAM: merge proponents + publicTitles, then dedupe
     if (isProgram.value) {
       const fromPublicTitles = await buildTeamMembersFromPublicTitles(submissionId)
-      teamMembers.value = mergeUniqueMembers([...rows, ...fromPublicTitles])
+      teamMembers.value = mergeUniqueMembers([...rows, ...fromPublicTitles], submissionId)
       return
     }
 
     // ✅ PROJECT / NON-PROGRAM:
-    // if proponents has data, use it
+    // use fetched rows, but normalize role + dedupe
     if (rows.length > 0) {
-      teamMembers.value = rows
+      teamMembers.value = mergeUniqueMembers(rows, submissionId)
       return
     }
 
-    // if no proponents data, fallback to publicTitles (fullblown)
-    teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
+    // fallback to publicTitles
+    const fallbackRows = await buildTeamMembersFromPublicTitles(submissionId)
+    teamMembers.value = mergeUniqueMembers(fallbackRows, submissionId)
 
   } catch (error) {
     console.error('[S5] Failed to fetch team members:', error)
 
-    // fallback always (works for both)
-    teamMembers.value = await buildTeamMembersFromPublicTitles(submissionId)
+    const fallbackRows = await buildTeamMembersFromPublicTitles(submissionId)
+    teamMembers.value = mergeUniqueMembers(fallbackRows, submissionId)
   }
 }
 
