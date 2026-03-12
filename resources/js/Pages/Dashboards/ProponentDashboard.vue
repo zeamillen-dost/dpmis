@@ -54,7 +54,7 @@ const menus = ref([
       { name: 'Under Evaluation', link: '/fullblown/status?type=under-evaluation', icon: 'hourglass-half', color: 'bg-blue-200', key: 'under_evaluation', section: 'fullblown' },
       { name: 'For Revisions', link: '/fullblown/status?type=for-revisions', icon: 'file-edit', color: 'bg-blue-200', key: 'for_revisions', section: 'fullblown' },
       { name: 'Approved', link: '/fullblown/status?type=approved', icon: 'check-double', color: 'bg-blue-200', key: 'approved', section: 'fullblown' },
-      { name: 'Deferpurple', link: '/fullblown/status?type=deferpurple', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferpurple', section: 'fullblown' },
+      // { name: 'Deferpurple', link: '/fullblown/status?type=deferpurple', icon: 'pause-circle', color: 'bg-blue-200', key: 'deferpurple', section: 'fullblown' },
       { name: 'Disapproved', link: '/fullblown/status?type=disapproved', icon: 'circle-xmark', color: 'bg-blue-200', key: 'disapproved', section: 'fullblown' },
       { name: 'All Submissions', link: '/fullblown/status?type=all', icon: 'folder-open', color: 'bg-blue-200', key: 'all_submissions', section: 'fullblown'}
     ]

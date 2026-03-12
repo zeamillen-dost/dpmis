@@ -34,7 +34,9 @@ const proposalType = computed(() => {
     null
   )
 })
-
+const isProgram = computed(() => {
+  return [1, 3, 5].includes(proposalType.value)
+})
 const leaderLabel = computed(() => {
   const type = proposalType.value
   return [1, 3, 5].includes(type) ? 'Program Leader' : 'Project Leader'
