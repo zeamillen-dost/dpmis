@@ -1985,7 +1985,7 @@ public function status($statusSlug): Response
     {
         return $this->applyConceptStatusAction(
             $request,
-            18,   // status_id
+            28,   // status_id
             89,   // transition_id
             'Withdrawn'
         );
