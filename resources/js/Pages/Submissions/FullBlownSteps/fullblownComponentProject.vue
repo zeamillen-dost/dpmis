@@ -182,7 +182,7 @@ async function generateLibYears(submissionId, startDate, endDate) {
         libMap.value[subId][`Year ${idx + 1}`] = row;
     });
 
-    console.log("[LIB] Final libMap:", JSON.stringify(libMap.value, null, 2));
+    //console.log("[LIB] Final libMap:", JSON.stringify(libMap.value, null, 2));
 
     proposalFormStore.updateStep("step3", [...libRows]);
 }
@@ -1121,30 +1121,52 @@ async function hydrateFromSubmission(submission) {
     componentConcept.value = submission;
     proposalFormStore.componentSubmissionId = submission.submission_id;
 
-    // 🧠 Use proposal_type from submission if available, otherwise fallback to concept (e.g., submission.concept.proposal_type)
     const normalizedProposalType = normalizeComponentType(
         props.componentProposalType ??
-        submission?.submission?.proposal_type ??
-        submission?.proposal_type ??
-        submission?.concept?.proposal_type ??
-        null
+            submission?.submission?.proposal_type ??
+            submission?.proposal_type ??
+            submission?.concept?.proposal_type ??
+            null
     );
 
     proposalFormStore.updateStep("component", {
-        ...concept,
-        concept_id: concept.concept_id,
-        proposal_type: normalizeComponentType(
-            props.componentProposalType ?? concept.proposal_type
+        ...(submission || {}),
+        ...(submission.submission_data || {}),
+        concept_id:
+            submission.concept_id ??
+            submission.submission_data?.concept_id ??
+            props.conceptId ??
+            null,
+        submission_id:
+            submission.submission_id ??
+            props.submissionId ??
+            null,
+        reference_id:
+            submission.reference_id ??
+            props.programId ??
+            null,
+        proposal_type: normalizedProposalType,
+        target_start_date: fmtDate(
+            submission.submission_data?.target_start_date ??
+                submission.target_start_date
         ),
-        target_start_date: fmtDate(concept.target_start_date),
-        target_completion_date: fmtDate(concept.target_completion_date),
+        target_completion_date: fmtDate(
+            submission.submission_data?.target_completion_date ??
+                submission.target_completion_date
+        ),
     });
-        if (Array.isArray(submission.implementation_sites)) {
-            await hydrateSitesFromPayload({
-                site_of_implementations: submission.implementation_sites,
-            });
-        }
+
+    const sites =
+        submission.implementation_sites ||
+        submission.site_of_implementations ||
+        [];
+
+    if (Array.isArray(sites) && sites.length) {
+        await hydrateSitesFromPayload({
+            site_of_implementations: sites,
+        });
     }
+}
 
 async function hydrateFromConcept(concept) {
     componentConcept.value = concept;
@@ -1380,7 +1402,7 @@ watch(
 
             // 🔍 3️⃣ Now hydrate
             if (newSubmissionId) {
-                console.log("[HYDRATE] by submissionId →", newSubmissionId);
+              //  console.log("[HYDRATE] by submissionId →", newSubmissionId);
                 const { data } = await axios.get(
                     `/submissions/component-project/${newSubmissionId}/edit`
                 );
@@ -1412,7 +1434,7 @@ watch(
                 target_completion_date: fmtDate(d.target_completion_date),
             });
         } catch (err) {
-            console.error("[HYDRATE ❌ failed]", err);
+           console.error("[HYDRATE ❌ failed]", err);
         } finally {
             hydrationInProgress = false;
         }

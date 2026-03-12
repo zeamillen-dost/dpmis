@@ -82,7 +82,11 @@ const props = defineProps({
 
 
 const effectiveSubmissionId = computed(
-    () => props.submissionId || proposalFormStore.submissionId
+    () =>
+        props.submissionId ||
+        proposalFormStore.componentSubmissionId ||
+        proposalFormStore.formData.component?.submission_id ||
+        proposalFormStore.submissionId
 );
 
 const agencies = computed(() => libraries.value.agencies || []);
@@ -967,51 +971,108 @@ const updateRevisionLib = async () => {
   }
 };
 
-async function copyYearLib(sourceLibId, targetLibId) {
+async function reloadCurrentComponentLib() {
+    const sid =
+        props.submissionId ||
+        proposalFormStore.componentSubmissionId ||
+        proposalFormStore.formData.component?.submission_id ||
+        null;
 
-  const rows = Object.values(proposalFormStore.formData.step3 || {});
-  const source = rows.find(r => +r.lib_id === +sourceLibId);
-
-  if (!source) return;
-
-  const confirm = await Swal.fire({
-    title: "Copy LIB?",
-    text: "This will copy all budget items to the selected year.",
-    icon: "warning",
-    showCancelButton: true
-  });
-
-  if (!confirm.isConfirmed) return;
-
-  try {
-
-    Swal.fire({
-      title: "Copying...",
-      allowOutsideClick: false,
-      didOpen: () => Swal.showLoading()
-    });
-
-    for (const item of (source.items || [])) {
-
-      const payload = {
-        ...item,
-        lib_item_id: null,
-        lib_id: targetLibId,
-        category: item.item === 1 ? "ps" : item.item === 2 ? "mooe" : "co"
-      };
-
-      await axios.post(`/lib/${targetLibId}/createItem`, payload);
+    if (!sid) {
+        console.warn("[reloadCurrentComponentLib] No submission id found");
+        return;
     }
 
-    Swal.fire({
-      icon: "success",
-      title: "Year copied successfully!"
-    }).then(() => window.location.reload());
+    const { data } = await axios.get(`/lib/by-submission/${sid}`);
+    const normalized = proposalFormStore.normalizeLibRows(data);
 
-  } catch (err) {
-    console.error(err);
-    Swal.fire("Error", "Failed to copy LIB items.", "error");
-  }
+    proposalFormStore.updateStep("step3", normalized);
+
+    const byYear = {};
+    normalized.forEach((row, i) => {
+        const key = row.cyear || `Year ${i + 1}`;
+        byYear[key] = {
+            ...row,
+            submission_id: sid,
+            total:
+                Number(row.dost_fund || 0) +
+                Number(row.counterpart_fund || 0),
+        };
+    });
+
+    proposalFormStore.libMap[sid] = byYear;
+}
+
+function sanitizeLibItemForCopy(item, targetLibId) {
+    const {
+        lib_item_id,
+        id,
+        created_at,
+        updated_at,
+        deleted_at,
+        ps_item,
+        mooe,
+        mooe_subcat,
+        mooe_item,
+        personal_service,
+        ...clean
+    } = item;
+
+    return {
+        ...clean,
+        lib_id: targetLibId,
+        lib_item_id: null,
+        category:
+            Number(item.item) === 1
+                ? "ps"
+                : Number(item.item) === 2
+                ? "mooe"
+                : "co",
+    };
+}
+
+async function copyYearLib(sourceLibId, targetLibId) {
+    const rows = Array.isArray(proposalFormStore.formData.step3)
+        ? proposalFormStore.formData.step3
+        : Object.values(proposalFormStore.formData.step3 || {});
+
+    const source = rows.find((r) => +r.lib_id === +sourceLibId);
+    if (!source) return;
+
+    const confirm = await Swal.fire({
+        title: "Copy LIB?",
+        text: "This will copy all budget items to the selected year.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes",
+        cancelButtonText: "Cancel",
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    try {
+        Swal.fire({
+            title: "Copying...",
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            didOpen: () => Swal.showLoading(),
+        });
+
+        for (const item of source.items || []) {
+            const payload = sanitizeLibItemForCopy(item, targetLibId);
+            await axios.post(`/lib/${targetLibId}/createItem`, payload);
+        }
+
+        await reloadCurrentComponentLib();
+
+        Swal.fire({
+            icon: "success",
+            title: "Year copied successfully!",
+        });
+    } catch (err) {
+        console.error("[copyYearLib] failed:", err);
+        Swal.fire("Error", "Failed to copy LIB items.", "error");
+    }
 }
 </script>
 

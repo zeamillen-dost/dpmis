@@ -601,7 +601,7 @@ Route::get('/listof/proponents', [FullBlownSubmissionsController::class, 'propon
 
 
 Route::prefix('admin')->middleware(['auth'])->group(function () {
-    // Page (Inertia) + Ajax JSON (same URL)
+// Page (Inertia) + Ajax JSON (same URL)
     Route::get('/proposals/view', [AdminUserController::class, 'view'])
         ->name('admin.proposals.view');
 

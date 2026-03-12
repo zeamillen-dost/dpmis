@@ -70,7 +70,8 @@ function buildDefaultLeaderFromAuth(submissionId = null) {
     proponent_id: null,
 
     user_id: u.id ?? null,
-    researcher_id: ud?.dost_researcher_id ?? null,
+    researcher_id: ud?.dost_researcher_id ?? ud?.researcher_id ?? '',
+    dost_researcher_id: ud?.dost_researcher_id ?? ud?.researcher_id ?? '',
     institution_id: ud?.institution_id ?? null,
     other_institution: ud?.institution_other ?? '',
   }
@@ -156,6 +157,23 @@ onMounted(async () => {
 // ----- Watcher -----
 watch(selectedConcept, (v) => {
 }, { immediate: true })
+
+function mergeUniqueMembers(rows = []) {
+  const seen = new Set()
+
+  return rows.filter((row) => {
+    const key =
+      row.proponent_id
+        ? `proponent:${row.proponent_id}`
+        : row.submission_id
+          ? `submission:${row.submission_id}:${row.role_title || ''}:${row.email || ''}`
+          : `email:${row.email || ''}:${row.role_title || ''}`
+
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 
 // ----- Fetch Team Members -----
 async function fetchTeamMembers(submissionIdOverride = null) {
@@ -259,14 +277,21 @@ function closeModal() {
 
 async function addTeamMember() {
   if (
-    !teamForm.value.first_name ||
-    !teamForm.value.last_name ||
-    !teamForm.value.email ||
+    !String(teamForm.value.dost_researcher_id || '').trim() ||
+    !String(teamForm.value.first_name || '').trim() ||
+    !String(teamForm.value.last_name || '').trim() ||
+    !String(teamForm.value.email || '').trim() ||
     !teamForm.value.role ||
     !teamForm.value.title ||
-    !teamForm.value.sex
+    teamForm.value.sex === '' ||
+    teamForm.value.sex === null ||
+    teamForm.value.sex === undefined
   ) {
-    alert('Please fill in all required fields.')
+    Swal.fire({
+      icon: 'warning',
+      title: 'Missing required field(s)',
+      text: 'Please fill in all required fields, including DOST Researcher ID.',
+    })
     return
   }
 
@@ -526,28 +551,35 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
   const members = (publicTitles.value || []).map((row) => {
     const roleTitle = normalizeRoleFromPublicTitleRow(row, rootId)
 
+    const resolvedResearcherId =
+      row.researcher_id ??
+      row.dost_researcher_id ??
+      row.user_researcher_id ??
+      row.user_data?.dost_researcher_id ??
+      ''
+
     return {
-      proponent_id: null,             // no proponents record in fullblown
+      proponent_id: null,
       user_id: row.user_id ?? null,
-      researcher_id: null,
+
+      // ✅ do not force null
+      researcher_id: resolvedResearcherId,
+      dost_researcher_id: resolvedResearcherId,
 
       // display
       name: row.user_name || '—',
       email: row.user_email || '—',
       expertise: row.expertise || '—',
 
-      // for your table / sorting
       role_title: roleTitle,
 
-      // IMPORTANT: keep submission_id so title lookup works
       submission_id: Number(row.submission_id) || null,
       linked_submission_id: null,
 
-      // optional placeholders so your template won't break
-      first_name: '',
-      middle_name: '',
-      last_name: '',
-      suffix_name: '',
+      first_name: row.first_name || '',
+      middle_name: row.middle_name || '',
+      last_name: row.last_name || '',
+      suffix_name: row.suffix_name || '',
     }
   })
 
@@ -657,8 +689,13 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
         <!-- Form Grid -->
         <div class="grid grid-cols-12 gap-4 text-sm">
 
-          <label class="col-span-3 text-right pt-2">DOST Researcher ID:</label>
-          <input v-model="teamForm.dost_researcher_id" class="col-span-9 form-input border rounded p-2" type="text" />
+         <label class="col-span-3 text-right pt-2">DOST Researcher ID<span class="text-red-500">*</span>:</label>
+          <input
+            v-model="teamForm.dost_researcher_id"
+            class="col-span-9 form-input border rounded p-2"
+            type="text"
+            required
+          />
 
           <label class="col-span-3 text-right pt-2">Title<span class="text-red-500">*</span>:</label>
           <div class="col-span-9">
