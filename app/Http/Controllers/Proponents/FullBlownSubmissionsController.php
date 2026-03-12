@@ -3166,18 +3166,43 @@ try {
             return response()->json(['message' => 'Not found'], 404);
         }
 
-        $absPath = storage_path("submissions/{$row->submission_id}/supplementary/{$row->title}");
+        $absPath = public_path("storage/submissions/{$row->submission_id}/supplementary/{$row->title}");
 
         if (!\File::exists($absPath)) {
-            return response()->json(['message' => 'File not found on server'], 404);
+            return response()->json([
+                'message' => 'File not found on server',
+                'debug_path' => $absPath,
+            ], 404);
         }
 
         $downloadName = $row->title_orig ?: $row->title;
 
-        return response()->download($absPath, $downloadName, [
-            'Content-Type' => 'application/pdf',
-            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-            'Pragma' => 'no-cache',
+        return response()->download($absPath, $downloadName);
+    }
+
+    public function viewSupplementaryFile($fileId)
+    {
+        $row = SubmissionFiles::find((int) $fileId);
+
+        if (!$row) {
+            return response()->json(['message' => 'Not found'], 404);
+        }
+
+        $absPath = public_path("storage/submissions/{$row->submission_id}/supplementary/{$row->title}");
+
+        if (!\File::exists($absPath)) {
+            return response()->json([
+                'message' => 'File not found on server',
+                'debug_path' => $absPath,
+            ], 404);
+        }
+
+        $mime = \File::mimeType($absPath) ?: 'application/octet-stream';
+        $inlineName = $row->title_orig ?: $row->title;
+
+        return response()->file($absPath, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . $inlineName . '"',
         ]);
     }
 

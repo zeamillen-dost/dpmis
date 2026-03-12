@@ -826,9 +826,10 @@ async function refreshSubmissionSupplementaryFiles() {
         f.uploaded_at ??
         '',
       revision: f.revision ?? 0,
-      submission_id: submissionId.value,
+      submission_id: f.submission_id ?? submissionId.value,
       submission_file_name:
         f.submission_file_name ??
+        f.file_name ??
         f.title_orig ??
         f.title ??
         f.filename ??
@@ -910,6 +911,45 @@ async function uploadSupplementaryFilesFromDetails() {
     isUploadingSupplementary.value = false;
     supplementaryUploadProgress.value = 0;
   }
+}
+
+function resolveSubmissionFileName(file) {
+  return (
+    file.submission_file_name ??
+    file.file_name ??
+    file.title_orig ??
+    file.title ??
+    file.filename ??
+    file.name ??
+    ''
+  )
+}
+
+function resolveSubmissionFileId(file) {
+  return (
+    file.submission_id ??
+    submissionId.value ??
+    submission.value?.submission_id ??
+    ''
+  )
+}
+
+function resolveFileUrl(file) {
+  if (file.concept_title) {
+    const conceptId = file.concept_id ?? ''
+    const conceptFileName = file.concept_title ?? file.file_name ?? ''
+
+    if (!conceptId || !conceptFileName) return '#'
+
+    return `/storage/concept_files/concept_${conceptId}/${encodeURIComponent(conceptFileName)}`
+  }
+
+  const sid = resolveSubmissionFileId(file)
+  const fileName = resolveSubmissionFileName(file)
+
+  if (!sid || !fileName) return '#'
+
+  return `/storage/submissions/${sid}/supplementary/${encodeURIComponent(fileName)}`
 }
 
 </script>
@@ -1697,23 +1737,16 @@ async function uploadSupplementaryFilesFromDetails() {
                 </td>
                 <td class="border px-3 py-2">{{ file.revision ?? 0 }}</td>
                 <td class="border px-3 py-2 space-x-2 text-center">
-                  <!-- View Button -->
                   <a
-                    :href="file.concept_title
-                      ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
-                      : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
+                    :href="`/submissions/file/${file.file_id}/view`"
                     target="_blank"
                     class="text-blue-600 hover:text-blue-800"
                   >
                     <font-awesome-icon icon="fa-solid fa-eye" />
                   </a>
 
-                  <!-- Download Button -->
                   <a
-                    :href="file.concept_title
-                      ? `/storage/concept_files/concept_${file.concept_id}/${file.concept_title}`
-                      : `/storage/submissions/${file.submission_id}/supplementary/${file.submission_file_name}`"
-                    :download="file.submission_file_name"
+                    :href="`/submissions/file/${file.file_id}/download`"
                     class="text-green-600 hover:text-green-800"
                   >
                     <font-awesome-icon icon="fa-solid fa-download" />

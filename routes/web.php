@@ -291,6 +291,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/submissions/{submission}/step6', [FullBlownSubmissionsController::class, 'getStep6']);
     Route::post('/submissions/step6/upload', [FullBlownSubmissionsController::class, 'saveStep6']);
     Route::get('/submissions/file/{file}/download', [FullBlownSubmissionsController::class, 'downloadSupplementaryFile']);
+    Route::get('/submissions/file/{file}/view', [FullBlownSubmissionsController::class, 'viewSupplementaryFile']);
     Route::delete('/submissions/file/{file}/delete', [FullBlownSubmissionsController::class, 'deleteSupplementaryFile']);
     // FullBlownSubmissions resource routes
     // must be ABOVE the resource() call
