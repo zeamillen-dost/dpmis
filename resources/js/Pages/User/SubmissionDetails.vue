@@ -952,6 +952,18 @@ function resolveFileUrl(file) {
   return `/storage/submissions/${sid}/supplementary/${encodeURIComponent(fileName)}`
 }
 
+const hasConceptProposal = computed(() =>
+  !!submission.value?.concept_id
+)
+
+const hasText = (value) => {
+  return value !== null && value !== undefined && String(value).trim() !== ''
+}
+
+const hasProjectTitle = computed(() => hasText(submission.value?.public_title))
+const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
+
+
 </script>
 
 <template>
@@ -966,17 +978,25 @@ function resolveFileUrl(file) {
       <div class="px-6 py-4 text-sm">
         <table class="w-full text-sm">
           <tbody>
-            <tr class="border-t">
+            <tr v-if="hasProjectTitle" class="border-t">
               <td class="font-medium py-2 w-56">Project Title</td>
-              <td>{{ submission.public_title || '—' }}</td>
+              <td>{{ submission.public_title }}</td>
             </tr>
-            <tr class="border-t">
+            <tr v-if="hasProgramTitle" class="border-t">
               <td class="font-medium py-2">Program Title</td>
-              <td>{{ submission.program_title || '—' }}</td>
+              <td>{{ submission.program_title }}</td>
             </tr>
             <tr class="border-t">
               <td class="font-medium py-2">Proposal Code</td>
               <td>{{ submission.proposal_code || '—' }}</td>
+            </tr>
+            <tr v-if="hasConceptProposal" class="border-t">
+              <td class="font-medium py-2">Concept Proposal Title</td>
+              <td>{{ submission.concept_proposal_title || '—' }}</td>
+            </tr>
+            <tr v-if="hasConceptProposal" class="border-t">
+              <td class="font-medium py-2">Concept Proposal Code</td>
+              <td>{{ submission.concept_proposal_code || '—' }}</td>
             </tr>
             <tr class="border-t">
               <td class="font-medium py-2">Implementing Agency</td>
@@ -1203,18 +1223,22 @@ function resolveFileUrl(file) {
                   <div>
                       <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Information</h2>
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+                      <div v-if="hasProjectTitle"><strong>Project Title:</strong> {{ submission.public_title }}</div>
+                      <div v-if="hasProgramTitle"><strong>Program Title:</strong> {{ submission.program_title }}</div>
                       <div><strong>Call for Proposal:</strong> {{ submission.call_proposal_title || '—' }}</div>
                       <div><strong>Type of Proposal:</strong> {{ proposalTypes[submission.proposal_type] || '—' }}</div>
                       <div><strong>Proposal Classification:</strong> {{ proposalClassifications[submission.proposal_classification] || '—' }}</div>
                       <div><strong>Start Date:</strong> {{ submission.details?.target_start_date?.split(' ')[0] || '—' }}</div>
-                      <div><strong>Project Title:</strong> {{ submission.public_title || '—' }}</div>
                       <div><strong>End Date:</strong> {{ submission.details?.target_completion_date?.split(' ')[0] || '—' }}</div>
-                      <div><strong>Program Title:</strong> {{ submission.program_title || '—' }}</div>
                       
                       
                       <div><strong>Project Leader:</strong> {{ submission.project_leader || '—' }}</div>
                       <div><strong>Proposal Code:</strong> {{ submission.proposal_code || '—' }}</div>
                       <div><strong>Date Submitted:</strong> {{ submission.date_submitted || '—' }}</div>
+                       <template v-if="hasConceptProposal">
+                        <div><strong>Concept Proposal Title:</strong> {{ submission.concept_proposal_title || '—' }}</div>
+                        <div><strong>Concept Proposal Code:</strong> {{ submission.concept_proposal_code || '—' }}</div>
+                      </template>
                       </div>
                   </div>
 

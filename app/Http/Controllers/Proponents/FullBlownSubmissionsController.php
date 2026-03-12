@@ -3931,6 +3931,7 @@ try {
         return DB::table('utxvj_pm_submissions as sub')
             ->select(
                 'sub.submission_id',
+                'sub.concept_id',
                 'sd.proposal_code',
                 'sd.public_title',
                 'refsd.public_title as program_title',
@@ -3944,7 +3945,11 @@ try {
                 'sub.date_status_modified',
                 'agen.title as implementing_agency_title',
                 'sub.proposal_type',
-                'sub.proposal_classification'
+                'sub.proposal_classification',
+
+                // ✅ concept proposal fields
+                'concept.proposal_code as concept_proposal_code',
+                'concept.public_title as concept_proposal_title'
             )
             ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'sub.submission_id')
             ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'sub.reference_id')
@@ -3952,6 +3957,15 @@ try {
             ->leftJoin('users as u', 'u.id', '=', 'sub.user_id')
             ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status')
             ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
+
+            // ✅ join concept proposal table
+            ->leftJoin(
+                'utxvj_pm_submissions_conceptproposal as concept',
+                'concept.concept_id',
+                '=',
+                'sub.concept_id'
+            )
+
             ->where('sub.submission_id', $id)
             ->first();
     }
