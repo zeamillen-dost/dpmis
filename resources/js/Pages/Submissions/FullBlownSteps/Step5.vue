@@ -164,37 +164,34 @@ function normalizeMemberRow(row, rootSubmissionId) {
   const resolvedSubmissionId =
     Number(row.submission_id || row.linked_submission_id || rootSubmissionId || 0) || null
 
-  const resolvedResearcherId =
+  const resolvedResearcherId = cleanIdentityValue(
     row.researcher_id ??
     row.dost_researcher_id ??
     row.user_researcher_id ??
     row.user_data?.dost_researcher_id ??
     ''
+  )
 
   normalized.submission_id = resolvedSubmissionId
   normalized.linked_submission_id = row.linked_submission_id ?? null
   normalized.researcher_id = resolvedResearcherId
   normalized.dost_researcher_id = resolvedResearcherId
 
-  // ✅ normalize display name fallback
   normalized.name =
     row.name ||
     row.user_name ||
     `${row.last_name || ''}, ${row.first_name || ''} ${row.middle_name || ''}`.trim() ||
     '—'
 
-  // ✅ normalize role based on proposal type
   let role = row.role_title || row.role || ''
 
   if (isProgram.value) {
-    // Program root leader stays Program Leader
     if (!role) {
       role = Number(resolvedSubmissionId) === Number(rootSubmissionId)
         ? 'Program Leader'
         : 'Project Leader'
     }
   } else {
-    // Project submission should NEVER show Program Leader
     if (!role || role === 'Program Leader') {
       role = 'Project Leader'
     }
@@ -211,13 +208,12 @@ function mergeUniqueMembers(rows = [], rootSubmissionId = null) {
   return rows
     .map(row => normalizeMemberRow(row, rootSubmissionId))
     .filter((row) => {
-      const researcherKey = String(row.researcher_id || '').trim()
-      const userKey = String(row.user_id || '').trim()
-      const emailKey = String(row.email || '').toLowerCase().trim()
+      const researcherKey = cleanIdentityValue(row.researcher_id)
+      const userKey = cleanIdentityValue(row.user_id)
+      const emailKey = cleanIdentityValue(row.email).toLowerCase()
       const roleKey = String(row.role_title || '').trim()
       const submissionKey = String(row.submission_id || rootSubmissionId || '').trim()
 
-      // ✅ prefer stable identity keys
       const identityKey =
         researcherKey
           ? `rid:${researcherKey}`
@@ -225,7 +221,9 @@ function mergeUniqueMembers(rows = [], rootSubmissionId = null) {
             ? `uid:${userKey}`
             : emailKey
               ? `email:${emailKey}`
-              : `name:${String(row.name || '').toLowerCase().trim()}`
+              : `name:${String(row.name || `${row.last_name || ''}, ${row.first_name || ''} ${row.middle_name || ''}`)
+                  .toLowerCase()
+                  .trim()}`
 
       const key = `${submissionKey}|${roleKey}|${identityKey}`
 
@@ -234,6 +232,7 @@ function mergeUniqueMembers(rows = [], rootSubmissionId = null) {
       return true
     })
 }
+
 // ----- Fetch Team Members -----
 async function fetchTeamMembers(submissionIdOverride = null) {
   const submissionId = submissionIdOverride || proposalFormStore.submissionId
@@ -611,12 +610,13 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
   const members = (publicTitles.value || []).map((row) => {
     const roleTitle = normalizeRoleFromPublicTitleRow(row, rootId)
 
-    const resolvedResearcherId =
+    const resolvedResearcherId = cleanIdentityValue(
       row.researcher_id ??
       row.dost_researcher_id ??
       row.user_researcher_id ??
       row.user_data?.dost_researcher_id ??
       ''
+    )
 
     return {
       proponent_id: null,
@@ -651,7 +651,19 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
 
   return members
 }
+function cleanIdentityValue(value) {
+  const raw = String(value ?? '').trim()
+  const normalized = raw.toLowerCase()
 
+  if (
+    !raw ||
+    ['n/a', 'na', 'null', 'undefined', '-'].includes(normalized)
+  ) {
+    return ''
+  }
+
+  return raw
+}
 
 </script>
 
@@ -666,7 +678,7 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
     <div>
       <div class="flex justify-between items-center mb-2">
         <span class="font-semibold text-blue-00">Added Team Members</span>
-        <AddnewButton @click="openAddTeamModal">Add a New Project Team</AddnewButton>
+        <AddnewButton type="button" @click="openAddTeamModal">Add a New Project Team</AddnewButton>
 
       </div>
 
@@ -842,8 +854,8 @@ async function buildTeamMembersFromPublicTitles(submissionId) {
 
         <!-- Footer buttons -->
         <div class="flex justify-end space-x-2 mt-6">
-          <button @click="closeModal" class="px-4 py-2 bg-gray-300 rounded">Cancel</button>
-          <button @click="addTeamMember" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Add Project Team</button>
+          <button type="button" @click="closeModal" class="px-4 py-2 bg-gray-300 rounded">Cancel</button>
+          <button type="button" @click="addTeamMember" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Add Project Team</button>
         </div>
       </div>
     </div>
