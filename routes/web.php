@@ -392,6 +392,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
     Route::get('/api/titles', function () { return Titles::select('title_id as value', 'title')->get();});
+    Route::delete('/lib/{libId}/counterpartAgency/{cpId}', [SubmissionLibController::class, 'deleteCounterpartAgency']);
     Route::put('/lib/{lib}/updateItem/{itemId}', [SubmissionLibController::class, 'updateItem']);
     Route::delete('/lib-items/{id}', [FullBlownSubmissionsController::class, 'destroy']);
     Route::get('/proponent_roles', [fetchProponentRoles::class, 'getProponentRoles']);

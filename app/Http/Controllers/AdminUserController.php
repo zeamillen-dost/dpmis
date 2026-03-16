@@ -799,6 +799,12 @@ class AdminUserController extends Controller
         $firstTable = $query->from;
         $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
 
+        if ($isConceptQuery) {
+            $query->whereNotIn('c.proposal_type', [1, 3, 5]);
+        } else {
+            $query->whereNotIn('a.proposal_type', [1, 3, 5]);
+        }
+
         // =========================================================
         // REGION AGGREGATION
         // =========================================================

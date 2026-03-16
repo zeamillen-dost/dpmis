@@ -120,6 +120,43 @@ class SubmissionLibController extends Controller
         return response()->json(['lib' => $submissionLib]);
     }
 
+    public function deleteCounterpartAgency($libId, $cpId)
+{
+        $counterpart = SubmissionCounterpartFunds::where('lib_id', $libId)
+            ->where('counterpart_fund_id', $cpId)
+            ->firstOrFail();
+
+        // ✅ Check if this counterpart agency is already used by LIB items
+        $isUsed = SubmissionLibItems::where('lib_id', $libId)
+            ->where('counterpart_agency_id', $counterpart->counterpart_agency_id)
+            ->exists();
+
+        // if ($isUsed) {
+        //     return response()->json([
+        //         'message' => 'This counterpart agency is already used by one or more LIB items. Please remove or update those items first before deleting this counterpart agency.'
+        //     ], 422);
+        // }
+
+        $submissionId = $counterpart->submission_id;
+
+        $counterpart->delete();
+
+        $submissionLib = SubmissionLib::with(
+            'submission',
+            'counterPartFunds.agency',
+            'items.counterpartAgency',
+            'items.psItem.personalService',
+            'items.mooe',
+            'items.mooeSubcat',
+            'items.mooeItem'
+        )->where('submission_id', $submissionId)->get();
+
+        return response()->json([
+            'message' => 'Counterpart agency deleted successfully.',
+            'lib' => $submissionLib,
+        ]);
+    }
+
     public function createItem(Request $request, $libId)
     {
         // Validate

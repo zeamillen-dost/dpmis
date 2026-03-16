@@ -333,6 +333,94 @@ async function submitCpModal() {
     }
 }
 
+const deleteCounterpartAgency = async (libRow, counterpart) => {
+    const counterpartFundId = counterpart?.counterpart_fund_id;
+    const counterpartAgencyId = counterpart?.agency?.agency_id;
+
+    if (!libRow?.lib_id || !counterpartFundId) {
+        Swal.fire("Error", "Invalid counterpart agency record.", "error");
+        return;
+    }
+
+    const confirm = await Swal.fire({
+        title: "Are you sure?",
+        text: "This will permanently delete the counterpart agency.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes, delete it!",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#d33",
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    try {
+        Swal.fire({
+            title: "Deleting...",
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            didOpen: () => Swal.showLoading(),
+        });
+
+        if (isRevisionMode) {
+            // ✅ Revision mode: remove only from local store, then save audit trail copy
+            const libRows = Array.isArray(proposalFormStore.formData.step3)
+                ? [...proposalFormStore.formData.step3]
+                : Object.values(proposalFormStore.formData.step3 || {});
+
+            const updatedLibRows = libRows.map((row) => {
+                if (Number(row.lib_id) !== Number(libRow.lib_id)) return row;
+
+                return {
+                    ...row,
+                    counter_part_funds: (row.counter_part_funds || []).filter(
+                        (cp) =>
+                            Number(cp.counterpart_fund_id) !== Number(counterpartFundId)
+                    ),
+                };
+            });
+
+            proposalFormStore.updateStep("step3", updatedLibRows);
+
+            await axios.post('/api/submissions/revise/lib/update', {
+                submission_id: effectiveSubmissionId.value,
+                revision_id: revisionId,
+                lib: updatedLibRows,
+            });
+        } else {
+            const { data } = await axios.delete(
+                `/lib/${libRow.lib_id}/counterpartAgency/${counterpartFundId}`
+            );
+
+            const updatedLibs = proposalFormStore.normalizeLibRows(
+                data.lib || proposalFormStore.formData.step3
+            );
+
+            proposalFormStore.updateStep("step3", updatedLibs);
+        }
+
+        Swal.fire({
+            icon: "success",
+            title: "Deleted!",
+            text: "Counterpart agency has been removed successfully.",
+            confirmButtonColor: "#3085d6",
+        });
+    } catch (err) {
+        console.error(
+            "Failed to delete counterpart agency:",
+            err.response?.data || err.message
+        );
+
+        Swal.fire({
+            icon: "error",
+            title: "Error",
+            text:
+                err.response?.data?.message ||
+                "Failed to delete counterpart agency.",
+        });
+    }
+};
+
 // ---------- sums / util ----------
 const counterpartAndDostTotals = computed(() => {
     const list = Object.values(items.value || {});
@@ -1314,13 +1402,12 @@ async function copyYearLib(sourceLibId, targetLibId) {
                                                                     icon="pencil"
                                                                 />
                                                             </button>
-                                                            <!-- <button
-                                                                class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
-                                                            >
-                                                                <font-awesome-icon
-                                                                    icon="trash"
-                                                                />
-                                                            </button> -->
+                                                                <button
+                                                                    @click="deleteCounterpartAgency(item, counterpart)"
+                                                                    class="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
+                                                                >
+                                                                    <font-awesome-icon icon="trash" />
+                                                                </button>
                                                         </div>
                                                     </td>
                                                 </tr>
