@@ -32,37 +32,38 @@ const errors = ref({});
 const processing = ref(false);
 
 const submit = async () => {
-  processing.value = true
-  errors.value = {}
+    processing.value = true;
+    errors.value = {};
 
-  try {
-    // ✅ Always get a new CSRF cookie
-    await axios.get('/sanctum/csrf-cookie')
-    await axios.post('/login', {
-    username: username.value,
-    password: password.value,
-    remember: remember.value
-    })
+    try {
+        // ✅ Always get a new CSRF cookie
+        await axios.get('/sanctum/csrf-cookie');
+        await axios.post('/login', {
+            username: username.value,
+            password: password.value,
+            remember: remember.value
+        });
 
-    window.location.href = '/dashboard'
-  } catch (error) {
-    console.error('Login error:', error.response?.data || error)
-    if (error.response?.status === 419) {
-      // Force reload and new CSRF token
-        document.cookie.split(';').forEach(c => {
-            const eqPos = c.indexOf('=')
-            const name = eqPos > -1 ? c.substr(0, eqPos).trim() : c.trim()
-            if (name.startsWith('laravel_session') || name.startsWith('XSRF-TOKEN')) {
-                document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`
-            }
-        })
-      await axios.get('/sanctum/csrf-cookie')
+        window.location.href = '/dashboard';
+    } catch (error) {
+        console.error('Login error:', error.response?.data || error);
+
+        if (error.response?.status === 419) {
+            // Force reload and new CSRF token
+            document.cookie.split(';').forEach(c => {
+                const eqPos = c.indexOf('=');
+                const name = eqPos > -1 ? c.substr(0, eqPos).trim() : c.trim();
+                if (name.startsWith('laravel_session') || name.startsWith('XSRF-TOKEN')) {
+                    document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+                }
+            });
+
+            await axios.get('/sanctum/csrf-cookie');
+        }
+    } finally {
+        processing.value = false;
     }
-  } finally {
-    processing.value = false
-  }
-}
-
+};
 </script>
 
 <template>
@@ -84,6 +85,31 @@ const submit = async () => {
         </div>
 
         <div class="m-10 w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg">
+            <!-- Info Banner -->
+            <div class="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                <p class="font-semibold">Account Notice</p>
+                <p class="mt-1 leading-relaxed">
+                    If you already have an account in <span class="font-semibold">DPMIS V1</span>,
+                    you may use the same account here.
+                    <span v-if="canResetPassword">
+                        If you are not sure about your credentials,
+                        <Link
+                            :href="route('password.request')"
+                            class="font-semibold underline hover:text-blue-700"
+                        >
+                            click Forgot Password
+                        </Link>.
+                    </span>
+                    If you do not have an account yet,
+                    <Link
+                        href="/register"
+                        class="font-semibold underline hover:text-blue-700"
+                    >
+                        please register
+                    </Link>.
+                </p>
+            </div>
+
             <form @submit.prevent="submit">
                 <div>
                     <InputLabel for="username" value="User Name" />

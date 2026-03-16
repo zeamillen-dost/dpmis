@@ -162,7 +162,7 @@ function normalizeMemberRow(row, rootSubmissionId) {
   const normalized = { ...row }
 
   const resolvedSubmissionId =
-    Number(row.submission_id || row.linked_submission_id || rootSubmissionId || 0) || null
+    Number(row.submission_id || row.linked_submission_id | rootSubmissionId || 0) || null
 
   const resolvedResearcherId = cleanIdentityValue(
     row.researcher_id ??
