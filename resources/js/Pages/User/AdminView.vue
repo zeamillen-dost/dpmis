@@ -621,6 +621,17 @@ function getMainViewLink(submission) {
   return '#'
 }
 
+function getProgramViewLink(submission) {
+  if (!hasReferenceId(submission?.reference_id)) return '#'
+
+  // concept list
+  if (props.type === 'new-concept-received') {
+    return `/concept/${submission.reference_id}/view`
+  }
+
+  // fullblown / submission list
+  return `/submissions/${submission.reference_id}/view`
+}
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -826,11 +837,7 @@ function getMainViewLink(submission) {
           <!-- Program Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
             <template v-if="hasReferenceId(submission.reference_id) && submission.program_title && submission.program_title !== '-'">
-              <Link
-                :href="submission.reference_id
-                  ? `/concept/${submission.reference_id}/view`
-                  : '#'"
-              >
+              <Link :href="getProgramViewLink(submission)">
                 {{ submission.program_title }}
               </Link>
             </template>
