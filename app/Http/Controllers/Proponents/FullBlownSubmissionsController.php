@@ -3609,7 +3609,7 @@ try {
                 'proposal_type'     => $c->proposal_type,
                 'proposal_code'     => $c->proposal_code,
                 'target_start_date' => $c->target_start_date,
-                'target_end_date'   => $c->target_completion_date,
+                'current_status'   => $c->current_status,
                 'counterpart_total' => $sums['counterpart_total'],
                 'dost_total'        => $sums['dost_total'],
                 'lib_total'         => $sums['lib_total'],
