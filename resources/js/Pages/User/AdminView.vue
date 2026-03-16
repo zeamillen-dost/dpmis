@@ -300,6 +300,10 @@ function hasReferenceId(val) {
   return val !== null && val !== undefined && val !== '' && Number(val) !== 0
 }
 
+function isProgramProposal(submission) {
+  return [1, 3, 5].includes(Number(submission?.proposal_type))
+}
+
 const roleIds = computed(() =>
   (props.auth?.user?.roles || []).map(r => Number(r.role_id))
 )
@@ -838,7 +842,7 @@ function formatRegionShort(submission) {
               {{ submission.submitter_name ?? '-' }}
             </template>
           </td>
-          
+
           <!-- Call for Proposal -->
           <td class="px-4 py-2 text-lg">
             {{ submission.call_proposal_title ?? '-' }}
