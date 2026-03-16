@@ -309,11 +309,14 @@ const isPureProponent = computed(() =>
 )
 
 const displaySubmissions = computed(() => {
-  if (!isPureProponent.value) {
-    return submissionLists.value || []
+  let rows = (submissionLists.value || []).filter(s => !isProgramProposal(s))
+
+  // keep your existing proponent rule
+  if (isPureProponent.value) {
+    rows = rows.filter(s => !hasReferenceId(s.reference_id))
   }
 
-  return (submissionLists.value || []).filter(s => !hasReferenceId(s.reference_id))
+  return rows
 })
 
 
@@ -435,24 +438,13 @@ function csvEscape(val) {
 
 function buildExportRows(list) {
   return (list || []).map((s) => {
-    const proposalType = Number(s.proposal_type)
+    const isComponent = hasReferenceId(s.reference_id)
 
-    // Project Title column (same rule as your UI)
-    const projectTitle = [2, 4, 6].includes(proposalType) ? (s.project_title ?? '-') : '-'
+    const projectTitle = s.project_title ?? '-'
+    const programTitle = isComponent ? (s.program_title ?? '-') : '-'
 
-    // Program Title column (same rule as your UI)
-    let programTitle = '-'
-    if ([1, 3, 5].includes(proposalType)) {
-      programTitle = s.project_title ?? '-'
-    } else if (s.program_title) {
-      programTitle = s.program_title
-    }
-
-    // Leader text (same rule as your UI)
     let leaderText = ''
-    if ([1, 3, 5].includes(proposalType)) {
-      leaderText = `Program Leader: ${s.submitter_name ?? '-'}`
-    } else if ([2, 4, 6].includes(proposalType)) {
+    if (isComponent) {
       leaderText =
         `Program Leader: ${s.program_leader_name ?? '-'} | ` +
         `Project Leader: ${s.submitter_name ?? '-'}`
@@ -465,7 +457,7 @@ function buildExportRows(list) {
       projectTitle,
       programTitle,
       s.implementing_agency_title ?? '-',
-      s.region_titles ?? '-', // ✅ requires your backend select/addSelect from earlier
+      s.region_titles ?? '-',
       leaderText,
       s.call_proposal_title ?? '-',
       s.date_submitted ?? '-',
@@ -522,9 +514,13 @@ async function exportAllMatchingToExcel() {
     }
 
     // ✅ keep consistent with your UI: hide component projects (reference_id)
-if (!isAdmin.value) {
-  allRows = (allRows || []).filter(s => !hasReferenceId(s.reference_id))
-}
+    // ✅ keep consistent with your UI: remove program rows
+    allRows = (allRows || []).filter(s => !isProgramProposal(s))
+
+    // ✅ preserve your pure proponent rule
+    if (isPureProponent.value) {
+      allRows = allRows.filter(s => !hasReferenceId(s.reference_id))
+    }
     // ✅ reuse your CSV builder
     const rows = buildExportRows(allRows)
 
@@ -791,43 +787,26 @@ function formatRegionShort(submission) {
 
           <!-- Project Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <template v-if="[2, 4, 6, 7].includes(Number(submission.proposal_type))">
-              <Link
-                :href="submission.submission_id
-                  ? `/submissions/${submission.submission_id}/view`
-                  : `/concept/${submission.concept_id}/view`"
-              >
-                {{ submission.project_title ?? '-' }}
-              </Link>
-            </template>
-            <span v-else>-</span>
+            <Link
+              :href="submission.submission_id
+                ? `/submissions/${submission.submission_id}/view`
+                : `/concept/${submission.concept_id}/view`"
+            >
+              {{ submission.project_title ?? '-' }}
+            </Link>
           </td>
 
           <!-- Program Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <!-- Program row -->
-            <template v-if="[1, 3, 5].includes(Number(submission.proposal_type))">
+            <template v-if="hasReferenceId(submission.reference_id) && submission.program_title && submission.program_title !== '-'">
               <Link
-                :href="submission.submission_id
-                  ? `/submissions/${submission.submission_id}/view`
-                  : `/concept/${submission.concept_id}/view`"
-              >
-                {{ submission.program_title ?? '-' }}
-              </Link>
-            </template>
-
-            <!-- Component project row -->
-            <template v-else-if="hasReferenceId(submission.reference_id) && submission.program_title && submission.program_title !== '-'">
-              <Link
-                :href="submission.submission_id
-                  ? `/submissions/${submission.reference_id}/view`
-                  : `/concept/${submission.reference_id}/view`"
+                :href="submission.reference_id
+                  ? `/concept/${submission.reference_id}/view`
+                  : '#'"
               >
                 {{ submission.program_title }}
               </Link>
             </template>
-
-            <!-- Standalone project -->
             <span v-else>-</span>
           </td>
 
@@ -843,14 +822,7 @@ function formatRegionShort(submission) {
 
           <!-- Proposal Leader -->
           <td class="px-4 py-2 leading-tight whitespace-normal text-lg">
-            <!-- Program -->
-            <template v-if="[1,3,5].includes(Number(submission.proposal_type))">
-              <strong>Program Leader:</strong>
-              {{ submission.submitter_name ?? '-' }}
-            </template>
-
-            <!-- Component project -->
-            <template v-else-if="hasReferenceId(submission.reference_id)">
+            <template v-if="hasReferenceId(submission.reference_id)">
               <div>
                 <strong>Program Leader:</strong>
                 {{ submission.program_leader_name ?? '-' }}
@@ -861,13 +833,12 @@ function formatRegionShort(submission) {
               </div>
             </template>
 
-            <!-- Standalone project -->
             <template v-else>
               <strong>Project Leader:</strong>
               {{ submission.submitter_name ?? '-' }}
             </template>
           </td>
-
+          
           <!-- Call for Proposal -->
           <td class="px-4 py-2 text-lg">
             {{ submission.call_proposal_title ?? '-' }}
