@@ -86,28 +86,32 @@ const submit = async () => {
 
         <div class="m-10 w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg">
             <!-- Info Banner -->
-            <div class="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-                <p class="font-semibold">Account Notice</p>
-                <p class="mt-1 leading-relaxed">
-                    If you already have an account in <span class="font-semibold">DPMIS V1</span>,
-                    you may use the same account here.
-                    <span v-if="canResetPassword">
-                        If you are not sure about your credentials,
+            <div class="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900">
+                <p class="text-base font-semibold">Account Notice</p>
+
+                <ol class="mt-3 list-decimal space-y-2 pl-5 leading-relaxed">
+                    <li>Use your <span class="font-semibold">DPMIS V1</span> account to log in.</li>
+
+                    <li v-if="canResetPassword">
+                        Forgot your credentials?
                         <Link
                             :href="route('password.request')"
                             class="font-semibold underline hover:text-blue-700"
                         >
-                            click Forgot Password
+                            Reset your password here
                         </Link>.
-                    </span>
-                    If you do not have an account yet,
-                    <Link
-                        href="/register"
-                        class="font-semibold underline hover:text-blue-700"
-                    >
-                        please register
-                    </Link>.
-                </p>
+                    </li>
+
+                    <li>
+                        No account yet?
+                        <Link
+                            href="/register"
+                            class="font-semibold underline hover:text-blue-700"
+                        >
+                            Register here
+                        </Link>.
+                    </li>
+                </ol>
             </div>
 
             <form @submit.prevent="submit">
