@@ -539,16 +539,21 @@ const psPositions = computed(() => libraries.value.psPositions || []);
 const filteredPositions = computed(() => {
   const t = psForm.value.ps_type;
 
-  // 1️⃣ Filter by selected PS type (Salary/Honoraria)
-  let list = t === "" || t === null
-    ? psPositions.value
-    : psPositions.value.filter((p) => Number(p.ps_type) === Number(t));
+  let list =
+    t === "" || t === null
+      ? psPositions.value
+      : psPositions.value.filter((p) => Number(p.ps_type) === Number(t));
 
-  // 2️⃣ Sort by salary_grade ascending (SG 1 → SG 30)
   return [...list].sort((a, b) => {
     const sgA = Number(a.salary_grade) || 0;
     const sgB = Number(b.salary_grade) || 0;
-    return sgA - sgB;
+
+    if (sgA !== sgB) return sgA - sgB;
+
+    const yearA = Number(a.year_rate) || 0;
+    const yearB = Number(b.year_rate) || 0;
+
+    return yearA - yearB;
   });
 });
 
@@ -1161,6 +1166,14 @@ async function copyYearLib(sourceLibId, targetLibId) {
         console.error("[copyYearLib] failed:", err);
         Swal.fire("Error", "Failed to copy LIB items.", "error");
     }
+}
+
+function getPsOptionLabel(p) {
+  const title = p.personal_service?.title || p.service_title || p.title || "";
+  const sg = p.salary_grade ? `SG ${p.salary_grade}` : "";
+  const year = p.year_rate ? `(${p.year_rate})` : "";
+
+  return [title, sg, year].filter(Boolean).join(" – ").replace(" – (", " (");
 }
 </script>
 
@@ -2296,23 +2309,13 @@ async function copyYearLib(sourceLibId, targetLibId) {
                                 class="w-full border rounded px-2 py-1"
                             >
                                 <option value="0" disabled>Select item</option>
-                                <option
-                                    v-for="p in filteredPositions"
-                                    :key="p.ps_item_id"
-                                    :value="p.ps_item_id"
-                                >
-                                    {{
-                                        p.label ||
-                                        [
-                                            p.service_title || p.title,
-                                            p.salary_grade
-                                                ? `SG ${p.salary_grade}`
-                                                : "",
-                                        ]
-                                            .filter(Boolean)
-                                            .join(" – ")
-                                    }}
-                                </option>
+                                    <option
+                                        v-for="p in filteredPositions"
+                                        :key="p.ps_item_id"
+                                        :value="p.ps_item_id"
+                                    >
+                                        {{ getPsOptionLabel(p) }}
+                                    </option>
                             </select>
                         </div>
 
