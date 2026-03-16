@@ -594,6 +594,33 @@ function formatRegionShort(submission) {
   return `${parts[0]} (+${parts.length - 1})`
 }
 
+function hasValidId(val) {
+  return val !== null && val !== undefined && val !== '' && Number(val) > 0
+}
+
+function isConceptRow(submission) {
+  return String(submission?.proposal_code || '').startsWith('CP-')
+}
+
+function getMainViewLink(submission) {
+  // true concept row
+  if (isConceptRow(submission) && hasValidId(submission?.concept_id)) {
+    return `/concept/${submission.concept_id}/view`
+  }
+
+  // normal admin submission row
+  if (hasValidId(submission?.submission_id)) {
+    return `/submissions/${submission.submission_id}/view`
+  }
+
+  // safe fallback only if backend is inconsistent
+  if (!isConceptRow(submission) && hasValidId(submission?.concept_id)) {
+    return `/submissions/${submission.concept_id}/view`
+  }
+
+  return '#'
+}
+
 </script>
 <template>
   <Head :title="`Submissions: ${statusLabel}`" />
@@ -791,11 +818,7 @@ function formatRegionShort(submission) {
 
           <!-- Project Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <Link
-              :href="submission.submission_id
-                ? `/submissions/${submission.submission_id}/view`
-                : `/concept/${submission.concept_id}/view`"
-            >
+            <Link :href="getMainViewLink(submission)">
               {{ submission.project_title ?? '-' }}
             </Link>
           </td>
@@ -862,10 +885,8 @@ function formatRegionShort(submission) {
 
           <!-- Action -->
           <td class="px-4 py-2 text-lg">
-            <Link
-              :href="submission.submission_id
-                ? `/submissions/${submission.submission_id}/view`
-                : `/concept/${submission.concept_id}/view`"
+           <Link
+              :href="getMainViewLink(submission)"
               class="text-blue-600 hover:underline"
             >
               View
