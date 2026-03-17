@@ -452,7 +452,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('call-for-proposals/{id}', [CallProposalsController::class, 'showJson']); // JSON for edit modal
 
     });
-
+Route::post('/submissions/{submission}/convert-to-project', [FullBlownSubmissionsController::class, 'convertToProject']);
     Route::prefix('admin')->group(function () {
         Route::get('/update-agencies', [AgencyController::class, 'admiIndex'])->name('agencies.admiIndex');
         Route::get('/getAgencies', [AgencyController::class, 'list'])->name('agencies.list');

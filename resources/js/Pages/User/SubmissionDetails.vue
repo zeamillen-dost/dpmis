@@ -962,13 +962,7 @@ const hasText = (value) => {
 
 function hasMeaningfulText(value) {
   const s = String(value ?? '').trim()
-  return (
-    s !== '' &&
-    s !== '-' &&
-    s !== '—' &&
-    s.toLowerCase() !== 'none' &&
-    s.toLowerCase() !== '-none-'
-  )
+  return s !== '' && s !== '-' && s !== '—' && s.toLowerCase() !== '-none-'
 }
 
 const isProgramSubmission = computed(() =>
@@ -987,12 +981,10 @@ const isComponentSubmission = computed(() =>
   !isProgramSubmission.value && hasRealProgramTitle.value
 )
 
-// ✅ parent/program proposal code for component projects
 const programProposalCode = computed(() =>
   submission.value?.program_proposal_code ??
   submission.value?.parent_proposal_code ??
   submission.value?.reference_proposal_code ??
-  submission.value?.parent_submission_proposal_code ??
   ''
 )
 
@@ -1000,17 +992,13 @@ const showProjectTitleRow = computed(() =>
   !isProgramSubmission.value && hasProjectTitle.value
 )
 
-const showProgramTitleRow = computed(() =>
-  isProgramSubmission.value || !isProgramSubmission.value
-)
+const showProgramTitleRow = computed(() => true)
 
 const displayProgramTitle = computed(() => {
-  // PROGRAM
   if (isProgramSubmission.value) {
     return submission.value?.public_title || '—'
   }
 
-  // COMPONENT PROJECT
   if (isComponentSubmission.value) {
     const title = submission.value?.program_title || '—'
     return programProposalCode.value
@@ -1018,13 +1006,14 @@ const displayProgramTitle = computed(() => {
       : title
   }
 
-  // STANDALONE PROJECT
   return '-None-'
 })
 
 const leaderLabel = computed(() =>
   isProgramSubmission.value ? 'Program Leader' : 'Project Leader'
 )
+
+const componentProjects = computed(() => page.props.componentProjects || [])
 </script>
 
 <template>
@@ -1054,12 +1043,53 @@ const leaderLabel = computed(() =>
             </tr>
             <tr v-if="hasConceptProposal" class="border-t">
               <td class="font-medium py-2">Concept Proposal Title</td>
-              <td>{{ submission.concept_proposal_title || '—' }}</td>
+              <td>{{ submission.concept_proposal_title || '—' }} ({{ submission.concept_proposal_code || '—' }})</td>
             </tr>
-            <tr v-if="hasConceptProposal" class="border-t">
-              <td class="font-medium py-2">Concept Proposal Code</td>
-              <td>{{ submission.concept_proposal_code || '—' }}</td>
-            </tr>
+            <tr v-if="isProgramSubmission && componentProjects.length" class="border-t align-top">
+  <td class="font-medium py-2 w-56">Component Projects</td>
+  <td>
+    <div class="text-sm italic text-gray-600 mb-2">
+      Note: For updating the program, refer to individual components.
+    </div>
+
+    <div class="overflow-auto border border-gray-300 rounded">
+      <table class="min-w-full text-sm">
+        <thead class="bg-blue-100 uppercase text-[11px] tracking-wide text-left">
+          <tr>
+            <th class="border px-2 py-2 w-14">#</th>
+            <th class="border px-2 py-2">Title</th>
+            <th class="border px-2 py-2">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(component, index) in componentProjects"
+            :key="component.submission_id ?? index"
+            class="odd:bg-gray-50"
+          >
+            <td class="border px-2 py-2 text-center font-medium">
+              {{ index + 1 }}
+            </td>
+            <td class="border px-2 py-2">
+              {{ component.title || '—' }}
+            </td>
+            <td class="border px-2 py-2">
+              <div
+                class="inline-block px-2 py-1 rounded"
+                :style="{ backgroundColor: component.legend || '#E5E7EB', color: '#000' }"
+              >
+                {{ component.status_title || '—' }}
+              </div>
+              <div v-if="component.date_status_modified" class="text-xs text-gray-600 mt-1">
+                Since: {{ component.date_status_modified }}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </td>
+</tr>
             <tr class="border-t">
               <td class="font-medium py-2">Implementing Agency</td>
               <td>{{ submission.implementing_agency_title || '—' }}</td>

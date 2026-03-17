@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
+import axios from 'axios'
+import Swal from 'sweetalert2'
 import AlertBox from '@/Components/AlertBox.vue'
 import { useProposalFormStore } from '@/stores/proposalFormStore'
 
@@ -14,6 +16,11 @@ const saving = ref(false)
 
 // ✅ warning message for Regular Call restriction
 const regularCallWarning = ref('')
+
+// ✅ conversion-related
+const componentRows = ref([])
+const isCheckingConversion = ref(false)
+const NOT_ENDORSED_STATUS = 54
 
 const localData = computed({
   get: () => proposalFormStore.formData.step1,
@@ -34,7 +41,9 @@ function syncSelectedConceptToStep1() {
   proposalFormStore.updateStep('step1', {
     concept_proposal: concept.concept_id ?? '',
     call_proposal_id: concept.call_proposal_id ?? '',
-    proposal_type: concept.proposal_type ?? '',
+    proposal_type: proposalFormStore.submissionId
+      ? (localData.value.proposal_type ?? concept.proposal_type ?? '')
+      : (concept.proposal_type ?? ''),
     proposal_classification: concept.proposal_classification ?? ''
   })
 }
@@ -43,6 +52,10 @@ watch(
   () => localData.value.concept_proposal,
   (id) => {
     if (!id) return
+
+    // ✅ do not overwrite converted proposal_type on existing submission
+    if (proposalFormStore.submissionId) return
+
     const concept = proposalFormStore.selectedConcept?.concept
     if (concept?.proposal_type) {
       localData.value.proposal_type = concept.proposal_type
@@ -51,7 +64,6 @@ watch(
 )
 
 // ✅ helpers for CFP rule
-
 const hasConcept = computed(() => {
   const v = localData.value.concept_proposal
   return v !== null && v !== undefined && String(v).trim() !== ''
@@ -69,7 +81,6 @@ const filteredCfpList = computed(() => {
   return list.filter(c => [2, 3].includes(Number(c.cfp_classification)))
 })
 
-
 const selectedCFP = computed(() => {
   const id = localData.value.call_proposal_id
   if (!id) return null
@@ -80,40 +91,219 @@ const isRegularCallSelected = computed(() => {
   return selectedCFP.value && Number(selectedCFP.value.cfp_classification) === 1
 })
 
-const conceptSelectModel = ref('')       // what the dropdown shows
+const conceptSelectModel = ref('')
+
+// ✅ program/project helpers for conversion
+const isProgramProposalType = computed(() => {
+  return [1, 3, 5].includes(Number(localData.value.proposal_type || 0))
+})
+
+function extractRows(payload) {
+  if (Array.isArray(payload)) return payload
+  if (payload?.rows && Array.isArray(payload.rows)) return payload.rows
+  if (payload?.components && Array.isArray(payload.components)) return payload.components
+  if (payload?.data && Array.isArray(payload.data)) return payload.data
+  return []
+}
+
+function isComponentCountable(row) {
+  return Number(row?.current_status) !== NOT_ENDORSED_STATUS
+}
+
+const totalComponentCount = computed(() => componentRows.value.length)
+
+const countableComponentRows = computed(() =>
+  componentRows.value.filter((row) => isComponentCountable(row))
+)
+
+const remainingEndorsedComponent = computed(() => countableComponentRows.value[0] ?? null)
+
+// ✅ do NOT require submissionId here anymore
+const shouldOfferConvertToProject = computed(() => {
+  return (
+    isProgramProposalType.value &&
+    totalComponentCount.value === 2 &&
+    countableComponentRows.value.length === 1
+  )
+})
+
+async function hydrateStep1FromSubmission() {
+  const subId = proposalFormStore.submissionId
+  if (!subId) return
+
+  try {
+    const { data } = await axios.get(`/submissions/${subId}/step3`)
+    const submission = data?.submission || {}
+
+    if (submission?.proposal_type != null) {
+      localData.value.proposal_type = String(submission.proposal_type)
+    }
+
+    if (submission?.concept_id != null && !localData.value.concept_proposal) {
+      localData.value.concept_proposal = String(submission.concept_id)
+    }
+  } catch (e) {
+    console.error('❌ Failed to hydrate Step 1 from submission', e)
+  }
+}
+
+async function fetchComponentRowsForConversion() {
+  const subId = proposalFormStore.submissionId
+  const conceptId =
+    localData.value.concept_proposal ||
+    proposalFormStore.selectedConcept?.concept?.concept_id
+
+  if (!isProgramProposalType.value) {
+    componentRows.value = []
+    return
+  }
+
+  try {
+    isCheckingConversion.value = true
+
+    let data = null
+
+    if (subId) {
+      ({ data } = await axios.get(`/submissions/${subId}/components`))
+    } else if (conceptId) {
+      ({ data } = await axios.get(`/concepts/${conceptId}/components`))
+    } else {
+      componentRows.value = []
+      return
+    }
+
+    componentRows.value = extractRows(data)
+    console.log('componentRows:', componentRows.value)
+console.log('totalComponentCount:', totalComponentCount.value)
+console.log('countableComponentRows:', countableComponentRows.value)
+console.log('shouldOfferConvertToProject:', shouldOfferConvertToProject.value)
+  } catch (e) {
+    console.error('❌ Failed to fetch components for conversion check', e)
+    componentRows.value = []
+  } finally {
+    isCheckingConversion.value = false
+  }
+}
+
+function mapProgramToProjectType(type) {
+  const n = Number(type)
+  if (n === 1) return 2
+  if (n === 3) return 4
+  if (n === 5) return 6
+  return n
+}
+
+async function convertProgramToProjectFromStep1() {
+  const keptRow = remainingEndorsedComponent.value
+
+  if (!keptRow) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Conversion not available',
+      text: 'No valid endorsed component project was found to keep.'
+    })
+    return
+  }
+
+  const result = await Swal.fire({
+    icon: 'warning',
+    title: 'Convert Program to Project?',
+    html: `
+      <div style="text-align:left">
+        <p>This submission has only <strong>one (1) endorsed component project</strong> remaining.</p>
+        <p>The system will convert the main Program into a <strong>Project</strong> using the same parent submission.</p>
+        <p>You will then continue to <strong>Step 2</strong>.</p>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Convert and Continue',
+    cancelButtonText: 'Cancel',
+    reverseButtons: true
+  })
+
+  if (!result.isConfirmed) return
+
+  try {
+    // ✅ create the parent submission first if it does not exist yet
+    if (!proposalFormStore.submissionId) {
+      await proposalFormStore.createSubmission()
+    }
+
+    const parentSubmissionId = proposalFormStore.submissionId
+
+    const { data } = await axios.post(
+      `/submissions/${parentSubmissionId}/convert-to-project`,
+      {
+        kept_component_submission_id: keptRow?.submission_id ?? null,
+        kept_component_concept_id: keptRow?.concept_id ?? null,
+      }
+    )
+
+    const newProposalType =
+      Number(data?.proposal_type) ||
+      mapProgramToProjectType(localData.value.proposal_type)
+
+    proposalFormStore.updateStep('step1', {
+      ...proposalFormStore.formData.step1,
+      proposal_type: String(newProposalType),
+    })
+
+    await fetchComponentRowsForConversion()
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Converted to Project',
+      text: 'The main submission was converted successfully. You will now proceed to Step 2.'
+    })
+
+    emit('next')
+  } catch (error) {
+    console.error('[convertProgramToProjectFromStep1] Error:', error)
+
+    Swal.fire({
+      icon: 'error',
+      title: 'Conversion failed',
+      text:
+        error?.response?.data?.message ||
+        'Unable to convert the Program into a Project.'
+    })
+  }
+}
 
 // 🔹 MAIN LOAD
 onMounted(async () => {
   try {
+    if (proposalFormStore.submissionId) {
+      await hydrateStep1FromSubmission()
+    }
+
     await proposalFormStore.fetchEndorsedConcepts(proposalFormStore.submissionId)
     await nextTick()
 
     const savedConceptId = localData.value.concept_proposal
 
     if (savedConceptId) {
-      // show the saved concept in the dropdown
       conceptSelectModel.value = String(savedConceptId)
       proposalFormStore.chooseConceptById(savedConceptId)
       syncSelectedConceptToStep1()
     } else {
-      // default to N/A
       conceptSelectModel.value = ''
     }
+
+    await fetchComponentRowsForConversion()
   } catch (e) {
-    console.error('❌ Failed to fetch endorsed concepts', e)
+    console.error('❌ Failed to load Step 1 data', e)
   }
 })
 
 const showEndorsedConceptHint = computed(() => {
-  // show hint if there are endorsed concepts available but user is still N/A
   return (filteredConceptOptions.value?.length || 0) > 0 && !hasConcept.value
 })
-
 
 // 🔹 WATCH: Concept Proposal select
 watch(
   () => localData.value.concept_proposal,
-  () => {
+  async () => {
     const selected = cfpList.value.find(
       c => String(c.call_proposal_id) === String(localData.value.call_proposal_id)
     )
@@ -124,33 +314,47 @@ watch(
       localData.value.call_proposal_id = ''
       regularCallWarning.value = 'Regular Call requires a Concept Proposal.'
     }
+
+    await fetchComponentRowsForConversion()
   }
 )
-
 
 watch(
   () => conceptSelectModel.value,
   (id) => {
     regularCallWarning.value = ''
 
-    // user picked placeholder
     if (!id) {
       proposalFormStore.selectedConcept = null
       localData.value.concept_proposal = ''
       clearConceptDrivenFields()
+      componentRows.value = []
       return
     }
 
-    // user selected a concept
     localData.value.concept_proposal = id
     proposalFormStore.chooseConceptById(id)
     syncSelectedConceptToStep1()
   }
 )
 
+watch(
+  () => proposalFormStore.submissionId,
+  async (id) => {
+    if (!id) return
+    await hydrateStep1FromSubmission()
+    await fetchComponentRowsForConversion()
+  }
+)
+
+watch(
+  () => localData.value.proposal_type,
+  async () => {
+    await fetchComponentRowsForConversion()
+  }
+)
 
 async function handleNext() {
-  // ✅ Hard block before validity checks / saving
   if (!hasConcept.value && isRegularCallSelected.value) {
     regularCallWarning.value = 'You cannot proceed: Regular Call requires a Concept Proposal.'
     return
@@ -164,8 +368,10 @@ async function handleNext() {
   try {
     if (!proposalFormStore.submissionId) {
       await proposalFormStore.createSubmission()
+      await fetchComponentRowsForConversion()
     } else {
       await proposalFormStore.saveStep(1, 'step1')
+      await fetchComponentRowsForConversion()
     }
     emit('next')
   } finally {
@@ -174,10 +380,7 @@ async function handleNext() {
 }
 
 const filteredConceptOptions = computed(() => endorsedConceptOptions.value)
-watch(filteredConceptOptions, (opts) => {
-  //console.log('[DEBUG] Concept options loaded:', opts)
-})
-
+watch(filteredConceptOptions, () => {})
 
 watch([hasConcept, () => localData.value.call_proposal_id], () => {
   const currentId = localData.value.call_proposal_id
@@ -191,8 +394,8 @@ watch([hasConcept, () => localData.value.call_proposal_id], () => {
     localData.value.call_proposal_id = ''
   }
 })
-const lockProposalType = computed(() => hasConcept.value) // lock when concept selected
 
+const lockProposalType = computed(() => hasConcept.value)
 </script>
 
 <template>
@@ -235,7 +438,6 @@ const lockProposalType = computed(() => hasConcept.value) // lock when concept s
       </p>
     </AlertBox>
 
-    <!-- ✅ show warning -->
     <AlertBox v-if="regularCallWarning" type="warning" margin="mx-12 mb-2">
       <p class="font-semibold">{{ regularCallWarning }}</p>
     </AlertBox>
@@ -264,8 +466,6 @@ const lockProposalType = computed(() => hasConcept.value) // lock when concept s
           If you have an <b>Endorsed Concept Proposal</b>, please select it from this dropdown. Otherwise, leave this field as “N/A”.
         </p>
 
-
-
         <!-- Call for Proposal -->
         <div class="grid grid-cols-12 gap-4 mb-2 items-center">
           <label class="col-span-3 block font-bold text-right">
@@ -280,15 +480,13 @@ const lockProposalType = computed(() => hasConcept.value) // lock when concept s
             required
           >
             <option value="">Select</option>
-
-            <!-- ✅ disable Regular Calls when no concept -->
-<option v-for="cfp in filteredCfpList"
-        :key="cfp.call_proposal_id"
-        :value="cfp.call_proposal_id">
-  {{ cfp.title }}
-</option>
-
-
+            <option
+              v-for="cfp in filteredCfpList"
+              :key="cfp.call_proposal_id"
+              :value="cfp.call_proposal_id"
+            >
+              {{ cfp.title }}
+            </option>
           </select>
         </div>
 
@@ -297,7 +495,7 @@ const lockProposalType = computed(() => hasConcept.value) // lock when concept s
           <label class="col-span-3 block font-bold text-right">
             Type of Proposal: <span class="text-red-500">*</span>
           </label>
-        
+
           <select
             v-model="localData.proposal_type"
             id="proposal_type"
@@ -325,6 +523,28 @@ const lockProposalType = computed(() => hasConcept.value) // lock when concept s
           </select>
         </div>
 
+        <!-- ✅ conversion warning must be OUTSIDE the Type row -->
+        <div
+          v-if="shouldOfferConvertToProject"
+          class="ml-[25%] mb-4 rounded border border-orange-300 bg-orange-50 p-4"
+        >
+          <div class="font-semibold text-orange-700 mb-2">
+            ⚠ This Program now has only one (1) endorsed component project remaining.
+          </div>
+
+          <p class="text-sm text-gray-700 mb-3">
+            Since the minimum requirement for a Program is two (2) component projects, you may convert
+            this submission into a <strong>Project</strong> using the same main submission record.
+          </p>
+
+          <button
+            type="button"
+            @click="convertProgramToProjectFromStep1"
+            class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-700"
+          >
+            Convert to Project and Continue to Step 2
+          </button>
+        </div>
 
         <!-- Proposal Classification -->
         <div class="grid grid-cols-12 gap-4 mb-2 items-center">

@@ -3619,17 +3619,196 @@ try {
         return response()->json(['rows' => $rows]);
     }
 
-    public function componentsByProgramSubmission($programSubmissionId)
+    private function getProgramComponentRows(int $programSubmissionId)
     {
         $program = Submissions::findOrFail($programSubmissionId);
 
-        // CASE A: concept-phase program (preferred if available)
+        // =========================================================
+        // CASE A: concept-phase program
+        // =========================================================
         if (!empty($program->concept_id)) {
-            return $this->components((int) $program->concept_id); // your existing ConceptProposal-based method
+            $components = ConceptProposal::where('reference_id', $program->concept_id)
+                ->orderByDesc('concept_id')
+                ->get();
+
+            if ($components->isEmpty()) {
+                return collect();
+            }
+
+            $submissionIds = $components->pluck('submission_id')->filter()->unique()->values();
+
+            $libs = SubmissionLib::whereIn('submission_id', $submissionIds)
+                ->get()
+                ->groupBy('submission_id');
+
+            $allLibIds = $libs->flatten()->pluck('lib_id')->unique()->values();
+
+            $libItems = $allLibIds->isEmpty()
+                ? collect()
+                : SubmissionLibItems::whereIn('lib_id', $allLibIds)->get();
+
+            $submissionSums = [];
+
+            foreach ($libs as $submissionId => $libGroup) {
+                $submissionLibIds = $libGroup->pluck('lib_id')->values();
+
+                $items = $libItems->whereIn('lib_id', $submissionLibIds);
+
+                $dostTotal = $items->where('counterpart_agency_id', 0)->sum('amount');
+                $counterpartTotal = $items->where('counterpart_agency_id', '!=', 0)->sum('amount');
+                $libTotal = $items->sum('amount');
+
+                $submissionSums[$submissionId] = [
+                    'dost_total' => $dostTotal,
+                    'counterpart_total' => $counterpartTotal,
+                    'lib_total' => $libTotal,
+                ];
+            }
+
+            $submissionDataMap = SubmissionData::whereIn('submission_id', $submissionIds)
+                ->get()
+                ->keyBy('submission_id');
+
+            $submissionMetaMap = Submissions::whereIn('submission_id', $submissionIds)
+                ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'utxvj_pm_submissions.current_status')
+                ->select(
+                    'utxvj_pm_submissions.submission_id',
+                    'utxvj_pm_submissions.current_status',
+                    'utxvj_pm_submissions.date_status_modified',
+                    'stat.title as status_title',
+                    'stat.legend'
+                )
+                ->get()
+                ->keyBy('submission_id');
+
+            return $components->map(function ($c) use ($submissionSums, $submissionDataMap, $submissionMetaMap) {
+                $sums = $submissionSums[$c->submission_id] ?? [
+                    'dost_total' => 0,
+                    'counterpart_total' => 0,
+                    'lib_total' => 0,
+                ];
+
+                $latestTitle = optional($submissionDataMap->get($c->submission_id))->public_title ?? $c->public_title;
+                $latestProposalCode = optional($submissionDataMap->get($c->submission_id))->proposal_code ?? $c->proposal_code ?? '';
+                $meta = $submissionMetaMap->get($c->submission_id);
+
+                return [
+                    'concept_id'        => $c->concept_id,
+                    'submission_id'     => $c->submission_id,
+                    'title'             => $latestTitle,
+                    'proposal_type'     => $c->proposal_type,
+                    'proposal_code'     => $latestProposalCode,
+                    'target_start_date' => $c->target_start_date,
+                    'target_end_date'   => $c->target_completion_date ?? null,
+                    'current_status'    => $meta->current_status ?? $c->current_status,
+                    'status_title'      => $meta->status_title ?? null,
+                    'legend'            => $meta->legend ?? null,
+                    'date_status_modified' => !empty($meta?->date_status_modified)
+                        ? Carbon::parse($meta->date_status_modified)->format('M d, Y h:i:s A')
+                        : null,
+                    'counterpart_total' => $sums['counterpart_total'],
+                    'dost_total'        => $sums['dost_total'],
+                    'lib_total'         => $sums['lib_total'],
+                ];
+            })->values();
         }
 
-        // CASE B: fullblown program (no concept_id)
-        return $this->componentsByProgramReferenceSubmission((int) $programSubmissionId);
+        // =========================================================
+        // CASE B: fullblown program
+        // =========================================================
+        $componentSubs = Submissions::where('reference_id', $programSubmissionId)
+            ->where('submission_id', '!=', $programSubmissionId)
+            ->orderByDesc('submission_id')
+            ->get();
+
+        if ($componentSubs->isEmpty()) {
+            return collect();
+        }
+
+        $submissionIds = $componentSubs->pluck('submission_id')->unique()->values();
+
+        $libs = SubmissionLib::whereIn('submission_id', $submissionIds)
+            ->get()
+            ->groupBy('submission_id');
+
+        $allLibIds = $libs->flatten()->pluck('lib_id')->unique()->values();
+
+        $libItems = $allLibIds->isEmpty()
+            ? collect()
+            : SubmissionLibItems::whereIn('lib_id', $allLibIds)->get();
+
+        $submissionSums = [];
+
+        foreach ($libs as $sid => $libGroup) {
+            $submissionLibIds = $libGroup->pluck('lib_id')->values();
+
+            $items = $libItems->whereIn('lib_id', $submissionLibIds);
+
+            $dostTotal = $items->where('counterpart_agency_id', 0)->sum('amount');
+            $counterpartTotal = $items->where('counterpart_agency_id', '!=', 0)->sum('amount');
+            $libTotal = $items->sum('amount');
+
+            $submissionSums[$sid] = [
+                'dost_total' => $dostTotal,
+                'counterpart_total' => $counterpartTotal,
+                'lib_total' => $libTotal,
+            ];
+        }
+
+        $submissionDataMap = SubmissionData::whereIn('submission_id', $submissionIds)
+            ->get()
+            ->keyBy('submission_id');
+
+        $statusMetaMap = DB::table('utxvj_pm_submissions as sub')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'sub.current_status')
+            ->whereIn('sub.submission_id', $submissionIds)
+            ->select(
+                'sub.submission_id',
+                'sub.current_status',
+                'sub.date_status_modified',
+                'stat.title as status_title',
+                'stat.legend'
+            )
+            ->get()
+            ->keyBy('submission_id');
+
+        return $componentSubs->map(function ($s) use ($submissionSums, $submissionDataMap, $statusMetaMap) {
+            $sid = $s->submission_id;
+
+            $sums = $submissionSums[$sid] ?? [
+                'dost_total' => 0,
+                'counterpart_total' => 0,
+                'lib_total' => 0,
+            ];
+
+            $sd = $submissionDataMap->get($sid);
+            $meta = $statusMetaMap->get($sid);
+
+            return [
+                'concept_id'        => $s->concept_id,
+                'submission_id'     => $sid,
+                'title'             => optional($sd)->public_title ?? '',
+                'proposal_type'     => $s->proposal_type,
+                'proposal_code'     => optional($sd)->proposal_code ?? '',
+                'target_start_date' => optional($sd)->target_start_date ?? null,
+                'target_end_date'   => optional($sd)->target_completion_date ?? null,
+                'current_status'    => $meta->current_status ?? $s->current_status,
+                'status_title'      => $meta->status_title ?? null,
+                'legend'            => $meta->legend ?? null,
+                'date_status_modified' => !empty($meta?->date_status_modified)
+                    ? Carbon::parse($meta->date_status_modified)->format('M d, Y h:i:s A')
+                    : null,
+                'counterpart_total' => $sums['counterpart_total'],
+                'dost_total'        => $sums['dost_total'],
+                'lib_total'         => $sums['lib_total'],
+            ];
+        })->values();
+    }
+
+    public function componentsByProgramSubmission($programSubmissionId)
+    {
+        $rows = $this->getProgramComponentRows((int) $programSubmissionId);
+        return response()->json(['rows' => $rows]);
     }
 
     public function componentsByProgramReferenceSubmission(int $programSubmissionId)
@@ -3946,6 +4125,10 @@ try {
                 'agen.title as implementing_agency_title',
                 'sub.proposal_type',
                 'sub.proposal_classification',
+
+               
+                'refsd.proposal_code as program_proposal_code',
+
 
                 // ✅ concept proposal fields
                 'concept.proposal_code as concept_proposal_code',
@@ -4291,10 +4474,8 @@ try {
             $this->getAgencyTitles($submission->details->cooperating_agencies ?? '');
 
         // ✅ FETCH 6Ps Additional Data from utxvj_pm_sixpsadditional
-        $sixpsAdditional = SixPsAdditional::where('submission_id', $submission->submission_id)
-            ->first();
+        $sixpsAdditional = SixPsAdditional::where('submission_id', $submission->submission_id)->first();
 
-        // ✅ If no record, create a blank object with all fields defaulted to null/0
         if ($sixpsAdditional) {
             $submission->details->six_ps = (object) $sixpsAdditional;
         } else {
@@ -4305,10 +4486,11 @@ try {
                     $blank[$col] = null;
                 }
             }
-            $submission->details->six = (object) $blank;
+
+            // ✅ fix typo: six_ps, not six
+            $submission->details->six_ps = (object) $blank;
         }
 
-        // ✅ Everything below remains exactly the same
         $availableActions = $this->getAvailableActions($submission->current_status);
         $projectProposalStaff = $this->getProjectStaff();
         $sites = $this->getImplementationSites($submission->submission_id);
@@ -4318,16 +4500,22 @@ try {
         $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
         $statuses = $this->getSubmissionStatuses($submission->submission_id);
 
+        // ✅ reuse existing helper
+       $componentProjects = in_array((int) $submission->proposal_type, [1, 3, 5])
+        ? $this->getProgramComponentRows((int) $submission->submission_id)
+        : collect();
+
         $submission->revisions = SubmissionDataAuditTrail::where('submission_id', $submission->submission_id)
-        ->orderByDesc('revision_id')
-        ->get()
-        ->map(function ($revision) {
-            return [
-                'revision_id'    => $revision->revision_id,
-                'public_title'   => $revision->public_title,
-                'date_submitted' => Carbon::parse($revision->created_at)->format('M d, Y h:i:s A'),
-            ];
-        });
+            ->orderByDesc('revision_id')
+            ->get()
+            ->map(function ($revision) {
+                return [
+                    'revision_id'    => $revision->revision_id,
+                    'public_title'   => $revision->public_title,
+                    'date_submitted' => Carbon::parse($revision->created_at)->format('M d, Y h:i:s A'),
+                ];
+            });
+
         return Inertia::render('User/SubmissionDetails', [
             'submission' => array_merge((array) $submission, [
                 'revisions' => $submission->revisions,
@@ -4350,6 +4538,7 @@ try {
             'messages'             => $messages,
             'projectTeamMembers'   => $projectTeamMembers,
             'statuses'             => $statuses,
+            'componentProjects' => $componentProjects,
         ]);
     }
 
@@ -4509,6 +4698,99 @@ public function uploadImageTinyEditor(Request $request)
         );
     }
 
+public function convertToProject(Request $request, $submissionId)
+{
+    $request->validate([
+        'kept_component_submission_id' => ['nullable'],
+        'kept_component_concept_id' => ['nullable'],
+    ]);
+
+    DB::beginTransaction();
+
+    try {
+        $submission = Submissions::findOrFail($submissionId);
+
+        $currentType = (int) $submission->proposal_type;
+
+        if (!in_array($currentType, [1, 3, 5])) {
+            return response()->json([
+                'message' => 'Only Program proposals can be converted to Project.'
+            ], 422);
+        }
+
+        $newType = match ($currentType) {
+            1 => 2,
+            3 => 4,
+            5 => 6,
+            default => $currentType,
+        };
+
+        // ✅ SAME SOURCE as the table
+        $componentRows = $this->getProgramComponentRows((int) $submissionId);
+
+        $validComponents = $componentRows->filter(function ($row) {
+            return (int) ($row['current_status'] ?? 0) !== 54;
+        })->values();
+
+        // \Log::info('convertToProject componentRows', [
+        //     'parent_submission_id' => $submissionId,
+        //     'rows' => $componentRows->toArray(),
+        //     'valid_components' => $validComponents->toArray(),
+        //     'valid_count' => $validComponents->count(),
+        // ]);
+
+        if ($validComponents->count() !== 1) {
+            return response()->json([
+                'message' => 'Conversion is only allowed when exactly one endorsed component project remains.'
+            ], 422);
+        }
+
+        $keptSubmissionId = (int) ($request->kept_component_submission_id ?? 0);
+        $keptConceptId = (int) ($request->kept_component_concept_id ?? 0);
+
+        $keptComponent = $validComponents->first(function ($row) use ($keptSubmissionId, $keptConceptId) {
+            if ($keptSubmissionId && (int) $row['submission_id'] === $keptSubmissionId) {
+                return true;
+            }
+
+            if ($keptConceptId && !empty($row['concept_id']) && (int) $row['concept_id'] === $keptConceptId) {
+                return true;
+            }
+
+            return false;
+        });
+
+        if (!$keptComponent) {
+            return response()->json([
+                'message' => 'The selected component to keep is not the remaining endorsed component.'
+            ], 422);
+        }
+
+        $submission->proposal_type = $newType;
+        $submission->save();
+
+        DB::commit();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Program successfully converted to Project.',
+            'proposal_type' => $newType,
+            'submission_id' => $submission->submission_id,
+        ]);
+    } catch (\Throwable $e) {
+        DB::rollBack();
+
+        \Log::error('convertToProject failed', [
+            'submission_id' => $submissionId,
+            'error' => $e->getMessage(),
+        ]);
+
+        return response()->json([
+            'message' => 'Failed to convert Program to Project.',
+            'error' => $e->getMessage(),
+        ], 500);
+    }
+}
 
 
 
