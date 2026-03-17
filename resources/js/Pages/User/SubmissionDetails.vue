@@ -960,10 +960,71 @@ const hasText = (value) => {
   return value !== null && value !== undefined && String(value).trim() !== ''
 }
 
-const hasProjectTitle = computed(() => hasText(submission.value?.public_title))
-const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
+function hasMeaningfulText(value) {
+  const s = String(value ?? '').trim()
+  return (
+    s !== '' &&
+    s !== '-' &&
+    s !== '—' &&
+    s.toLowerCase() !== 'none' &&
+    s.toLowerCase() !== '-none-'
+  )
+}
 
+const isProgramSubmission = computed(() =>
+  [1, 3, 5].includes(Number(submission.value?.proposal_type))
+)
 
+const hasProjectTitle = computed(() =>
+  hasMeaningfulText(submission.value?.public_title)
+)
+
+const hasRealProgramTitle = computed(() =>
+  hasMeaningfulText(submission.value?.program_title)
+)
+
+const isComponentSubmission = computed(() =>
+  !isProgramSubmission.value && hasRealProgramTitle.value
+)
+
+// ✅ parent/program proposal code for component projects
+const programProposalCode = computed(() =>
+  submission.value?.program_proposal_code ??
+  submission.value?.parent_proposal_code ??
+  submission.value?.reference_proposal_code ??
+  submission.value?.parent_submission_proposal_code ??
+  ''
+)
+
+const showProjectTitleRow = computed(() =>
+  !isProgramSubmission.value && hasProjectTitle.value
+)
+
+const showProgramTitleRow = computed(() =>
+  isProgramSubmission.value || !isProgramSubmission.value
+)
+
+const displayProgramTitle = computed(() => {
+  // PROGRAM
+  if (isProgramSubmission.value) {
+    return submission.value?.public_title || '—'
+  }
+
+  // COMPONENT PROJECT
+  if (isComponentSubmission.value) {
+    const title = submission.value?.program_title || '—'
+    return programProposalCode.value
+      ? `${title} (${programProposalCode.value})`
+      : title
+  }
+
+  // STANDALONE PROJECT
+  return '-None-'
+})
+
+const leaderLabel = computed(() =>
+  isProgramSubmission.value ? 'Program Leader' : 'Project Leader'
+)
 </script>
 
 <template>
@@ -978,13 +1039,14 @@ const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
       <div class="px-6 py-4 text-sm">
         <table class="w-full text-sm">
           <tbody>
-            <tr v-if="hasProjectTitle" class="border-t">
+            <tr v-if="showProjectTitleRow" class="border-t">
               <td class="font-medium py-2 w-56">Project Title</td>
-              <td>{{ submission.public_title }}</td>
+              <td>{{ submission.public_title || '—' }}</td>
             </tr>
-            <tr v-if="hasProgramTitle" class="border-t">
-              <td class="font-medium py-2">Program Title</td>
-              <td>{{ submission.program_title }}</td>
+
+            <tr v-if="showProgramTitleRow" class="border-t">
+              <td class="font-medium py-2 w-56">Program Title</td>
+              <td>{{ displayProgramTitle }}</td>
             </tr>
             <tr class="border-t">
               <td class="font-medium py-2">Proposal Code</td>
@@ -1007,7 +1069,7 @@ const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
               <td>{{ submission.call_proposal_title || '—' }}</td>
             </tr>
             <tr class="border-t">
-              <td class="font-medium py-2">Project Leader</td>
+              <td class="font-medium py-2">{{ leaderLabel }}</td>
               <td>{{ submission.project_leader || '—' }}</td>
             </tr>
             <tr class="border-t">
@@ -1223,8 +1285,13 @@ const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
                   <div>
                       <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Information</h2>
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                      <div v-if="hasProjectTitle"><strong>Project Title:</strong> {{ submission.public_title }}</div>
-                      <div v-if="hasProgramTitle"><strong>Program Title:</strong> {{ submission.program_title }}</div>
+                      <div v-if="showProjectTitleRow">
+                        <strong>Project Title:</strong> {{ submission.public_title || '—' }}
+                      </div>
+
+                      <div v-if="showProgramTitleRow">
+                        <strong>Program Title:</strong> {{ displayProgramTitle }}
+                      </div>
                       <div><strong>Call for Proposal:</strong> {{ submission.call_proposal_title || '—' }}</div>
                       <div><strong>Type of Proposal:</strong> {{ proposalTypes[submission.proposal_type] || '—' }}</div>
                       <div><strong>Proposal Classification:</strong> {{ proposalClassifications[submission.proposal_classification] || '—' }}</div>
@@ -1232,7 +1299,7 @@ const hasProgramTitle = computed(() => hasText(submission.value?.program_title))
                       <div><strong>End Date:</strong> {{ submission.details?.target_completion_date?.split(' ')[0] || '—' }}</div>
                       
                       
-                      <div><strong>Project Leader:</strong> {{ submission.project_leader || '—' }}</div>
+                      <div><strong>{{ leaderLabel }}:</strong> {{ submission.project_leader || '—' }}</div>
                       <div><strong>Proposal Code:</strong> {{ submission.proposal_code || '—' }}</div>
                       <div><strong>Date Submitted:</strong> {{ submission.date_submitted || '—' }}</div>
                        <template v-if="hasConceptProposal">
