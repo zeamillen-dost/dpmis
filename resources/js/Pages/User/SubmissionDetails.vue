@@ -983,8 +983,6 @@ const isComponentSubmission = computed(() =>
 
 const programProposalCode = computed(() =>
   submission.value?.program_proposal_code ??
-  submission.value?.parent_proposal_code ??
-  submission.value?.reference_proposal_code ??
   ''
 )
 
@@ -1000,15 +998,35 @@ const displayProgramTitle = computed(() => {
   }
 
   if (isComponentSubmission.value) {
-    const title = submission.value?.program_title || '—'
-    return programProposalCode.value
-      ? `${title} (${programProposalCode.value})`
-      : title
+    return submission.value?.program_title || '—'
   }
 
   return '-None-'
 })
 
+const programSubmissionId = computed(() => {
+  if (submission.value?.reference_id && Number(submission.value.reference_id) > 0) {
+    return Number(submission.value.reference_id)
+  }
+
+  const code = String(programProposalCode.value || '').trim()
+  const match = code.match(/-(\d+)$/)
+
+  return match ? Number(match[1]) : null
+})
+
+function goToProgramSubmission() {
+  if (!programSubmissionId.value) {
+    Swal.fire(
+      'Missing Submission ID',
+      'No program submission_id found.',
+      'warning'
+    )
+    return
+  }
+
+  router.visit(`/submissions/${programSubmissionId.value}/view`)
+}
 const leaderLabel = computed(() =>
   isProgramSubmission.value ? 'Program Leader' : 'Project Leader'
 )
@@ -1041,6 +1059,24 @@ function goToComponentView(component) {
 
   router.visit(`/submissions/${submissionId}/view`)
 }
+const conceptId = computed(() => {
+  return submission.value?.concept_id && Number(submission.value.concept_id) > 0
+    ? Number(submission.value.concept_id)
+    : null
+})
+
+function goToConceptView() {
+  if (!conceptId.value) {
+    Swal.fire(
+      'Missing Concept ID',
+      'No concept_id found for this submission.',
+      'warning'
+    )
+    return
+  }
+
+  router.visit(`/concept/${conceptId.value}/view`)
+}
 </script>
 
 <template>
@@ -1062,7 +1098,18 @@ function goToComponentView(component) {
 
             <tr v-if="showProgramTitleRow" class="border-t">
               <td class="font-medium py-2 w-56">Program Title</td>
-              <td>{{ displayProgramTitle }}</td>
+              <td>
+                <span>{{ displayProgramTitle }}</span>
+
+                <button
+                  v-if="isComponentSubmission && programProposalCode"
+                  type="button"
+                  @click="goToProgramSubmission"
+                  class="ml-1 text-blue-600 hover:text-blue-800 hover:underline"
+                >
+                  ({{ programProposalCode }})
+                </button>
+              </td>
             </tr>
             <tr class="border-t">
               <td class="font-medium py-2">Proposal Code</td>
@@ -1070,7 +1117,18 @@ function goToComponentView(component) {
             </tr>
             <tr v-if="hasConceptProposal" class="border-t">
               <td class="font-medium py-2">Concept Proposal Title</td>
-              <td>{{ submission.concept_proposal_title || '—' }} ({{ submission.concept_proposal_code || '—' }})</td>
+              <td>
+                <span>{{ submission.concept_proposal_title || '—' }}</span>
+
+                <button
+                  v-if="submission.concept_proposal_code && conceptId"
+                  type="button"
+                  @click="goToConceptView"
+                  class="ml-1 text-blue-600 hover:text-blue-800 hover:underline"
+                >
+                  ({{ submission.concept_proposal_code }})
+                </button>
+              </td>
             </tr>
             <tr v-if="isProgramSubmission && componentProjects.length" class="border-t align-top">
   <td class="font-medium py-2 w-56">Component Projects</td>
