@@ -1455,7 +1455,16 @@ function removeSite(index) {
 
   sitesOfImplementation.value.splice(index, 1);
 }
+const targetStartDateRef = ref(null);
+const targetEndDateRef = ref(null);
 
+const openPicker = (inputRef) => {
+    inputRef?.showPicker?.();
+};
+
+const blockTyping = (e) => {
+    e.preventDefault();
+};
 </script>
 
 <template>
@@ -1544,33 +1553,64 @@ function removeSite(index) {
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <!-- Start Target Date -->
                         <div>
-                            <label class="font-bold text-left"
-                                >Start Date:
-                                <span class="text-red-500">*</span></label
-                            >
+                            <label class="font-bold text-left">
+                                Start Date:
+                                <span class="text-red-500">*</span>
+                            </label>
                             <div class="w-full mt-2">
-                                <input
-                                    type="date"
-                                    v-model="localData.target_start_date"
-                                    class="w-full border p-2 rounded"
-                                    required
-                                />
+                                <div class="relative">
+                                    <input
+                                        ref="targetStartDateRef"
+                                        type="date"
+                                        v-model="localData.target_start_date"
+                                        @keydown="blockTyping"
+                                        @keypress="blockTyping"
+                                        @beforeinput="blockTyping"
+                                        @paste.prevent
+                                        @drop.prevent
+                                        class="w-full border p-2 pr-10 rounded cursor-pointer"
+                                        required
+                                    />
+
+                                    <button
+                                        type="button"
+                                        @click="openPicker(targetStartDateRef)"
+                                        class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                                    >
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         <!-- End Target Date -->
                         <div>
-                            <label class="font-bold text-left"
-                                >End Date:
-                                <span class="text-red-500">*</span></label
-                            >
+                            <label class="font-bold text-left">
+                                End Date:
+                                <span class="text-red-500">*</span>
+                            </label>
                             <div class="w-full mt-2">
-                                <input
-                                    type="date"
-                                    v-model="localData.target_completion_date"
-                                    class="w-full border p-2 rounded"
-                                    required
-                                />
+                                <div class="relative">
+                                    <input
+                                        ref="targetEndDateRef"
+                                        type="date"
+                                        v-model="localData.target_completion_date"
+                                        :min="localData.target_start_date"
+                                        @keydown="blockTyping"
+                                        @keypress="blockTyping"
+                                        @beforeinput="blockTyping"
+                                        @paste.prevent
+                                        @drop.prevent
+                                        class="w-full border p-2 pr-10 rounded cursor-pointer"
+                                        required
+                                    />
+
+                                    <button
+                                        type="button"
+                                        @click="openPicker(targetEndDateRef)"
+                                        class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                                    >
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

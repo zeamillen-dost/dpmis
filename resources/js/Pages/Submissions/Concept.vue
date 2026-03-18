@@ -1242,13 +1242,17 @@ async function fetchExistingSupplementaryFiles() {
 
 const acceptedTerms = ref(false);
 const isSubmitting = ref(false);
+const hasSubmittedFinal = ref(false);
 
 async function submitProposal() {
-  if (isSubmitting.value) return;
-  
-  // required T&C
+  if (isSubmitting.value || hasSubmittedFinal.value || isCallClosed.value) return;
+
   if (!acceptedTerms.value) {
-    return Swal.fire('Terms required', 'Please read and accept the Terms and Conditions before submitting.', 'warning');
+    return Swal.fire(
+      'Terms required',
+      'Please read and accept the Terms and Conditions before submitting.',
+      'warning'
+    );
   }
 
   if (!proposalSummary.value.trim()) {
@@ -1259,9 +1263,15 @@ async function submitProposal() {
     isSubmitting.value = true;
 
     const saved = await saveConceptProposal(4);
-    if (!saved) return;
 
-    // ❗ Wait for Swal to finish before re-enabling button
+    if (!saved) {
+      isSubmitting.value = false;
+      return;
+    }
+
+    // ✅ permanently block another click in this page session
+    hasSubmittedFinal.value = true;
+
     await Swal.fire({
       icon: 'success',
       title: 'Accomplish the Client Satisfaction Form (CSF) as part of the process!',
@@ -1273,8 +1283,6 @@ async function submitProposal() {
 
   } catch (err) {
     console.error(err);
-  } finally {
-    // Re-enable submission ONLY after swal + modal open
     isSubmitting.value = false;
   }
 }
@@ -1501,6 +1509,16 @@ async function checkCallStatus() {
   }
 }
 
+const startDateRef = ref(null);
+const endDateRef = ref(null);
+
+const openPicker = (inputRef) => {
+    inputRef?.showPicker?.();
+};
+
+const blockTyping = (e) => {
+    e.preventDefault();
+};
 </script>
 
 
@@ -1664,14 +1682,55 @@ async function checkCallStatus() {
                     <input v-model="programTitle" type="text" class="w-full border rounded p-2" />
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-xs text-gray-600 mb-1">Start Date</label>
-                      <input type="date" v-model="programStartDate" class="w-full border rounded p-2" />
-                    </div>
-                    <div>
-                      <label class="block text-xs text-gray-600 mb-1">End Date</label>
-                      <input type="date" v-model="programEndDate" :min="programStartDate" @input="validateProgramEndDate" class="w-full border rounded p-2" />
-                    </div>
+                      <div>
+                          <label class="block text-xs text-gray-600 mb-1">Start Date</label>
+                          <div class="relative">
+                              <input
+                                  ref="startDateRef"
+                                  type="date"
+                                  v-model="programStartDate"
+                                  @keydown="blockTyping"
+                                  @keypress="blockTyping"
+                                  @beforeinput="blockTyping"
+                                  @paste.prevent
+                                  @drop.prevent
+                                  class="w-full border rounded p-2 pr-10 cursor-pointer"
+                              />
+
+                              <button
+                                  type="button"
+                                  @click="openPicker(startDateRef)"
+                                  class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                              >
+                              </button>
+                          </div>
+                      </div>
+
+                      <div>
+                          <label class="block text-xs text-gray-600 mb-1">End Date</label>
+                          <div class="relative">
+                              <input
+                                  ref="endDateRef"
+                                  type="date"
+                                  v-model="programEndDate"
+                                  :min="programStartDate"
+                                  @input="validateProgramEndDate"
+                                  @keydown="blockTyping"
+                                  @keypress="blockTyping"
+                                  @beforeinput="blockTyping"
+                                  @paste.prevent
+                                  @drop.prevent
+                                  class="w-full border rounded p-2 pr-10 cursor-pointer"
+                              />
+
+                              <button
+                                  type="button"
+                                  @click="openPicker(endDateRef)"
+                                  class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                              >
+                              </button>
+                          </div>
+                      </div>
                   </div>
                   <div>
                     <label class="block text-medium font-medium text-black-700">Principal Research Question to be Addressed by the Program (100 words only)<span class="text-red-500">*</span></label>
@@ -1725,25 +1784,71 @@ async function checkCallStatus() {
                     <input v-model="projectTitle" type="text" class="w-full border rounded p-2" />
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-xs text-gray-600 mb-1">Start Date</label>
-                      <input
-                        type="date"
-                        v-model="projectStartDate"
-                        class="w-full border rounded p-2"
-                      />
-                    </div>
+                      <div>
+                          <label class="block text-xs text-gray-600 mb-1">Start Date</label>
+                          <div class="relative">
+                              <input
+                                  ref="projectStartDateRef"
+                                  type="date"
+                                  v-model="projectStartDate"
+                                  @keydown="blockTyping"
+                                  @keypress="blockTyping"
+                                  @beforeinput="blockTyping"
+                                  @paste.prevent
+                                  @drop.prevent
+                                  class="w-full border rounded p-2 pr-10 cursor-pointer"
+                              />
 
-                    <div>
-                      <label class="block text-xs text-gray-600 mb-1">End Date</label>
-                      <input
-                        type="date"
-                        v-model="projectEndDate"
-                        :min="projectStartDate"  
-                         @input="validateEndDate"
-                        class="w-full border rounded p-2"
-                      />
-                    </div>
+                              <button
+                                  type="button"
+                                  @click="openPicker(projectStartDateRef)"
+                                  class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                              >
+                                  <!-- <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path
+                                          stroke-linecap="round"
+                                          stroke-linejoin="round"
+                                          stroke-width="2"
+                                          d="M8 7V3m8 4V3m-9 8h10m-13 9h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v11a2 2 0 002 2z"
+                                      />
+                                  </svg> -->
+                              </button>
+                          </div>
+                      </div>
+
+                      <div>
+                          <label class="block text-xs text-gray-600 mb-1">End Date</label>
+                          <div class="relative">
+                              <input
+                                  ref="projectEndDateRef"
+                                  type="date"
+                                  v-model="projectEndDate"
+                                  :min="projectStartDate"
+                                  @input="validateEndDate"
+                                  @keydown="blockTyping"
+                                  @keypress="blockTyping"
+                                  @beforeinput="blockTyping"
+                                  @paste.prevent
+                                  @drop.prevent
+                                  class="w-full border rounded p-2 pr-10 cursor-pointer"
+                              />
+
+                              <button
+                                  type="button"
+                                  @click="openPicker(projectEndDateRef)"
+                                  class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                              >
+                                  <!-- <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path
+                                          stroke-linecap="round"
+                                          stroke-linejoin="round"
+                                          stroke-width="2"
+                                          d="M8 7V3m8 4V3m-9 8h10m-13 9h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v11a2 2 0 002 2z"
+                                      />
+                                  </svg> -->
+                              </button>
+                          </div>
+                      </div>
                   </div>
 
                   <div>
@@ -2684,21 +2789,27 @@ async function checkCallStatus() {
             </div>
             <!-- Final Buttons -->
             <div class="flex justify-end gap-4 pt-4">
-              <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-100 transition">
+              <button
+                type="button"
+                @click="handlePrevious"
+                class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-100 transition"
+              >
                 Previous
               </button>
+
               <button
                 type="button"
                 @click="submitProposal"
-                :disabled="isSubmitting || isCallClosed"
+                :disabled="isSubmitting || hasSubmittedFinal || isCallClosed"
                 class="px-6 py-2 rounded transition"
                 :class="[
-                  isSubmitting || isCallClosed
+                  isSubmitting || hasSubmittedFinal || isCallClosed
                     ? 'bg-gray-400 cursor-not-allowed'
                     : 'bg-green-600 hover:bg-green-700 text-white'
                 ]"
               >
                 <span v-if="isSubmitting">Submitting...</span>
+                <span v-else-if="hasSubmittedFinal">Already Submitted</span>
                 <span v-else-if="isCallClosed">Call Closed</span>
                 <span v-else>Submit Final Proposal</span>
               </button>

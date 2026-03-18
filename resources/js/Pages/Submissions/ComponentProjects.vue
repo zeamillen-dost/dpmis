@@ -1177,6 +1177,18 @@ function handleNextStep() {
 
   emit('goToNextStep');
 }
+
+const startDateRef = ref(null);
+const endDateRef = ref(null);
+
+const openPicker = (inputRef) => {
+    inputRef?.showPicker?.();
+};
+
+const blockTyping = (e) => {
+    e.preventDefault();
+};
+
 </script>
 
 
@@ -1284,12 +1296,69 @@ function handleNextStep() {
                           <label class=" text-medium font-medium text-black-700">Project Duration<span class="text-red-500">*</span></label>
                           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div>
-                              <label class=" text-xs text-gray-600 mb-1">Start Date</label>
-                              <input type="date" v-model="projectStartDate" class="w-full border rounded p-2" />
+                                  <label class="block text-xs text-gray-600 mb-1">Start Date</label>
+                                  <div class="relative">
+                                      <input
+                                          ref="projectStartDateRef"
+                                          type="date"
+                                          v-model="projectStartDate"
+                                          @keydown="blockTyping"
+                                          @keypress="blockTyping"
+                                          @beforeinput="blockTyping"
+                                          @paste.prevent
+                                          @drop.prevent
+                                          class="w-full border rounded p-2 pr-10 cursor-pointer"
+                                      />
+
+                                      <button
+                                          type="button"
+                                          @click="openPicker(projectStartDateRef)"
+                                          class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                                      >
+                                          <!-- <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                              <path
+                                                  stroke-linecap="round"
+                                                  stroke-linejoin="round"
+                                                  stroke-width="2"
+                                                  d="M8 7V3m8 4V3m-9 8h10m-13 9h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v11a2 2 0 002 2z"
+                                              />
+                                          </svg> -->
+                                      </button>
+                                  </div>
                               </div>
+
                               <div>
-                              <label class=" text-xs text-gray-600 mb-1">End Date</label>
-                              <input type="date" v-model="projectEndDate" class="w-full border rounded p-2" />
+                                  <label class="block text-xs text-gray-600 mb-1">End Date</label>
+                                  <div class="relative">
+                                      <input
+                                          ref="projectEndDateRef"
+                                          type="date"
+                                          v-model="projectEndDate"
+                                          :min="projectStartDate"
+                                          @input="validateEndDate"
+                                          @keydown="blockTyping"
+                                          @keypress="blockTyping"
+                                          @beforeinput="blockTyping"
+                                          @paste.prevent
+                                          @drop.prevent
+                                          class="w-full border rounded p-2 pr-10 cursor-pointer"
+                                      />
+
+                                      <button
+                                          type="button"
+                                          @click="openPicker(projectEndDateRef)"
+                                          class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-600 hover:text-black"
+                                      >
+                                          <!-- <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                              <path
+                                                  stroke-linecap="round"
+                                                  stroke-linejoin="round"
+                                                  stroke-width="2"
+                                                  d="M8 7V3m8 4V3m-9 8h10m-13 9h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v11a2 2 0 002 2z"
+                                              />
+                                          </svg> -->
+                                      </button>
+                                  </div>
                               </div>
                           </div>
                       </div>

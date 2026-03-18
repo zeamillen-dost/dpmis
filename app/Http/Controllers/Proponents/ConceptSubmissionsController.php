@@ -635,17 +635,32 @@ class ConceptSubmissionsController extends Controller
 
             try {
                 $concept_id = $request->input('concept_id');
-                $concept = ConceptProposal::with('user')->findOrFail($concept_id);
+
+                // ✅ lock the row so concurrent requests cannot duplicate processing
+                $concept = ConceptProposal::with('user')
+                    ->where('concept_id', $concept_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // ✅ if already finally submitted, do nothing
+                if ((int) $concept->current_status === 3 && !empty($concept->date_submitted)) {
+                    DB::commit();
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Proposal already submitted.',
+                        'already_submitted' => true,
+                    ]);
+                }
 
                 // ✅ stamp last_step=4 on final
                 $concept->last_step = 4;
-                 $concept->last_modified = $now;
-                $concept->save();
+                $concept->last_modified = $now;
 
                 // 1️⃣ mark as received
                 $concept->current_status = 3;
                 $concept->date_submitted = now();
-                 $concept->last_modified = $now;
+                $concept->last_modified = $now;
                 $concept->save();
 
                 // ✅ Generate proposal_code ONLY on final submit (status=3)
@@ -655,7 +670,7 @@ class ConceptSubmissionsController extends Controller
                         $concept->proposal_type,
                         $concept->concept_id
                     );
-                     $concept->last_modified = $now;
+                    $concept->last_modified = $now;
                     $concept->save();
                 }
 
@@ -691,11 +706,10 @@ class ConceptSubmissionsController extends Controller
 
                     // ✅ Also stamp last_step for child so Edit goes to last step
                     $c->last_step = 4;
-                     $concept->last_modified = $now;
+                    $c->last_modified = $now; // ✅ FIXED: this should be $c, not $concept
 
                     $c->save();
 
-                    // your existing queue logic...
                     $childCall     = CallProposals::find($c->call_proposal_id);
                     $childAgencyId = $childCall->agency_id ?? $agencyId;
 
@@ -704,7 +718,6 @@ class ConceptSubmissionsController extends Controller
                     }
                 }
 
-                // ====== (rest of your email + status logic unchanged) ======
                 $proposal_code  = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
                 $user = $concept->user;
 
@@ -728,108 +741,144 @@ class ConceptSubmissionsController extends Controller
                     '{$proposal_code}' => $proposal_code,
                     '{$title}'         => $concept->public_title,
                     '{$proponent}'     => $proponentName ?: 'N/A',
-                     '{$tracking_id}'   => $proposal_code,
+                    '{$tracking_id}'   => $proposal_code,
                 ];
 
-                $this->saveSubmissionStatus(new Request([
-                    'concept_id'         => $concept->concept_id,
-                    'status_id'          => 2,
-                    'remarks'            => 'New Proposal Submitted',
-                    'agency_status_name' => 'New submitted proposal',
-                    'agency_status_type' => 1,
-                    'user_id'            => $concept->user_id,
-                ]), 'concept');
+                // ✅ insert "submitted" status only once
+                if (!$this->statusAlreadyExists(
+                    $concept->concept_id,
+                    2,
+                    'New Proposal Submitted',
+                    'New submitted proposal',
+                    1
+                )) {
+                    $this->saveSubmissionStatus(new Request([
+                        'concept_id'         => $concept->concept_id,
+                        'status_id'          => 2,
+                        'remarks'            => 'New Proposal Submitted',
+                        'agency_status_name' => 'New submitted proposal',
+                        'agency_status_type' => 1,
+                        'user_id'            => $concept->user_id,
+                        'round'              => 1,
+                    ]), 'concept');
+                }
 
-                $this->saveSubmissionStatus(new Request([
-                    'concept_id'         => $concept->concept_id,
-                    'status_id'          => 3,
-                    'remarks'            => 'Received Concept Proposal',
-                    'agency_status_name' => 'Received proposal',
-                    'agency_status_type' => 1,
-                    'user_id'            => 0,
-                ]), 'concept');
+                // ✅ insert "received" status only once
+                if (!$this->statusAlreadyExists(
+                    $concept->concept_id,
+                    3,
+                    'Received Concept Proposal',
+                    'Received proposal',
+                    1
+                )) {
+                    $this->saveSubmissionStatus(new Request([
+                        'concept_id'         => $concept->concept_id,
+                        'status_id'          => 3,
+                        'remarks'            => 'Received Concept Proposal',
+                        'agency_status_name' => 'Received proposal',
+                        'agency_status_type' => 1,
+                        'user_id'            => 0,
+                        'round'              => 1,
+                    ]), 'concept');
+                }
 
                 DB::commit();
 
                 // ---------- Submission_New (to staff) ----------
                 $newTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_New')->first();
                 if ($newTemplate) {
-                    $toStaff = 'pmis@dost.gov.ph';
-                    $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
-                    $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
+                    $alreadySentToStaff = DB::table('utxvj_pm_submission_messages')
+                        ->where('email_id', $newTemplate->email_id)
+                        ->where('concept_id', $concept->concept_id)
+                        ->where('receiver_role_id', $newTemplate->to_role ?? 3)
+                        ->exists();
 
-                    Mail::send('mail.app', [
-                        'subject' => $subject,
-                        'body' => $body, // from DB
-                    ], function ($message) use ($toStaff, $subject) {
-                        $message->to($toStaff)
-                                ->subject($subject);
-                    });
+                    if (!$alreadySentToStaff) {
+                        $toStaff = 'pmis@dost.gov.ph';
+                        $subject = str_replace(array_keys($params), array_values($params), $newTemplate->subject);
+                        $body    = str_replace(array_keys($params), array_values($params), $newTemplate->body);
 
-                    DB::table('utxvj_pm_messages')->insert([
-                        'sender_id'     => $concept->user_id,
-                        'from'          => $proponentEmail, // if this column name causes syntax issues, rename it in schema to from_email
-                        'to'            => $toStaff,
-                        'subject'       => $subject,
-                        'body'          => $body,
-                        'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0,
-                    ]);
+                        Mail::send('mail.app', [
+                            'subject' => $subject,
+                            'body' => $body,
+                        ], function ($message) use ($toStaff, $subject) {
+                            $message->to($toStaff)->subject($subject);
+                        });
 
-                    // ❌ REMOVE created_at/updated_at here (table doesn't have them)
-                    DB::table('utxvj_pm_submission_messages')->insert([
-                        'email_id'         => $newTemplate->email_id,
-                        'concept_id'       => $concept->concept_id,
-                        'submission_id'    => null,
-                        'sender_role_id'   => 0,
-                        'receiver_role_id' => $newTemplate->to_role ?? 3,
-                        'status'           => 0,
-                    ]);
+                        DB::table('utxvj_pm_messages')->insert([
+                            'sender_id'     => $concept->user_id,
+                            'from'          => $proponentEmail,
+                            'to'            => $toStaff,
+                            'subject'       => $subject,
+                            'body'          => $body,
+                            'date_created'  => now(),
+                            'date_modefied' => now(),
+                            'status'        => 0,
+                        ]);
+
+                        DB::table('utxvj_pm_submission_messages')->insert([
+                            'email_id'         => $newTemplate->email_id,
+                            'concept_id'       => $concept->concept_id,
+                            'submission_id'    => null,
+                            'sender_role_id'   => 0,
+                            'receiver_role_id' => $newTemplate->to_role ?? 3,
+                            'status'           => 0,
+                        ]);
+                    }
                 }
 
                 // ---------- Submission_Received (to proponent) ----------
                 $receivedTemplate = DB::table('utxvj_pm_emails')->where('email_key', 'Submission_Received')->first();
                 if ($receivedTemplate && $proponentEmail) {
-                    $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
-                    $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
+                    $alreadySentToProponent = DB::table('utxvj_pm_submission_messages')
+                        ->where('email_id', $receivedTemplate->email_id)
+                        ->where('concept_id', $concept->concept_id)
+                        ->where('receiver_role_id', $receivedTemplate->to_role ?? 2)
+                        ->exists();
 
-                                // Send email to proponent (wrapped in DOST email layout)
-                    Mail::send('mail.app', [
-                        'subject' => $subject,
-                        'body' => $body, // your message content from DB (already parsed with placeholders)
-                    ], function ($message) use ($proponentEmail, $subject) {
-                        $message->to($proponentEmail)
-                                ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
-                                ->subject($subject);
-                    });
+                    if (!$alreadySentToProponent) {
+                        $subject = str_replace(array_keys($params), array_values($params), $receivedTemplate->subject);
+                        $body    = str_replace(array_keys($params), array_values($params), $receivedTemplate->body);
 
-                    DB::table('utxvj_pm_messages')->insert([
-                        'sender_id'     => $concept->user_id,
-                        'from'          => $proponentEmail,
-                        'to'            => $proponentEmail,
-                        'subject'       => $subject,
-                        'body'          => $body,
-                        'date_created'  => now(),
-                        'date_modefied' => now(),
-                        'status'        => 0,
-                    ]);
+                        Mail::send('mail.app', [
+                            'subject' => $subject,
+                            'body' => $body,
+                        ], function ($message) use ($proponentEmail, $subject) {
+                            $message->to($proponentEmail)
+                                    ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                                    ->subject($subject);
+                        });
 
-                    // ❌ REMOVE created_at/updated_at here as well
-                    DB::table('utxvj_pm_submission_messages')->insert([
-                        'email_id'         => $receivedTemplate->email_id,
-                        'concept_id'       => $concept->concept_id,
-                        'submission_id'    => null,
-                        'sender_role_id'   => 0,
-                        'receiver_role_id' => $receivedTemplate->to_role ?? 2,
-                        'status'           => 0,
-                    ]);
+                        DB::table('utxvj_pm_messages')->insert([
+                            'sender_id'     => $concept->user_id,
+                            'from'          => $proponentEmail,
+                            'to'            => $proponentEmail,
+                            'subject'       => $subject,
+                            'body'          => $body,
+                            'date_created'  => now(),
+                            'date_modefied' => now(),
+                            'status'        => 0,
+                        ]);
+
+                        DB::table('utxvj_pm_submission_messages')->insert([
+                            'email_id'         => $receivedTemplate->email_id,
+                            'concept_id'       => $concept->concept_id,
+                            'submission_id'    => null,
+                            'sender_role_id'   => 0,
+                            'receiver_role_id' => $receivedTemplate->to_role ?? 2,
+                            'status'           => 0,
+                        ]);
+                    }
                 }
 
                 return response()->json(['success' => true]);
             } catch (\Throwable $e) {
                 DB::rollBack();
-                \Log::error('Proposal submission failed: '.$e->getMessage(), ['file'=>$e->getFile(),'line'=>$e->getLine()]);
+                \Log::error('Proposal submission failed: '.$e->getMessage(), [
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine()
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Something went wrong while submitting proposal.'
@@ -839,7 +888,19 @@ class ConceptSubmissionsController extends Controller
         return response()->json(['error' => 'Invalid step or proposal type'], 400);
     }
 
+    protected function statusAlreadyExists($conceptId, $statusId, $remarks, $agencyStatusName = null, $round = 1)
+    {
+        $query = SubmissionStatuses::where('concept_id', $conceptId)
+            ->where('status_id', $statusId)
+            ->where('remarks', $remarks)
+            ->where('round', $round);
 
+        if (!is_null($agencyStatusName)) {
+            $query->where('agency_status_name', $agencyStatusName);
+        }
+
+        return $query->exists();
+    }
     protected function addToApiTmpQueue($conceptId, $agencyId)
     {
         DB::table('utxvj_pm_api_concept_tmp_logs')->insert([
