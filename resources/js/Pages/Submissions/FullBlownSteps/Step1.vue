@@ -20,6 +20,7 @@ const regularCallWarning = ref('')
 // ✅ conversion-related
 const componentRows = ref([])
 const isCheckingConversion = ref(false)
+const ENDORSED_STATUS = 53
 const NOT_ENDORSED_STATUS = 54
 
 const localData = computed({
@@ -31,6 +32,7 @@ function clearConceptDrivenFields() {
   localData.value.proposal_type = ''
   localData.value.call_proposal_id = ''
   localData.value.proposal_classification = ''
+  localData.value.current_status = null
 }
 
 function syncSelectedConceptToStep1() {
@@ -44,7 +46,8 @@ function syncSelectedConceptToStep1() {
     proposal_type: proposalFormStore.submissionId
       ? (localData.value.proposal_type ?? concept.proposal_type ?? '')
       : (concept.proposal_type ?? ''),
-    proposal_classification: concept.proposal_classification ?? ''
+    proposal_classification: concept.proposal_classification ?? '',
+    current_status: concept.current_status ?? null,
   })
 }
 
@@ -106,24 +109,58 @@ function extractRows(payload) {
   return []
 }
 
-function isComponentCountable(row) {
-  return Number(row?.current_status) !== NOT_ENDORSED_STATUS
-}
-
 const totalComponentCount = computed(() => componentRows.value.length)
 
-const countableComponentRows = computed(() =>
-  componentRows.value.filter((row) => isComponentCountable(row))
+const programCurrentStatus = computed(() => {
+  return Number(
+    proposalFormStore.selectedConcept?.concept?.current_status ??
+    localData.value.current_status ??
+    0
+  )
+})
+
+const hasNotEndorsedProgram = computed(() => {
+  return programCurrentStatus.value === NOT_ENDORSED_STATUS
+})
+
+const hasNotEndorsedComponent = computed(() => {
+  return componentRows.value.some(
+    (row) => Number(row?.current_status) === NOT_ENDORSED_STATUS
+  )
+})
+
+const endorsedComponentRows = computed(() =>
+  componentRows.value.filter(
+    (row) => Number(row?.current_status) === ENDORSED_STATUS
+  )
 )
 
-const remainingEndorsedComponent = computed(() => countableComponentRows.value[0] ?? null)
+const remainingEndorsedComponent = computed(() => {
+  return endorsedComponentRows.value[0] ?? null
+})
 
-// ✅ do NOT require submissionId here anymore
+/*
+  ✅ DISPLAY RULE:
+  show the button if:
+  - selected proposal is a Program
+  - and either the Program is Not Endorsed
+  - or at least one Component is Not Endorsed
+*/
 const shouldOfferConvertToProject = computed(() => {
   return (
     isProgramProposalType.value &&
-    totalComponentCount.value === 2 &&
-    countableComponentRows.value.length === 1
+    (hasNotEndorsedProgram.value || hasNotEndorsedComponent.value)
+  )
+})
+
+/*
+  ✅ ACTUAL CONVERSION RULE:
+  keep strict guard so invalid request is not sent
+*/
+const canActuallyConvertToProject = computed(() => {
+  return (
+    isProgramProposalType.value &&
+    endorsedComponentRows.value.length === 1
   )
 })
 
@@ -173,10 +210,14 @@ async function fetchComponentRowsForConversion() {
     }
 
     componentRows.value = extractRows(data)
+
     console.log('componentRows:', componentRows.value)
-console.log('totalComponentCount:', totalComponentCount.value)
-console.log('countableComponentRows:', countableComponentRows.value)
-console.log('shouldOfferConvertToProject:', shouldOfferConvertToProject.value)
+    console.log('programCurrentStatus:', programCurrentStatus.value)
+    console.log('hasNotEndorsedProgram:', hasNotEndorsedProgram.value)
+    console.log('hasNotEndorsedComponent:', hasNotEndorsedComponent.value)
+    console.log('endorsedComponentRows:', endorsedComponentRows.value)
+    console.log('shouldOfferConvertToProject:', shouldOfferConvertToProject.value)
+    console.log('canActuallyConvertToProject:', canActuallyConvertToProject.value)
   } catch (e) {
     console.error('❌ Failed to fetch components for conversion check', e)
     componentRows.value = []
@@ -196,11 +237,11 @@ function mapProgramToProjectType(type) {
 async function convertProgramToProjectFromStep1() {
   const keptRow = remainingEndorsedComponent.value
 
-  if (!keptRow) {
+  if (!canActuallyConvertToProject.value || !keptRow) {
     Swal.fire({
       icon: 'warning',
-      title: 'Conversion not available',
-      text: 'No valid endorsed component project was found to keep.'
+      title: 'Conversion not allowed yet',
+      text: 'Conversion requires exactly one endorsed component project to remain.'
     })
     return
   }
@@ -210,7 +251,7 @@ async function convertProgramToProjectFromStep1() {
     title: 'Convert Program to Project?',
     html: `
       <div style="text-align:left">
-        <p>This submission has only <strong>one (1) endorsed component project</strong> remaining.</p>
+        <p>This Program or one of its Component Projects has a <strong>Not Endorsed</strong> status.</p>
         <p>The system will convert the main Program into a <strong>Project</strong> using the same parent submission.</p>
         <p>You will then continue to <strong>Step 2</strong>.</p>
       </div>
@@ -229,7 +270,7 @@ async function convertProgramToProjectFromStep1() {
       await proposalFormStore.createSubmission()
     }
 
-    // 2) VERY IMPORTANT: save Step 1 so parent submission gets concept_id
+    // 2) save Step 1 so parent submission gets concept_id
     await proposalFormStore.saveStep(1, 'step1')
 
     const parentSubmissionId = proposalFormStore.submissionId
@@ -530,12 +571,11 @@ const lockProposalType = computed(() => hasConcept.value)
           class="ml-[25%] mb-4 rounded border border-orange-300 bg-orange-50 p-4"
         >
           <div class="font-semibold text-orange-700 mb-2">
-            ⚠ This Program now has only one (1) endorsed component project remaining.
+            ⚠ This Program or one of its Component Projects has a Not Endorsed status.
           </div>
 
           <p class="text-sm text-gray-700 mb-3">
-            Since the minimum requirement for a Program is two (2) component projects, you may convert
-            this submission into a <strong>Project</strong> using the same main submission record.
+            You may convert this submission into a <strong>Project</strong> using the same main submission record.
           </p>
 
           <button

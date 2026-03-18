@@ -1741,6 +1741,10 @@ public function status($statusSlug): Response
             return response()->json(['message' => 'Unauthenticated'], 401);
         }
 
+        $ENDORSED_STATUS = 53;
+        $NOT_ENDORSED_STATUS = 54;
+        $PROGRAM_TYPES = [1, 3, 5];
+
         $currentSubmission = null;
         $allowedConceptId = null;
 
@@ -1754,11 +1758,9 @@ public function status($statusSlug): Response
             ->whereNotNull('concept_id')
             ->pluck('concept_id')
             ->filter(function ($id) use ($allowedConceptId) {
-                // Keep allowedConceptId (if editing), exclude others
                 return $id != $allowedConceptId;
             });
 
-        // Get all endorsed concepts for the current user (status_id = 53)
         $concepts = ConceptProposal::with([
             'program.user.userData',
             'cooperatingAgency',
@@ -1767,24 +1769,40 @@ public function status($statusSlug): Response
             'user.userData.institution',
             'siteOfImplementations',
         ])
-        ->where('current_status', 53)
         ->where('user_id', $userId)
-        ->whereNull('reference_id') // exclude component projects
+        ->whereNull('reference_id') // top-level only, exclude components
+        ->where(function ($query) use ($ENDORSED_STATUS, $NOT_ENDORSED_STATUS, $PROGRAM_TYPES) {
+            $query
+                // ✅ normal endorsed concepts/projects/programs
+                ->where('current_status', $ENDORSED_STATUS)
+
+                // ✅ also include NOT ENDORSED parent PROGRAMS
+                //    BUT only if they have at least one ENDORSED child component
+                ->orWhere(function ($sub) use ($NOT_ENDORSED_STATUS, $ENDORSED_STATUS, $PROGRAM_TYPES) {
+                    $sub->where('current_status', $NOT_ENDORSED_STATUS)
+                        ->whereIn('proposal_type', $PROGRAM_TYPES)
+                        ->whereExists(function ($exists) use ($ENDORSED_STATUS) {
+                            $exists->select(DB::raw(1))
+                                ->from('utxvj_pm_submissions_conceptproposal as child')
+                                ->whereColumn(
+                                    'child.reference_id',
+                                    'utxvj_pm_submissions_conceptproposal.concept_id'
+                                )
+                                ->where('child.current_status', $ENDORSED_STATUS);
+                        });
+                });
+        })
         ->where(function ($query) use ($existingSubmissionConceptIds, $allowedConceptId) {
             if ($allowedConceptId) {
-                // 🔥 Editing existing submission — include its linked concept
                 $query->where(function ($sub) use ($existingSubmissionConceptIds, $allowedConceptId) {
                     $sub->whereNotIn('concept_id', $existingSubmissionConceptIds)
                         ->orWhere('concept_id', $allowedConceptId);
                 });
             } else {
-                // 🆕 Creating new submission — only unlinked ones
                 $query->whereNull('submission_id')
                     ->whereNotIn('concept_id', $existingSubmissionConceptIds);
             }
         })
-
-
         ->get();
 
         if ($concepts->isEmpty()) {
@@ -1794,9 +1812,12 @@ public function status($statusSlug): Response
         $conceptIds = $concepts->pluck('concept_id');
 
         // Prefetch all component projects for these parents
-        $componentProjects = ConceptProposal::with(['user.userData.institution'])
-            ->whereIn('reference_id', $conceptIds)
-            ->get();
+        $componentProjects = ConceptProposal::with([
+            'user.userData.institution',
+            'status',
+        ])
+        ->whereIn('reference_id', $conceptIds)
+        ->get();
 
         $childConceptIds = $componentProjects->pluck('concept_id');
 
@@ -1806,7 +1827,7 @@ public function status($statusSlug): Response
             ->groupBy('concept_id')
             ->pluck('total', 'concept_id');
 
-        // Prefetch detailed estimated budget rows per parent concept (if you need them)
+        // Prefetch detailed estimated budget rows per parent concept
         $estimatedRows = EstimatedBudgetary::whereIn('concept_id', $conceptIds)
             ->orderBy('concept_id')
             ->get()
@@ -1816,27 +1837,35 @@ public function status($statusSlug): Response
         $componentsByParent = $componentProjects->groupBy('reference_id')->map(function ($list) use ($budgetTotals) {
             return $list->map(function ($proj) use ($budgetTotals) {
                 return [
-                    'proposal_type' => $proj->proposal_type,
-                    'concept_id'  => $proj->concept_id,
-                    'title'       => $proj->public_title,
-                    'leader'      => $proj->user?->userData ? implode(' ', array_filter([
+                    'proposal_type'  => $proj->proposal_type,
+                    'concept_id'     => $proj->concept_id,
+                    'submission_id'  => $proj->submission_id,
+                    'current_status' => $proj->current_status,
+                    'status_title'   => optional($proj->status)->title,
+                    'title'          => $proj->public_title,
+                    'leader'         => $proj->user?->userData ? implode(' ', array_filter([
                         optional($proj->user->userData->title)->title,
                         $proj->user->userData->first_name,
                         $proj->user->userData->middle_name,
                         $proj->user->userData->last_name,
                         $proj->user->userData->suffix_name,
                     ])) : $proj->user->name,
-                    'designation' => optional($proj->user->userData)->designation,
-                    'institution' => optional($proj->user->userData->institution)->title,
-                    'amount'      => (float) ($budgetTotals[$proj->concept_id] ?? 0),
+                    'designation'    => optional($proj->user->userData)->designation,
+                    'institution'    => optional($proj->user->userData->institution)->title,
+                    'amount'         => (float) ($budgetTotals[$proj->concept_id] ?? 0),
                 ];
             });
         });
 
-        // Build payload per concept (matches fields you use in view())
-        $payload = $concepts->map(function ($concept) use ($componentsByParent, $estimatedRows, $budgetTotals) {
-            // user info (same format as your view())
-            $user = $concept->user; // already eager-loaded
+        $payload = $concepts->map(function ($concept) use (
+            $componentsByParent,
+            $estimatedRows,
+            $budgetTotals,
+            $ENDORSED_STATUS,
+            $NOT_ENDORSED_STATUS
+        ) {
+            $user = $concept->user;
+
             $userInfo = [
                 'id'          => $user->id,
                 'name'        => $user->userData?->first_name . ' ' . $user->userData?->last_name,
@@ -1854,28 +1883,31 @@ public function status($statusSlug): Response
                 }) ?? collect(),
             ];
 
-            // total program/project budget
+            $componentList = $componentsByParent[$concept->concept_id] ?? collect();
+
             if (in_array($concept->proposal_type, [1, 3, 5])) {
-                // Sum of all components for programs
-                $childTotals = ($componentsByParent[$concept->concept_id] ?? collect())
-                    ->sum(fn ($p) => (float) $p['amount']);
+                $childTotals = $componentList->sum(fn ($p) => (float) $p['amount']);
                 $totalProgramBudget = (float) $childTotals;
             } else {
-                // Project: just its own budget
                 $totalProgramBudget = (float) ($budgetTotals[$concept->concept_id] ?? 0);
             }
 
+            $endorsedComponentCount = $componentList
+                ->where('current_status', $ENDORSED_STATUS)
+                ->count();
+
+            $eligibleForConversion = in_array((int) $concept->current_status, [$ENDORSED_STATUS, $NOT_ENDORSED_STATUS], true)
+                && in_array((int) $concept->proposal_type, [1, 3, 5], true)
+                && $endorsedComponentCount === 1;
+
             return [
-                'concept'             => $concept, // full model with eager relations
-                'userInfo'            => $userInfo,
-                'componentProjects'   => $componentsByParent[$concept->concept_id] ?? collect(),
-                'estimatedBudgetary'  => $estimatedRows[$concept->concept_id] ?? collect(),
-                'totalProgramBudget'  => $totalProgramBudget,
-                // 'countries'     => Country::select('country_id','title')->get(),
-                // 'regions'       => Region::select('region_id','title')->get(),
-                // 'provinces'     => Province::select('province_id','title')->get(),
-                // 'municipalities'=> Municipality::select('municipality_id','title')->get(),
-                // 'barangays'     => Barangay::select('barangay_id','title')->get(),
+                'concept'                  => $concept,
+                'userInfo'                 => $userInfo,
+                'componentProjects'        => $componentList,
+                'estimatedBudgetary'       => $estimatedRows[$concept->concept_id] ?? collect(),
+                'totalProgramBudget'       => $totalProgramBudget,
+                'endorsedComponentCount'   => $endorsedComponentCount,
+                'eligibleForConversion'    => $eligibleForConversion,
             ];
         })->values();
 

@@ -407,7 +407,18 @@ class ForwardProposalController extends Controller
                 'error'      => $response->body(),
             ], 500, [], JSON_PRETTY_PRINT);
         }
-
+        try {
+            foreach ($conceptIds as $conceptId) {
+                $this->notifyForwardedToCouncil($conceptId, $data['council']);
+            }
+        } catch (\Throwable $e) {
+            Log::error('notifyForwardedToCouncil failed', [
+                'request_id' => $requestId,
+                'concept_ids' => $conceptIds,
+                'council' => $data['council'],
+                'message' => $e->getMessage(),
+            ]);
+        }
         return response()->json([
             'ok'         => true,
             'request_id' => $requestId,
@@ -421,17 +432,31 @@ class ForwardProposalController extends Controller
 
     protected function notifyForwardedToCouncil($conceptId, $councilName)
     {
-        $concept = ConceptProposal::with('user.userData')->findOrFail($conceptId);
+        $concept = ConceptProposal::with('user.userData.title')->findOrFail($conceptId);
 
-        $proposalCode    = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
-        $userData        = $concept->user->userData ?? null;
-        $proponentEmail  = $concept->user->email ?? null;
+        $proposalCode   = $concept->proposal_code ?? 'Concept-' . $concept->concept_id;
+        $userData       = $concept->user->userData ?? null;
+        $proponentEmail = $concept->user->email ?? null;
+
+        // get council email from api table
+        $api = API::where('enabled', 1)
+            ->where(function ($q) use ($councilName) {
+                $q->where('title', 'like', '%' . $councilName . '%');
+            })
+            ->first();
+
+        $councilEmail = $api->email ?? null;
+
+        $councilCc = [];
+        if (!empty($api?->email_cc)) {
+            $councilCc = array_filter(array_map('trim', explode(',', $api->email_cc)));
+        }
 
         // Default values
-        $salutation = $userData?->title?->title ?? 'Mr./Ms.';  // if you have title relation loaded, otherwise hardcode logic
-        $fullName = $userData 
+        $salutation = $userData?->title?->title ?? 'Mr./Ms.';
+        $fullName = $userData
             ? trim("{$userData->first_name} {$userData->middle_name} {$userData->last_name} {$userData->suffix_name}")
-            : $concept->user->name ?? 'Proponent';
+            : ($concept->user->name ?? 'Proponent');
 
         $params = [
             '{$salutation}'    => $salutation,
@@ -442,46 +467,96 @@ class ForwardProposalController extends Controller
         ];
 
         // Load email template
-        $template = DB::table('utxvj_pm_emails')->where('email_key', 'Concept_Forwarded')->first();
+        $template = DB::table('utxvj_pm_emails')
+            ->where('email_key', 'Concept_Forwarded')
+            ->first();
 
-        if ($template && $proponentEmail) {
-            $subject = str_replace(array_keys($params), array_values($params), $template->subject);
-            $body    = str_replace(array_keys($params), array_values($params), $template->body);
-
-            // --- Send Email ---
-            Mail::send('mail.app', [
-                'subject' => $subject,
-                'body' => $body, // your message content from DB (already parsed with placeholders)
-            ], function ($message) use ($proponentEmail, $subject) {
-                $message->to($proponentEmail)
-                        ->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
-                        ->subject($subject);
-            });
-
-            // --- Save to messages ---
-            DB::table('utxvj_pm_messages')->insert([
-                'sender_id'    => $concept->user_id,
-                'from'         => config('mail.from.address', 'noreply@dpmis.dost.gov.ph'),
-                'to'           => $proponentEmail,
-                'subject'      => $subject,
-                'body'         => $body,
-                'date_created' => now(),
-                'date_modefied'=> now(),
-                'status'       => 0
+        if (!$template) {
+            Log::warning('Concept_Forwarded email template not found', [
+                'concept_id' => $concept->concept_id,
+                'council'    => $councilName,
             ]);
-
-            DB::table('utxvj_pm_submission_messages')->insert([
-                'email_id'         => $template->email_id,
-                'concept_id'       => $concept->concept_id,
-                'submission_id'    => null,
-                'sender_role_id'   => 0,
-                'receiver_role_id' => $template->to_role ?? 2, // proponent
-                'status'           => 0,
-                'created_at'       => now(),
-
-                'updated_at'       => now(),
-            ]);
+            return;
         }
+
+        $subject = str_replace(array_keys($params), array_values($params), $template->subject);
+        $body    = str_replace(array_keys($params), array_values($params), $template->body);
+
+        // Build recipients
+        $toRecipients = [];
+        $ccRecipients = [];
+
+        if (!empty($proponentEmail)) {
+            $toRecipients[] = trim($proponentEmail);
+        }
+
+        if (!empty($councilEmail)) {
+            $ccRecipients[] = trim($councilEmail);
+        }
+
+        if (!empty($councilCc)) {
+            $ccRecipients = array_merge($ccRecipients, $councilCc);
+        }
+
+        $toRecipients = array_values(array_unique(array_filter($toRecipients)));
+        $ccRecipients = array_values(array_unique(array_filter($ccRecipients)));
+
+        // prevent duplicate if same email exists in both
+        $ccRecipients = array_values(array_diff($ccRecipients, $toRecipients));
+
+        if (empty($toRecipients) && empty($ccRecipients)) {
+            Log::warning('No recipients found for Concept_Forwarded email', [
+                'concept_id' => $concept->concept_id,
+                'council'    => $councilName,
+            ]);
+            return;
+        }
+
+        Mail::send('mail.app', [
+            'subject' => $subject,
+            'body'    => $body,
+        ], function ($message) use ($toRecipients, $ccRecipients, $subject) {
+            if (!empty($toRecipients)) {
+                $message->to($toRecipients);
+            }
+
+            if (!empty($ccRecipients)) {
+                $message->cc($ccRecipients);
+            }
+
+            $message->from('noreply-dpmis@dost.gov.ph', 'DPMIS Notifications')
+                    ->subject($subject);
+        });
+
+        DB::table('utxvj_pm_messages')->insert([
+            'sender_id'     => $concept->user_id,
+            'from'          => config('mail.from.address', 'noreply@dpmis.dost.gov.ph'),
+            'to'            => implode(',', $toRecipients)
+                                . (!empty($ccRecipients) ? ' | CC: ' . implode(',', $ccRecipients) : ''),
+            'subject'       => $subject,
+            'body'          => $body,
+            'date_created'  => now(),
+            'date_modefied' => now(),
+            'status'        => 0
+        ]);
+
+        DB::table('utxvj_pm_submission_messages')->insert([
+            'email_id'         => $template->email_id,
+            'concept_id'       => $concept->concept_id,
+            'submission_id'    => null,
+            'sender_role_id'   => 0,
+            'receiver_role_id' => $template->to_role ?? 2,
+            'status'           => 0,
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+
+        Log::info('Concept forwarded email sent', [
+            'concept_id'      => $concept->concept_id,
+            'council'         => $councilName,
+            'to'              => $toRecipients,
+            'cc'              => $ccRecipients,
+        ]);
     }
 
     public function show($id)

@@ -33,7 +33,7 @@ use App\Models\API;
 use App\Models\APILibTmpLogs;
 use App\Models\APILogs;
 use App\Models\SubmissionLib;
-
+use Illuminate\Support\Facades\Mail;
 class CouncilAPIController extends Controller
 {
   
@@ -985,16 +985,122 @@ $ok = $this->forwardData(
      */
     private function sendEmailToCouncil(Submissions $submission, API $api): void
     {
-        // Example if you add a Mailable later:
-        // Mail::to($api->email)
-        //     ->cc(array_filter(explode(',', (string) $api->email_cc)))
-        //     ->send(new SubmissionForwardedMail($submission));
+        try {
+            // Keep existing apisubmit() untouched.
+            // Just make sure needed relations are available here.
+            $submission->loadMissing([
+                'submissionData',
+                'user.userData.title',
+            ]);
 
-        Log::info('Email to council (stub)', [
-            'submission_id' => $submission->submission_id,
-            'to'            => $api->email,
-            'cc'            => $api->email_cc,
-        ]);
+            $submissionData = $submission->submissionData;
+            $user           = $submission->user;
+            $userData       = $user?->userData;
+
+            $to = trim((string) $api->email);
+            if (!$to) {
+                Log::warning('Council email not sent: missing recipient email.', [
+                    'submission_id' => $submission->submission_id,
+                    'api_id'        => $api->api_id ?? null,
+                ]);
+                return;
+            }
+
+            $cc = array_filter(array_map('trim', explode(',', (string) $api->email_cc)));
+
+            $proposalCode = $submissionData->proposal_code ?? ('SUB-' . $submission->submission_id);
+
+            $title = $submissionData->title
+                ?? $submissionData->public_title
+                ?? $submission->title
+                ?? 'Untitled Proposal';
+
+            $salutation = $userData?->title?->title ?? 'Mr./Ms.';
+
+            $proponent = $userData
+                ? trim(implode(' ', array_filter([
+                    $userData->first_name ?? null,
+                    $userData->middle_name ?? null,
+                    $userData->last_name ?? null,
+                    $userData->suffix_name ?? null,
+                ])))
+                : ($user->name ?? 'Unknown Proponent');
+
+            $councilName = $api->title ?? 'Council';
+
+            $params = [
+                '{$salutation}'    => $salutation,
+                '{$name}'          => $proponent,
+                '{$proponent}'     => $proponent,
+                '{$proposal_code}' => $proposalCode,
+                '{$title}'         => $title,
+                '{$council}'       => $councilName,
+            ];
+
+            $template = DB::table('utxvj_pm_emails')
+                ->where('email_key', 'Submission_Forwarded')
+                ->first();
+
+            if (!$template) {
+                Log::warning('Submission_Forwarded email template not found.', [
+                    'submission_id' => $submission->submission_id,
+                ]);
+                return;
+            }
+
+            $subject = str_replace(array_keys($params), array_values($params), (string) $template->subject);
+            $body    = str_replace(array_keys($params), array_values($params), (string) $template->body);
+
+            Mail::send('mail.app', [
+                'subject' => $subject,
+                'body'    => $body,
+            ], function ($message) use ($to, $cc, $subject) {
+                $message->to($to)
+                    ->from(
+                        config('mail.from.address', 'noreply-dpmis@dost.gov.ph'),
+                        config('mail.from.name', 'DPMIS Notifications')
+                    )
+                    ->subject($subject);
+
+                if (!empty($cc)) {
+                    $message->cc($cc);
+                }
+            });
+
+            DB::table('utxvj_pm_messages')->insert([
+                'sender_id'     => $submission->user_id ?? 0,
+                'from'          => config('mail.from.address', 'noreply-dpmis@dost.gov.ph'),
+                'to'            => $to . (!empty($cc) ? ' | CC: ' . implode(',', $cc) : ''),
+                'subject'       => $subject,
+                'body'          => $body,
+                'date_created'  => now(),
+                'date_modefied' => now(),
+                'status'        => 0,
+            ]);
+
+            DB::table('utxvj_pm_submission_messages')->insert([
+                'email_id'         => $template->email_id,
+                'concept_id'       => null,
+                'submission_id'    => $submission->submission_id,
+                'sender_role_id'   => 0,
+                'receiver_role_id' => $template->to_role ?? 0,
+                'status'           => 0,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+
+            Log::info('Council email sent successfully.', [
+                'submission_id' => $submission->submission_id,
+                'to'            => $to,
+                'cc'            => $cc,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Failed to send council email.', [
+                'submission_id' => $submission->submission_id,
+                'api_id'        => $api->api_id ?? null,
+                'message'       => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

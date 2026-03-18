@@ -4728,8 +4728,19 @@ public function convertToProject(Request $request, $submissionId)
         // ✅ SAME SOURCE as the table
         $componentRows = $this->getProgramComponentRows((int) $submissionId);
 
-        $validComponents = $componentRows->filter(function ($row) {
-            return !empty($row['submission_id']) && (int) $row['current_status'] !== 54;
+        $ENDORSED_STATUS = 53;
+        $NOT_ENDORSED_STATUS = 54;
+
+        $programStatus = (int) ($submission->current_status ?? 0);
+
+        if (!in_array($programStatus, [$ENDORSED_STATUS, $NOT_ENDORSED_STATUS], true)) {
+            return response()->json([
+                'message' => 'Conversion is only allowed for Endorsed or Not Endorsed Program proposals.'
+            ], 422);
+        }
+
+        $validComponents = $componentRows->filter(function ($row) use ($ENDORSED_STATUS) {
+            return (int) ($row['current_status'] ?? 0) === $ENDORSED_STATUS;
         })->values();
 
         // \Log::info('convertToProject componentRows', [
