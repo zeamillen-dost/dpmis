@@ -34,6 +34,7 @@ use App\Models\Libraries\MOOEItems;
 use App\Models\Libraries\MOOESubcategories;
 use App\Models\Libraries\MOOE;
 use App\Helpers\StringHelper;
+use App\Models\UserData;
 
 
 
@@ -270,12 +271,23 @@ class AdminUserController extends Controller
     {
         $user = User::findOrFail($id);
 
-        $user->block = $user->block ? 0 : 1;
+        // current state before toggle
+        $wasBlocked = (int) $user->block === 1;
+
+        // toggle block
+        $user->block = $wasBlocked ? 0 : 1;
+
+        // ✅ if user is being UNBLOCKED and email is not yet verified, timestamp it
+        if ($wasBlocked && is_null($user->email_verified_at)) {
+            $user->email_verified_at = now();
+        }
+
         $user->save();
 
         return response()->json([
             'success' => true,
             'block' => $user->block,
+            'email_verified_at' => $user->email_verified_at,
         ]);
     }
 
@@ -505,9 +517,27 @@ class AdminUserController extends Controller
             'user_ids.*' => 'integer|exists:users,id',
         ]);
 
-        DB::table('users')->whereIn('id', $request->user_ids)->delete();
+        DB::beginTransaction();
 
-        return response()->json(['message' => 'Users deleted successfully.']);
+        try {
+            UserData::whereIn('user_id', $request->user_ids)->delete();
+            User::whereIn('id', $request->user_ids)->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Users and related user data deleted successfully.',
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete users.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function view(Request $request)

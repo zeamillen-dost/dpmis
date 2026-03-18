@@ -224,10 +224,13 @@ async function convertProgramToProjectFromStep1() {
   if (!result.isConfirmed) return
 
   try {
-    // ✅ create the parent submission first if it does not exist yet
+    // 1) create parent submission if missing
     if (!proposalFormStore.submissionId) {
       await proposalFormStore.createSubmission()
     }
+
+    // 2) VERY IMPORTANT: save Step 1 so parent submission gets concept_id
+    await proposalFormStore.saveStep(1, 'step1')
 
     const parentSubmissionId = proposalFormStore.submissionId
 
@@ -247,8 +250,6 @@ async function convertProgramToProjectFromStep1() {
       ...proposalFormStore.formData.step1,
       proposal_type: String(newProposalType),
     })
-
-    await fetchComponentRowsForConversion()
 
     Swal.fire({
       icon: 'success',

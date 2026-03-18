@@ -4729,7 +4729,7 @@ public function convertToProject(Request $request, $submissionId)
         $componentRows = $this->getProgramComponentRows((int) $submissionId);
 
         $validComponents = $componentRows->filter(function ($row) {
-            return (int) ($row['current_status'] ?? 0) !== 54;
+            return !empty($row['submission_id']) && (int) $row['current_status'] !== 54;
         })->values();
 
         // \Log::info('convertToProject componentRows', [
