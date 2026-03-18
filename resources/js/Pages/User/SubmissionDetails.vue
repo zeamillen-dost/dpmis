@@ -1014,6 +1014,33 @@ const leaderLabel = computed(() =>
 )
 
 const componentProjects = computed(() => page.props.componentProjects || [])
+function getComponentSubmissionId(component) {
+  // ✅ first priority: actual submission_id from backend
+  if (component?.submission_id && Number(component.submission_id) > 0) {
+    return Number(component.submission_id)
+  }
+
+  // ✅ fallback: extract last number from proposal_code
+  const code = String(component?.proposal_code || '').trim()
+  const match = code.match(/-(\d+)$/)
+
+  return match ? Number(match[1]) : null
+}
+
+function goToComponentView(component) {
+  const submissionId = getComponentSubmissionId(component)
+
+  if (!submissionId) {
+    Swal.fire(
+      'Missing Submission ID',
+      'No submission_id found for this component project.',
+      'warning'
+    )
+    return
+  }
+
+  router.visit(`/submissions/${submissionId}/view`)
+}
 </script>
 
 <template>
@@ -1071,7 +1098,13 @@ const componentProjects = computed(() => page.props.componentProjects || [])
               {{ index + 1 }}
             </td>
             <td class="border px-2 py-2">
-              {{ component.title || '—' }}
+              <button
+                type="button"
+                @click="goToComponentView(component)"
+                class="text-blue-600 hover:text-blue-800 hover:underline text-left"
+              >
+                {{ component.title || '—' }}
+              </button>
             </td>
             <td class="border px-2 py-2">
               <div
