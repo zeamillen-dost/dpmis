@@ -532,34 +532,45 @@ export const useProposalFormStore = defineStore('proposalForm', {
       }
     },
 
-    async createSubmission() {
-      const payload = this.formData.step1
+async createSubmission() {
+  const payload = {
+    ...this.formData.step1,
+    concept_id: this.formData.step1.concept_proposal || null,
+  }
 
-      try {
-        const res = await axios.post('/submissions', payload)
-        this.submissionId = res.data.submission_id
-       // console.log('Created submission with ID', this.submissionId)
-      } catch (err) {
-        console.error('Error creating submission', err.response?.data || err.message)
-        throw err
-      }
-    },
-    async fetchEndorsedConcepts(submissionId = null) {
-      const url = submissionId
-        ? `/api/concepts/endorsed/full?submission_id=${submissionId}`
-        : '/api/concepts/endorsed/full'
-      const { data } = await axios.get(url)
-      // accept single object or array
-      this.endorsedConcepts = Array.isArray(data) ? data : [data]
-    },
+  try {
+    const res = await axios.post('/submissions', payload)
 
+    const newSubmissionId = Number(res?.data?.submission_id || 0)
 
-    chooseConceptById(conceptId) {
-      const found = this.endorsedConceptOptions.find(
-        o => String(o.value) === String(conceptId)
-      )
-      this.selectedConcept = found ? found.raw : null
-    },
+    if (!newSubmissionId) {
+      throw new Error('No submission_id returned from /submissions')
+    }
+
+    this.submissionId = newSubmissionId
+
+    return newSubmissionId
+  } catch (err) {
+    console.error('Error creating submission', err.response?.data || err.message)
+    throw err
+  }
+},
+
+async fetchEndorsedConcepts(submissionId = null) {
+  const url = submissionId
+    ? `/api/concepts/endorsed/full?submission_id=${submissionId}`
+    : '/api/concepts/endorsed/full'
+
+  const { data } = await axios.get(url)
+  this.endorsedConcepts = Array.isArray(data) ? data : [data]
+},
+
+chooseConceptById(conceptId) {
+  const found = this.endorsedConceptOptions.find(
+    o => String(o.value) === String(conceptId)
+  )
+  this.selectedConcept = found ? found.raw : null
+},
     
     normalizeLibRows(libRows = []) {
       return libRows.map((row, i) => ({

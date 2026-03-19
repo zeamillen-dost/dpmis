@@ -160,7 +160,7 @@ const shouldOfferConvertToProject = computed(() => {
 const canActuallyConvertToProject = computed(() => {
   return (
     isProgramProposalType.value &&
-    endorsedComponentRows.value.length === 1
+    (hasNotEndorsedProgram.value || hasNotEndorsedComponent.value)
   )
 })
 
@@ -235,13 +235,13 @@ function mapProgramToProjectType(type) {
 }
 
 async function convertProgramToProjectFromStep1() {
-  const keptRow = remainingEndorsedComponent.value
+  const keptRow = remainingEndorsedComponent.value ?? componentRows.value[0] ?? null
 
-  if (!canActuallyConvertToProject.value || !keptRow) {
+  if (!canActuallyConvertToProject.value) {
     Swal.fire({
       icon: 'warning',
       title: 'Conversion not allowed yet',
-      text: 'Conversion requires exactly one endorsed component project to remain.'
+      text: 'This Program is not eligible for conversion.'
     })
     return
   }
@@ -265,23 +265,26 @@ async function convertProgramToProjectFromStep1() {
   if (!result.isConfirmed) return
 
   try {
-    // 1) create parent submission if missing
-    if (!proposalFormStore.submissionId) {
-      await proposalFormStore.createSubmission()
-    }
+    let parentSubmissionId = proposalFormStore.submissionId
 
-    // 2) save Step 1 so parent submission gets concept_id
+    // ✅ create parent submission first if it does not exist yet
+    if (!parentSubmissionId) {
+      parentSubmissionId = await proposalFormStore.createSubmission()
+}
+
+    // ✅ save Step 1 using the NEW submission_id
     await proposalFormStore.saveStep(1, 'step1')
 
-    const parentSubmissionId = proposalFormStore.submissionId
+    // optional debug
+    console.log('Using parentSubmissionId for conversion:', parentSubmissionId)
 
-    const { data } = await axios.post(
-      `/submissions/${parentSubmissionId}/convert-to-project`,
-      {
-        kept_component_submission_id: keptRow?.submission_id ?? null,
-        kept_component_concept_id: keptRow?.concept_id ?? null,
-      }
-    )
+  const { data } = await axios.post(
+    `/submissions/${parentSubmissionId}/convert-to-project`,
+    {
+      kept_component_submission_id: keptRow?.submission_id ?? null,
+      kept_component_concept_id: keptRow?.concept_id ?? null,
+    }
+  )
 
     const newProposalType =
       Number(data?.proposal_type) ||
@@ -307,6 +310,7 @@ async function convertProgramToProjectFromStep1() {
       title: 'Conversion failed',
       text:
         error?.response?.data?.message ||
+        error?.message ||
         'Unable to convert the Program into a Project.'
     })
   }

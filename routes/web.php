@@ -304,17 +304,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/submissions/{submission}/equipments', [FullBlownSubmissionsController::class, 'getEquipments']);
 
-    // routes/web.php
-    Route::get('/storage-download/submissions/{submission}/{filename}', function ($submission, $filename) {
-        $path = public_path("storage/submissions/{$submission}/supplementary/{$filename}");
-
-        abort_unless(file_exists($path), 404);
-
-        // force download
-        return response()->download($path, $filename, [
-            'Content-Type' => 'application/pdf',
-        ]);
-    })->where('filename', '.*');
 
 
     Route::post('/concepts/disapprove', [ConceptSubmissionsController::class, 'disapprove']);
@@ -633,6 +622,18 @@ Route::middleware(['auth'])->group(function () {
 Route::get('/admin/reports/projects.xlsx', [RdPlanController::class, 'exportRdPlanExcel'])
     ->name('admin.reports.rdplan.excel');
 Route::post('/admin/rdplan/save', [RdPlanController::class, 'save']);
+
+    // routes/web.php
+    Route::get('/storage-download/submissions/{submission}/{filename}', function ($submission, $filename) {
+        $path = public_path("storage/submissions/{$submission}/supplementary/{$filename}");
+
+        abort_unless(file_exists($path), 404);
+
+        // force download
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/pdf',
+        ]);
+    })->where('filename', '.*');
 
 
 
