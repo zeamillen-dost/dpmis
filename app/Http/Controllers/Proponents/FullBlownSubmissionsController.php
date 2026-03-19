@@ -4725,46 +4725,44 @@ public function convertToProject(Request $request, $submissionId)
             default => $currentType,
         };
 
-        // ✅ SAME SOURCE as the table
+        // ✅ get component rows first
         $componentRows = $this->getProgramComponentRows((int) $submissionId);
 
-        $ENDORSED_STATUS = 53;
-        $NOT_ENDORSED_STATUS = 54;
-
+        // ✅ use submission status first
         $programStatus = (int) ($submission->current_status ?? 0);
 
-        if (!in_array($programStatus, [$ENDORSED_STATUS, $NOT_ENDORSED_STATUS], true)) {
-            return response()->json([
-                'message' => 'Conversion is only allowed for Endorsed or Not Endorsed Program proposals.'
-            ], 422);
+        // ✅ FALLBACK: if newly created fullblown submission is still draft,
+        // use the linked concept status instead
+        if (!in_array($programStatus, [53, 54]) && !empty($submission->concept_id)) {
+            $conceptStatus = (int) ConceptProposal::where('concept_id', $submission->concept_id)
+                ->value('current_status');
+
+            if ($conceptStatus > 0) {
+                $programStatus = $conceptStatus;
+            }
         }
 
-        $validComponents = $componentRows->filter(function ($row) use ($ENDORSED_STATUS) {
-            return (int) ($row['current_status'] ?? 0) === $ENDORSED_STATUS;
-        })->values();
+        // ✅ OPTIONAL: also allow if at least one component is Not Endorsed
+        $hasNotEndorsedComponent = collect($componentRows)->contains(function ($row) {
+            return (int) ($row['current_status'] ?? 0) === 54;
+        });
 
-        // \Log::info('convertToProject componentRows', [
-        //     'parent_submission_id' => $submissionId,
-        //     'rows' => $componentRows->toArray(),
-        //     'valid_components' => $validComponents->toArray(),
-        //     'valid_count' => $validComponents->count(),
-        // ]);
-
-        if ($validComponents->count() !== 1) {
+        if (!in_array($programStatus, [53, 54]) && !$hasNotEndorsedComponent) {
             return response()->json([
-                'message' => 'Conversion is only allowed when exactly one endorsed component project remains.'
+                'message' => 'Conversion is only allowed for Endorsed or Not Endorsed Program proposals.'
             ], 422);
         }
 
         $keptSubmissionId = (int) ($request->kept_component_submission_id ?? 0);
         $keptConceptId = (int) ($request->kept_component_concept_id ?? 0);
 
-        $keptComponent = $validComponents->first(function ($row) use ($keptSubmissionId, $keptConceptId) {
-            if ($keptSubmissionId && (int) $row['submission_id'] === $keptSubmissionId) {
+        // ✅ pick requested component by submission_id or concept_id
+        $keptComponent = collect($componentRows)->first(function ($row) use ($keptSubmissionId, $keptConceptId) {
+            if ($keptSubmissionId && (int) ($row['submission_id'] ?? 0) === $keptSubmissionId) {
                 return true;
             }
 
-            if ($keptConceptId && !empty($row['concept_id']) && (int) $row['concept_id'] === $keptConceptId) {
+            if ($keptConceptId && (int) ($row['concept_id'] ?? 0) === $keptConceptId) {
                 return true;
             }
 
@@ -4773,12 +4771,17 @@ public function convertToProject(Request $request, $submissionId)
 
         if (!$keptComponent) {
             return response()->json([
-                'message' => 'The selected component to keep is not the remaining endorsed component.'
+                'message' => 'Selected component project was not found.'
             ], 422);
         }
 
+        // ✅ convert parent submission only
         $submission->proposal_type = $newType;
+        $submission->last_modified = now();
         $submission->save();
+
+        // ⚠️ do NOT update submission_data.proposal_type
+        // that column does not exist in utxvj_pm_submission_data
 
         DB::commit();
 
@@ -4787,6 +4790,7 @@ public function convertToProject(Request $request, $submissionId)
             'message' => 'Program successfully converted to Project.',
             'proposal_type' => $newType,
             'submission_id' => $submission->submission_id,
+            'kept_component' => $keptComponent,
         ]);
     } catch (\Throwable $e) {
         DB::rollBack();

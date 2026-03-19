@@ -141,13 +141,16 @@ class CouncilDashboardController extends Controller
     public function view(Request $request)
     {
         $type = $request->query('type');
-        $section = $request->query('section','concept');
+        $section = $request->query('section', 'concept');
+        $search = $request->query('search');
+        $sortBy = $request->query('sortBy', 'date_submitted');
+        $sortDir = $request->query('sortDir', 'desc');
+        $perPage = (int) $request->query('perPage', 10);
 
         $user = Auth::user()->load('roles');
         $roleIds = $this->getRoleIds($user);
 
-        if($section === 'fullblown'){
-
+        if ($section === 'fullblown') {
             $query = $this->baseCouncilFullblownQuery()
                 ->select(
                     's.submission_id',
@@ -155,11 +158,10 @@ class CouncilDashboardController extends Controller
                     'sd.public_title',
                     'sd.date_submitted',
                     'stat.title as current_status_title',
+                    'stat.legend as current_status_legend',
                     'u.name as submitter_name'
                 );
-
         } else {
-
             $query = $this->baseCouncilConceptQuery()
                 ->select(
                     'c.concept_id',
@@ -167,75 +169,118 @@ class CouncilDashboardController extends Controller
                     'c.public_title',
                     'c.date_submitted',
                     'stat.title as current_status_title',
+                     'stat.legend as current_status_legend',
                     'u.name as submitter_name'
                 );
         }
 
-        [$councilKey] = $this->applyCouncilFilter($query,$roleIds,null);
+        [$councilKey] = $this->applyCouncilFilter($query, $roleIds, null);
 
-        if($section === 'fullblown'){
-
-            switch($type){
-
+        if ($section === 'fullblown') {
+            switch ($type) {
                 case 'received':
-                    $query->whereIn('s.current_status',[3]);
+                    $query->whereIn('s.current_status', [3]);
                     break;
 
                 case 'under-evaluation':
-                    $query->whereIn('s.current_status',[4,6,9,10,14,17,20,24,27,29,30,32,36,37,38,39,40,41,42,43,45,46,50,51]);
+                    $query->whereIn('s.current_status', [4,6,9,10,14,17,20,24,27,29,30,32,36,37,38,39,40,41,42,43,45,46,50,51]);
                     break;
 
                 case 'for-revisions':
-                    $query->whereIn('s.current_status',[11,52]);
+                    $query->whereIn('s.current_status', [11,52]);
                     break;
 
                 case 'approved':
-                    $query->whereIn('s.current_status',[16,22]);
+                    $query->whereIn('s.current_status', [16,22]);
                     break;
 
                 case 'deferred':
-                    $query->where('s.current_status',19);
+                    $query->where('s.current_status', 19);
                     break;
 
                 case 'disapproved':
-                    $query->whereIn('s.current_status',[8,15,44]);
+                    $query->whereIn('s.current_status', [8,15,44]);
                     break;
             }
-
         } else {
-
-            switch($type){
-
+            switch ($type) {
                 case 'new-concept-received':
-                    $query->where('c.current_status',3);
+                    $query->where('c.current_status', 3);
                     break;
 
                 case 'forwarded-concept':
-                    $query->where('c.current_status',40);
+                    $query->where('c.current_status', 40);
                     break;
 
                 case 'under-evaluation':
-                    $query->where('c.current_status',45);
+                    $query->where('c.current_status', 45);
                     break;
 
                 case 'endorsed':
-                    $query->where('c.current_status',53);
+                    $query->where('c.current_status', 53);
                     break;
 
                 case 'not-endorsed':
-                    $query->where('c.current_status',54);
+                    $query->where('c.current_status', 54);
                     break;
             }
         }
 
-        $submissions = $query->orderByDesc('date_submitted')
-            ->paginate(10);
+        if (!empty($search)) {
+            if ($section === 'fullblown') {
+                $query->where(function ($q) use ($search) {
+                    $q->where('sd.public_title', 'like', '%' . $search . '%')
+                    ->orWhere('sd.proposal_code', 'like', '%' . $search . '%');
+                });
+            } else {
+                $query->where(function ($q) use ($search) {
+                    $q->where('c.public_title', 'like', '%' . $search . '%')
+                    ->orWhere('c.proposal_code', 'like', '%' . $search . '%');
+                });
+            }
+        }
 
-        return Inertia::render('User/CouncilView',[
-            'type'=>$type,
-            'section'=>$section,
-            'council'=>$councilKey,
-            'submissions'=>$submissions
+        $allowedSorts = [
+            'proposal_code',
+            'public_title',
+            'date_submitted',
+            'current_status',
+        ];
+
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'date_submitted';
+        }
+
+        if (!in_array(strtolower($sortDir), ['asc', 'desc'])) {
+            $sortDir = 'desc';
+        }
+
+        if ($section === 'fullblown') {
+            $sortColumnMap = [
+                'proposal_code'   => 'sd.proposal_code',
+                'public_title'    => 'sd.public_title',
+                'date_submitted'  => 'sd.date_submitted',
+                'current_status'  => 's.current_status',
+            ];
+        } else {
+            $sortColumnMap = [
+                'proposal_code'   => 'c.proposal_code',
+                'public_title'    => 'c.public_title',
+                'date_submitted'  => 'c.date_submitted',
+                'current_status'  => 'c.current_status',
+            ];
+        }
+
+        $submissions = $query
+            ->orderBy($sortColumnMap[$sortBy], $sortDir)
+            ->paginate($perPage)
+            ->withQueryString();
+
+        return Inertia::render('User/CouncilView', [
+            'type' => $type,
+            'section' => $section,
+            'council' => $councilKey,
+            'submissions' => $submissions,
         ]);
     }
 

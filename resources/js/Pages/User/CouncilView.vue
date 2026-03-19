@@ -1,10 +1,13 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
-import { Link, Head, usePage } from '@inertiajs/vue3'
-import axios from 'axios'
+import { ref, computed, watch } from 'vue'
+import { Link, Head, usePage, router } from '@inertiajs/vue3'
 
 const props = defineProps({
   type: String,
+  section: {
+    type: String,
+    default: 'concept',
+  },
   council: String,
   submissions: Object,
   auth: Object,
@@ -17,84 +20,55 @@ const pageProps = usePage().props
 const search = ref('')
 const sortBy = ref('date_submitted')
 const sortDir = ref('desc')
-const page = ref(1)
-const limit = ref(10)
+const page = ref(props.submissions?.current_page || 1)
+const limit = ref(props.submissions?.per_page || 10)
 const isLoading = ref(false)
-
-const submissionLists = ref([])
-const pagination = ref({})
-
-const initialized = ref(false)
 
 const statusLabel = computed(() =>
   props.type?.toUpperCase().replace(/-/g, ' ') || 'ALL SUBMISSIONS'
 )
 
-/**
- * Initial load from Inertia props
- */
-onMounted(() => {
-  if (props.submissions?.data) {
-    submissionLists.value = props.submissions.data
+const submissionLists = computed(() => props.submissions?.data || [])
 
-    pagination.value = {
-      total: props.submissions.total,
-      from: props.submissions.from,
-      to: props.submissions.to,
-      last_page: props.submissions.last_page,
-    }
-  }
+const pagination = computed(() => ({
+  total: props.submissions?.total || 0,
+  from: props.submissions?.from || 0,
+  to: props.submissions?.to || 0,
+  last_page: props.submissions?.last_page || 1,
+}))
 
-  initialized.value = true
-})
-
-/**
- * Fetch submissions via AJAX
- */
-const fetchSubmissions = async () => {
+function fetchSubmissions() {
   isLoading.value = true
 
-  try {
-    const response = await axios.get('/council/proposals/view', {
-      params: {
-        type: props.type,
-        council: props.council,
-        search: search.value,
-        sortBy: sortBy.value,
-        sortDir: sortDir.value,
-        page: page.value,
-        perPage: limit.value,
-      }
-    })
-
-    submissionLists.value = response.data.data
-
-    pagination.value = {
-      total: response.data.total,
-      from: response.data.from,
-      to: response.data.to,
-      last_page: response.data.last_page,
+  router.get('/council/proposals/view', {
+    type: props.type,
+    section: props.section,
+    council: props.council,
+    search: search.value,
+    sortBy: sortBy.value,
+    sortDir: sortDir.value,
+    page: page.value,
+    perPage: limit.value,
+  }, {
+    preserveState: true,
+    preserveScroll: true,
+    replace: true,
+    onFinish: () => {
+      isLoading.value = false
     }
-
-  } catch (err) {
-    console.error('[CouncilProposalsView.vue] Failed to fetch proposals:', err)
-  } finally {
-    isLoading.value = false
-  }
+  })
 }
 
-/**
- * Watch filters but skip first load
- */
-watch([search, sortBy, sortDir, page, limit], () => {
-  if (!initialized.value) return
+watch([sortBy, sortDir, page, limit], () => {
   fetchSubmissions()
 })
 
-/**
- * Reset page when searching
- */
 watch(search, () => {
+  page.value = 1
+  fetchSubmissions()
+})
+
+watch(limit, () => {
   page.value = 1
 })
 
@@ -107,9 +81,6 @@ const toggleSort = (column) => {
   }
 }
 
-/**
- * UI helpers
- */
 function hexToRgb(hex) {
   if (!hex) return null
   let h = hex.replace('#', '').trim()
@@ -164,22 +135,16 @@ function hasReferenceId(val) {
 }
 
 const displaySubmissions = computed(() => {
-  return (submissionLists.value || []).filter(
+  return submissionLists.value.filter(
     s => !hasReferenceId(s.reference_id)
   )
 })
 
-/**
- * Concept view link
- */
 const viewLink = (c) => {
-
-  // FULLBLOWN proposal
   if (c.submission_id) {
     return `/submissions/${c.submission_id}/view`
   }
 
-  // CONCEPT proposal
   if (c.concept_id) {
     return `/concept/${c.concept_id}/view`
   }
@@ -205,10 +170,8 @@ const viewLink = (c) => {
       </span>
     </h2>
 
-    <!-- Search + PerPage -->
     <div class="mb-4 flex justify-end items-center gap-4">
       <div class="flex gap-2">
-
         <input
           v-model="search"
           type="text"
@@ -224,21 +187,16 @@ const viewLink = (c) => {
           <option :value="25">25</option>
           <option :value="50">50</option>
         </select>
-
       </div>
     </div>
 
-    <!-- Loading -->
     <div v-if="isLoading" class="text-gray-500">
       Loading submissions...
     </div>
 
-    <!-- Table -->
     <table class="min-w-full bg-white shadow rounded">
-
       <thead>
         <tr class="bg-blue-200 text-left text-lg uppercase text-black-600">
-
           <th
             class="px-4 py-3 cursor-pointer"
             @click="toggleSort('proposal_code')"
@@ -248,7 +206,7 @@ const viewLink = (c) => {
 
           <th
             class="px-4 py-3 cursor-pointer"
-            @click="toggleSort('project_title')"
+            @click="toggleSort('public_title')"
           >
             Proposal Title
           </th>
@@ -270,43 +228,35 @@ const viewLink = (c) => {
           <th class="px-4 py-3">
             Action
           </th>
-
         </tr>
       </thead>
 
       <tbody>
-
         <tr
           v-for="submission in displaySubmissions"
-         :key="submission.submission_id || submission.concept_id"
+          :key="submission.submission_id || submission.concept_id"
           class="border-t"
         >
-
-          <!-- Proposal Code -->
           <td class="px-4 py-2 text-lg">
             {{ submission.proposal_code ?? '-' }}
           </td>
 
-          <!-- Proposal Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
             <Link :href="viewLink(submission)">
               {{ submission.public_title ?? '-' }}
             </Link>
           </td>
 
-          <!-- Date Submitted -->
           <td class="px-4 py-2 text-lg">
             {{ submission.date_submitted ?? '-' }}
           </td>
 
-          <!-- Current Status -->
           <td class="px-4 py-2 text-lg">
             <span :style="statusStyle(submission)">
               {{ submission.current_status_title ?? '-' }}
             </span>
           </td>
 
-          <!-- Action -->
           <td class="px-4 py-2 text-lg">
             <Link
               :href="viewLink(submission)"
@@ -315,16 +265,17 @@ const viewLink = (c) => {
               View
             </Link>
           </td>
-
         </tr>
 
+        <tr v-if="!displaySubmissions.length">
+          <td colspan="5" class="px-4 py-6 text-center text-gray-500">
+            No submissions found.
+          </td>
+        </tr>
       </tbody>
-
     </table>
 
-    <!-- Pagination -->
     <div class="mt-4 flex justify-between items-center text-lg text-red-600">
-
       <span v-if="pagination.total > 0">
         Showing {{ pagination.from }}
         to {{ pagination.to }}
@@ -336,11 +287,10 @@ const viewLink = (c) => {
       </span>
 
       <div class="flex gap-2">
-
         <button
           :disabled="page <= 1"
           @click="page--"
-          class="bg-red-600 text-white px-4 py-1 border rounded hover:bg-gray-100 disabled:opacity-50"
+          class="bg-red-600 text-white px-4 py-1 border rounded hover:bg-red-700 disabled:opacity-50"
         >
           Prev
         </button>
@@ -348,14 +298,11 @@ const viewLink = (c) => {
         <button
           :disabled="page >= pagination.last_page"
           @click="page++"
-          class="bg-blue-600 text-white px-4 py-1 border rounded hover:bg-gray-100 disabled:opacity-50"
+          class="bg-blue-600 text-white px-4 py-1 border rounded hover:bg-blue-700 disabled:opacity-50"
         >
           Next
         </button>
-
       </div>
-
     </div>
-
   </div>
 </template>

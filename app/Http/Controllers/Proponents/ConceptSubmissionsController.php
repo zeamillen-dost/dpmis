@@ -1278,7 +1278,7 @@ public function status($statusSlug): Response
         $roleIds = UserRoles::where('user_id', $userId)->pluck('role_id')->map(fn($v) => (int)$v)->toArray();
 
         $isAdmin   = collect($roleIds)->intersect([1, 3, 5, 8])->isNotEmpty();
-        $isCouncil = collect($roleIds)->intersect([11, 12, 13, 14])->isNotEmpty();
+        $isCouncil = collect($roleIds)->intersect([11, 12, 13, 14, 15])->isNotEmpty();
 
         $concept = ConceptProposal::with([
             'program.user.userData',
@@ -1305,7 +1305,8 @@ public function status($statusSlug): Response
                 in_array(11, $roleIds, true) ? 'NRCP' :
                 (in_array(12, $roleIds, true) ? 'PCIEERD' :
                 (in_array(13, $roleIds, true) ? 'PCHRD' :
-                (in_array(14, $roleIds, true) ? 'PCAARRD' : null)));
+                (in_array(14, $roleIds, true) ? 'PCAARRD' : 
+                  (in_array(15, $roleIds, true) ? 'TAPI' : null))));
 
             // must be a concept + must match token: CP-%-%-%-NRCP-%
             $code = (string) ($concept->proposal_code ?? '');
