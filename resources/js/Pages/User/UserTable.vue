@@ -384,7 +384,7 @@ const resendVerificationEmail = async (user) => {
                       class="bg-amber-500 text-white px-2 py-2 rounded hover:bg-amber-600 transition text-xs"
                       title="Resend Verification Email"
                     >
-                      Resend Verify
+                      Resend Verification
                     </button>
                   </div>
 
