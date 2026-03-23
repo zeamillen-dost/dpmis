@@ -3,59 +3,35 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
-use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 class VerifyEmailCustom extends Mailable
 {
     use Queueable, SerializesModels;
+
     public $user;
     public $verificationUrl;
+    public $isResend;
+    public $subjectLine;
 
     /**
      * Create a new message instance.
      */
-    public function __construct($user, $verificationUrl)
+    public function __construct($user, $verificationUrl, $isResend = false)
     {
         $this->user = $user;
         $this->verificationUrl = $verificationUrl;
+        $this->isResend = $isResend;
+
+        $this->subjectLine = $isResend
+            ? 'New Verification Link for Your DPMIS Account'
+            : 'Verify Your Email Address';
     }
 
     public function build()
     {
-        return $this->subject('Verify Your Email Address')
-                    ->markdown('mail.verify-email-custom');
-    }
-    /**
-     * Get the message envelope.
-     */
-    public function envelope(): Envelope
-    {
-        return new Envelope(
-            subject: 'Email Verification',
-        );
-    }
-
-    /**
-     * Get the message content definition.
-     */
-    public function content(): Content
-    {
-        return new Content(
-            view: 'view.name',
-        );
-    }
-
-    /**
-     * Get the attachments for the message.
-     *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
-     */
-    public function attachments(): array
-    {
-        return [];
+        return $this->subject($this->subjectLine)
+                    ->view('mail.verify-email-custom');
     }
 }

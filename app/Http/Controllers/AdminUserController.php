@@ -36,6 +36,8 @@ use App\Models\Libraries\MOOE;
 use App\Helpers\StringHelper;
 use App\Models\UserData;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Mail\VerifyEmailCustom;
+use Illuminate\Support\Facades\URL;
 
 
 
@@ -1586,7 +1588,18 @@ public function resendVerification($id)
         ], 422);
     }
 
-    $user->sendEmailVerificationNotification();
+    $verificationUrl = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        [
+            'id' => $user->getKey(),
+            'hash' => sha1($user->getEmailForVerification()),
+        ]
+    );
+
+    Mail::to($user->email)->send(
+        new VerifyEmailCustom($user, $verificationUrl, true)
+    );
 
     return response()->json([
         'message' => 'Verification email resent successfully.'
