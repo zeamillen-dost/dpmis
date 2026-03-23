@@ -19,6 +19,8 @@
     use Illuminate\Support\Facades\DB;
     use Illuminate\Validation\ValidationException;
     use Illuminate\Validation\Rule;
+    use Illuminate\Support\Facades\File;
+    use Illuminate\Support\Facades\Http;
 
     class RegisteredUserController extends Controller
     {
@@ -261,9 +263,15 @@
                 'designation' => 'nullable|string|max:255',
                 'employment_status' => 'nullable|string|max:100',
                 'area_assignment_ids' => 'required|string|max:255',
-                'image' => 'required|image|mimes:jpeg,jpg,png|max:10240',
+                'image' => [
+                    'required',
+                    'file',
+                    'image',
+                    'mimetypes:image/jpeg,image/png',
+                    'max:10240',
+                ],
                 'nrcp_member' => 'nullable|boolean',
-                'recaptcha_token' => 'required',
+                'recaptcha_token' => ['required', 'string'],
 
                 'educations' => 'nullable|array',
                 'educations.*.level' => 'required|string|max:255',
@@ -282,6 +290,32 @@
                 'projects.*.project_status' => 'nullable|integer',
                 'projects.*.reference' => 'nullable|string|max:255',
             ]);
+
+            // ✅ VERIFY reCAPTCHA v2 CHECKBOX HERE
+            $recaptchaResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+                'secret'   => config('services.recaptcha.secret'),
+                'response' => $request->recaptcha_token,
+                'remoteip' => $request->ip(),
+            ]);
+
+            if (! $recaptchaResponse->successful()) {
+                throw ValidationException::withMessages([
+                    'recaptcha' => ['reCAPTCHA service is unavailable. Please try again.'],
+                ]);
+            }
+
+            $recaptcha = $recaptchaResponse->json();
+
+            if (! ($recaptcha['success'] ?? false)) {
+                \Log::warning('reCAPTCHA failed during registration', [
+                    'ip' => $request->ip(),
+                    'errors' => $recaptcha['error-codes'] ?? [],
+                ]);
+
+                throw ValidationException::withMessages([
+                    'recaptcha' => ['reCAPTCHA verification failed. Please try again.'],
+                ]);
+            }
 
             // 🔍 Check if same full name already exists
             $existingUser = UserData::where('first_name', $request->first_name)
@@ -319,17 +353,32 @@
 
                 // ✅ 3) Image upload (use $user->id)
                 $imagePath = null;
+
                 if ($request->hasFile('image')) {
                     $file = $request->file('image');
-                    $extension = $file->getClientOriginalExtension();
-                    $filename = $user->id . '.' . $extension;
+                    $mime = $file->getMimeType();
 
-                    $destinationPath = storage_path('images/profile');
-                    if (!file_exists($destinationPath)) {
-                        mkdir($destinationPath, 0755, true);
+                    $safeExtension = match ($mime) {
+                        'image/jpeg' => 'jpg',
+                        'image/png' => 'png',
+                        default => null,
+                    };
+
+                    if (!$safeExtension) {
+                        throw ValidationException::withMessages([
+                            'image' => ['Invalid image type. Only JPG and PNG are allowed.']
+                        ]);
                     }
 
+                    $destinationPath = storage_path('images/profile');
+
+                    if (!File::isDirectory($destinationPath)) {
+                        File::makeDirectory($destinationPath, 0755, true);
+                    }
+
+                    $filename = $user->id . '.' . $safeExtension;
                     $file->move($destinationPath, $filename);
+
                     $imagePath = $filename;
                 }
 
@@ -418,7 +467,7 @@
                 if ($request->expectsJson()) {
                     return response()->json([
                         'ok' => false,
-                        'message' => $e->getMessage(), // (optional: hide this in prod)
+                        'message' => 'Registration failed. Please try again.', // (optional: hide this in prod)
                     ], 500);
                 }
 

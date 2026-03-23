@@ -229,8 +229,17 @@ const deleteSelectedUsers = async () => {
     }
   }
 }
+const resendVerificationEmail = async (user) => {
+  if (!confirm(`Resend verification email to ${user.name}?`)) return
 
-
+  try {
+    const { data } = await axios.post(`/admin/users/${user.id}/resend-verification`)
+    alert(data.message || 'Verification email resent successfully!')
+  } catch (error) {
+    console.error('Failed to resend verification email:', error)
+    alert(error.response?.data?.message || 'Failed to resend verification email.')
+  }
+}
 </script>
 <template>
   <div class="flex flex-wrap justify-between items-center mb-4">
@@ -368,6 +377,14 @@ const deleteSelectedUsers = async () => {
                     </button>
                     <button v-if="authUser.roles.some(role => role.role_id === 1 || role.role_id === 3)" @click="openEditModal(user)" class="bg-indigo-600 text-white p-2 rounded hover:bg-indigo-700 transition" title="Edit User">
                       <font-awesome-icon  icon="fa-edit"/> 
+                    </button>
+                    <button
+                      v-if="!user.email_verified_at"
+                      @click="resendVerificationEmail(user)"
+                      class="bg-amber-500 text-white px-2 py-2 rounded hover:bg-amber-600 transition text-xs"
+                      title="Resend Verification Email"
+                    >
+                      Resend Verify
                     </button>
                   </div>
 

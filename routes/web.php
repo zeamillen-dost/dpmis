@@ -323,8 +323,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/{id}/view', [ConceptSubmissionsController::class, 'view'])
     ->name('concept.view');
 
-    Route::get('/profile-image/{filename}', [ProfileImageController::class, 'show'])->name('profile.image');
-    Route::post('/profile/image/update', [ProfileImageController::class, 'update'])->name('profile.image.update');
+    Route::middleware(['auth', 'verified'])->group(function () {
+        Route::get('/profile-image/{user}', [ProfileImageController::class, 'show'])
+            ->whereNumber('user')
+            ->name('profile.image');
+
+        Route::post('/profile/image/update', [ProfileImageController::class, 'update'])
+            ->middleware('throttle:5,1')
+            ->name('profile.image.update');
+    });
 
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);
@@ -361,6 +368,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/users/{id}/edit', [AdminUserController::class, 'edit']);
     Route::post('/admin/users/enroll', [AdminUserController::class, 'enroll']);
     Route::post('/admin/users/delete', [AdminUserController::class, 'bulkDelete']);
+    Route::post('/admin/users/{id}/resend-verification', [AdminUserController::class, 'resendVerification'])
+    ->middleware(['auth', 'throttle:6,1'])
+    ->name('admin.users.resendVerification');
 
     Route::middleware(['auth', 'verified'])->prefix('concept')->name('concept.')->group(function () {
     Route::get('/', [ConceptSubmissionsController::class, 'index'])->name('index');

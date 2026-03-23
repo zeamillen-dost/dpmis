@@ -35,7 +35,7 @@ use App\Models\Libraries\MOOESubcategories;
 use App\Models\Libraries\MOOE;
 use App\Helpers\StringHelper;
 use App\Models\UserData;
-
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 
 
 
@@ -1554,6 +1554,40 @@ private function getMessages($submissionId)
             'regions' => Region::orderBy('title')
             ->select('region_id', 'title')
             ->get(),
+        ]);
+    }
+
+    public function resendVerification($id)
+    {
+        $authUser = auth()->user();
+
+        $isAllowed = $authUser
+            && $authUser->roles()->whereIn('role_id', [1, 3])->exists();
+
+        if (! $isAllowed) {
+            return response()->json([
+                'message' => 'Unauthorized action.'
+            ], 403);
+        }
+
+        $user = User::findOrFail($id);
+
+        if ($user->email_verified_at) {
+            return response()->json([
+                'message' => 'This user is already verified.'
+            ], 422);
+        }
+
+        if (! $user instanceof MustVerifyEmail) {
+            return response()->json([
+                'message' => 'This user does not support email verification.'
+            ], 422);
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return response()->json([
+            'message' => 'Verification email resent successfully.'
         ]);
     }
 

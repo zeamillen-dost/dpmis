@@ -2,54 +2,117 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Response;
-use Illuminate\Support\Facades\File;
+use App\Models\User;
 use Illuminate\Http\Request;
-
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Response;
 
 class ProfileImageController extends Controller
 {
-   public function show($filename)
+    private function profileDirectory(): string
     {
-        if (!auth()->check()) {
-            abort(403, 'Unauthorized');
+        return storage_path('images/profile');
+    }
+
+    public function show(User $user)
+    {
+        $filename = optional($user->userData)->image;
+
+        if (!$filename) {
+            abort(404, 'Image not found.');
         }
 
-        $path = storage_path('images/profile/' . $filename);
+        // Only allow expected image filenames
+        if (!preg_match('/^[A-Za-z0-9_-]+\.(jpg|jpeg|png)$/i', $filename)) {
+            abort(404, 'Image not found.');
+        }
+
+        $path = $this->profileDirectory() . DIRECTORY_SEPARATOR . basename($filename);
 
         if (!File::exists($path)) {
-            abort(404, 'Image not found: ' . $path);
+            abort(404, 'Image not found.');
         }
 
-        $file = File::get($path);
-        $type = File::mimeType($path);
+        $mime = File::mimeType($path);
 
-        return Response::make($file, 200)->header('Content-Type', $type);
+        if (!in_array($mime, ['image/jpeg', 'image/png'])) {
+            abort(404, 'Image not found.');
+        }
+
+        return response()->file($path, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="profile-image"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
     }
 
     public function update(Request $request)
     {
         $request->validate([
-            'image' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'image' => [
+                'required',
+                'file',
+                'image',
+                'mimetypes:image/jpeg,image/png',
+                'max:2048',
+            ],
         ]);
 
         $user = auth()->user();
 
-        $file = $request->file('image');
-        $filename = $user->id . '.' . $file->getClientOriginalExtension();
-        $destinationPath = storage_path('images/profile');
-
-        if (!file_exists($destinationPath)) {
-            mkdir($destinationPath, 0755, true);
+        if (!$user) {
+            abort(403, 'Unauthorized');
         }
+
+        $file = $request->file('image');
+        $mime = $file->getMimeType();
+
+        $safeExtension = match ($mime) {
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            default => null,
+        };
+
+        if (!$safeExtension) {
+            return response()->json([
+                'message' => 'Invalid image type.',
+            ], 422);
+        }
+
+        $destinationPath = $this->profileDirectory();
+
+        if (!File::isDirectory($destinationPath)) {
+            File::makeDirectory($destinationPath, 0755, true);
+        }
+
+        // Remove old file if it exists and is a safe image filename
+        $oldFilename = optional($user->userData)->image;
+
+        if (
+            $oldFilename &&
+            preg_match('/^[A-Za-z0-9_-]+\.(jpg|jpeg|png)$/i', $oldFilename)
+        ) {
+            $oldPath = $destinationPath . DIRECTORY_SEPARATOR . basename($oldFilename);
+
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        // IMPORTANT: never trust the original extension from the client
+        $filename = $user->id . '.' . $safeExtension;
 
         $file->move($destinationPath, $filename);
 
-        $user->userData->image = $filename;
-        $user->userData->save();
+        $user->userData()->updateOrCreate(
+            ['user_id' => $user->id],
+            ['image' => $filename]
+        );
 
-        return response()->json(['message' => 'Image updated']);
+        return response()->json([
+            'message' => 'Image updated successfully.',
+            'image_url' => route('profile.image', $user->id),
+        ]);
     }
-
 }
