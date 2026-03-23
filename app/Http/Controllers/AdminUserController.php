@@ -1557,39 +1557,41 @@ private function getMessages($submissionId)
         ]);
     }
 
-    public function resendVerification($id)
-    {
-        $authUser = auth()->user();
+public function resendVerification($id)
+{
+    $authUser = auth()->user();
 
-        $isAllowed = $authUser
-            && $authUser->roles()->whereIn('role_id', [1, 3])->exists();
+    $isAllowed = $authUser
+        && $authUser->roles()
+            ->wherePivotIn('role_id', [1, 3])
+            ->exists();
 
-        if (! $isAllowed) {
-            return response()->json([
-                'message' => 'Unauthorized action.'
-            ], 403);
-        }
-
-        $user = User::findOrFail($id);
-
-        if ($user->email_verified_at) {
-            return response()->json([
-                'message' => 'This user is already verified.'
-            ], 422);
-        }
-
-        if (! $user instanceof MustVerifyEmail) {
-            return response()->json([
-                'message' => 'This user does not support email verification.'
-            ], 422);
-        }
-
-        $user->sendEmailVerificationNotification();
-
+    if (! $isAllowed) {
         return response()->json([
-            'message' => 'Verification email resent successfully.'
-        ]);
+            'message' => 'Unauthorized action.'
+        ], 403);
     }
+
+    $user = User::findOrFail($id);
+
+    if ($user->hasVerifiedEmail()) {
+        return response()->json([
+            'message' => 'This user is already verified.'
+        ], 422);
+    }
+
+    if (! $user instanceof MustVerifyEmail) {
+        return response()->json([
+            'message' => 'This user does not support email verification.'
+        ], 422);
+    }
+
+    $user->sendEmailVerificationNotification();
+
+    return response()->json([
+        'message' => 'Verification email resent successfully.'
+    ]);
+}
 
 
 
