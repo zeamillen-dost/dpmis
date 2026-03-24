@@ -162,7 +162,7 @@ function normalizeMemberRow(row, rootSubmissionId) {
   const normalized = { ...row }
 
   const resolvedSubmissionId =
-    Number(row.submission_id || row.linked_submission_id | rootSubmissionId || 0) || null
+    Number(row.submission_id || row.linked_submission_id || rootSubmissionId || 0) || null
 
   const resolvedResearcherId = cleanIdentityValue(
     row.researcher_id ??
@@ -247,23 +247,17 @@ async function fetchTeamMembers(submissionIdOverride = null) {
       ? res.data
       : Array.isArray(res.data?.data)
         ? res.data.data
-        : []
+        : res.data && typeof res.data === 'object'
+          ? [res.data]
+          : []
 
-    // ✅ PROGRAM: merge proponents + publicTitles, then dedupe
-    if (isProgram.value) {
-      const fromPublicTitles = await buildTeamMembersFromPublicTitles(submissionId)
-      teamMembers.value = mergeUniqueMembers([...rows, ...fromPublicTitles], submissionId)
-      return
-    }
-
-    // ✅ PROJECT / NON-PROGRAM:
-    // use fetched rows, but normalize role + dedupe
+    // ✅ Use proponents/list as the source of truth
     if (rows.length > 0) {
       teamMembers.value = mergeUniqueMembers(rows, submissionId)
       return
     }
 
-    // fallback to publicTitles
+    // ✅ Fallback only when proponents/list returns nothing
     const fallbackRows = await buildTeamMembersFromPublicTitles(submissionId)
     teamMembers.value = mergeUniqueMembers(fallbackRows, submissionId)
 

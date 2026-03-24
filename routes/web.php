@@ -76,6 +76,8 @@ use App\Http\Controllers\CouncilDashboardController;
 use App\Http\Controllers\ProgressReportController;
 use App\Http\Controllers\WorkplanReportController;
 use App\Http\Controllers\RdPlanController;
+use App\Http\Controllers\DownloadController;
+
 
 
 
@@ -646,4 +648,5 @@ Route::post('/admin/rdplan/save', [RdPlanController::class, 'save']);
     })->where('filename', '.*');
 
 
-
+Route::get('/downloads', [DownloadController::class, 'index'])->name('downloads');
+Route::get('/downloads/file', [DownloadController::class, 'download'])->name('downloads.file');

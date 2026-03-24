@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+
+class DownloadController extends Controller
+{
+    public function index()
+    {
+        $disk = Storage::disk('public');
+        $basePath = 'Files';
+
+        $rootFiles = collect($disk->files($basePath))
+            ->map(fn ($path) => $this->formatFile($path))
+            ->values();
+
+        $folders = collect($disk->directories($basePath))
+            ->map(function ($folder) use ($disk) {
+                $files = collect($disk->files($folder))
+                    ->map(fn ($path) => $this->formatFile($path))
+                    ->values();
+
+                return [
+                    'name' => basename($folder),
+                    'path' => $folder,
+                    'file_count' => $files->count(),
+                    'files' => $files,
+                ];
+            })
+            ->values();
+
+        return Inertia::render('Downloads', [
+            'rootFiles' => $rootFiles,
+            'folders' => $folders,
+        ]);
+    }
+
+    protected function formatFile(string $path): array
+    {
+        return [
+            'name' => basename($path),
+            'path' => $path,
+            'extension' => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+            'download_url' => route('downloads.file', ['path' => $path]),
+        ];
+    }
+
+    public function download(Request $request)
+    {
+        $path = str_replace('\\', '/', (string) $request->query('path'));
+
+        if (!$path || !str_starts_with($path, 'Files/')) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('public');
+
+        if (!$disk->exists($path)) {
+            abort(404, 'File not found.');
+        }
+
+        return $disk->download($path, basename($path));
+    }
+}

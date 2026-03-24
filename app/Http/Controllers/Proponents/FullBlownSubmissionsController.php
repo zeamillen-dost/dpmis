@@ -1504,7 +1504,7 @@ class FullBlownSubmissionsController extends Controller
                     'pdp_id' => $validated['pdp_id'] ?? null,
                     'pdp_item_id' => $validated['pdp_item_id'] ?? 0,
                     'function_id' => $validated['function_id'] ?? 0,
-                    'date_submitted' => now(),
+                    // 'date_submitted' => now(),
                 ]
             );
 
@@ -2423,16 +2423,18 @@ try {
         ]);
     }
 
-    public function saveStep7(Request $request, $id)
-    {
-        //  Load submission WITH related user
-       $submission = Submissions::with([
+public function saveStep7(Request $request, $id)
+{
+    DB::beginTransaction();
+
+    try {
+        // Load parent/program submission
+        $submission = Submissions::with([
             'user.userData.title',
             'submissionData',
         ])->findOrFail($id);
 
-
-                // ✅ BLOCK if Call for Proposal is closed (Concept-style)
+        // ✅ BLOCK if Call for Proposal is closed
         $callId = (int) ($submission->call_proposal_id ?? 0);
         if ($callId > 0) {
             $this->assertCallIsOpen($callId);
@@ -2440,7 +2442,7 @@ try {
             abort(403, 'Dito ba Call for Proposal not found.');
         }
 
-        // ✅ OPTIONAL: also block if any component project has a closed call
+        // ✅ BLOCK if any component project has a closed call
         $componentCalls = Submissions::where('reference_id', $submission->submission_id)
             ->whereNotNull('call_proposal_id')
             ->pluck('call_proposal_id')
@@ -2451,72 +2453,173 @@ try {
             $this->assertCallIsOpen((int) $childCallId);
         }
 
-
-        // Update status
+        // =========================================================
+        // 1) FINALIZE PARENT / PROGRAM SUBMISSION
+        // =========================================================
         $submission->current_status = 3;
         $submission->save();
 
-        // Generate proposal code
         $createdAt = Carbon::parse($submission->created_at);
         $year = $createdAt->format('Y');
         $month = $createdAt->format('m');
-        $typeMap = [1 => 'A1', 2 => 'A2', 3 => 'B1', 4 => 'B2', 5 => 'C1', 6 => 'C2', 7 => 'D1'];
+
+        $typeMap = [
+            1 => 'A1',
+            2 => 'A2',
+            3 => 'B1',
+            4 => 'B2',
+            5 => 'C1',
+            6 => 'C2',
+            7 => 'D1',
+            8 => 'D2',
+        ];
+
         $typeCode = $typeMap[$submission->proposal_type] ?? 'XX';
-        $cfpCode = '';
+        $cfpCode = 'NA';
+
+        $parentAgencyId = 0;
 
         if ($submission->call_proposal_id) {
             $cfp = CallProposals::find($submission->call_proposal_id);
             $cfpCode = $cfp?->code ?? 'NA';
+            $parentAgencyId = (int) ($cfp?->agency_id ?? 0);
         }
 
         $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
 
-        // Save proposal code
         SubmissionData::updateOrCreate(
             ['submission_id' => $submission->submission_id],
-            ['proposal_code' => $proposalCode,
-            'date_submitted' => now(),]
-            
+            [
+                'proposal_code'  => $proposalCode,
+                'date_submitted' => now(),
+            ]
         );
 
         $submission->load('submissionData');
-        // Update component projects (if any)
-        Submissions::where('reference_id', $id)->update(['current_status' => 3]);
-        
 
-        //  Send email
-        $this->sendSubmissionReceivedEmail($submission);
-
-        // Save 2 statuses
+        // ✅ Save status history for PROGRAM
         $this->saveSubmissionStatus(new Request([
-            'submission_id' => $submission->submission_id,
-            'status_id'     => 2,
-            'remarks'       => 'New Fullblown Proposal Submitted',
-            'agency_status_name' => 'New submitted proposal',
-            'agency_status_type' => 1,
-            'user_id'       => $submission->user_id,
+            'submission_id'       => $submission->submission_id,
+            'status_id'           => 2,
+            'remarks'             => 'New Fullblown Proposal Submitted',
+            'agency_status_name'  => 'New submitted proposal',
+            'agency_status_type'  => 1,
+            'user_id'             => $submission->user_id,
         ]));
 
         $this->saveSubmissionStatus(new Request([
-            'submission_id' => $submission->submission_id,
-            'status_id'     => 3,
-            'remarks'       => 'Fullblown Proposal Received',
-            'agency_status_name' => 'Received proposal',
-            'agency_status_type' => 1,
-            'user_id'       => 0,
+            'submission_id'       => $submission->submission_id,
+            'status_id'           => 3,
+            'remarks'             => 'Fullblown Proposal Received',
+            'agency_status_name'  => 'Received proposal',
+            'agency_status_type'  => 1,
+            'user_id'             => 0,
         ]));
 
-        if ($submission->call_proposal_id) {
-            $cfp = CallProposals::find($submission->call_proposal_id);
-
-            if ($cfp && $cfp->agency_id) {
-                $this->saveAPISubmissionLog($submission->submission_id, $cfp->agency_id);
-            }
+        // ✅ Save API tmp log for PROGRAM
+        if ($parentAgencyId > 0) {
+            $this->saveAPISubmissionLog($submission->submission_id, $parentAgencyId);
         }
 
+        // =========================================================
+        // 2) FINALIZE COMPONENT SUBMISSIONS
+        // =========================================================
+        $componentSubmissions = Submissions::with('submissionData')
+            ->where('reference_id', $submission->submission_id)
+            ->get();
 
-        return response()->json(['success' => true]);
+        foreach ($componentSubmissions as $component) {
+            $component->current_status = 3;
+            $component->save();
+
+            $componentCreatedAt = Carbon::parse($component->created_at);
+            $componentYear = $componentCreatedAt->format('Y');
+            $componentMonth = $componentCreatedAt->format('m');
+
+            $componentTypeCode = $typeMap[$component->proposal_type] ?? 'XX';
+            $componentCfpCode = 'NA';
+            $componentAgencyId = 0;
+
+            if ($component->call_proposal_id) {
+                $componentCfp = CallProposals::find($component->call_proposal_id);
+                $componentCfpCode = $componentCfp?->code ?? 'NA';
+                $componentAgencyId = (int) ($componentCfp?->agency_id ?? 0);
+            }
+
+            // fallback to parent agency if child has none
+            if ($componentAgencyId <= 0) {
+                $componentAgencyId = $parentAgencyId;
+            }
+
+            $componentProposalCode = "{$componentYear}-{$componentMonth}-{$componentTypeCode}-{$componentCfpCode}-{$component->submission_id}";
+
+            SubmissionData::updateOrCreate(
+                ['submission_id' => $component->submission_id],
+                [
+                    'proposal_code'  => $componentProposalCode,
+                    'date_submitted' => now(),
+                ]
+            );
+
+            // ✅ Save status history for COMPONENT
+            $this->saveSubmissionStatus(new Request([
+                'submission_id'       => $component->submission_id,
+                'status_id'           => 2,
+                'remarks'             => 'New Fullblown Proposal Submitted',
+                'agency_status_name'  => 'New submitted proposal',
+                'agency_status_type'  => 1,
+                'user_id'             => $component->user_id,
+            ]));
+
+            $this->saveSubmissionStatus(new Request([
+                'submission_id'       => $component->submission_id,
+                'status_id'           => 3,
+                'remarks'             => 'Fullblown Proposal Received',
+                'agency_status_name'  => 'Received proposal',
+                'agency_status_type'  => 1,
+                'user_id'             => 0,
+            ]));
+
+            // ✅ Save API tmp log for EACH COMPONENT
+            if ($componentAgencyId > 0) {
+                $this->saveAPISubmissionLog($component->submission_id, $componentAgencyId);
+            }
+
+            \Log::info('[STEP7 COMPONENT FINALIZED]', [
+                'submission_id' => $component->submission_id,
+                'reference_id'  => $component->reference_id,
+                'agency_id'     => $componentAgencyId,
+            ]);
+        }
+
+        // =========================================================
+        // 3) SEND EMAIL ONLY FOR PARENT
+        // =========================================================
+        $this->sendSubmissionReceivedEmail($submission);
+
+        DB::commit();
+
+        return response()->json([
+            'success' => true,
+            'parent_submission_id' => $submission->submission_id,
+            'component_count' => $componentSubmissions->count(),
+        ]);
+    } catch (\Throwable $e) {
+        DB::rollBack();
+
+        \Log::error('[SAVE STEP7 ERROR]', [
+            'submission_id' => $id,
+            'message'       => $e->getMessage(),
+            'line'          => $e->getLine(),
+            'file'          => $e->getFile(),
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 500);
     }
+}
     private function assertCallIsOpen(int $callProposalId): void
     {
 //         \Log::info('DB CHECK', [
@@ -2557,13 +2660,17 @@ try {
     protected function saveAPISubmissionLog($submissionId, $agencyId)
     {
         try {
-            DB::table('utxvj_pm_api_submission_tmp_logs')->insert([
-                'submission_id' => $submissionId,
-                'agency_id'     => $agencyId,
-                'date_added'    => now(),
-            ]);
+            DB::table('utxvj_pm_api_submission_tmp_logs')->updateOrInsert(
+                [
+                    'submission_id' => $submissionId,
+                    'agency_id'     => $agencyId,
+                ],
+                [
+                    'date_added'    => now(),
+                ]
+            );
 
-           \Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
+            \Log::info("API Submission Log saved for Submission ID: {$submissionId}, Agency ID: {$agencyId}");
             return true;
         } catch (\Exception $e) {
             \Log::error("Error saving API Submission Log for Submission ID {$submissionId}: " . $e->getMessage());
@@ -2807,38 +2914,102 @@ try {
         return response()->json(['success' => true]);
     }
 
-    public function listBySubmission($submission_id)
-    {
-        // 1️⃣ Get saved proponents for this submission
-        $proponents = SubmissionProponents::join('utxvj_pm_proponent_roles as pr', 'utxvj_pm_submission_proponents.role_id', '=', 'pr.role_id')
-            ->select('utxvj_pm_submission_proponents.*', 'pr.title as role_title')
-            ->where('utxvj_pm_submission_proponents.submission_id', $submission_id)
-            ->get();
+public function listBySubmission($submission_id)
+{
+    // ✅ Try submission first
+    $submission = Submissions::find($submission_id);
 
-        $existingKeys = $proponents
-            ->map(fn($p) => strtolower(($p->email ?? '').'|'.($p->role_title ?? '')))
-            ->toArray();
+    // ✅ Try concept from submission -> concept_id first
+    $concept = null;
 
-        // 2️⃣ Find related concept
+    if ($submission && !empty($submission->concept_id)) {
+        $concept = ConceptProposal::find($submission->concept_id);
+    }
+
+    // ✅ Fallback: concept linked directly by submission_id
+    if (!$concept) {
         $concept = ConceptProposal::where('submission_id', $submission_id)->first();
-        if (!$concept) {
-            $fallbackConceptId = request()->query('concept_id');
-            if ($fallbackConceptId) {
-                $concept = ConceptProposal::find($fallbackConceptId);
+    }
+
+    // ✅ Fallback: query param concept_id
+    if (!$concept && request()->filled('concept_id')) {
+        $concept = ConceptProposal::find(request()->query('concept_id'));
+    }
+
+    // 1️⃣ Get saved proponents for THIS submission only
+    $proponents = SubmissionProponents::join(
+            'utxvj_pm_proponent_roles as pr',
+            'utxvj_pm_submission_proponents.role_id',
+            '=',
+            'pr.role_id'
+        )
+        ->select('utxvj_pm_submission_proponents.*', 'pr.title as role_title')
+        ->where('utxvj_pm_submission_proponents.submission_id', $submission_id)
+        ->get();
+
+    $existingKeys = $proponents
+        ->map(function ($p) {
+            return strtolower(
+                ($p->email ?? '') . '|' .
+                ($p->submission_id ?? '') . '|' .
+                ($p->role_title ?? '')
+            );
+        })
+        ->toArray();
+
+    $pushIfMissing = function (array $row) use (&$proponents, &$existingKeys) {
+        $key = strtolower(
+            ($row['email'] ?? '') . '|' .
+            ($row['submission_id'] ?? '') . '|' .
+            ($row['role_title'] ?? '')
+        );
+
+        if (!in_array($key, $existingKeys)) {
+            $proponents->push($row);
+            $existingKeys[] = $key;
+        }
+    };
+
+    // =========================================================
+    // DETERMINE CONTEXT
+    // =========================================================
+    $isComponent = false;
+    $parentSubmissionId = 0;
+
+    if ($concept) {
+        // ✅ If concept exists, use it as primary context
+        // BUT use submission.reference_id when available for actual full-blown linkage
+        if ($submission) {
+            $isComponent = (int) ($submission->reference_id ?? 0) > 0;
+            $parentSubmissionId = (int) ($submission->reference_id ?? 0);
+        } else {
+            // concept-only fallback
+            $isComponent = (int) ($concept->reference_id ?? 0) > 0;
+
+            if ($isComponent) {
+                $parentConcept = ConceptProposal::find($concept->reference_id);
+                $parentSubmissionId = (int) ($parentConcept->submission_id ?? 0);
             }
         }
-        if (!$concept) {
-            return response()->json($proponents);
-        }
+    } elseif ($submission) {
+        // ✅ No concept, use submission
+        $isComponent = (int) ($submission->reference_id ?? 0) > 0;
+        $parentSubmissionId = (int) ($submission->reference_id ?? 0);
+    } else {
+        // nothing found at all
+        return response()->json($proponents->values()->all());
+    }
 
-        // 3️⃣ Branch logic
-        if ($concept->reference_id) {
-            // 🧩 COMPONENT → include program leader
+    // =========================================================
+    // COMPONENT
+    // =========================================================
+    if ($isComponent) {
+        if ($parentSubmissionId > 0) {
             $program = DB::table('utxvj_pm_submissions as s')
                 ->leftJoin('users as u', 's.user_id', '=', 'u.id')
                 ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
                 ->leftJoin('utxvj_pm_user_titles as t', 'ud.title_id', '=', 't.title_id')
-                ->where('s.submission_id', $concept->reference_id)
+                ->where('s.submission_id', $parentSubmissionId)
                 ->select(
                     'u.id as user_id',
                     'ud.dost_researcher_id',
@@ -2857,11 +3028,11 @@ try {
                 ->first();
 
             if ($program) {
-                $extra = [
-                    'proponent_id'      => null,
+                $pushIfMissing([
+                    'proponent_id'       => null,
                     'user_id'            => $program->user_id,
-                    'dost_researcher_id' => $program->dost_researcher_id,
-                    'submission_id'      => $concept->reference_id,
+                    'researcher_id'      => $program->dost_researcher_id,
+                    'submission_id'      => $parentSubmissionId,
                     'first_name'         => $program->first_name,
                     'middle_name'        => $program->middle_name,
                     'last_name'          => $program->last_name,
@@ -2872,114 +3043,110 @@ try {
                     'landline'           => $program->landline,
                     'institution_id'     => $program->institution_id,
                     'title'              => $program->title_name ?? '',
-                    'gender'             => $program->gender == 1 ? 'Male' : ($program->gender === 0 ? 'Female' : ''),
-                    'role_title'         => 'Program Leader',
-                ];
-
-                $key = strtolower(($extra['email'] ?? '').'|Program Leader');
-                if (!in_array($key, $existingKeys)) {
-                    $proponents->push($extra);
-                }
-            }
-        } else {
-            // 🧠 PROGRAM → include itself + component leaders
-            // 1️⃣ Include program leader (itself)
-            $self = DB::table('utxvj_pm_submissions as s')
-                ->leftJoin('users as u', 's.user_id', '=', 'u.id')
-                ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
-                ->leftJoin('utxvj_pm_user_titles as t', 'ud.title_id', '=', 't.title_id')
-                ->where('s.submission_id', $submission_id)
-                ->select(
-                    'u.id as user_id',
-                    'ud.dost_researcher_id',
-                    'u.email',
-                    'ud.first_name',
-                    'ud.middle_name',
-                    'ud.last_name',
-                    'ud.suffix_name',
-                    'ud.expertise',
-                    'ud.mobile',
-                    'ud.landline',
-                    'ud.institution_id',
-                    't.title as title_name',
-                    'ud.gender'
-                )
-                ->first();
-
-            if ($self) {
-                $proponents->push([
-                    'proponent_id'      => null,
-                    'user_id'            => $self->user_id,
-                    'dost_researcher_id' => $self->dost_researcher_id,
-                    'submission_id'      => $submission_id,
-                    'first_name'         => $self->first_name,
-                    'middle_name'        => $self->middle_name,
-                    'last_name'          => $self->last_name,
-                    'suffix_name'        => $self->suffix_name,
-                    'email'              => $self->email,
-                    'expertise'          => $self->expertise,
-                    'mobile'             => $self->mobile,
-                    'landline'           => $self->landline,
-                    'institution_id'     => $self->institution_id,
-                    'title'              => $self->title_name ?? '',
-                    'gender'             => $self->gender == 1 ? 'Male' : ($self->gender === 0 ? 'Female' : ''),
+                    'gender'             => $program->gender == 1 ? 'Male' : ((int)$program->gender === 0 ? 'Female' : ''),
                     'role_title'         => 'Program Leader',
                 ]);
             }
-
-            // 2️⃣ Include component project leaders (linked by reference_id)
-            $components = DB::table('utxvj_pm_submissions as s')
-                ->leftJoin('users as u', 's.user_id', '=', 'u.id')
-                ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
-                ->leftJoin('utxvj_pm_user_titles as t', 'ud.title_id', '=', 't.title_id')
-                ->where('s.reference_id', $submission_id)
-                ->select(
-                    's.submission_id',
-                    'u.id as user_id',
-                    'u.email',
-                    'ud.dost_researcher_id',
-                    'ud.first_name',
-                    'ud.middle_name',
-                    'ud.last_name',
-                    'ud.suffix_name',
-                    'ud.expertise',
-                    'ud.mobile',
-                    'ud.landline',
-                    'ud.institution_id',
-                    't.title as title_name',
-                    'ud.gender'
-                )
-                ->get();
-
-            foreach ($components as $c) {
-                $extra = [
-                    'proponent_id'      => null,
-                    'user_id'            => $c->user_id,
-                    'dost_researcher_id' => $c->dost_researcher_id,
-                    'submission_id'      => $c->submission_id,
-                    'first_name'         => $c->first_name,
-                    'middle_name'        => $c->middle_name,
-                    'last_name'          => $c->last_name,
-                    'suffix_name'        => $c->suffix_name,
-                    'email'              => $c->email,
-                    'expertise'          => $c->expertise,
-                    'mobile'             => $c->mobile,
-                    'landline'           => $c->landline,
-                    'institution_id'     => $c->institution_id,
-                    'title'              => $c->title_name ?? '',
-                    'gender'             => $c->gender == 1 ? 'Male' : ($c->gender === 0 ? 'Female' : ''),
-                    'role_title'         => 'Project Leader',
-                ];
-
-                $key = strtolower(($extra['email'] ?? '').'|Project Leader');
-                if (!in_array($key, $existingKeys)) {
-                    $proponents->push($extra);
-                }
-            }
         }
 
-        return response()->json($proponents);
+        return response()->json($proponents->values()->all());
     }
+
+    // =========================================================
+    // PROGRAM
+    // =========================================================
+
+    // 1️⃣ Include program leader itself
+    $self = DB::table('utxvj_pm_submissions as s')
+        ->leftJoin('users as u', 's.user_id', '=', 'u.id')
+        ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
+        ->leftJoin('utxvj_pm_user_titles as t', 'ud.title_id', '=', 't.title_id')
+        ->where('s.submission_id', $submission_id)
+        ->select(
+            'u.id as user_id',
+            'ud.dost_researcher_id',
+            'u.email',
+            'ud.first_name',
+            'ud.middle_name',
+            'ud.last_name',
+            'ud.suffix_name',
+            'ud.expertise',
+            'ud.mobile',
+            'ud.landline',
+            'ud.institution_id',
+            't.title as title_name',
+            'ud.gender'
+        )
+        ->first();
+
+    if ($self) {
+        $pushIfMissing([
+            'proponent_id'       => null,
+            'user_id'            => $self->user_id,
+            'researcher_id'      => $self->dost_researcher_id,
+            'submission_id'      => $submission_id,
+            'first_name'         => $self->first_name,
+            'middle_name'        => $self->middle_name,
+            'last_name'          => $self->last_name,
+            'suffix_name'        => $self->suffix_name,
+            'email'              => $self->email,
+            'expertise'          => $self->expertise,
+            'mobile'             => $self->mobile,
+            'landline'           => $self->landline,
+            'institution_id'     => $self->institution_id,
+            'title'              => $self->title_name ?? '',
+            'gender'             => $self->gender == 1 ? 'Male' : ((int)$self->gender === 0 ? 'Female' : ''),
+            'role_title'         => 'Program Leader',
+        ]);
+    }
+
+    // 2️⃣ Include component project leaders using SUBMISSIONS
+    $components = DB::table('utxvj_pm_submissions as s')
+        ->leftJoin('users as u', 's.user_id', '=', 'u.id')
+        ->leftJoin('utxvj_pm_user_data as ud', 'u.id', '=', 'ud.user_id')
+        ->leftJoin('utxvj_pm_user_titles as t', 'ud.title_id', '=', 't.title_id')
+        ->where('s.reference_id', $submission_id)
+        ->select(
+            's.submission_id',
+            'u.id as user_id',
+            'u.email',
+            'ud.dost_researcher_id',
+            'ud.first_name',
+            'ud.middle_name',
+            'ud.last_name',
+            'ud.suffix_name',
+            'ud.expertise',
+            'ud.mobile',
+            'ud.landline',
+            'ud.institution_id',
+            't.title as title_name',
+            'ud.gender'
+        )
+        ->get();
+
+    foreach ($components as $c) {
+        $pushIfMissing([
+            'proponent_id'       => null,
+            'user_id'            => $c->user_id,
+            'researcher_id'      => $c->dost_researcher_id,
+            'submission_id'      => $c->submission_id,
+            'first_name'         => $c->first_name,
+            'middle_name'        => $c->middle_name,
+            'last_name'          => $c->last_name,
+            'suffix_name'        => $c->suffix_name,
+            'email'              => $c->email,
+            'expertise'          => $c->expertise,
+            'mobile'             => $c->mobile,
+            'landline'           => $c->landline,
+            'institution_id'     => $c->institution_id,
+            'title'              => $c->title_name ?? '',
+            'gender'             => $c->gender == 1 ? 'Male' : ((int)$c->gender === 0 ? 'Female' : ''),
+            'role_title'         => 'Project Leader',
+        ]);
+    }
+
+    return response()->json($proponents->values()->all());
+}
 
 
 
