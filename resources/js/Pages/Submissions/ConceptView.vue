@@ -67,8 +67,10 @@ const userProjects = computed(() => userInfo.value?.userProjects ?? [])
 
 // ✅ ONGOING ONLY (status = 17 or 'ongoing')
 const ongoingUserProjects = computed(() => {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
   return userProjects.value.filter((p) => {
-    // try common fields
     let raw =
       p?.project_status ??
       p?.project_status_id ??
@@ -79,19 +81,40 @@ const ongoingUserProjects = computed(() => {
       p?.status?.title ??
       null
 
-    // if object (rare), try extract
     if (raw && typeof raw === 'object') {
       raw = raw.status_id ?? raw.id ?? raw.title ?? raw.name ?? null
     }
 
-    if (raw === null || raw === undefined || String(raw).trim() === '') return false
+    if (raw === null || raw === undefined || String(raw).trim() === '') {
+      return false
+    }
 
-    // numeric
+    let isOngoing = false
+
     const n = Number(raw)
-    if (!Number.isNaN(n)) return n === 17
+    if (!Number.isNaN(n)) {
+      isOngoing = n === 17
+    } else {
+      isOngoing = String(raw).trim().toLowerCase() === 'ongoing'
+    }
 
-    // string
-    return String(raw).trim().toLowerCase() === 'ongoing'
+    if (!isOngoing) return false
+
+    const endDateRaw =
+      p?.project_end_date ??
+      p?.end_date ??
+      p?.target_completion_date ??
+      p?.implementation_end_date ??
+      null
+
+    if (!endDateRaw) return true
+
+    const endDate = new Date(endDateRaw)
+    if (Number.isNaN(endDate.getTime())) return true
+
+    endDate.setHours(23, 59, 59, 999)
+
+    return endDate >= today
   })
 })
 
@@ -1218,7 +1241,7 @@ async function submitAdminDecision(action) {
                     6) Other Ongoing Projects Being Handled by the Project Leader:
                   </td>
                   <td class="border border-black p-2 text-center">
-                    {{ userInfo.userProjects.length }}
+                   {{ ongoingUserProjects.length }}
                   </td>
                 </tr>
 
@@ -1230,17 +1253,14 @@ async function submitAdminDecision(action) {
                 </tr>
 
                 <!-- No projects -->
-                <tr v-if="userInfo.userProjects.length === 0">
+                <tr v-if="ongoingUserProjects.length === 0">
                   <td colspan="5" class="border border-black p-2 text-center italic">
                     No ongoing projects found
                   </td>
                 </tr>
 
                 <!-- Project rows -->
-                <tr
-                  v-for="(proj, index) in userInfo.userProjects"
-                  :key="index"
-                >
+                <tr v-for="(proj, index) in ongoingUserProjects" :key="index">
                   <td class="border border-black p-2 break-words">
                     {{ proj.title }}
                   </td>

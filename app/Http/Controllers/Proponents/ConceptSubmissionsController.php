@@ -2025,8 +2025,74 @@ public function status($statusSlug): Response
         $user = User::with([
             'userData.institution',
             'userProjects.fundingAgency',
-            'userProjects.proponentRole',
+            'userProjects.proponentRole'
         ])->find($concept->user_id);
+
+        $mappedUserProjects = $user->userProjects->map(function ($p) {
+            return [
+                'title' => $p->title,
+                'funding_agency' => ['title' => optional($p->fundingAgency)->title],
+                'proponent_role' => ['title' => optional($p->proponentRole)->title],
+
+                // status fields
+                'project_status' => $p->project_status,
+                'project_status_id' => (int) ($p->project_status ?? 0),
+                'project_status_title' => $p->project_status_title ?? null,
+                'status_id' => (int) ($p->status_id ?? 0),
+                'status_title' => $p->status_title ?? null,
+
+                // possible date fields
+                'start_date' => $p->start_date ?? null,
+                'end_date' => $p->end_date ?? null,
+                'project_start_date' => $p->project_start_date ?? null,
+                'project_end_date' => $p->project_end_date ?? null,
+                'target_start_date' => $p->target_start_date ?? null,
+                'target_completion_date' => $p->target_completion_date ?? null,
+                'implementation_start_date' => $p->implementation_start_date ?? null,
+                'implementation_end_date' => $p->implementation_end_date ?? null,
+            ];
+        });
+
+        $ongoingUserProjects = $mappedUserProjects->filter(function ($p) {
+            $raw =
+                $p['project_status'] ??
+                $p['project_status_id'] ??
+                $p['status_id'] ??
+                $p['project_status_title'] ??
+                $p['status_title'] ??
+                null;
+
+            $isOngoing = false;
+
+            if ($raw !== null && $raw !== '') {
+                if (is_numeric($raw)) {
+                    $isOngoing = (int) $raw === 17;
+                } else {
+                    $isOngoing = strtolower(trim((string) $raw)) === 'ongoing';
+                }
+            }
+
+            if (!$isOngoing) {
+                return false;
+            }
+
+            $endDate =
+                $p['project_end_date'] ??
+                $p['end_date'] ??
+                $p['target_completion_date'] ??
+                $p['implementation_end_date'] ??
+                null;
+
+            if (!$endDate) {
+                return true;
+            }
+
+            try {
+                return Carbon::parse($endDate)->endOfDay()->gte(Carbon::today());
+            } catch (\Throwable $e) {
+                return true;
+            }
+        })->values();
 
         $userInfo = [
             'id' => $user->id,
@@ -2036,13 +2102,7 @@ public function status($statusSlug): Response
             'department' => $user->userData?->department,
             'email' => $user->email,
             'phone' => $user->userData?->mobile,
-            'userProjects' => $user->userProjects->map(function ($p) {
-                return [
-                    'title' => $p->title,
-                    'funding_agency' => ['title' => optional($p->fundingAgency)->title],
-                    'proponent_role' => ['title' => optional($p->proponentRole)->title],
-                ];
-            })->values()->all(),
+            'userProjects' => $ongoingUserProjects,
         ];
 
 
