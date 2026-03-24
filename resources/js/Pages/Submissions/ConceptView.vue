@@ -1,5 +1,5 @@
   <script setup>
-  import { ref, computed, watchEffect } from 'vue';
+  import { ref, computed, watchEffect, nextTick } from 'vue';
   import { usePage, Link, router } from '@inertiajs/vue3';
   import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
   import Exportbutton from '@/Components/ExportButton.vue';
@@ -32,26 +32,46 @@ const getStatuses = async (conceptId) => {
 }
   const isExporting = ref(false)
 
-  function exportToPDF() {
+async function exportToPDF() {
+  try {
     isExporting.value = true
 
+    await nextTick()
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    await new Promise(resolve => setTimeout(resolve, 150))
+
     const element = document.getElementById('printable-concept')
-    const opt = {
-      margin: 0.5,
-      filename: `ConceptProposal-${concept.proposal_code || 'export'}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
+    if (!element) {
+      throw new Error('Printable element not found.')
     }
 
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
-      .then(() => {
-        isExporting.value = false
-      })
+    const opt = {
+      margin: 0.5,
+      filename: `ConceptProposal-${concept.value?.proposal_code || 'export'}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+      },
+      jsPDF: {
+        unit: 'in',
+        format: 'letter',
+        orientation: 'portrait',
+      },
+      pagebreak: {
+        mode: ['css', 'legacy'],
+      },
+    }
+
+    await html2pdf().set(opt).from(element).save()
+  } catch (error) {
+    console.error('Export failed:', error)
+    Swal.fire('Export Failed', error.message || 'Unable to export PDF.', 'error')
+  } finally {
+    isExporting.value = false
   }
+}
 
   const page = usePage();
   const estimatedBudgetary = computed(() => page.props.estimatedBudgetary || []);
@@ -1153,7 +1173,7 @@ async function submitAdminDecision(action) {
             </tbody>
           </table>
     </div>
-  <div v-show="false">
+<div class="print-export-holder">
     <div class="avoid-break">
     <!-- Project (2, 4, 6, 7) -->
       <div  v-if="[2, 4, 6, 7].includes(concept.proposal_type)" id="printable-concept">
@@ -1653,6 +1673,13 @@ div, section {
 .submitted-container {
   margin-top: 20px;
 }
-
+.print-export-holder {
+  position: absolute;
+  left: -99999px;
+  top: 0;
+  width: 1100px;
+  background: white;
+  z-index: -1;
+}
 </style>
 
