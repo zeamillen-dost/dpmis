@@ -111,9 +111,12 @@ const titleOptions = {
 }
 
 const profileImageUrl = computed(() => {
+  const userId = userDetails.value?.id || null
   const filename = userDetails.value?.user_data?.image || null
-  if (!filename) return '/images/default-avatar.png'
-  return route('profile.image', { filename })
+
+  if (!userId || !filename) return '/images/default-avatar.png'
+
+  return route('profile.image', { user: userId })
 })
 </script>
 
