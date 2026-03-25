@@ -510,12 +510,18 @@ const submissionDetailsRows = computed(() => {
   }
 
   // IMPLEMENTING AGENCY
-  if (hasValue(concept.value?.user?.user_data?.institution?.title)) {
-    rows.push({
-      label: 'IMPLEMENTING AGENCY',
-      type: 'text',
-      value: concept.value.user.user_data.institution.title,
-    })
+  const institutionId = concept.value?.user?.user_data?.institution_id
+  const institutionTitle = concept.value?.user?.user_data?.institution?.title
+  const institutionOther = concept.value?.user?.user_data?.institution_other
+
+  let implementingAgency = null
+
+  if (institutionId == 4386) {
+    if (hasValue(institutionOther)) {
+      implementingAgency = `Other Agency - ${institutionOther}`
+    }
+  } else if (hasValue(institutionTitle)) {
+    implementingAgency = institutionTitle
   }
 
   // CALL FOR PROPOSAL REFERENCE
