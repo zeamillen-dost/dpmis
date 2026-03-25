@@ -597,7 +597,7 @@ async function submitAdminDecision(action) {
     <!-- BUDGET -->
     <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition', activeTile === 'budget' ? 'bg-blue-100 font-bold' : '']"@click="setActiveTile('budget')">
       <font-awesome-icon icon="th-list" class="mr-1 text-xs" />
-      Line-Item Budget
+      Estimated Budgetary
     </div>
       <!-- ACTIONS -->
     <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition',activeTile === 'actions' ? 'bg-blue-100 font-bold' : '']" @click="setActiveTile('actions')">
@@ -662,13 +662,16 @@ async function submitAdminDecision(action) {
                   </span>
                   <span v-else>—</span>
                 </td>
-
-
-
               </tr>
               <tr class="border border-black">
+              <td class="font-bold border border-black p-2">3. Estimated Budgetary</td>
+              <td class="p-2">
+                <span>  {{ totalEstimatedBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}</span>
+              </td>
+            </tr>
+              <tr class="border border-black">
                 <td class="font-bold border-r border-black p-2">
-                      3. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
+                      4. Principal Research Question to be Addressed <span class="italic">(maximum of 100 words)</span>
                 </td>
                 <td class="p-2" v-html="concept.descriptive_summary"></td>
               </tr>
@@ -985,8 +988,14 @@ async function submitAdminDecision(action) {
               </td>
             </tr>
             <tr class="border border-black">
+              <td class="font-bold border border-black p-2">3. Estimated Budgetary</td>
+              <td class="p-2">
+                <span> {{ totalComponentBudget.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }) }}</span>
+              </td>
+            </tr>
+            <tr class="border border-black">
               <td class="font-bold border border-black p-2">
-                3. Principal Research Question to be Addressed by the Program
+                4. Principal Research Question to be Addressed by the Program
                 <span class="italic">(100 words only)</span>
               </td>
               <td class="border border-black p-2" v-html="concept.prqa_byProgram"></td>
