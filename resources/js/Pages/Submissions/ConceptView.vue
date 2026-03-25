@@ -176,6 +176,7 @@ const canForwardToCouncil = computed(() =>
       return sum + parseFloat(proj.amount || 0);
     }, 0);
   });
+  
 estimatedBudgetary
     // console.log("concept" , concept);
     // console.log("Estimated Budgetary:", estimatedBudgetary.value);
@@ -459,127 +460,223 @@ async function submitAdminDecision(action) {
     )
   }
 }
+
+const hasValue = (value) => {
+  if (value === null || value === undefined) return false
+  if (typeof value === 'string' && value.trim() === '') return false
+  return true
+}
+
+const submissionDetailsRows = computed(() => {
+  const rows = []
+
+  // PROJECT TITLE
+  if (![1, 3, 5].includes(concept.value?.proposal_type) && hasValue(concept.value?.public_title)) {
+    rows.push({
+      label: 'PROJECT TITLE',
+      type: 'text',
+      value: concept.value.public_title,
+    })
+  }
+
+  // PROGRAM TITLE
+  if ([1, 3, 5].includes(concept.value?.proposal_type)) {
+    if (hasValue(concept.value?.public_title)) {
+      rows.push({
+        label: 'PROGRAM TITLE',
+        type: 'text',
+        value: concept.value.public_title,
+      })
+    }
+  } else {
+    if (hasValue(concept.value?.program?.public_title)) {
+      rows.push({
+        label: 'PROGRAM TITLE',
+        type: 'program-link',
+        value: concept.value.program.public_title,
+        proposal_code: concept.value.program?.proposal_code,
+        concept_id: concept.value.program?.concept_id,
+      })
+    }
+  }
+
+  // PROPOSAL CODE
+  if (hasValue(concept.value?.proposal_code)) {
+    rows.push({
+      label: 'PROPOSAL CODE',
+      type: 'text',
+      value: concept.value.proposal_code,
+    })
+  }
+
+  // IMPLEMENTING AGENCY
+  if (hasValue(concept.value?.user?.user_data?.institution?.title)) {
+    rows.push({
+      label: 'IMPLEMENTING AGENCY',
+      type: 'text',
+      value: concept.value.user.user_data.institution.title,
+    })
+  }
+
+  // CALL FOR PROPOSAL REFERENCE
+  if (hasValue(concept.value?.call_proposal?.title)) {
+    rows.push({
+      label: 'CALL FOR PROPOSAL REFERENCE',
+      type: 'text',
+      value: concept.value.call_proposal.title,
+    })
+  }
+
+  // PROJECT LEADER
+  if (
+    [2, 4, 6, 7].includes(concept.value?.proposal_type) &&
+    concept.value?.user?.user_data &&
+    (
+      hasValue(concept.value.user.user_data.last_name) ||
+      hasValue(concept.value.user.user_data.first_name)
+    )
+  ) {
+    rows.push({
+      label: 'PROJECT LEADER',
+      type: 'text',
+      value: `${concept.value.user.user_data.last_name || ''}, ${concept.value.user.user_data.first_name || ''}`.replace(/^,\s*/, '').trim(),
+    })
+  }
+
+  // PROGRAM LEADER
+  if (
+    [1, 3, 5].includes(concept.value?.proposal_type) &&
+    concept.value?.user?.user_data &&
+    (
+      hasValue(concept.value.user.user_data.last_name) ||
+      hasValue(concept.value.user.user_data.first_name)
+    )
+  ) {
+    rows.push({
+      label: 'PROGRAM LEADER',
+      type: 'text',
+      value: `${concept.value.user.user_data.last_name || ''}, ${concept.value.user.user_data.first_name || ''}`.replace(/^,\s*/, '').trim(),
+    })
+  } else if (
+    [2, 4, 6, 7].includes(concept.value?.proposal_type) &&
+    concept.value?.program?.user?.user_data &&
+    (
+      hasValue(concept.value.program.user.user_data.last_name) ||
+      hasValue(concept.value.program.user.user_data.first_name)
+    )
+  ) {
+    rows.push({
+      label: 'PROGRAM LEADER',
+      type: 'text',
+      value: `${concept.value.program.user.user_data.last_name || ''}, ${concept.value.program.user.user_data.first_name || ''}`.replace(/^,\s*/, '').trim(),
+    })
+  }
+
+  // DATE SUBMITTED
+  if (hasValue(concept.value?.date_submitted)) {
+    rows.push({
+      label: 'DATE SUBMITTED',
+      type: 'text',
+      value: concept.value.date_submitted,
+    })
+  }
+
+  // LAST UPDATE
+  if (hasValue(concept.value?.last_modified)) {
+    rows.push({
+      label: 'LAST UPDATE',
+      type: 'text',
+      value: concept.value.last_modified,
+    })
+  }
+
+  // CURRENT STATUS
+  if (latestStatus.value || hasValue(concept.value?.status?.title)) {
+    rows.push({
+      label: 'CURRENT STATUS',
+      type: 'status',
+    })
+  }
+
+  // REMARKS
+  if (hasValue(concept.value?.remarks)) {
+    rows.push({
+      label: 'REMARKS',
+      type: 'text',
+      value: concept.value.remarks,
+    })
+  }
+
+  return rows
+})
   </script>
 
 
 
 <template>
-<div class="max-w-6xl mx-auto mt-6 border rounded shadow text-sm leading-snug">
-  <h2 class="text-lg font-bold px-4 py-2 bg-blue-100 text-blue-900 border-b">SUBMISSION DETAILS</h2>
+<div
+  v-if="submissionDetailsRows.length"
+  class="max-w-6xl mx-auto mt-6 border rounded shadow text-sm leading-snug"
+>
+  <h2 class="text-lg font-bold px-4 py-2 bg-blue-100 text-blue-900 border-b">
+    SUBMISSION DETAILS
+  </h2>
+
   <table class="w-full text-sm table-auto border-collapse">
     <tbody>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2 w-1/3">PROJECT TITLE</td>
-        <td class="px-4 py-2">
-          <template v-if="[1, 3, 5].includes(concept.proposal_type)">—</template>
-          <template v-else>{{ concept.public_title || '—' }}</template>
+      <tr
+        v-for="(row, index) in submissionDetailsRows"
+        :key="index"
+        class="border-b last:border-b-0"
+      >
+        <td class="font-semibold px-4 py-2 w-1/3">
+          {{ row.label }}
         </td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">PROGRAM TITLE</td>
+
         <td class="px-4 py-2">
-          <!-- For Program -->
-          <template v-if="[1, 3, 5].includes(concept.proposal_type)">
-            {{ concept.public_title || '-None-' }}
+          <!-- Normal text -->
+          <template v-if="row.type === 'text'">
+            {{ row.value }}
           </template>
 
-          <!-- For Component Project -->
-          <template v-else>
-            <template v-if="concept.program">
-              {{ concept.program.public_title }}
-              <template v-if="concept.program.proposal_code">
-                <Link
-                  :href="`/concept/${concept.program.concept_id}/view`"
-                  class="text-blue-600 hover:underline ml-1"
-                >
-                  ({{ concept.program.proposal_code }})
-                </Link>
-              </template>
-            </template>
-            <template v-else>
-              -None-
+          <!-- Program link -->
+          <template v-else-if="row.type === 'program-link'">
+            {{ row.value }}
+            <template v-if="row.proposal_code">
+              <Link
+                :href="`/concept/${row.concept_id}/view`"
+                class="text-blue-600 hover:underline ml-1"
+              >
+                ({{ row.proposal_code }})
+              </Link>
             </template>
           </template>
-        </td>
-      </tr>
 
+          <!-- Current status -->
+          <template v-else-if="row.type === 'status'">
+            <span
+              v-if="latestStatus"
+              class="inline-block px-2 py-1 rounded text-black text-sm"
+              :style="{ backgroundColor: latestStatus.legend || '#999' }"
+            >
+              {{ latestStatus.status || latestStatusLabel }}
 
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">PROPOSAL CODE</td>
-        <td class="px-4 py-2">{{ concept.proposal_code || '—' }}</td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">IMPLEMENTING AGENCY</td>
-        <td class="px-4 py-2">{{ concept.user?.user_data?.institution?.title || '—' }}</td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">CALL FOR PROPOSAL REFERENCE</td>
-        <td class="px-4 py-2">{{ concept.call_proposal?.title || '—' }}</td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">PROJECT LEADER</td>
-        <td class="px-4 py-2">
-          <!-- Show project leader ONLY for project types (2,4,6,7) -->
-          <template v-if="[2, 4, 6, 7].includes(concept.proposal_type) && concept.user?.user_data">
-            {{ concept.user.user_data.last_name }}, {{ concept.user.user_data.first_name }}
-          </template>
-          <span v-else>—</span>
-        </td>
-      </tr>
-
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">PROGRAM LEADER</td>
-        <td class="px-4 py-2">
-          <!-- If THIS record is a PROGRAM (1,3,5) → leader is concept.user -->
-          <template v-if="[1, 3, 5].includes(concept.proposal_type) && concept.user?.user_data">
-            {{ concept.user.user_data.last_name }}, {{ concept.user.user_data.first_name }}
-          </template>
-
-          <!-- If THIS record is a PROJECT (2,4,6,7) and it has a parent program → leader from parent -->
-          <template v-else-if="[2, 4, 6, 7].includes(concept.proposal_type) && concept.program?.user?.user_data">
-            {{ concept.program.user.user_data.last_name }}, {{ concept.program.user.user_data.first_name }}
-          </template>
-
-          <span v-else>—</span>
-        </td>
-      </tr>
-
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">DATE SUBMITTED</td>
-        <td class="px-4 py-2">{{ concept.date_submitted || '—' }}</td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">LAST UPDATE</td>
-        <td class="px-4 py-2">{{ concept.updated_at || '—' }}</td>
-      </tr>
-      <tr class="border-b">
-        <td class="font-semibold px-4 py-2">CURRENT STATUS</td>
-        <td class="px-4 py-2 text-black">
-
-          <span
-            v-if="latestStatus"
-            class="inline-block px-2 py-1 rounded text-black text-sm"
-            :style="{ backgroundColor: latestStatus.legend || '#999' }"
-          >
-            {{ latestStatus.status || latestStatusLabel }}
-
-            <span v-if="latestStatus.date_created">
-              , since {{ formatDateTime(latestStatus.date_created) }}
+              <span v-if="latestStatus.date_created">
+                , since {{ formatDateTime(latestStatus.date_created) }}
+              </span>
             </span>
-          </span>
 
-          <span v-else class="inline-block px-2 py-1 rounded bg-gray-200 text-black text-sm">
-            {{ concept.status?.title || '—' }}
-            <span v-if="concept.status_updated_at">
-              , since {{ formatDateTime(concept.status_updated_at) }}
+            <span
+              v-else
+              class="inline-block px-2 py-1 rounded bg-gray-200 text-black text-sm"
+            >
+              {{ concept.status?.title }}
+              <span v-if="concept.status_updated_at">
+                , since {{ formatDateTime(concept.status_updated_at) }}
+              </span>
             </span>
-          </span>
+          </template>
         </td>
-      </tr>
-
-      <tr>
-        <td class="font-semibold px-4 py-2">REMARKS</td>
-        <td class="px-4 py-2">{{ concept.remarks || '—' }}</td>
       </tr>
     </tbody>
   </table>
