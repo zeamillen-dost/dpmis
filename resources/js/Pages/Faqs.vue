@@ -36,8 +36,8 @@ import { Head } from '@inertiajs/vue3';
         </div>
 
         <div>
-          <h2 class="text-xl font-semibold">Q: How to submit a new proposal?</h2>
-          <p class="text-gray-700">A: Please check this step-by-step guide: <a href="https://bit.ly/DPMISGuide" class="text-blue-600 underline">https://bit.ly/DPMISGuide</a>. DOST Forms are also available as guides for submitting your proposal: <a href="https://dpmis.dost.gov.ph/index.php/transparency/downloads/category/2-dost-forms" class="text-blue-600 underline">DOST Forms</a></p>
+          <h2 class="text-xl font-semibold">Q: If you need a guide or template for submitting your proposal, please visit the DOST Forms.</h2>
+          <p class="text-gray-700">A: DOST Forms are available as guides for submitting your proposal: <a href="https://dpmis.dost.gov.ph/index.php/transparency/downloads/category/2-dost-forms" class="text-blue-600 underline">DOST Forms</a></p>
         </div>
 
         <div>
@@ -60,10 +60,10 @@ import { Head } from '@inertiajs/vue3';
           <p class="text-gray-700">A: To learn how to submit a Concept Proposal, just click <a href="https://drive.google.com/file/d/1keQAx4-Twr6vwYZIea5I3RqAhK6gN_Ek/view?usp=sharing" class="text-blue-600 underline">here</a>.</p>
         </div>
 
-      
-
-
-
+        <div>
+          <h2 class="text-xl font-semibold">Q: Is there any manual or guide available for DPMIS V2?</h2>
+          <p class="text-gray-700">A: For more information about the features of DPMIS V2, please click <a href="https://drive.google.com/file/d/1Nqmf6LgHt-C67f1gusxurTsA-6HPG-ZJ/view?usp=sharing" class="text-blue-600 underline">here</a>.</p>
+        </div>
         <p class="text-gray-700 font-bold">*For questions/clarifications, please email the DPMIS Helpdesk at <a href="mailto:pmis@dost.gov.ph" class="text-blue-600 underline">pmis@dost.gov.ph</a>.</p>
       </div>
     </div>
