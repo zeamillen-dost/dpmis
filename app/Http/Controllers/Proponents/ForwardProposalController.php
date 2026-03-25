@@ -581,9 +581,9 @@ class ForwardProposalController extends Controller
                     ?: trim(($userData->first_name ?? '') . ' ' . ($userData->last_name ?? ''))
                 ),
                 'position' => $userData?->designation ?? null,
-                'organization' => $userData?->institution?->title
-                    ?? $userData->institution_other
-                    ?? null,
+                'organization' => $userData?->institution_id == 4386
+                    ? ($userData->institution_other ?? null)
+                    : ($userData?->institution?->title ?? null),
                 'department_division' => $proposal->user_department ?? null,
                 'contact_details' => [
                     'telephone' => $userData->landline ?? null,
@@ -1537,9 +1537,9 @@ class ForwardProposalController extends Controller
 
 
                 // "Organization"
-                'organization' => $userData?->institution?->title
-                    ?? $userData->institution_other
-                    ?? null,
+                'organization' => $userData?->institution_id == 4386
+                    ? ($userData->institution_other ?? null)
+                    : ($userData?->institution?->title ?? null),
 
                 // "Department / Division" (you can also use $userData->department if you have it)
                 'department_division' => $proposal->user_department ?? null,

@@ -188,7 +188,16 @@ const profileImageUrl = computed(() => {
           <div class="bg-blue-200 px-4 py-2 font-bold text-sm text-gray-800">Affiliation</div>
           <table class="w-full table-fixed text-sm border-t border-gray-300">
             <tbody>
-              <tr><td class="px-4 py-2 font-semibold w-1/2">Primary Institution</td><td class="px-4 py-2">{{ userDetails.user_data?.institution?.title  || '—' }}</td></tr>
+              <tr>
+                <td class="px-4 py-2 font-semibold w-1/2">Primary Institution</td>
+                <td class="px-4 py-2">
+                  {{
+                    userDetails.user_data?.institution_id == 4386
+                      ? `Other Agency - ${userDetails.user_data?.institution_other || '—'}`
+                      : (userDetails.user_data?.institution?.title || '—')
+                  }}
+                </td>
+              </tr>
               <tr><td class="px-4 py-2 font-semibold w-1/2">Address</td><td class="px-4 py-2">{{ userDetails.user_data?.address }}</td></tr>
               <tr><td class="px-4 py-2 font-semibold w-1/2">Designation</td><td class="px-4 py-2">{{ userDetails.user_data?.designation }}</td></tr>
               <tr><td class="px-4 py-2 font-semibold w-1/2">Employment Status</td><td class="px-4 py-2">{{ userDetails.user_data?.employment_status }}</td></tr>

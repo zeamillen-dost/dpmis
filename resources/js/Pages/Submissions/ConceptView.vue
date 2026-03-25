@@ -801,7 +801,11 @@ const submissionDetailsRows = computed(() => {
                   {{ concept.user?.user_data?.designation ?? '—' }}
                 </td>
                 <td class="border border-black p-2 break-words">
-                  {{ concept.user?.user_data?.institution?.title ?? '—' }}
+                  {{
+                    concept.user?.user_data?.institution_id == 4386
+                      ? `Other Agency - ${concept.user?.user_data?.institution_other || '—'}`
+                      : (concept.user?.user_data?.institution?.title || '—')
+                  }}
                 </td>
                 <td class="border border-black p-2 break-words">
                   {{ concept.user_department ?? '—' }}
@@ -1350,7 +1354,11 @@ const submissionDetailsRows = computed(() => {
                     {{ concept.user?.user_data?.designation ?? '—' }}
                   </td>
                   <td class="border border-black p-2 break-words">
-                    {{ concept.user?.user_data?.institution?.title ?? '—' }}
+                    {{
+                      concept.user?.user_data?.institution_id == 4386
+                        ? `Other Agency - ${concept.user?.user_data?.institution_other || '—'}`
+                        : (concept.user?.user_data?.institution?.title || '—')
+                    }}
                   </td>
                   <td class="border border-black p-2 break-words">
                     {{ concept.user_department ?? '—' }}

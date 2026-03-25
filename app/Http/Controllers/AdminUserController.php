@@ -917,6 +917,7 @@ class AdminUserController extends Controller
                     ->orWhere('p.public_title', 'like', "%{$search}%")
                     ->orWhere('cp.title', 'like', "%{$search}%")
                     ->orWhere('inst.title', 'like', "%{$search}%")
+                    ->orWhere('ud.institution_other', 'like', "%{$search}%")
                     ->orWhere('u.name', 'like', "%{$search}%")
                     ->orWhere('puser.name', 'like', "%{$search}%")
                     ->orWhere('regagg.region_titles', 'like', "%{$search}%");
@@ -949,7 +950,7 @@ class AdminUserController extends Controller
 
         if (!empty($filterImplAgencyId)) {
             if ($isConceptQuery) {
-                $query->where('inst.agency_id', (int) $filterImplAgencyId);
+                $query->where('ud.institution_id', (int) $filterImplAgencyId);
             } else {
                 $query->where('sd.implementing_agency_id', (int) $filterImplAgencyId);
             }
@@ -1073,8 +1074,18 @@ class AdminUserController extends Controller
                 'cp.title as call_proposal_title',
                 'stat.title as current_status_title',
                 'stat.legend as current_status_legend',
-                'inst.agency_id as implementing_agency_id',
-                'inst.title as implementing_agency_title',
+
+                // ✅ use user_data institution_id directly
+                'ud.institution_id as implementing_agency_id',
+
+                // ✅ if Other Agency (4386), show institution_other
+                DB::raw("
+                    CASE
+                        WHEN ud.institution_id = 4386
+                            THEN CONCAT('Other Agency - ', COALESCE(NULLIF(ud.institution_other, ''), '—'))
+                        ELSE COALESCE(inst.title, '—')
+                    END as implementing_agency_title
+                "),
 
                 DB::raw("
                     CASE
@@ -1134,8 +1145,8 @@ class AdminUserController extends Controller
             $query->where('c.current_status', 1);
         }
 
-        return $query;
-    }
+    return $query;
+}
 
 
     private function getSubmissionDetails($id)
