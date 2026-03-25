@@ -37,7 +37,7 @@ import { Head } from '@inertiajs/vue3';
 
         <div>
           <h2 class="text-xl font-semibold">Q: If you need a guide or template for submitting your proposal, please visit the DOST Forms.</h2>
-          <p class="text-gray-700">A: DOST Forms are available as guides for submitting your proposal: <a href="https://dpmis.dost.gov.ph/index.php/transparency/downloads/category/2-dost-forms" class="text-blue-600 underline">DOST Forms</a></p>
+          <p class="text-gray-700">A: DOST Forms are available as guides for submitting your proposal: <a href="https://dpmisv2.dost.gov.ph/downloads" class="text-blue-600 underline">DOST Forms</a></p>
         </div>
 
         <div>
