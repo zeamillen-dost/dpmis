@@ -335,10 +335,18 @@ function getHNRDAItem(id) {
 }
 
 const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
+const acceptedTerms = ref(false);
 
 /* ---------------- nav ---------------- */
 const handleNext = async () => {
   if (isSubmitting.value) return
+  if (!acceptedTerms.value) {
+    return Swal.fire(
+      'Terms required',
+      'Please read and accept the Terms and Conditions before submitting.',
+      'warning'
+    );
+  }
 
   isSubmitting.value = true
 
@@ -437,31 +445,66 @@ const lineItemBudget = ref([])
 const isLoadingBudget = ref(false)
 
 async function fetchLineItemBudget() {
-  //console.log('[S7] fetchLineItemBudget() → isProgram:', isProgram.value, 'proposalType:', proposalType.value)
+  if (!submissionId.value) return
 
-  if (!submissionId) return
   isLoadingBudget.value = true
 
   try {
     let res
+
     if (isProgram.value) {
       res = await axios.get(`/submissions/${submissionId.value}/program-lib-budget`)
     } else {
       res = await axios.get(`/submissions/${submissionId.value}/lib-budget`)
     }
 
-    if (res.data.ok) {
-      lineItemBudget.value = res.data.budget
-      //console.log('[S7] Fetched LIB:', lineItemBudget.value)
+    const payload = res.data || {}
+
+    if (isProgram.value) {
+      const rows = Array.isArray(payload.rows)
+        ? payload.rows
+        : Array.isArray(payload.budget)
+          ? payload.budget
+          : Array.isArray(payload)
+            ? payload
+            : []
+
+      lineItemBudget.value = rows.map((row, index) => ({
+        ...row,
+        submission_id: row.submission_id ?? index,
+        title: row.title ?? row.project_title ?? 'Untitled Project',
+        counterpart_total: Number(row.counterpart_total || 0),
+        dost_total: Number(row.dost_total || 0),
+        lib_total: Number(row.lib_total || 0),
+        reference_id: row.reference_id ?? 1,
+      }))
     } else {
-      console.warn('[S7] Failed to fetch line item budget:', res.data.message)
+      const rows = Array.isArray(payload.rows)
+        ? payload.rows
+        : Array.isArray(payload.budget)
+          ? payload.budget
+          : Array.isArray(payload)
+            ? payload
+            : []
+
+      lineItemBudget.value = rows.map((row, index) => ({
+        year: row.year ?? row.cyear ?? index + 1,
+        counterpart: Number(row.counterpart || row.counterpart_total || 0),
+        dost: Number(row.dost || row.dost_total || 0),
+        total: Number(row.total || row.lib_total || 0),
+      }))
     }
+
+    console.log('[S7] LIB response:', payload)
+    console.log('[S7] lineItemBudget mapped:', lineItemBudget.value)
   } catch (e) {
     console.error('[S7] Error fetching budget:', e)
+    lineItemBudget.value = []
   } finally {
     isLoadingBudget.value = false
   }
 }
+
 // Dynamic labels/headings like Step2b
 const detailsHeader = computed(() => isProgram.value ? 'Step 2: Program Details' : 'Step 2: Project Details')
 const titleLabel    = computed(() => isProgram.value ? 'Program Title' : 'Project Title')
@@ -1005,6 +1048,38 @@ const cooperatingAgencyTitles = computed(() => {
           </table>
         </section>
       </div>
+
+                  <!-- Terms & Conditions -->
+            <section id="termsSection" class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
+              <h2 class="text-xl font-semibold text-blue-800 border-b pb-2">Confirm Terms and Conditions</h2>
+
+              <!-- Scrollable content box -->
+              <div class="max-h-64 overflow-y-auto p-4 bg-gray-50 border rounded text-md leading-relaxed space-y-4">
+                <p class="font-semibold">DOST Terms and Conditions</p>
+                <p>1) I agree to provide soft copies of the proposal and supplementary files of my research for paperless review, and submit all the required documents or reports as requested by the DOST.</p>
+                <p>2) I understand that this submission and all it contains will be forwarded to Technical Reviewers for review and that communications regarding this research proposal will be strictly between me, the DOST and the assigned Technical Reviewers.</p>
+                <p>3) I understand that my research will be indexed in DOST Project Management Information System, and will be treated with confidentiality at all times.</p>
+                <p>4) I understand that DOST may make available the general information and brief description or abstract of my research to the general public once the research is approved or completed. In no case however, shall public disclosure about the research be made, by me or by DOST, which would constitute a prejudicial disclosure or compromise the full protection of intellectual property/ies, or include disclosure of confidential information.</p>
+              </div>
+
+            <!-- Centered checkbox + label -->
+              <div class="flex justify-center">
+                <label class="inline-flex items-start gap-3 mx-auto w-fit">
+                  <input
+                    type="checkbox"
+                    v-model="acceptedTerms"
+                    class="mt-1 h-4 w-4 border-gray-300 rounded"
+                    aria-describedby="termsHelp"
+                  />
+                  <span class="text-md text-left">
+                    <span class="font-semibold">
+                      Accept Terms and Conditions <span class="text-red-500">*</span>
+                    </span><br />
+                    Yes, I understand and accept all the above Terms and Conditions.
+                  </span>
+                </label>
+              </div>  
+            </section>
     <!-- Footer Buttons -->
     <div class="mt-6 flex justify-between">
       <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-red-700">← Back</button>
