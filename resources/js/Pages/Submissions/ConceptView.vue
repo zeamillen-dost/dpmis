@@ -582,13 +582,13 @@ const submissionDetailsRows = computed(() => {
   }
 
   // LAST UPDATE
-  if (hasValue(concept.value?.last_modified)) {
-    rows.push({
-      label: 'LAST UPDATE',
-      type: 'text',
-      value: concept.value.last_modified,
-    })
-  }
+  // if (hasValue(concept.value?.last_modified)) {
+  //   rows.push({
+  //     label: 'LAST UPDATE',
+  //     type: 'text',
+  //     value: concept.value.last_modified,
+  //   })
+  // }
 
   // CURRENT STATUS
   if (latestStatus.value || hasValue(concept.value?.status?.title)) {
