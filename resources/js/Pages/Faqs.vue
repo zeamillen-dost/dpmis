@@ -62,7 +62,7 @@ import { Head } from '@inertiajs/vue3';
 
         <div>
           <h2 class="text-xl font-semibold">Q: Is there any manual or guide available for DPMIS V2?</h2>
-          <p class="text-gray-700">A: For more information about the features of DPMIS V2, please click <a href="https://drive.google.com/file/d/1Nqmf6LgHt-C67f1gusxurTsA-6HPG-ZJ/view?usp=sharing" class="text-blue-600 underline">here</a>.</p>
+          <p class="text-gray-700">A: For more information about the features of DPMIS V2, please click <a href="https://docs.google.com/document/d/1s1rKnBeIYCB4a6hguWwKO_wwUJFOk4TFFo8r3VrO1e0/edit?usp=sharing" class="text-blue-600 underline">here</a>.</p>
         </div>
         <p class="text-gray-700 font-bold">*For questions/clarifications, please email the DPMIS Helpdesk at <a href="mailto:pmis@dost.gov.ph" class="text-blue-600 underline">pmis@dost.gov.ph</a>.</p>
       </div>
