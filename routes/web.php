@@ -618,7 +618,7 @@ Route::get('/chatbot', function () {
     return Inertia::render('Chatbot');
 });
 Route::get('/libraries/api/agencies/by-ids', [FullBlownSubmissionsController::class, 'byIds']);
-Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLibBudget']);
+
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/admin/rd-plan', [RdPlanController::class, 'index'])->name('admin.rd-plan');
