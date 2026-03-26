@@ -4411,43 +4411,51 @@ public function listBySubmission($submission_id)
 private function getLineItemBudgetSummaryData($submissionId)
 {
     $libs = SubmissionLib::where('submission_id', $submissionId)->get();
+
     $budgetData = [];
+    $overallDostTotal = 0;
+    $overallCounterpartTotal = 0;
 
     foreach ($libs as $index => $lib) {
         $libItems = SubmissionLibItems::where('lib_id', $lib->lib_id)->get();
 
-        // ✅ get all agency IDs from counterpart_dost for this year/lib
-        $agencyIds = $libItems
+        // ✅ dynamic counterpart columns only
+        // DOST stays as a fixed column
+        $counterpartAgencyIds = $libItems
+            ->filter(function ($item) {
+                return (int) $item->counterpart_agency_id !== 0
+                    && !empty($item->counterpart_dost);
+            })
             ->pluck('counterpart_dost')
-            ->filter(fn($id) => !is_null($id) && $id !== '' && (int) $id !== 0)
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->unique()
             ->values();
 
-        $agencyMap = Agencies::whereIn('agency_id', $agencyIds)
-            ->pluck('title', 'agency_id')
+        $agencyColumns = Agencies::whereIn('agency_id', $counterpartAgencyIds)
+            ->get(['agency_id', 'title'])
+            ->map(function ($agency) {
+                return [
+                    'agency_id' => (int) $agency->agency_id,
+                    'title'     => $agency->title,
+                ];
+            })
+            ->values()
             ->toArray();
 
         $categories = [
             1 => [
                 'title' => 'Personnel Services',
                 'items' => [],
-                'totals_by_agency' => [],
             ],
             2 => [
                 'title' => 'Maintenance and Other Operating Expenses',
                 'items' => [],
-                'totals_by_agency' => [],
             ],
             3 => [
                 'title' => 'Capital Outlay',
                 'items' => [],
-                'totals_by_agency' => [],
             ],
         ];
-
-        $agencyColumns = [];
-        $yearTotalsByAgency = [];
 
         foreach ($libItems as $item) {
             $amount = (float) ($item->amount ?? 0);
@@ -4458,7 +4466,7 @@ private function getLineItemBudgetSummaryData($submissionId)
             }
 
             // =========================================
-            // Resolve title / description
+            // Resolve display title
             // =========================================
             if ((int) $item->item === 1) {
                 $item->resolved_title = '–';
@@ -4487,9 +4495,7 @@ private function getLineItemBudgetSummaryData($submissionId)
                         );
                     }
                 }
-            }
-
-            elseif ((int) $item->item === 2) {
+            } elseif ((int) $item->item === 2) {
                 $mooeTitle = null;
                 $subcatTitle = null;
                 $itemTitle = null;
@@ -4515,15 +4521,13 @@ private function getLineItemBudgetSummaryData($submissionId)
                     $itemTitle,
                     $item->mooe_specification,
                 ], function ($value) {
-                    return !is_null($value) && $value !== '' && $value !== '–';
+                    return !is_null($value) && $value !== '' && $value !== '–' && $value !== 0;
                 });
 
                 $item->resolved_title = !empty($parts)
                     ? implode(' → ', $parts)
                     : '–';
-            }
-
-            elseif ((int) $item->item === 3) {
+            } elseif ((int) $item->item === 3) {
                 if (!empty($item->co_description)) {
                     $qty = $item->co_quantity ?? 0;
                     $unitAmount = $item->co_amount ?? 0;
@@ -4537,51 +4541,40 @@ private function getLineItemBudgetSummaryData($submissionId)
                 } else {
                     $item->resolved_title = '–';
                 }
-            }
-
-            else {
+            } else {
                 $item->resolved_title = '–';
             }
 
             // =========================================
-            // ✅ Funding agency column comes from counterpart_dost
+            // Fixed DOST column + dynamic counterpart column
             // =========================================
-            $fundingAgencyId = (int) ($item->counterpart_dost ?: 0);
-            $fundingAgencyTitle = $agencyMap[$fundingAgencyId] ?? 'Unknown Agency';
+            $item->is_dost = (int) $item->counterpart_agency_id === 0;
+            $item->column_agency_id = $item->is_dost ? null : (int) ($item->counterpart_dost ?? 0);
 
-            $item->funding_agency_id = $fundingAgencyId;
-            $item->funding_agency_title = $fundingAgencyTitle;
-
-            if (!isset($agencyColumns[$fundingAgencyId])) {
-                $agencyColumns[$fundingAgencyId] = [
-                    'agency_id' => $fundingAgencyId,
-                    'title' => $fundingAgencyTitle,
-                ];
+            if ($item->is_dost) {
+                $overallDostTotal += $amount;
+            } else {
+                $overallCounterpartTotal += $amount;
             }
 
             $categories[$item->item]['items'][] = $item;
-
-            if (!isset($categories[$item->item]['totals_by_agency'][$fundingAgencyId])) {
-                $categories[$item->item]['totals_by_agency'][$fundingAgencyId] = 0;
-            }
-            $categories[$item->item]['totals_by_agency'][$fundingAgencyId] += $amount;
-
-            if (!isset($yearTotalsByAgency[$fundingAgencyId])) {
-                $yearTotalsByAgency[$fundingAgencyId] = 0;
-            }
-            $yearTotalsByAgency[$fundingAgencyId] += $amount;
         }
 
         $budgetData[] = [
             'year' => $lib->cyear ?? ('Year ' . ($index + 1)),
-            'agency_columns' => array_values($agencyColumns),
+            'agency_columns' => $agencyColumns,
             'categories' => $categories,
-            'totals_by_agency' => $yearTotalsByAgency,
-            'grand_total' => array_sum($yearTotalsByAgency),
         ];
     }
 
-    return $budgetData;
+    return [
+        'years' => $budgetData,
+        'overall_totals' => [
+            'dost' => $overallDostTotal,
+            'counterpart' => $overallCounterpartTotal,
+            'total' => $overallDostTotal + $overallCounterpartTotal,
+        ],
+    ];
 }
 
     public static function toWords($num): string {
@@ -4764,24 +4757,25 @@ private function getLineItemBudgetSummaryData($submissionId)
                 'revisions' => $submission->revisions,
             ]),
 
-            'availableActions'     => $availableActions,
-            'projectProposalStaff' => $projectProposalStaff,
-            'pillars'              => DostPillars::all(),
-            'priorityAreas'        => PriorityAreas::all(),
-            'socioeconomic'        => Socioeconomic::all(),
-            'portfolios'           => Portfolio::all(),
-            'hnrda'                => HNRDA::all(),
-            'hnrdaItems'           => HNRDAItems::all(),
-            'sdgs'                 => SDG::all(),
-            'grantTypes'           => ResearchGrantTypes::all(),
-            'agencies'             => Agencies::all(),
-            'sites'                => $sites,
-            'budget_summary'       => $libSummary,
-            'files'                => $file,
-            'messages'             => $messages,
-            'projectTeamMembers'   => $projectTeamMembers,
-            'statuses'             => $statuses,
-            'componentProjects' => $componentProjects,
+            'availableActions'      => $availableActions,
+            'projectProposalStaff'  => $projectProposalStaff,
+            'pillars'               => DostPillars::all(),
+            'priorityAreas'         => PriorityAreas::all(),
+            'socioeconomic'         => Socioeconomic::all(),
+            'portfolios'            => Portfolio::all(),
+            'hnrda'                 => HNRDA::all(),
+            'hnrdaItems'            => HNRDAItems::all(),
+            'sdgs'                  => SDG::all(),
+            'grantTypes'            => ResearchGrantTypes::all(),
+            'agencies'              => Agencies::all(),
+            'sites'                 => $sites,
+            'budget_summary'        => $libSummary['years'],
+            'budget_overall_totals' => $libSummary['overall_totals'],
+            'files'                 => $file,
+            'messages'              => $messages,
+            'projectTeamMembers'    => $projectTeamMembers,
+            'statuses'              => $statuses,
+            'componentProjects'     => $componentProjects,
         ]);
     }
 
