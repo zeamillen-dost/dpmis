@@ -1,10 +1,10 @@
   <script setup>
-  import { ref, computed, watchEffect, nextTick } from 'vue';
-  import { usePage, Link, router } from '@inertiajs/vue3';
-  import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
-  import Exportbutton from '@/Components/ExportButton.vue';
-  import html2pdf from 'html2pdf.js';
-  import Swal from 'sweetalert2';
+import { ref, computed, watchEffect, nextTick } from 'vue';
+import { usePage, Link, router } from '@inertiajs/vue3';
+import Exportbutton from '@/Components/ExportButton.vue';
+import html2pdf from 'html2pdf.js';
+import Swal from 'sweetalert2';
+import axios from 'axios';
 
 
   defineProps({
@@ -618,6 +618,28 @@ const submissionDetailsRows = computed(() => {
 
   return rows
 })
+
+const selectedStatusAction = ref('')
+
+const handleStatusAction = async () => {
+  if (!selectedStatusAction.value) return
+
+  try {
+    if (selectedStatusAction.value === 'forward') {
+      await autoForwardToCouncil()
+    } else if (selectedStatusAction.value === 'withdrawn') {
+      await submitAdminDecision('withdrawn')
+    } else if (selectedStatusAction.value === 'disapproved') {
+      await submitAdminDecision('disapproved')
+    }
+  } finally {
+    selectedStatusAction.value = ''
+  }
+}
+
+const latestStatusLabel = computed(() => {
+  return latestStatus.value?.status || concept.value?.status?.title || '—'
+})
   </script>
 
 
@@ -693,8 +715,7 @@ const submissionDetailsRows = computed(() => {
 
    
   <!-- Navigation Tiles -->
-  <div class="max-w-6xl mx-auto mt-4 grid grid-cols-3 border border-gray-300 rounded overflow-hidden text-center text-blue-700 font-medium text-sm shadow-sm">
-    <!-- DETAILS -->
+<div class="max-w-6xl mx-auto mt-4 grid grid-cols-4 border border-gray-300 rounded overflow-hidden text-center text-blue-700 font-medium text-sm shadow-sm">    <!-- DETAILS -->
     <div :class="['py-3 hover:bg-blue-50 cursor-pointer transition', activeTile === 'details' ? 'bg-blue-100 font-bold' : '']" @click="setActiveTile('details')">
       <font-awesome-icon icon="file-alt" class="mr-1 text-xs" />
       Details
@@ -718,36 +739,52 @@ const submissionDetailsRows = computed(() => {
 
   <!-- Export Button Aligned to Left -->
   <br/>
-    <div v-if="activeTile === 'actions'" class="max-w-6xl mx-auto flex justify-end mt-2 mb-6 px-4 gap-4 flex-wrap">
-      <Exportbutton @click="exportToPDF">
-        EXPORT TO PDF
-      </Exportbutton>
+<br/>
+<div
+  v-if="activeTile === 'actions'"
+  class="max-w-6xl mx-auto flex justify-end items-center mt-2 mb-6 px-4 gap-4 flex-wrap"
+>
+  <Exportbutton @click="exportToPDF">
+    EXPORT TO PDF
+  </Exportbutton>
 
-      <ForwardProposalButton
+  <div class="flex items-center gap-2">
+    <label for="statusAction" class="font-semibold text-gray-700">
+      Status:
+    </label>
+
+    <select
+      id="statusAction"
+      v-model="selectedStatusAction"
+      @change="handleStatusAction"
+      :disabled="isFinalDecisionStatus"
+      class="px-4 py-2 rounded border border-gray-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      <option value="">Select action</option>
+
+      <option
         v-if="canForwardToCouncil"
-        @click="autoForwardToCouncil"
+        value="forward"
       >
-        FORWARD TO COUNCIL
-      </ForwardProposalButton>
+        Forward to Council
+      </option>
 
-      <button
+      <option
         v-if="canManageAdminDecision"
-        @click="submitAdminDecision('withdrawn')"
-        :disabled="isFinalDecisionStatus"
-        class="px-4 py-2 rounded shadow font-semibold text-white bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        value="withdrawn"
       >
-        WITHDRAW
-      </button>
+        Withdraw
+      </option>
 
-      <button
+      <option
         v-if="canManageAdminDecision"
-        @click="submitAdminDecision('disapproved')"
-        :disabled="isFinalDecisionStatus"
-        class="px-4 py-2 rounded shadow font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        value="disapproved"
       >
-        DISAPPROVE
-      </button>
+        Disapprove
+      </option>
+    </select>
   </div>
+</div>
 
     <!-- Project (2, 4, 6, 7) -->
     <div v-if="activeTile === 'details' && [2, 4, 6, 7].includes(concept.proposal_type)">
