@@ -330,21 +330,12 @@ function toggleYear(index) {
 }
 
 const overallTotals = computed(() => {
-  const budgets = budget_summary.value
-  if (!Array.isArray(budgets)) {
-    return { dost: 0, counterpart: 0, total: 0 };
+  return page.props.budget_overall_totals ?? {
+    dost: 0,
+    counterpart: 0,
+    total: 0,
   }
-
-  return budgets.reduce(
-    (acc, b) => {
-      acc.dost += b?.totals?.dost || 0;
-      acc.counterpart += b?.totals?.counterpart || 0;
-      acc.total += b?.totals?.total || 0;
-      return acc;
-    },
-    { dost: 0, counterpart: 0, total: 0 }
-  );
-});
+})
 
 function formatDate(date) {
   if (!date) return '—';
@@ -1878,20 +1869,11 @@ onMounted(() => {
 </transition>
             </div>
 
-<div class="mt-6 text-right font-semibold">
-  <div>
-    Overall Total Proposed DOST Fund:
-    {{ formatCurrency(budgetOverallTotals.dost) }}
+  <div class="text-right font-bold mt-4 space-y-1">
+    <div>Overall Total Proposed DOST Fund: {{ formatCurrency(overallTotals.dost) }}</div>
+    <div>Overall Total Proposed Counterpart Fund: {{ formatCurrency(overallTotals.counterpart) }}</div>
+    <div>Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}</div>
   </div>
-  <div>
-    Overall Total Proposed Counterpart Fund:
-    {{ formatCurrency(budgetOverallTotals.counterpart) }}
-  </div>
-  <div>
-    Overall Total Proposed Budget:
-    {{ formatCurrency(budgetOverallTotals.total) }}
-  </div>
-</div>
         </template>
 
     <!-- REVISION HISTORY -->
