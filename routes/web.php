@@ -334,7 +334,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:5,1')
             ->name('profile.image.update');
     });
-
+Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLibBudget']);
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::get('/admin/users-management', function () {

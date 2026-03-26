@@ -4974,7 +4974,71 @@ public function convertToProject(Request $request, $submissionId)
     }
 }
 
+public function getLibBudget($submissionId)
+{
+    $submission = Submissions::findOrFail($submissionId);
 
+    $isProgram = in_array((int) $submission->proposal_type, [1, 3, 5]);
+
+    if ($isProgram) {
+        // ✅ Program = consolidate only its component projects
+        $projects = Submissions::with(['submissionData', 'lib.items'])
+            ->where('reference_id', $submissionId)
+            ->whereIn('proposal_type', [2, 4, 6, 7]) // component project types only
+            ->orderBy('submission_id')
+            ->get();
+    } else {
+        // ✅ Project = only its own LIB
+        $projects = Submissions::with(['submissionData', 'lib.items'])
+            ->where('submission_id', $submissionId)
+            ->get();
+    }
+
+    $rows = $projects->map(function ($project) {
+        $allItems = collect();
+
+        foreach ($project->lib ?? [] as $lib) {
+            $allItems = $allItems->merge($lib->items ?? []);
+        }
+
+        $counterpartTotal = (float) $allItems
+            ->filter(function ($item) {
+                return !is_null($item->counterpart_agency_id)
+                    && (int) $item->counterpart_agency_id !== 0;
+            })
+            ->sum(function ($item) {
+                return (float) ($item->amount ?? 0);
+            });
+
+        $dostTotal = (float) $allItems
+            ->filter(function ($item) {
+                return is_null($item->counterpart_agency_id)
+                    || (int) $item->counterpart_agency_id === 0;
+            })
+            ->sum(function ($item) {
+                return (float) ($item->amount ?? 0);
+            });
+
+        return [
+            'submission_id'     => $project->submission_id,
+            'project_title'     => $project->submissionData->public_title
+                                    ?? $project->public_title
+                                    ?? 'Untitled Project',
+            'counterpart_total' => round($counterpartTotal, 2),
+            'dost_total'        => round($dostTotal, 2),
+            'lib_total'         => round($counterpartTotal + $dostTotal, 2),
+        ];
+    })->values();
+
+    return response()->json([
+        'rows' => $rows,
+        'totals' => [
+            'counterpart_total' => round($rows->sum('counterpart_total'), 2),
+            'dost_total'        => round($rows->sum('dost_total'), 2),
+            'grand_total'       => round($rows->sum('lib_total'), 2),
+        ],
+    ]);
+}
 
 
 
