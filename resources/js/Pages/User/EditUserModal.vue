@@ -159,7 +159,7 @@ const submitProfileImage = async () => {
       </button>
       <!-- Profile Header -->
         <div class="text-center">
-            <img :src="route('profile.image', props.user.user_data?.image)" alt="Profile Picture" class="block mx-auto  w-32 h-32 object-cover rounded-full border mb-4"/>
+            <img  :src="route('profile.image', props.user.id)" alt="Profile Picture" class="block mx-auto  w-32 h-32 object-cover rounded-full border mb-4"/>
                 <div class="mt-2">
                     DOST Researcher ID: {{ props.user.user_data?.dost_researcher_id }}<br />
                     Date of Registration:

@@ -19,11 +19,11 @@ const menus = ref([
     menus: [
       { divider: true, title: 'NEW & RECEIVED PROPOSALS' },
       { name: 'New Submitted Fullblown Proposals', link: '/admin/proposals/view?type=new-fullblown-received', icon: 'folder-open', color: 'bg-green-100' },
-      { name: 'All Concept Submissions', link: '/admin/proposals/view?type=all-concept-submissions', icon: 'folder-open', color: 'bg-green-100' },
       { name: 'New Submitted Concept Proposals', link: '/admin/proposals/view?type=new-concept-received', icon: 'folder-open', color: 'bg-green-100' },
       { name: "New Received Proposals From Council's CFP", link: '/admin/proposals/view?type=council-cfp', icon: 'folder-open', color: 'bg-green-100' },
       { name: "New Received Technicom Proposals", link: '/admin/proposals/view?type=technicom', icon: 'folder-open', color: 'bg-green-100' },
-      { name: "All Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
+      { name: 'All Concept Submissions', link: '/admin/proposals/view?type=all-concept-submissions', icon: 'folder-open', color: 'bg-green-100' },
+      { name: "All Fullblown Submissions", link: '/admin/proposals/view?type=all', icon: 'folder-open', color: 'bg-green-100' },
 
       { divider: true, title: 'PROJECT STATUS FLOW' },
       { name: 'Draft Fullblown Proposals', link: '/admin/proposals/view?type=drafts', icon: 'file-pen', color: 'bg-indigo-200' },
