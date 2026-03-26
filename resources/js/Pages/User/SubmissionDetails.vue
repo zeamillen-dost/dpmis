@@ -1129,29 +1129,7 @@ onMounted(() => {
   fetchLibBudget();
 });
 
-function formatBudgetItemText(item, catTitle) {
-  if (item?.resolved_title) return item.resolved_title;
 
-  if (catTitle.includes('Personnel') && item?.ps_item_id) {
-    return `${item.ps_quantity || 0}x Item #${item.ps_item_id} × ${item.ps_num_duration || 0} mo(s)`;
-  }
-
-  if (catTitle.includes('Maintenance')) {
-    const mooe = item?.mooe?.title || item?.mooe_title || item?.mooe_id || '';
-    const subcat = item?.mooe_subcat?.title || item?.mooe_subcat_title || item?.mooe_subcat_id || '';
-    const mooeItem = item?.mooe_item?.title || item?.mooe_item_title || item?.mooe_item_id || '';
-    const spec = item?.mooe_specification || '';
-
-    const parts = [mooe, subcat, mooeItem].filter(Boolean).join(' -> ');
-    return spec ? `${parts} -> ${spec}` : parts || '–';
-  }
-
-  if (catTitle.includes('Capital') && item?.co_description) {
-    return `${item.co_quantity || 0}x ${item.co_description} (₱${formatCurrency(item.co_amount || 0)} per item)`;
-  }
-
-  return '–';
-}
 </script>
 
 <template>
@@ -1855,9 +1833,36 @@ function formatBudgetItemText(item, catTitle) {
                                 </thead>
                                 <tbody>
                                     <tr v-for="item in cat.items" :key="item.lib_item_id">
-                                      <td class="border px-3 py-1 text-sm text-gray-800">
-                                        {{ formatBudgetItemText(item, cat.title) }}
-                                      </td>
+                                        <td class="border px-3 py-1 text-sm text-gray-800">
+                                            <template v-if="item.resolved_title">
+                                                <span v-html="item.resolved_title"></span>
+                                            </template>
+
+                                            <template v-else-if="cat.title.includes('Personnel') && item.ps_item_id">
+                                                {{ item.ps_quantity }}x Item #{{ item.ps_item_id }} × {{ item.ps_num_duration }} mo(s)
+                                            </template>
+
+                                            <template v-else-if="cat.title.includes('Maintenance')">
+                                              {{
+                                                [
+                                                  item.mooe?.title || item.mooe_title || item.mooe_id,
+                                                  item.mooe_subcat?.title || item.mooe_subcat_title || item.mooe_subcat_id,
+                                                  item.mooe_item?.title || item.mooe_item_title || item.mooe_item_id
+                                                ]
+                                                  .filter(Boolean)
+                                                  .join(' -> ')
+                                              }}
+                                              <span v-if="item.mooe_specification">
+                                                -> {{ item.mooe_specification }}
+                                              </span>
+                                            </template>
+
+                                            <template v-else-if="cat.title.includes('Capital') && item.co_description">
+                                                {{ item.co_quantity }}x {{ item.co_description }} (₱{{ formatCurrency(item.co_amount) }} per item)
+                                            </template>
+
+                                            <template v-else>–</template>
+                                        </td>
 
                                         <td class="border px-3 py-1 text-right">
                                             <span v-if="item.counterpart_agency_id == 0">{{ formatCurrency(item.amount) }}</span>
