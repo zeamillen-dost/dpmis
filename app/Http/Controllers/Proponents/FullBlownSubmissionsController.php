@@ -4408,146 +4408,181 @@ public function listBySubmission($submission_id)
             ->get();
     }
 
-    private function getLineItemBudgetSummaryData($submissionId)
-    {
-        $libs = SubmissionLib::where('submission_id', $submissionId)->get();
-        $budgetData = [];
+private function getLineItemBudgetSummaryData($submissionId)
+{
+    $libs = SubmissionLib::where('submission_id', $submissionId)->get();
+    $budgetData = [];
 
-        foreach ($libs as $index => $lib) {
-            $libItems = SubmissionLibItems::where('lib_id', $lib->lib_id)->get();
+    foreach ($libs as $index => $lib) {
+        $libItems = SubmissionLibItems::where('lib_id', $lib->lib_id)->get();
 
-            $categories = [
-                1 => ['title' => 'Personnel Services', 'dost' => 0, 'counterpart' => 0, 'items' => []],
-                2 => ['title' => 'Maintenance and Other Operating Expenses', 'dost' => 0, 'counterpart' => 0, 'items' => []],
-                3 => ['title' => 'Capital Outlay', 'dost' => 0, 'counterpart' => 0, 'items' => []],
-            ];
+        // ✅ get all agency IDs from counterpart_dost for this year/lib
+        $agencyIds = $libItems
+            ->pluck('counterpart_dost')
+            ->filter(fn($id) => !is_null($id) && $id !== '' && (int) $id !== 0)
+            ->map(fn($id) => (int) $id)
+            ->unique()
+            ->values();
 
-            foreach ($libItems as $item) {
-                $amount = floatval($item->amount);
-                $category = $categories[$item->item] ?? null;
+        $agencyMap = Agencies::whereIn('agency_id', $agencyIds)
+            ->pluck('title', 'agency_id')
+            ->toArray();
 
-                // =========================
-                // PERSONNEL SERVICES
-                // =========================
-                if ((int) $item->item === 1) {
-                    $item->resolved_title = '–';
+        $categories = [
+            1 => [
+                'title' => 'Personnel Services',
+                'items' => [],
+                'totals_by_agency' => [],
+            ],
+            2 => [
+                'title' => 'Maintenance and Other Operating Expenses',
+                'items' => [],
+                'totals_by_agency' => [],
+            ],
+            3 => [
+                'title' => 'Capital Outlay',
+                'items' => [],
+                'totals_by_agency' => [],
+            ],
+        ];
 
-                    if ($item->ps_item_id) {
-                        $psItem = PersonalServiceItems::with('personalService')->find($item->ps_item_id);
+        $agencyColumns = [];
+        $yearTotalsByAgency = [];
 
-                        if ($psItem && $psItem->personalService) {
-                            $positionTitle = $psItem->personalService->title;
-                            $salary = $psItem->salary ?? 0;
+        foreach ($libItems as $item) {
+            $amount = (float) ($item->amount ?? 0);
+            $category = $categories[$item->item] ?? null;
 
-                            $qty = $item->ps_quantity ?? 0;
-                            $months = $item->ps_num_duration ?? 0;
+            if (!$category) {
+                continue;
+            }
 
-                            $costTypeLabel = (int) $item->cost_type === 0 ? 'Direct Cost' : 'Indirect Cost';
-                            $psTypeLabel = (int) $item->ps_type === 0 ? 'Salary' : 'Honoraria';
+            // =========================================
+            // Resolve title / description
+            // =========================================
+            if ((int) $item->item === 1) {
+                $item->resolved_title = '–';
 
-                            $item->resolved_title = sprintf(
-                                '<strong>%s - %s</strong><br>%d %s at ₱%s/month × %d month(s)',
-                                $costTypeLabel,
-                                $psTypeLabel,
-                                $qty,
-                                $positionTitle,
-                                number_format($salary, 2),
-                                $months
-                            );
-                        }
-                    }
-                }
+                if ($item->ps_item_id) {
+                    $psItem = PersonalServiceItems::with('personalService')->find($item->ps_item_id);
 
-                // =========================
-                // MOOE
-                // =========================
-                elseif ((int) $item->item === 2) {
-                    $mooeTitle = null;
-                    $subcatTitle = null;
-                    $itemTitle = null;
+                    if ($psItem && $psItem->personalService) {
+                        $positionTitle = $psItem->personalService->title;
+                        $salary = $psItem->salary ?? 0;
 
-                    if (!empty($item->mooe_id)) {
-                        $mooe = MOOE::find($item->mooe_id);
-                        $mooeTitle = $mooe?->title;
-                    }
+                        $qty = $item->ps_quantity ?? 0;
+                        $months = $item->ps_num_duration ?? 0;
 
-                    if (!empty($item->mooe_subcat_id)) {
-                        $mooeSubcat = MOOESubcategories::find($item->mooe_subcat_id);
-                        $subcatTitle = $mooeSubcat?->title;
-                    }
-
-                    if (!empty($item->mooe_item_id)) {
-                        $mooeItem = MOOEItems::find($item->mooe_item_id);
-                        $itemTitle = $mooeItem?->title;
-                    }
-
-                    $parts = array_filter([
-                        $mooeTitle,
-                        $subcatTitle,
-                        $itemTitle,
-                        $item->mooe_specification,
-                    ], function ($value) {
-                        return !is_null($value) && $value !== '' && $value !== '–';
-                    });
-
-                    $item->resolved_title = !empty($parts)
-                        ? implode(' → ', $parts)
-                        : '–';
-                }
-
-                // =========================
-                // CAPITAL OUTLAY
-                // =========================
-                elseif ((int) $item->item === 3) {
-                    if (!empty($item->co_description)) {
-                        $qty = $item->co_quantity ?? 0;
-                        $unitAmount = $item->co_amount ?? 0;
+                        $costTypeLabel = (int) $item->cost_type === 0 ? 'Direct Cost' : 'Indirect Cost';
+                        $psTypeLabel = (int) $item->ps_type === 0 ? 'Salary' : 'Honoraria';
 
                         $item->resolved_title = sprintf(
-                            '%d × %s at ₱%s each',
+                            '<strong>%s - %s</strong><br>%d %s at ₱%s/month × %d month(s)',
+                            $costTypeLabel,
+                            $psTypeLabel,
                             $qty,
-                            $item->co_description,
-                            number_format($unitAmount, 2)
+                            $positionTitle,
+                            number_format($salary, 2),
+                            $months
                         );
-                    } else {
-                        $item->resolved_title = '–';
-                    }
-                }
-
-                // =========================
-                // UNKNOWN / FALLBACK
-                // =========================
-                else {
-                    $item->resolved_title = '–';
-                }
-
-                if ($category) {
-                    $categories[$item->item]['items'][] = $item;
-
-                    if ((int) $item->counterpart_agency_id !== 0) {
-                        $categories[$item->item]['counterpart'] += $amount;
-                    } else {
-                        $categories[$item->item]['dost'] += $amount;
                     }
                 }
             }
 
-            $yearTotalDOST = array_sum(array_column($categories, 'dost'));
-            $yearTotalCounterpart = array_sum(array_column($categories, 'counterpart'));
+            elseif ((int) $item->item === 2) {
+                $mooeTitle = null;
+                $subcatTitle = null;
+                $itemTitle = null;
 
-            $budgetData[] = [
-                'year' => $lib->cyear ?? ($index + 1),
-                'categories' => $categories,
-                'totals' => [
-                    'dost' => $yearTotalDOST,
-                    'counterpart' => $yearTotalCounterpart,
-                    'total' => $yearTotalDOST + $yearTotalCounterpart,
-                ],
-            ];
+                if (!empty($item->mooe_id)) {
+                    $mooe = MOOE::find($item->mooe_id);
+                    $mooeTitle = $mooe?->title;
+                }
+
+                if (!empty($item->mooe_subcat_id)) {
+                    $mooeSubcat = MOOESubcategories::find($item->mooe_subcat_id);
+                    $subcatTitle = $mooeSubcat?->title;
+                }
+
+                if (!empty($item->mooe_item_id)) {
+                    $mooeItem = MOOEItems::find($item->mooe_item_id);
+                    $itemTitle = $mooeItem?->title;
+                }
+
+                $parts = array_filter([
+                    $mooeTitle,
+                    $subcatTitle,
+                    $itemTitle,
+                    $item->mooe_specification,
+                ], function ($value) {
+                    return !is_null($value) && $value !== '' && $value !== '–';
+                });
+
+                $item->resolved_title = !empty($parts)
+                    ? implode(' → ', $parts)
+                    : '–';
+            }
+
+            elseif ((int) $item->item === 3) {
+                if (!empty($item->co_description)) {
+                    $qty = $item->co_quantity ?? 0;
+                    $unitAmount = $item->co_amount ?? 0;
+
+                    $item->resolved_title = sprintf(
+                        '%d × %s at ₱%s each',
+                        $qty,
+                        $item->co_description,
+                        number_format($unitAmount, 2)
+                    );
+                } else {
+                    $item->resolved_title = '–';
+                }
+            }
+
+            else {
+                $item->resolved_title = '–';
+            }
+
+            // =========================================
+            // ✅ Funding agency column comes from counterpart_dost
+            // =========================================
+            $fundingAgencyId = (int) ($item->counterpart_dost ?: 0);
+            $fundingAgencyTitle = $agencyMap[$fundingAgencyId] ?? 'Unknown Agency';
+
+            $item->funding_agency_id = $fundingAgencyId;
+            $item->funding_agency_title = $fundingAgencyTitle;
+
+            if (!isset($agencyColumns[$fundingAgencyId])) {
+                $agencyColumns[$fundingAgencyId] = [
+                    'agency_id' => $fundingAgencyId,
+                    'title' => $fundingAgencyTitle,
+                ];
+            }
+
+            $categories[$item->item]['items'][] = $item;
+
+            if (!isset($categories[$item->item]['totals_by_agency'][$fundingAgencyId])) {
+                $categories[$item->item]['totals_by_agency'][$fundingAgencyId] = 0;
+            }
+            $categories[$item->item]['totals_by_agency'][$fundingAgencyId] += $amount;
+
+            if (!isset($yearTotalsByAgency[$fundingAgencyId])) {
+                $yearTotalsByAgency[$fundingAgencyId] = 0;
+            }
+            $yearTotalsByAgency[$fundingAgencyId] += $amount;
         }
 
-        return $budgetData;
+        $budgetData[] = [
+            'year' => $lib->cyear ?? ('Year ' . ($index + 1)),
+            'agency_columns' => array_values($agencyColumns),
+            'categories' => $categories,
+            'totals_by_agency' => $yearTotalsByAgency,
+            'grand_total' => array_sum($yearTotalsByAgency),
+        ];
     }
+
+    return $budgetData;
+}
 
     public static function toWords($num): string {
         // fallback if NumberFormatter doesn't exist

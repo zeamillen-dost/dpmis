@@ -1818,80 +1818,111 @@ onMounted(() => {
                 </button>
 
                 <!-- Accordion Content -->
-                <transition name="fade">
-                    <div v-show="expandedYears.includes(index)" class="p-4">
-                        <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
-                            <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
+<!-- Accordion Content -->
+<transition name="fade">
+    <div v-show="expandedYears.includes(index)" class="p-4">
+        <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
+            <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
 
-                            <table class="w-full border-collapse">
-                                <thead class="bg-blue-200">
-                                    <tr>
-                                        <th class="border px-3 py-2 text-left">Item Description</th>
-                                        <th class="border px-3 py-2 text-right">DOST</th>
-                                        <th class="border px-3 py-2 text-right">Counterpart</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="item in cat.items" :key="item.lib_item_id">
-                                        <td class="border px-3 py-1 text-sm text-gray-800">
-                                            <template v-if="item.resolved_title">
-                                                <span v-html="item.resolved_title"></span>
-                                            </template>
+            <table class="w-full border-collapse">
+                <thead class="bg-blue-200">
+                    <tr>
+                        <th class="border px-3 py-2 text-left">Item Description</th>
 
-                                            <template v-else-if="cat.title.includes('Personnel') && item.ps_item_id">
-                                                {{ item.ps_quantity }}x Item #{{ item.ps_item_id }} × {{ item.ps_num_duration }} mo(s)
-                                            </template>
+                        <!-- ✅ dynamic agency columns -->
+                        <th
+                            v-for="agency in budget.agency_columns"
+                            :key="agency.agency_id"
+                            class="border px-3 py-2 text-right"
+                        >
+                            {{ agency.title }}
+                        </th>
+                    </tr>
+                </thead>
 
-                                            <template v-else-if="cat.title.includes('Maintenance')">
-                                              {{
-                                                [
-                                                  item.mooe?.title || item.mooe_title || item.mooe_id,
-                                                  item.mooe_subcat?.title || item.mooe_subcat_title || item.mooe_subcat_id,
-                                                  item.mooe_item?.title || item.mooe_item_title || item.mooe_item_id
-                                                ]
-                                                  .filter(Boolean)
-                                                  .join(' -> ')
-                                              }}
-                                              <span v-if="item.mooe_specification">
-                                                -> {{ item.mooe_specification }}
-                                              </span>
-                                            </template>
+                <tbody>
+                    <tr v-for="item in cat.items" :key="item.lib_item_id">
+                        <td class="border px-3 py-1 text-sm text-gray-800">
+                            <template v-if="item.resolved_title">
+                                <span v-html="item.resolved_title"></span>
+                            </template>
 
-                                            <template v-else-if="cat.title.includes('Capital') && item.co_description">
-                                                {{ item.co_quantity }}x {{ item.co_description }} (₱{{ formatCurrency(item.co_amount) }} per item)
-                                            </template>
+                            <template v-else-if="cat.title.includes('Personnel') && item.ps_item_id">
+                                {{ item.ps_quantity }}x Item #{{ item.ps_item_id }} × {{ item.ps_num_duration }} mo(s) }}
+                            </template>
 
-                                            <template v-else>–</template>
-                                        </td>
+                            <template v-else-if="cat.title.includes('Maintenance')">
+                                {{
+                                    [
+                                        item.mooe?.title || item.mooe_title || item.mooe_id,
+                                        item.mooe_subcat?.title || item.mooe_subcat_title || item.mooe_subcat_id,
+                                        item.mooe_item?.title || item.mooe_item_title || item.mooe_item_id
+                                    ]
+                                        .filter(v => v !== null && v !== undefined && v !== '' && v !== 0)
+                                        .join(' -> ')
+                                }}
+                                <span v-if="item.mooe_specification">
+                                    -> {{ item.mooe_specification }}
+                                </span>
+                            </template>
 
-                                        <td class="border px-3 py-1 text-right">
-                                            <span v-if="item.counterpart_agency_id == 0">{{ formatCurrency(item.amount) }}</span>
-                                            <span v-else>–</span>
-                                        </td>
+                            <template v-else-if="cat.title.includes('Capital') && item.co_description">
+                                {{ item.co_quantity }}x {{ item.co_description }} (₱{{ formatCurrency(item.co_amount) }} per item)
+                            </template>
 
-                                        <td class="border px-3 py-1 text-right">
-                                            <span v-if="item.counterpart_agency_id != 0">{{ formatCurrency(item.amount) }}</span>
-                                            <span v-else>–</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                                <tfoot class="bg-gray-50 font-medium">
-                                    <tr>
-                                        <td class="border px-3 py-2 text-right">Sub-total for {{ cat.title }}</td>
-                                        <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.dost) }}</td>
-                                        <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.counterpart) }}</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
+                            <template v-else>–</template>
+                        </td>
 
-                        <div class="text-right font-bold mt-4">
-                            <div>Total Proposed DOST Fund: {{ formatCurrency(budget.totals.dost) }}</div>
-                            <div>Total Proposed Counterpart Fund: {{ formatCurrency(budget.totals.counterpart) }}</div>
-                            <div>Total Proposed Budget: {{ formatCurrency(budget.totals.total) }}</div>
-                        </div>
-                    </div>
-                </transition>
+                        <!-- ✅ amount appears only under its matched agency -->
+                        <td
+                            v-for="agency in budget.agency_columns"
+                            :key="`${item.lib_item_id}-${agency.agency_id}`"
+                            class="border px-3 py-1 text-right"
+                        >
+                            <span v-if="Number(item.funding_agency_id) === Number(agency.agency_id)">
+                                {{ formatCurrency(item.amount) }}
+                            </span>
+                            <span v-else>–</span>
+                        </td>
+                    </tr>
+                </tbody>
+
+                <tfoot class="bg-gray-50 font-medium">
+                    <tr>
+                        <td class="border px-3 py-2 text-right">
+                            Sub-total for {{ cat.title }}
+                        </td>
+
+                        <!-- ✅ subtotal per agency -->
+                        <td
+                            v-for="agency in budget.agency_columns"
+                            :key="`subtotal-${id}-${agency.agency_id}`"
+                            class="border px-3 py-2 text-right"
+                        >
+                            {{ formatCurrency(cat.totals_by_agency?.[agency.agency_id] ?? 0) }}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- ✅ total per agency -->
+        <div class="text-right font-bold mt-4">
+            <div
+                v-for="agency in budget.agency_columns"
+                :key="`grand-${agency.agency_id}`"
+            >
+                Total Proposed {{ agency.title }} Fund:
+                {{ formatCurrency(budget.totals_by_agency?.[agency.agency_id] ?? 0) }}
+            </div>
+
+            <div>
+                Total Proposed Budget:
+                {{ formatCurrency(budget.grand_total ?? 0) }}
+            </div>
+        </div>
+    </div>
+</transition>
             </div>
 
             <div class="text-right font-bold mt-8 border-t pt-4">
