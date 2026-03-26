@@ -1085,31 +1085,38 @@ const libBudgetTotals = ref({
   grand_total: 0,
 });
 
+const projectBudgetRows = ref([]);
+
 const fetchLibBudget = async () => {
   try {
     const currentSubmissionId = submission.value?.submission_id;
+    if (!currentSubmissionId) return;
 
-    if (!currentSubmissionId || !isProgramSubmission.value) {
-      libBudgetRows.value = [];
-      libBudgetTotals.value = {
+    const { data } = await axios.get(`/submissions/${currentSubmissionId}/lib-budget`);
+
+    if (data.type === 'program') {
+      libBudgetRows.value = Array.isArray(data.rows) ? data.rows : [];
+      libBudgetTotals.value = data.totals || {
         counterpart_total: 0,
         dost_total: 0,
         grand_total: 0,
       };
-      return;
+
+      projectBudgetRows.value = [];
+    } else {
+      projectBudgetRows.value = Array.isArray(data.budget) ? data.budget : [];
+      libBudgetRows.value = [];
+      libBudgetTotals.value = data.totals || {
+        counterpart_total: 0,
+        dost_total: 0,
+        grand_total: 0,
+      };
     }
-
-    const { data } = await axios.get(`/submissions/${currentSubmissionId}/lib-budget`);
-
-    libBudgetRows.value = Array.isArray(data.rows) ? data.rows : [];
-    libBudgetTotals.value = data.totals || {
-      counterpart_total: 0,
-      dost_total: 0,
-      grand_total: 0,
-    };
   } catch (error) {
-    console.error('Failed to fetch LIB budget summary:', error);
+    console.error('Failed to fetch LIB budget:', error);
+
     libBudgetRows.value = [];
+    projectBudgetRows.value = [];
     libBudgetTotals.value = {
       counterpart_total: 0,
       dost_total: 0,
@@ -1118,13 +1125,33 @@ const fetchLibBudget = async () => {
   }
 };
 
-watch(
-  () => [submission.value?.submission_id, isProgramSubmission.value],
-  () => {
-    fetchLibBudget();
-  },
-  { immediate: true }
-);
+onMounted(() => {
+  fetchLibBudget();
+});
+
+function formatBudgetItemText(item, catTitle) {
+  if (item?.resolved_title) return item.resolved_title;
+
+  if (catTitle.includes('Personnel') && item?.ps_item_id) {
+    return `${item.ps_quantity || 0}x Item #${item.ps_item_id} × ${item.ps_num_duration || 0} mo(s)`;
+  }
+
+  if (catTitle.includes('Maintenance')) {
+    const mooe = item?.mooe?.title || item?.mooe_title || item?.mooe_id || '';
+    const subcat = item?.mooe_subcat?.title || item?.mooe_subcat_title || item?.mooe_subcat_id || '';
+    const mooeItem = item?.mooe_item?.title || item?.mooe_item_title || item?.mooe_item_id || '';
+    const spec = item?.mooe_specification || '';
+
+    const parts = [mooe, subcat, mooeItem].filter(Boolean).join(' -> ');
+    return spec ? `${parts} -> ${spec}` : parts || '–';
+  }
+
+  if (catTitle.includes('Capital') && item?.co_description) {
+    return `${item.co_quantity || 0}x ${item.co_description} (₱${formatCurrency(item.co_amount || 0)} per item)`;
+  }
+
+  return '–';
+}
 </script>
 
 <template>
@@ -1759,137 +1786,121 @@ watch(
             </div>
         </div>
         <!-- LIB TAB -->
-<div v-else-if="activeTab === 'LINE-ITEM BUDGET'" class="max-w-7xl mx-auto mt-4 px-4">
+        <div v-else-if="activeTab === 'LINE-ITEM BUDGET'" class="max-w-7xl mx-auto mt-4 px-4">
 
-    <!-- ✅ PROGRAM VIEW = consolidated component project LIB -->
-    <template v-if="isProgramSubmission">
-        <div class="mb-6">
-            <table class="w-full border-collapse border border-gray-300 text-sm">
-                <thead>
-                    <tr class="bg-blue-200">
-                        <th class="border px-3 py-2 text-left">PROJECT TITLE</th>
-                        <th class="border px-3 py-2 text-right">COUNTERPART FUND</th>
-                        <th class="border px-3 py-2 text-right">DOST FUND</th>
-                        <th class="border px-3 py-2 text-right">TOTAL (LINE-ITEM BUDGET/LIB)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!libBudgetRows.length">
-                        <td colspan="4" class="border px-3 py-4 text-center text-gray-500">
-                            No LIB data found for component projects.
-                        </td>
-                    </tr>
+        <!-- ✅ PROGRAM VIEW = consolidated component project LIB -->
+        <template v-if="isProgramSubmission">
+            <div class="mb-6">
+                <table class="w-full border-collapse border border-gray-300 text-sm">
+                    <thead>
+                        <tr class="bg-blue-200">
+                            <th class="border px-3 py-2 text-left">PROJECT TITLE</th>
+                            <th class="border px-3 py-2 text-right">COUNTERPART FUND</th>
+                            <th class="border px-3 py-2 text-right">DOST FUND</th>
+                            <th class="border px-3 py-2 text-right">TOTAL (LINE-ITEM BUDGET/LIB)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="!libBudgetRows.length">
+                            <td colspan="4" class="border px-3 py-4 text-center text-gray-500">
+                                No LIB data found for component projects.
+                            </td>
+                        </tr>
 
-                    <tr v-for="row in libBudgetRows" :key="row.submission_id">
-                        <td class="border px-3 py-2 text-left">{{ row.project_title }}</td>
-                        <td class="border px-3 py-2 text-right">{{ formatCurrency(row.counterpart_total) }}</td>
-                        <td class="border px-3 py-2 text-right">{{ formatCurrency(row.dost_total) }}</td>
-                        <td class="border px-3 py-2 text-right">{{ formatCurrency(row.lib_total) }}</td>
-                    </tr>
-                </tbody>
-            </table>
+                        <tr v-for="row in libBudgetRows" :key="row.submission_id">
+                            <td class="border px-3 py-2 text-left">{{ row.project_title }}</td>
+                            <td class="border px-3 py-2 text-right">{{ formatCurrency(row.counterpart_total) }}</td>
+                            <td class="border px-3 py-2 text-right">{{ formatCurrency(row.dost_total) }}</td>
+                            <td class="border px-3 py-2 text-right">{{ formatCurrency(row.lib_total) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
 
-            <div class="text-right font-bold mt-4 space-y-1">
-                <div>Total Proposed Budget: {{ formatCurrency(libBudgetTotals.grand_total) }}</div>
-                <div>Total Proposed Counterpart Fund: {{ formatCurrency(libBudgetTotals.counterpart_total) }}</div>
-                <div>Total Proposed DOST Fund: {{ formatCurrency(libBudgetTotals.dost_total) }}</div>
-            </div>
-        </div>
-    </template>
-
-    <!-- ✅ PROJECT VIEW = existing own yearly LIB -->
-    <template v-else>
-        <div v-for="(budget, index) in budget_summary" :key="budget.year" class="mb-4 border border-gray-300 rounded overflow-hidden">
-
-            <!-- Accordion Header -->
-            <button
-                @click="toggleYear(index)"
-                class="w-full flex justify-between items-center px-4 py-3 bg-blue-600 hover:bg-blue-900 font-semibold text-blue-100"
-            >
-                <span>Year {{ index + 1 }}</span>
-                <svg :class="{ 'rotate-180': expandedYears.includes(index) }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
-
-            <!-- Accordion Content -->
-            <transition name="fade">
-                <div v-show="expandedYears.includes(index)" class="p-4">
-                    <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
-                        <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
-
-                        <table class="w-full border-collapse">
-                            <thead class="bg-blue-200">
-                                <tr>
-                                    <th class="border px-3 py-2 text-left">Item Description</th>
-                                    <th class="border px-3 py-2 text-right">DOST</th>
-                                    <th class="border px-3 py-2 text-right">Counterpart</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="item in cat.items" :key="item.lib_item_id">
-                                    <td class="border px-3 py-1 text-sm text-gray-800">
-                                        <template v-if="item.resolved_title">
-                                            <span v-html="item.resolved_title"></span>
-                                        </template>
-
-                                        <template v-else-if="cat.title.includes('Personnel') && item.ps_item_id">
-                                            {{ item.ps_quantity }}x Item #{{ item.ps_item_id }} × {{ item.ps_num_duration }} mo(s)
-                                        </template>
-
-                                        <template v-else-if="cat.title.includes('Maintenance') && item.mooe_specification">
-                                            {{ item.mooe_id }}->{{ item.mooe_subcat_id }}->{{ item.mooe_item_id }}-> {{ item.mooe_specification }}
-                                        </template>
-
-                                        <template v-else-if="cat.title.includes('Capital') && item.co_description">
-                                            {{ item.co_quantity }}x {{ item.co_description }} (₱{{ formatCurrency(item.co_amount) }} per item)
-                                        </template>
-
-                                        <template v-else>–</template>
-                                    </td>
-
-                                    <td class="border px-3 py-1 text-right">
-                                        <span v-if="item.counterpart_agency_id == 0">{{ formatCurrency(item.amount) }}</span>
-                                        <span v-else>–</span>
-                                    </td>
-
-                                    <td class="border px-3 py-1 text-right">
-                                        <span v-if="item.counterpart_agency_id != 0">{{ formatCurrency(item.amount) }}</span>
-                                        <span v-else>–</span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                            <tfoot class="bg-gray-50 font-medium">
-                                <tr>
-                                    <td class="border px-3 py-2 text-right">Sub-total for {{ cat.title }}</td>
-                                    <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.dost) }}</td>
-                                    <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.counterpart) }}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-
-                    <div class="text-right font-bold mt-4">
-                        <div>Total Proposed DOST Fund: {{ formatCurrency(budget.totals.dost) }}</div>
-                        <div>Total Proposed Counterpart Fund: {{ formatCurrency(budget.totals.counterpart) }}</div>
-                        <div>Total Proposed Budget: {{ formatCurrency(budget.totals.total) }}</div>
-                    </div>
+                <div class="text-right font-bold mt-4 space-y-1">
+                    <div>Total Proposed Budget: {{ formatCurrency(libBudgetTotals.grand_total) }}</div>
+                    <div>Total Proposed Counterpart Fund: {{ formatCurrency(libBudgetTotals.counterpart_total) }}</div>
+                    <div>Total Proposed DOST Fund: {{ formatCurrency(libBudgetTotals.dost_total) }}</div>
                 </div>
-            </transition>
-        </div>
+            </div>
+        </template>
 
-        <div class="text-right font-bold mt-8 border-t pt-4">
-            <div class="text-black-900 text-lg">
-                Overall Total Proposed DOST Fund: {{ formatCurrency(overallTotals.dost) }}
+        <!-- ✅ PROJECT VIEW = existing own yearly LIB -->
+        <template v-else>
+            <div v-for="(budget, index) in budget_summary" :key="budget.year" class="mb-4 border border-gray-300 rounded overflow-hidden">
+
+                <!-- Accordion Header -->
+                <button
+                    @click="toggleYear(index)"
+                    class="w-full flex justify-between items-center px-4 py-3 bg-blue-600 hover:bg-blue-900 font-semibold text-blue-100"
+                >
+                    <span>Year {{ index + 1 }}</span>
+                    <svg :class="{ 'rotate-180': expandedYears.includes(index) }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+
+                <!-- Accordion Content -->
+                <transition name="fade">
+                    <div v-show="expandedYears.includes(index)" class="p-4">
+                        <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
+                            <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
+
+                            <table class="w-full border-collapse">
+                                <thead class="bg-blue-200">
+                                    <tr>
+                                        <th class="border px-3 py-2 text-left">Item Description</th>
+                                        <th class="border px-3 py-2 text-right">DOST</th>
+                                        <th class="border px-3 py-2 text-right">Counterpart</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="item in cat.items" :key="item.lib_item_id">
+                                      <td class="border px-3 py-1 text-sm text-gray-800">
+                                        {{ formatBudgetItemText(item, cat.title) }}
+                                      </td>
+
+                                        <td class="border px-3 py-1 text-right">
+                                            <span v-if="item.counterpart_agency_id == 0">{{ formatCurrency(item.amount) }}</span>
+                                            <span v-else>–</span>
+                                        </td>
+
+                                        <td class="border px-3 py-1 text-right">
+                                            <span v-if="item.counterpart_agency_id != 0">{{ formatCurrency(item.amount) }}</span>
+                                            <span v-else>–</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot class="bg-gray-50 font-medium">
+                                    <tr>
+                                        <td class="border px-3 py-2 text-right">Sub-total for {{ cat.title }}</td>
+                                        <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.dost) }}</td>
+                                        <td class="border px-3 py-2 text-right">{{ formatCurrency(cat.counterpart) }}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <div class="text-right font-bold mt-4">
+                            <div>Total Proposed DOST Fund: {{ formatCurrency(budget.totals.dost) }}</div>
+                            <div>Total Proposed Counterpart Fund: {{ formatCurrency(budget.totals.counterpart) }}</div>
+                            <div>Total Proposed Budget: {{ formatCurrency(budget.totals.total) }}</div>
+                        </div>
+                    </div>
+                </transition>
             </div>
-            <div class="text-black-900 text-lg">
-                Overall Total Proposed Counterpart Fund: {{ formatCurrency(overallTotals.counterpart) }}
+
+            <div class="text-right font-bold mt-8 border-t pt-4">
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed DOST Fund: {{ formatCurrency(overallTotals.dost) }}
+                </div>
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed Counterpart Fund: {{ formatCurrency(overallTotals.counterpart) }}
+                </div>
+                <div class="text-black-900 text-lg">
+                    Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}
+                </div>
             </div>
-            <div class="text-black-900 text-lg">
-                Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}
-            </div>
-        </div>
-    </template>
+        </template>
 
     <!-- REVISION HISTORY -->
     <div v-if="submission.revisions && submission.revisions.length">

@@ -3483,122 +3483,122 @@ public function listBySubmission($submission_id)
 
 
 
-    public function getLineItemBudget($submissionId)//for project libs
-    {
-        $libs = DB::table('utxvj_pm_submission_lib as lib')
-        ->where('lib.submission_id', $submissionId)
-        ->get();
-        $budgetData = [];
-        foreach ($libs as $index => $lib) {
-        $libItems = DB::table('utxvj_pm_submission_lib_items')
-        ->where('lib_id', $lib->lib_id)
-        ->get();
-        $year = $index + 1; // or use $lib->cyear if defined
-        $counterpart = 0;
-        $dost = 0;
+    // public function getLineItemBudget($submissionId)//for project libs
+    // {
+    //     $libs = DB::table('utxvj_pm_submission_lib as lib')
+    //     ->where('lib.submission_id', $submissionId)
+    //     ->get();
+    //     $budgetData = [];
+    //     foreach ($libs as $index => $lib) {
+    //     $libItems = DB::table('utxvj_pm_submission_lib_items')
+    //     ->where('lib_id', $lib->lib_id)
+    //     ->get();
+    //     $year = $index + 1; // or use $lib->cyear if defined
+    //     $counterpart = 0;
+    //     $dost = 0;
 
-        foreach ($libItems as $item) {
-            $amount = floatval($item->amount);
-            if ($item->counterpart_agency_id != 0) {
-                $counterpart += $amount;
-            } else {
-                 $dost += $amount;
-            }
-        }
-        $budgetData[] = [
-        'year' => $year,
-        'counterpart' => $counterpart,
-        'dost' => $dost,
-        'total' => $counterpart + $dost,
-        ];
-        }
+    //     foreach ($libItems as $item) {
+    //         $amount = floatval($item->amount);
+    //         if ($item->counterpart_agency_id != 0) {
+    //             $counterpart += $amount;
+    //         } else {
+    //              $dost += $amount;
+    //         }
+    //     }
+    //     $budgetData[] = [
+    //     'year' => $year,
+    //     'counterpart' => $counterpart,
+    //     'dost' => $dost,
+    //     'total' => $counterpart + $dost,
+    //     ];
+    //     }
 
 
-        return response()->json(['ok' => true, 'budget' => $budgetData]);
-    }
+    //     return response()->json(['ok' => true, 'budget' => $budgetData]);
+    // }
 
-    public function getProgramLineItemBudget($submissionId)
-    {
-        // Step 1: Get all component project submission_ids under this PROGRAM submission
-        $componentIds = DB::table('utxvj_pm_submissions')
-            ->where('reference_id', $submissionId) // ✅ Full-blown uses submission_id hierarchy
-            ->pluck('submission_id')
-            ->toArray();
+    // public function getProgramLineItemBudget($submissionId)
+    // {
+    //     // Step 1: Get all component project submission_ids under this PROGRAM submission
+    //     $componentIds = DB::table('utxvj_pm_submissions')
+    //         ->where('reference_id', $submissionId) // ✅ Full-blown uses submission_id hierarchy
+    //         ->pluck('submission_id')
+    //         ->toArray();
 
-        if (empty($componentIds)) {
-            return response()->json([
-                'ok' => true,
-                'budget' => []
-            ]);
-        }
+    //     if (empty($componentIds)) {
+    //         return response()->json([
+    //             'ok' => true,
+    //             'budget' => []
+    //         ]);
+    //     }
 
-        // Step 2: Get all LIBs for these component projects
-        $libs = DB::table('utxvj_pm_submission_lib')
-            ->whereIn('submission_id', $componentIds)
-            ->get();
+    //     // Step 2: Get all LIBs for these component projects
+    //     $libs = DB::table('utxvj_pm_submission_lib')
+    //         ->whereIn('submission_id', $componentIds)
+    //         ->get();
 
-        $libIdToSubmission = [];
-        foreach ($libs as $lib) {
-            $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
-        }
+    //     $libIdToSubmission = [];
+    //     foreach ($libs as $lib) {
+    //         $libIdToSubmission[$lib->lib_id] = $lib->submission_id;
+    //     }
 
-        // Step 3: Get all LIB items linked to those LIBs
-        $libItems = DB::table('utxvj_pm_submission_lib_items')
-            ->whereIn('lib_id', array_keys($libIdToSubmission))
-            ->get();
+    //     // Step 3: Get all LIB items linked to those LIBs
+    //     $libItems = DB::table('utxvj_pm_submission_lib_items')
+    //         ->whereIn('lib_id', array_keys($libIdToSubmission))
+    //         ->get();
 
-        // Step 4: Group LIB items per submission_id
-        $grouped = [];
-        foreach ($libItems as $item) {
-            $sid = $libIdToSubmission[$item->lib_id] ?? null;
-            if (!$sid) continue;
+    //     // Step 4: Group LIB items per submission_id
+    //     $grouped = [];
+    //     foreach ($libItems as $item) {
+    //         $sid = $libIdToSubmission[$item->lib_id] ?? null;
+    //         if (!$sid) continue;
 
-            if (!isset($grouped[$sid])) {
-                $grouped[$sid] = [
-                    'dost' => 0,
-                    'counterpart' => 0,
-                    'total' => 0,
-                ];
-            }
+    //         if (!isset($grouped[$sid])) {
+    //             $grouped[$sid] = [
+    //                 'dost' => 0,
+    //                 'counterpart' => 0,
+    //                 'total' => 0,
+    //             ];
+    //         }
 
-            $amount = floatval($item->amount);
-            if ($item->counterpart_agency_id != 0) {
-                $grouped[$sid]['counterpart'] += $amount;
-            } else {
-                $grouped[$sid]['dost'] += $amount;
-            }
-            $grouped[$sid]['total'] += $amount;
-        }
+    //         $amount = floatval($item->amount);
+    //         if ($item->counterpart_agency_id != 0) {
+    //             $grouped[$sid]['counterpart'] += $amount;
+    //         } else {
+    //             $grouped[$sid]['dost'] += $amount;
+    //         }
+    //         $grouped[$sid]['total'] += $amount;
+    //     }
 
-        // Step 5: Fetch titles of component projects
-        $rows = DB::table('utxvj_pm_submission_data as sd')
-            ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
-            ->select('sd.submission_id', 's.reference_id', 'sd.public_title')
-            ->whereIn('sd.submission_id', $componentIds)
-            ->get();
+    //     // Step 5: Fetch titles of component projects
+    //     $rows = DB::table('utxvj_pm_submission_data as sd')
+    //         ->join('utxvj_pm_submissions as s', 's.submission_id', '=', 'sd.submission_id')
+    //         ->select('sd.submission_id', 's.reference_id', 'sd.public_title')
+    //         ->whereIn('sd.submission_id', $componentIds)
+    //         ->get();
 
-        // Step 6: Combine results into final structure
-        $results = [];
-        foreach ($rows as $row) {
-            $sid = $row->submission_id;
-            $lib = $grouped[$sid] ?? ['dost' => 0, 'counterpart' => 0, 'total' => 0];
+    //     // Step 6: Combine results into final structure
+    //     $results = [];
+    //     foreach ($rows as $row) {
+    //         $sid = $row->submission_id;
+    //         $lib = $grouped[$sid] ?? ['dost' => 0, 'counterpart' => 0, 'total' => 0];
 
-            $results[] = [
-                'submission_id'     => $sid,
-                'reference_id'      => $row->reference_id,
-                'title'             => $row->public_title,
-                'dost_total'        => $lib['dost'],
-                'counterpart_total' => $lib['counterpart'],
-                'lib_total'         => $lib['total'],
-            ];
-        }
+    //         $results[] = [
+    //             'submission_id'     => $sid,
+    //             'reference_id'      => $row->reference_id,
+    //             'title'             => $row->public_title,
+    //             'dost_total'        => $lib['dost'],
+    //             'counterpart_total' => $lib['counterpart'],
+    //             'lib_total'         => $lib['total'],
+    //         ];
+    //     }
 
-        // Step 7: Return JSON for Step 7 frontend
-        return response()->json([
-            'ok' => true,
-            'budget' => $results,
-        ]);
-    }
+    //     // Step 7: Return JSON for Step 7 frontend
+    //     return response()->json([
+    //         'ok' => true,
+    //         'budget' => $results,
+    //     ]);
+    // }
 
 
 
@@ -4976,66 +4976,117 @@ public function convertToProject(Request $request, $submissionId)
 
 public function getLibBudget($submissionId)
 {
-    $submission = Submissions::findOrFail($submissionId);
+    $submission = Submissions::with('submissionData')->findOrFail($submissionId);
 
     $isProgram = in_array((int) $submission->proposal_type, [1, 3, 5]);
 
     if ($isProgram) {
-        // ✅ Program = consolidate only its component projects
+        $programProposalCode = $submission->submissionData->proposal_code ?? null;
+
         $projects = Submissions::with(['submissionData', 'lib.items'])
-            ->where('reference_id', $submissionId)
-            ->whereIn('proposal_type', [2, 4, 6, 7]) // component project types only
-            ->orderBy('submission_id')
-            ->get();
-    } else {
-        // ✅ Project = only its own LIB
-        $projects = Submissions::with(['submissionData', 'lib.items'])
-            ->where('submission_id', $submissionId)
-            ->get();
+            ->where(function ($query) use ($submissionId, $programProposalCode) {
+                $query->where('reference_id', $submissionId)
+                    ->orWhereHas('submissionData', function ($q) use ($submissionId, $programProposalCode) {
+                        $q->where('proposal_code', 'like', '%' . $submissionId . '%');
+
+                        if (!empty($programProposalCode)) {
+                            $q->orWhere('proposal_code', $programProposalCode);
+                        }
+                    });
+            })
+            ->where('submission_id', '!=', $submissionId)
+            ->whereIn('proposal_type', [2, 4, 6, 7])
+            ->get()
+            ->unique('submission_id')
+            ->values();
+
+        $rows = $projects->map(function ($project) {
+            $allItems = collect();
+
+            foreach ($project->lib ?? [] as $lib) {
+                $allItems = $allItems->merge($lib->items ?? []);
+            }
+
+            $counterpartTotal = (float) $allItems
+                ->filter(function ($item) {
+                    return !is_null($item->counterpart_agency_id)
+                        && (int) $item->counterpart_agency_id !== 0;
+                })
+                ->sum(function ($item) {
+                    return (float) ($item->amount ?? 0);
+                });
+
+            $dostTotal = (float) $allItems
+                ->filter(function ($item) {
+                    return is_null($item->counterpart_agency_id)
+                        || (int) $item->counterpart_agency_id === 0;
+                })
+                ->sum(function ($item) {
+                    return (float) ($item->amount ?? 0);
+                });
+
+            return [
+                'submission_id'     => $project->submission_id,
+                'project_title'     => $project->submissionData->public_title
+                                        ?? $project->public_title
+                                        ?? 'Untitled Project',
+                'counterpart_total' => round($counterpartTotal, 2),
+                'dost_total'        => round($dostTotal, 2),
+                'lib_total'         => round($counterpartTotal + $dostTotal, 2),
+            ];
+        })->values();
+
+        return response()->json([
+            'type'   => 'program',
+            'rows'   => $rows,
+            'totals' => [
+                'counterpart_total' => round($rows->sum('counterpart_total'), 2),
+                'dost_total'        => round($rows->sum('dost_total'), 2),
+                'grand_total'       => round($rows->sum('lib_total'), 2),
+            ],
+        ]);
     }
 
-    $rows = $projects->map(function ($project) {
-        $allItems = collect();
+    $libs = DB::table('utxvj_pm_submission_lib as lib')
+        ->where('lib.submission_id', $submissionId)
+        ->get();
 
-        foreach ($project->lib ?? [] as $lib) {
-            $allItems = $allItems->merge($lib->items ?? []);
+    $budgetData = [];
+
+    foreach ($libs as $index => $lib) {
+        $libItems = DB::table('utxvj_pm_submission_lib_items')
+            ->where('lib_id', $lib->lib_id)
+            ->get();
+
+        $year = $index + 1;
+        $counterpart = 0;
+        $dost = 0;
+
+        foreach ($libItems as $item) {
+            $amount = (float) $item->amount;
+
+            if ((int) $item->counterpart_agency_id !== 0) {
+                $counterpart += $amount;
+            } else {
+                $dost += $amount;
+            }
         }
 
-        $counterpartTotal = (float) $allItems
-            ->filter(function ($item) {
-                return !is_null($item->counterpart_agency_id)
-                    && (int) $item->counterpart_agency_id !== 0;
-            })
-            ->sum(function ($item) {
-                return (float) ($item->amount ?? 0);
-            });
-
-        $dostTotal = (float) $allItems
-            ->filter(function ($item) {
-                return is_null($item->counterpart_agency_id)
-                    || (int) $item->counterpart_agency_id === 0;
-            })
-            ->sum(function ($item) {
-                return (float) ($item->amount ?? 0);
-            });
-
-        return [
-            'submission_id'     => $project->submission_id,
-            'project_title'     => $project->submissionData->public_title
-                                    ?? $project->public_title
-                                    ?? 'Untitled Project',
-            'counterpart_total' => round($counterpartTotal, 2),
-            'dost_total'        => round($dostTotal, 2),
-            'lib_total'         => round($counterpartTotal + $dostTotal, 2),
+        $budgetData[] = [
+            'year'        => $year,
+            'counterpart' => round($counterpart, 2),
+            'dost'        => round($dost, 2),
+            'total'       => round($counterpart + $dost, 2),
         ];
-    })->values();
+    }
 
     return response()->json([
-        'rows' => $rows,
+        'type'   => 'project',
+        'budget' => $budgetData,
         'totals' => [
-            'counterpart_total' => round($rows->sum('counterpart_total'), 2),
-            'dost_total'        => round($rows->sum('dost_total'), 2),
-            'grand_total'       => round($rows->sum('lib_total'), 2),
+            'counterpart_total' => round(collect($budgetData)->sum('counterpart'), 2),
+            'dost_total'        => round(collect($budgetData)->sum('dost'), 2),
+            'grand_total'       => round(collect($budgetData)->sum('total'), 2),
         ],
     ]);
 }

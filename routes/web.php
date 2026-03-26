@@ -334,7 +334,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:5,1')
             ->name('profile.image.update');
     });
-Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLibBudget']);
+
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::get('/admin/users-management', function () {
@@ -407,7 +407,6 @@ Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsContro
 
     Route::get('/supplementaries', [SupplementariesController::class, 'dropdown']);
     Route::get('/submissions/{submission}/concepts/{concept}/sites-with-names',[FullBlownSubmissionsController::class, 'getSitesWithNames'])->name('submissions.concepts.sites-with-names');
-    Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
     Route::get('/submission/{submission_id}/supplementary-files', [FullBlownSubmissionsController::class, 'getSupplementaryFiles']);
     Route::get('/submissions/{submission}/team-members',[FullBlownSubmissionsController::class, 'getTeamMember']);
     Route::get('/concepts/{conceptId}/components', [FullBlownSubmissionsController::class, 'components']);
@@ -426,7 +425,11 @@ Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsContro
 
     Route::post('/component-project/save', [FullBlownSubmissionsController::class, 'saveComponentProject']);
     Route::get('/component-project/lib/{submission}', [FullBlownSubmissionsController::class, 'lib'])->name('component.lib');
-    Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
+    // Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
+    // Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
+        Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLibBudget']);
+
+
     Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
     Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
