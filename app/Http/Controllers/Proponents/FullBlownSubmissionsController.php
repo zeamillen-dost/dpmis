@@ -4426,64 +4426,105 @@ public function listBySubmission($submission_id)
                 $amount = floatval($item->amount);
                 $category = $categories[$item->item] ?? null;
 
-                
-                if ($item->item == 1 && $item->ps_item_id) {
-                    // Get personnel item title and salary
-                    $psItem = PersonalServiceItems::with('personalService')->find($item->ps_item_id);
-                    if ($psItem && $psItem->personalService) {
-                        $positionTitle = $psItem->personalService->title;
-                        $salary = $psItem->salary ?? 0;
+                // =========================
+                // PERSONNEL SERVICES
+                // =========================
+                if ((int) $item->item === 1) {
+                    $item->resolved_title = '–';
 
-                        $qty = $item->ps_quantity ?? 0;
-                        $months = $item->ps_num_duration ?? 0;
+                    if ($item->ps_item_id) {
+                        $psItem = PersonalServiceItems::with('personalService')->find($item->ps_item_id);
 
-                        $costTypeLabel = $item->cost_type == 0 ? 'Direct Cost' : 'Indirect Cost';
-                        $psTypeLabel = $item->ps_type == 0 ? 'Salary' : 'Honoraria';
+                        if ($psItem && $psItem->personalService) {
+                            $positionTitle = $psItem->personalService->title;
+                            $salary = $psItem->salary ?? 0;
 
-                        $resolved = sprintf(
-                            '<strong>%s - %s</strong><br>%d %s at ₱%s/month × %d month(s)',
-                            $costTypeLabel,
-                            $psTypeLabel,
-                            $qty,
-                            $positionTitle,
-                            number_format($salary, 2),
-                            $months
-                        );
+                            $qty = $item->ps_quantity ?? 0;
+                            $months = $item->ps_num_duration ?? 0;
 
+                            $costTypeLabel = (int) $item->cost_type === 0 ? 'Direct Cost' : 'Indirect Cost';
+                            $psTypeLabel = (int) $item->ps_type === 0 ? 'Salary' : 'Honoraria';
 
-                        $item->resolved_title = $resolved;
+                            $item->resolved_title = sprintf(
+                                '<strong>%s - %s</strong><br>%d %s at ₱%s/month × %d month(s)',
+                                $costTypeLabel,
+                                $psTypeLabel,
+                                $qty,
+                                $positionTitle,
+                                number_format($salary, 2),
+                                $months
+                            );
+                        }
                     }
                 }
 
-                elseif ($item->item == 2 && $item->mooe_item_id) {
-                    $mooeItem = MOOEItems::with('subcategory', 'mooe')->find($item->mooe_item_id);
+                // =========================
+                // MOOE
+                // =========================
+                elseif ((int) $item->item === 2) {
+                    $mooeTitle = null;
+                    $subcatTitle = null;
+                    $itemTitle = null;
 
-                    if ($mooeItem) {
-                        $mooeTitle = $mooeItem->mooe->title ?? '–';
-                        $subcatTitle = $mooeItem->subcategory->title ?? '–';
-                        $itemTitle = $mooeItem->title ?? '–';
-
-                        $resolved = sprintf(
-                            '%s → %s → %s → %s',
-                            $mooeTitle,
-                            $subcatTitle,
-                            $itemTitle,
-                            $item->mooe_specification ?? '–'
-                        );
-
-                        $item->resolved_title = $resolved;
-                    } else {
-                        // fallback if the item lookup fails
-                        $item->resolved_title = $item->mooe_specification ?? '–';
+                    if (!empty($item->mooe_id)) {
+                        $mooe = MOOE::find($item->mooe_id);
+                        $mooeTitle = $mooe?->title;
                     }
-                }else {
-                    $item->resolved_title = $item->co_description ?? '–';
+
+                    if (!empty($item->mooe_subcat_id)) {
+                        $mooeSubcat = MOOESubcategories::find($item->mooe_subcat_id);
+                        $subcatTitle = $mooeSubcat?->title;
+                    }
+
+                    if (!empty($item->mooe_item_id)) {
+                        $mooeItem = MOOEItems::find($item->mooe_item_id);
+                        $itemTitle = $mooeItem?->title;
+                    }
+
+                    $parts = array_filter([
+                        $mooeTitle,
+                        $subcatTitle,
+                        $itemTitle,
+                        $item->mooe_specification,
+                    ], function ($value) {
+                        return !is_null($value) && $value !== '' && $value !== '–';
+                    });
+
+                    $item->resolved_title = !empty($parts)
+                        ? implode(' → ', $parts)
+                        : '–';
+                }
+
+                // =========================
+                // CAPITAL OUTLAY
+                // =========================
+                elseif ((int) $item->item === 3) {
+                    if (!empty($item->co_description)) {
+                        $qty = $item->co_quantity ?? 0;
+                        $unitAmount = $item->co_amount ?? 0;
+
+                        $item->resolved_title = sprintf(
+                            '%d × %s at ₱%s each',
+                            $qty,
+                            $item->co_description,
+                            number_format($unitAmount, 2)
+                        );
+                    } else {
+                        $item->resolved_title = '–';
+                    }
+                }
+
+                // =========================
+                // UNKNOWN / FALLBACK
+                // =========================
+                else {
+                    $item->resolved_title = '–';
                 }
 
                 if ($category) {
                     $categories[$item->item]['items'][] = $item;
 
-                    if ($item->counterpart_agency_id != 0) {
+                    if ((int) $item->counterpart_agency_id !== 0) {
                         $categories[$item->item]['counterpart'] += $amount;
                     } else {
                         $categories[$item->item]['dost'] += $amount;
