@@ -342,7 +342,7 @@ const forwardBannerMessage = computed(() => {
   }
 
   if (forwardCountdown.value > 0) {
-    return `Sending runs every minute. Auto-checking in ${formattedForwardCountdown.value}.`
+    return `Cron runs every minute. Auto-checking in ${formattedForwardCountdown.value}.`
   }
 
   return 'Checking latest forwarding status...'
@@ -1034,83 +1034,6 @@ const latestStatusLabel = computed(() => {
         {{ council }}
       </button>
     </div>
-  </div>
-</div>
-
-<!-- NEW: inline council box -->
-<div
-  v-if="activeTile === 'actions' && (isForwardQueued || isForwardedToCouncil)"
-  class="max-w-6xl mx-auto px-4 mb-4"
->
-  <div
-    class="border rounded-lg px-4 py-3 flex items-center gap-3"
-    :class="forwardBannerClass"
-  >
-    <div
-      v-if="!isForwardedToCouncil"
-      class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"
-    ></div>
-
-    <div
-      v-else
-      class="w-3 h-3 rounded-full bg-green-500"
-    ></div>
-
-    <div>
-      <p class="font-semibold">
-        {{ forwardBannerTitle }}
-      </p>
-      <p class="text-sm">
-        {{ forwardBannerMessage }}
-      </p>
-    </div>
-  </div>
-
-
-  <div class="bg-blue-50 border border-blue-200 rounded-lg p-5 space-y-4">
-    <div>
-      <h3 class="text-sm font-semibold text-blue-800">
-        Forward to Council
-      </h3>
-<!-- 
-      <p
-        v-if="callProposalAgencyId === 0"
-        class="text-sm text-red-600 mt-2"
-      >
-        This call proposal does not have a designated council.
-      </p>
-
-      <p
-        v-else
-        class="text-sm text-gray-600 mt-2"
-      >
-        Designated council:
-        <span class="font-semibold text-blue-700">
-          {{ designatedCouncilCode }}
-        </span>
-      </p> -->
-
-      <p class="text-xs text-gray-500 mt-1">
-        Please select where this proposal will be sent.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-      <button
-        v-for="council in Object.keys(COUNCIL_BUTTON_MAP)"
-        :key="council"
-        type="button"
-        @click="selectCouncil(council)"
-        :class="[
-          'px-3 py-2 border rounded text-sm font-medium transition-all duration-200',
-          selectedCouncil === COUNCIL_BUTTON_MAP[council]
-            ? 'bg-blue-600 text-white border-blue-600'
-            : 'bg-white hover:bg-blue-100 border-gray-300 text-gray-700'
-        ]"
-      >
-        {{ council }}
-      </button>
-    </div>
 
     <div class="flex justify-end gap-3 pt-2">
       <button
@@ -1132,6 +1055,7 @@ const latestStatusLabel = computed(() => {
     </div>
   </div>
 </div>
+
 
     <!-- Project (2, 4, 6, 7) -->
     <div v-if="activeTile === 'details' && [2, 4, 6, 7].includes(concept.proposal_type)">
