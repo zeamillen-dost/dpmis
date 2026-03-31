@@ -1094,6 +1094,7 @@ const fetchLibBudget = async () => {
       };
 
       projectBudgetRows.value = [];
+      expandedYears.value = [];
     } else {
       projectBudgetRows.value = Array.isArray(data.budget) ? data.budget : [];
       libBudgetRows.value = [];
@@ -1102,6 +1103,8 @@ const fetchLibBudget = async () => {
         dost_total: 0,
         grand_total: 0,
       };
+
+      expandedYears.value = projectBudgetRows.value.map((_, index) => index);
     }
   } catch (error) {
     console.error('Failed to fetch LIB budget:', error);
@@ -1113,6 +1116,7 @@ const fetchLibBudget = async () => {
       dost_total: 0,
       grand_total: 0,
     };
+    expandedYears.value = [];
   }
 };
 
@@ -1795,85 +1799,145 @@ onMounted(() => {
 
         <!-- ✅ PROJECT VIEW = existing own yearly LIB -->
         <template v-else>
-            <div v-for="(budget, index) in budget_summary" :key="budget.year" class="mb-4 border border-gray-300 rounded overflow-hidden">
-
-                <!-- Accordion Header -->
-                <button
-                    @click="toggleYear(index)"
-                    class="w-full flex justify-between items-center px-4 py-3 bg-blue-600 hover:bg-blue-900 font-semibold text-blue-100"
-                >
-                    <span>Year {{ index + 1 }}</span>
-                    <svg :class="{ 'rotate-180': expandedYears.includes(index) }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
-
-                <!-- Accordion Content -->
-<transition name="fade">
-  <div v-show="expandedYears.includes(index)" class="p-4">
-    <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
-      <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
-
-      <table class="w-full border-collapse">
-        <thead class="bg-blue-200">
-          <tr>
-            <th class="border px-3 py-2 text-left">Item Description</th>
-
-            <th
-              v-for="agency in budget.agency_columns"
-              :key="agency.agency_id"
-              class="border px-3 py-2 text-right"
+          <div
+            v-for="(budget, index) in projectBudgetRows"
+            :key="budget.year"
+            class="mb-4 border border-gray-300 rounded overflow-hidden"
+          >
+            <button
+              @click="toggleYear(index)"
+              class="w-full flex justify-between items-center px-4 py-3 bg-blue-600 hover:bg-blue-900 font-semibold text-blue-100"
             >
-              {{ agency.title }}
-            </th>
-
-            <th class="border px-3 py-2 text-right">DOST</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr v-for="item in cat.items" :key="item.lib_item_id">
-            <td class="border px-3 py-1 text-sm text-gray-800">
-              <span v-html="item.resolved_title"></span>
-            </td>
-
-            <!-- dynamic counterpart agency columns -->
-            <td
-              v-for="agency in budget.agency_columns"
-              :key="`${item.lib_item_id}-${agency.agency_id}`"
-              class="border px-3 py-1 text-right"
-            >
-              <span
-                v-if="
-                  Number(item.is_dost) === 0 &&
-                  Number(item.column_agency_id) === Number(agency.agency_id)
-                "
+              <span>Year {{ index + 1 }}</span>
+              <svg
+                :class="{ 'rotate-180': expandedYears.includes(index) }"
+                class="w-5 h-5 transition-transform"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
               >
-                {{ formatCurrency(item.amount) }}
-              </span>
-              <span v-else>–</span>
-            </td>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
 
-            <!-- fixed DOST column -->
-            <td class="border px-3 py-1 text-right">
-              <span v-if="Number(item.is_dost) === 1">
-                {{ formatCurrency(item.amount) }}
-              </span>
-              <span v-else>–</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</transition>
-            </div>
+            <transition name="fade">
+              <div v-show="expandedYears.includes(index)" class="p-4">
+                <div v-for="(cat, id) in budget.categories" :key="id" class="mb-6">
+                  <h3 class="text-lg font-semibold text-blue-700 mb-2">{{ cat.title }}</h3>
 
-  <div class="text-right font-bold mt-4 space-y-1">
-    <div>Overall Total Proposed DOST Fund: {{ formatCurrency(overallTotals.dost) }}</div>
-    <div>Overall Total Proposed Counterpart Fund: {{ formatCurrency(overallTotals.counterpart) }}</div>
-    <div>Overall Total Proposed Budget: {{ formatCurrency(overallTotals.total) }}</div>
-  </div>
+<table class="w-full border-collapse table-fixed">
+  <colgroup>
+    <col style="width: 40%;" />
+
+    <col
+      v-for="agency in budget.counterpart_columns"
+      :key="'col-counterpart-' + agency.agency_id"
+    />
+
+    <col
+      v-for="agency in budget.dost_columns"
+      :key="'col-dost-' + agency.agency_id"
+    />
+  </colgroup>
+
+  <thead class="bg-blue-200">
+    <tr>
+      <th
+        class="border px-3 py-2 text-left align-middle whitespace-normal break-words"
+        :rowspan="budget.dost_columns?.length ? 2 : 1"
+      >
+        <div class="whitespace-normal break-words leading-snug">
+          Item Description
+        </div>
+      </th>
+
+      <th
+        v-for="agency in budget.counterpart_columns"
+        :key="'counterpart-' + agency.agency_id"
+        class="border px-3 py-2 text-center align-middle whitespace-normal break-words"
+        :rowspan="budget.dost_columns?.length ? 2 : 1"
+      >
+        <div class="whitespace-normal break-words leading-snug">
+          {{ getAgencyTitle(agency.agency_id) }}
+        </div>
+      </th>
+
+      <th
+        v-if="budget.dost_columns?.length"
+        class="border px-3 py-2 text-center align-middle whitespace-normal break-words"
+        :colspan="budget.dost_columns.length"
+      >
+        <div class="whitespace-normal break-words leading-snug">
+          DOST
+        </div>
+      </th>
+    </tr>
+
+    <tr v-if="budget.dost_columns?.length">
+      <th
+        v-for="agency in budget.dost_columns"
+        :key="'dost-' + agency.agency_id"
+        class="border px-3 py-2 text-center align-middle whitespace-normal break-words"
+      >
+        <div class="whitespace-normal break-words leading-snug">
+          {{ getAgencyTitle(agency.agency_id) }}
+        </div>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr v-for="item in cat.items" :key="item.lib_item_id">
+      <td class="border px-3 py-2 text-sm text-gray-800 align-top whitespace-normal break-words">
+        <div class="whitespace-normal break-words leading-snug" v-html="item.resolved_title"></div>
+      </td>
+
+      <!-- Counterpart columns -->
+      <td
+        v-for="agency in budget.counterpart_columns"
+        :key="`${item.lib_item_id}-counterpart-${agency.agency_id}`"
+        class="border px-3 py-2 text-right align-top whitespace-normal break-words"
+      >
+        <span
+          v-if="
+            item.fund_group === 'counterpart' &&
+            Number(item.column_agency_id) === Number(agency.agency_id)
+          "
+        >
+          {{ formatCurrency(item.amount) }}
+        </span>
+        <span v-else>–</span>
+      </td>
+
+      <!-- DOST columns -->
+      <td
+        v-for="agency in budget.dost_columns"
+        :key="`${item.lib_item_id}-dost-${agency.agency_id}`"
+        class="border px-3 py-2 text-right align-top whitespace-normal break-words"
+      >
+        <span
+          v-if="
+            item.fund_group === 'dost' &&
+            Number(item.column_agency_id) === Number(agency.agency_id)
+          "
+        >
+          {{ formatCurrency(item.amount) }}
+        </span>
+        <span v-else>–</span>
+      </td>
+    </tr>
+  </tbody>
+</table>
+                </div>
+              </div>
+            </transition>
+          </div>
+
+          <div class="text-right font-bold mt-4 space-y-1">
+            <div>Overall Total Proposed DOST Fund: {{ formatCurrency(libBudgetTotals.dost_total) }}</div>
+            <div>Overall Total Proposed Counterpart Fund: {{ formatCurrency(libBudgetTotals.counterpart_total) }}</div>
+            <div>Overall Total Proposed Budget: {{ formatCurrency(libBudgetTotals.grand_total) }}</div>
+          </div>
         </template>
 
     <!-- REVISION HISTORY -->

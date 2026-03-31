@@ -61,7 +61,7 @@ use App\Models\Libraries\SixPsAdditional;
 use App\Models\SubmissionProgramEquipments;
 use Illuminate\Validation\Rule;
 use App\Models\FtmProgress;
-
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 
 
@@ -2017,246 +2017,6 @@ try {
         return $this->saveStep2($request, $submissionId);
     }
 
-
-
-    // public function updateRevision(Request $request)
-    // {
-    //     $submissionId = $request->input('submission_id');
-    //     $revisionId   = $request->input('revision_id');
-
-    //     if (empty($submissionId) || empty($revisionId)) {
-    //         return response()->json(['error' => 'Missing submission_id or revision_id'], 422);
-    //     }
-
-    //     $step2b = $request->input('step2b', []);
-
-    //     $validated = Validator::make($step2b, [
-    //         'public_title' => 'required|string|max:255',
-    //         'scientific_title' => 'nullable|string|max:255',
-    //         'rationale' => 'nullable|string',
-    //         'objectives' => 'nullable|string',
-    //         'expected_outcome' => 'nullable|string',
-    //         'methodology' => 'nullable|string',
-    //         'implementing_agency_id' => 'nullable|integer',
-    //         'target_start_date' => 'nullable|date',
-    //         'target_completion_date' => 'nullable|date',
-    //     ])->validate();
-
-    //     // ✅ Fix: replace nulls with empty strings
-    //     foreach (['scientific_title', 'rationale', 'objectives', 'expected_outcome', 'methodology'] as $field) {
-    //         if (!isset($validated[$field]) || $validated[$field] === null) {
-    //             $validated[$field] = '';
-    //         }
-    //     }
-
-    //     DB::table('utxvj_pm_submission_data_audit_trail')
-    //         ->where('submission_id', $submissionId)
-    //         ->where('revision_id', $revisionId)
-    //         ->update(array_merge($validated, [
-    //             'updated_at' => now(),
-    //         ]));
-
-    //     DB::table('utxvj_pm_submissions_audit_trail')
-    //         ->where('submission_id', $submissionId)
-    //         ->where('revision_id', $revisionId)
-    //         ->update(['last_modified' => now()]);
-
-    //     return response()->json([
-    //         'message' => 'Revision successfully saved in audit trail.',
-    //         'revision_id' => $revisionId,
-    //     ]);
-    // }
-
-
-    // public function updateRevisionLib(Request $request)
-    // {
-    //     $submissionId = $request->input('submission_id');
-    //     $revisionId   = $request->input('revision_id');
-    //     $payload      = $request->input('lib'); // array of LIB rows with items
-
-    //     if (!$submissionId || !$revisionId || !$payload) {
-    //         return response()->json(['error' => 'Missing required parameters'], 422);
-    //     }
-
-    //     foreach ($payload as $libRow) {
-    //         $libYear = $libRow['cyear'] ?? $libRow['lib_year'] ?? null;
-    //         if (!$libYear) continue;
-
-    //         // ✅ Find or create LIB AUDIT record
-    //         $existingLib = DB::table('utxvj_pm_submission_lib_audit_trail')
-    //             ->where('submission_id', $submissionId)
-    //             ->where('lib_revision_id', $revisionId)
-    //             ->where('lib_id', $libRow['lib_id'])
-    //             ->first();
-
-    //         if ($existingLib) {
-    //         \Log::info('✅ Found existing LIB audit row', [
-    //                 'audit_id' => $existingLib->id,
-    //                 'lib_id' => $libRow['lib_id']
-    //             ]);
-    //         } else {
-    //             \Log::warning('⚠️ No existing LIB audit row found', [
-    //                 'submission_id' => $submissionId,
-    //                 'revision_id' => $revisionId,
-    //                 'lib_id' => $libRow['lib_id']
-    //             ]);
-    //         }
-
-    //         $libArr = [
-    //             'lib_id' => $libRow['lib_id'],
-    //             'submission_id' => $submissionId,
-    //             'cyear' => $libRow['cyear'] ?? null,
-    //             'current_funding' => $libRow['current_funding'] ?? 0,
-    //             'saving' => $libRow['saving'] ?? 0,
-    //             'split_fund' => $libRow['split_fund'] ?? 0,
-    //             'within_ceiling' => $libRow['within_ceiling'] ?? 0,
-    //             'above_ceiling' => $libRow['above_ceiling'] ?? 0,
-    //             'status' => $libRow['status'] ?? 0,
-    //             'remarks' => $libRow['remarks'] ?? '',
-    //             'lib_revision_id' => $revisionId,
-    //             'draft_lib_revision_id' => $revisionId,
-    //             'updated_at' => now(),
-    //         ];
-
-    //         if ($existingLib) {
-    //             DB::table('utxvj_pm_submission_lib_audit_trail')
-    //                 ->where('id', $existingLib->id)
-    //                 ->update($libArr);
-    //         } else {
-    //             $libArr['created_at'] = now();
-    //             $revisionLibId = DB::table('utxvj_pm_submission_lib_audit_trail')
-    //                 ->insertGetId($libArr);
-    //         }
-
-    //         // ✅ Loop through all LIB ITEMS under this LIB row
-    //         foreach ($libRow['items'] ?? [] as $item) {
-    //             $libItemId = $item['lib_item_id'] ?? null;
-    //             if (!$libItemId) continue;
-
-    //             $existingAuditItem = DB::table('utxvj_pm_submission_lib_items_audit_trail')
-    //                 ->where('revision_id', $revisionId)
-    //                 ->where('submission_id', $submissionId)
-    //                 ->where('lib_item_id', $libItemId)
-    //                 ->where('lib_id', $libRow['lib_id'])
-    //                 ->first();
-
-    //             if ($existingAuditItem) {
-    //                 \Log::info('✅ Updating existing LIB item', [
-    //                     'id' => $existingAuditItem->id,
-    //                     'lib_item_id' => $libItemId
-    //                 ]);
-    //             } else {
-    //             \Log::warning('⚠️ No existing LIB item found — will insert new', [
-    //                     'lib_item_id' => $libItemId,
-    //                     'lib_id' => $libRow['lib_id']
-    //                 ]);
-    //             }
-
-    //             $itemArr = [
-    //                 'lib_item_id' => $libItemId,
-    //                 'revision_id' => $revisionId,
-    //                 'submission_id' => $submissionId,
-    //                 'item' => $item['item'] ?? null,
-    //                 'cost_type' => $item['cost_type'] ?? null,
-    //                 'ps_type' => $item['ps_type'] ?? 0,
-    //                 'ps_quantity' => $item['ps_quantity'] ?? 0,
-    //                 'ps_num_duration' => $item['ps_num_duration'] ?? 0,
-    //                 'ps_item_id' => $item['ps_item_id'] ?? 0,
-    //                 'percent_devoted' => $item['percent_devoted'] ?? 0,
-    //                 'responsibilities' => $item['responsibilities'] ?? 0,
-    //                 'mooe_id' => $item['mooe_id'] ?? 0,
-    //                 'mooe_subcat_id' => $item['mooe_subcat_id'] ?? 0,
-    //                 'mooe_item_id' => $item['mooe_item_id'] ?? 0,
-    //                 'mooe_specification' => $item['mooe_specification'] ?? 0,
-    //                 'co_description' => $item['co_description'] ?? 0,
-    //                 'co_quantity' => $item['co_quantity'] ?? 0,
-    //                 'co_amount' => $item['co_amount'] ?? 0,
-    //                 'amount' => $item['amount'] ?? 0,
-    //                 'agency_id' => $item['agency_id'] ?? 0,
-    //                 'counterpart_agency_id' => $item['counterpart_agency_id'] ?? 0,
-    //                 'counterpart_dost' => $item['counterpart_dost'] ?? 0,
-    //                 'lib_id' => $libRow['lib_id'],
-    //                 'updated_at' => now(),
-    //             ];
-
-    //             if ($existingAuditItem) {
-    //                 DB::table('utxvj_pm_submission_lib_items_audit_trail')
-    //                     ->where('id', $existingAuditItem->id)
-    //                     ->update($itemArr);
-    //             } else {
-    //                 $itemArr['created_at'] = now();
-    //                 DB::table('utxvj_pm_submission_lib_items_audit_trail')->insert($itemArr);
-    //             }
-    //         }
-    //     }
-
-    //     return response()->json([
-    //         'message' => 'LIB revision audit trail updated successfully.',
-    //         'submission_id' => $submissionId,
-    //         'revision_id' => $revisionId,
-    //     ]);
-    // }
-
-
-
-    
-    
-
-
-
-
-
-
-
-
-
-    //before putting email
-    // private function saveStep7(Request $request, $id)
-    // {
-    //     // Update main submission
-    //     $submission = Submissions::findOrFail($id);
-    //     $submission->current_status = 3; // mark as submitted
-    //     $submission->save();
-
-    //     // Generate proposal code
-    //     $createdAt = Carbon::parse($submission->created_at);
-    //     $year = $createdAt->format('Y');
-    //     $month = $createdAt->format('m');
-
-    //     // Map proposal_type to prefix
-    //     $typeMap = [
-    //         1 => 'A1', // RD Program
-    //         2 => 'A2', // RD Project
-    //         3 => 'B1', // Non-RD Program
-    //         4 => 'B2', // Non-RD Project
-    //         5 => 'C1', // Startup Program
-    //         6 => 'C2', // Startup Project
-    //         7 => 'D1', // TechniCom
-    //     ];
-
-    //     $typeCode = $typeMap[$submission->proposal_type] ?? 'XX';
-
-    //     // Fetch CFP code
-    //     $cfpCode = '';
-    //     if ($submission->call_proposal_id) {
-    //         $cfp = CallProposals::find($submission->call_proposal_id);
-    //         $cfpCode = $cfp?->code ?? 'NA';
-    //     }
-
-    //     // Example format: 2024-04-B2-DummyTesting-18371
-    //     $proposalCode = "{$year}-{$month}-{$typeCode}-{$cfpCode}-{$submission->submission_id}";
-
-    //     // Save to submission_data
-    //     SubmissionData::updateOrCreate(
-    //         ['submission_id' => $submission->submission_id],
-    //         ['proposal_code' => $proposalCode]
-    //     );
-
-    //     // Also update component projects (if any)
-    //     Submissions::where('reference_id', $id)->update(['current_status' => 3]);
-    // }
-
-
     private function sendSubmissionReceivedEmail($submission)
     {
         $user     = $submission->user;
@@ -2428,21 +2188,20 @@ public function saveStep7(Request $request, $id)
     DB::beginTransaction();
 
     try {
-        // Load parent/program submission
         $submission = Submissions::with([
             'user.userData.title',
             'submissionData',
         ])->findOrFail($id);
 
-        // ✅ BLOCK if Call for Proposal is closed
+        // ✅ BLOCK if parent/program call is closed
         $callId = (int) ($submission->call_proposal_id ?? 0);
         if ($callId > 0) {
             $this->assertCallIsOpen($callId);
         } else {
-            abort(403, 'Dito ba Call for Proposal not found.');
+            abort(403, 'Call for Proposal not found.');
         }
 
-        // ✅ BLOCK if any component project has a closed call
+        // ✅ BLOCK if any component project call is closed
         $componentCalls = Submissions::where('reference_id', $submission->submission_id)
             ->whereNotNull('call_proposal_id')
             ->pluck('call_proposal_id')
@@ -2497,7 +2256,6 @@ public function saveStep7(Request $request, $id)
 
         $submission->load('submissionData');
 
-        // ✅ Save status history for PROGRAM
         $this->saveSubmissionStatus(new Request([
             'submission_id'       => $submission->submission_id,
             'status_id'           => 2,
@@ -2516,7 +2274,6 @@ public function saveStep7(Request $request, $id)
             'user_id'             => 0,
         ]));
 
-        // ✅ Save API tmp log for PROGRAM
         if ($parentAgencyId > 0) {
             $this->saveAPISubmissionLog($submission->submission_id, $parentAgencyId);
         }
@@ -2546,7 +2303,6 @@ public function saveStep7(Request $request, $id)
                 $componentAgencyId = (int) ($componentCfp?->agency_id ?? 0);
             }
 
-            // fallback to parent agency if child has none
             if ($componentAgencyId <= 0) {
                 $componentAgencyId = $parentAgencyId;
             }
@@ -2561,7 +2317,6 @@ public function saveStep7(Request $request, $id)
                 ]
             );
 
-            // ✅ Save status history for COMPONENT
             $this->saveSubmissionStatus(new Request([
                 'submission_id'       => $component->submission_id,
                 'status_id'           => 2,
@@ -2580,7 +2335,6 @@ public function saveStep7(Request $request, $id)
                 'user_id'             => 0,
             ]));
 
-            // ✅ Save API tmp log for EACH COMPONENT
             if ($componentAgencyId > 0) {
                 $this->saveAPISubmissionLog($component->submission_id, $componentAgencyId);
             }
@@ -2592,9 +2346,6 @@ public function saveStep7(Request $request, $id)
             ]);
         }
 
-        // =========================================================
-        // 3) SEND EMAIL ONLY FOR PARENT
-        // =========================================================
         $this->sendSubmissionReceivedEmail($submission);
 
         DB::commit();
@@ -2604,6 +2355,13 @@ public function saveStep7(Request $request, $id)
             'parent_submission_id' => $submission->submission_id,
             'component_count' => $componentSubmissions->count(),
         ]);
+    } catch (HttpExceptionInterface $e) {
+        DB::rollBack();
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], $e->getStatusCode());
     } catch (\Throwable $e) {
         DB::rollBack();
 
@@ -2616,46 +2374,72 @@ public function saveStep7(Request $request, $id)
 
         return response()->json([
             'success' => false,
-            'message' => $e->getMessage(),
+            'message' => 'Failed to submit proposal.',
         ], 500);
     }
 }
-    private function assertCallIsOpen(int $callProposalId): void
-    {
-//         \Log::info('DB CHECK', [
-//     'default_connection' => config('database.default'),
-//     'database_name' => \DB::connection()->getDatabaseName(),
-//     'call_exists' => \DB::table('utxvj_pm_call_proposals')->where('call_proposal_id', $callProposalId)->exists(),
-// ]);
+private function assertCallIsOpen(int $callProposalId): void
+{
+    $call = CallProposals::query()
+        ->where('call_proposal_id', $callProposalId)
+        ->first();
 
-        $call = CallProposals::query()
-            ->where('call_proposal_id', $callProposalId)
-            ->first();
+    if (!$call) {
+        abort(403, 'Call for Proposal not found.');
+    }
 
-        if (!$call) {
-            abort(403, 'Call for Proposal not found.');
-        }
+    $now = now();
 
-        $now = now();
+    // check enabled first
+    if ((int) $call->enabled !== 1) {
+        abort(403, 'The Call for Proposal is already closed.');
+    }
 
-        // (optional but recommended) if there is a start_date
-        if ($call->start_date && $now->lt(Carbon::parse($call->start_date)->startOfDay())) {
+    // exact start datetime check
+    if ($call->start_date) {
+        $start = Carbon::parse($call->start_date);
+
+        if ($now->lt($start)) {
             abort(403, 'The Call for Proposal is not yet open.');
-        }
-
-        // enabled + end_date check
-        if ((int)$call->enabled !== 1) {
-            abort(403, 'The Call for Proposal is already closed.');
-        }
-
-        if ($call->end_date) {
-            $end = Carbon::parse($call->end_date)->endOfDay();
-            if ($now->gt($end)) {
-                abort(403, 'The Call for Proposal is already closed.');
-            }
         }
     }
 
+    // exact end datetime check
+    if ($call->end_date) {
+        $end = Carbon::parse($call->end_date);
+
+        if ($now->gt($end)) {
+            abort(403, 'The Call for Proposal is already closed.');
+        }
+    }
+}
+public function canSubmit($id)
+{
+    $submission = Submissions::findOrFail($id);
+
+    $callId = (int) ($submission->call_proposal_id ?? 0);
+
+    if ($callId > 0) {
+        $this->assertCallIsOpen($callId);
+    } else {
+        abort(403, 'Call for Proposal not found.');
+    }
+
+    $componentCalls = Submissions::where('reference_id', $submission->submission_id)
+        ->whereNotNull('call_proposal_id')
+        ->pluck('call_proposal_id')
+        ->unique()
+        ->values();
+
+    foreach ($componentCalls as $childCallId) {
+        $this->assertCallIsOpen((int) $childCallId);
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Submission is allowed.',
+    ]);
+}
 
     protected function saveAPISubmissionLog($submissionId, $agencyId)
     {
@@ -5119,34 +4903,120 @@ public function getLibBudget($submissionId)
 
     $libs = DB::table('utxvj_pm_submission_lib as lib')
         ->where('lib.submission_id', $submissionId)
+        ->orderBy('lib.lib_id')
         ->get();
 
     $budgetData = [];
+    $overallCounterpart = 0;
+    $overallDost = 0;
 
     foreach ($libs as $index => $lib) {
         $libItems = DB::table('utxvj_pm_submission_lib_items')
             ->where('lib_id', $lib->lib_id)
+            ->orderBy('lib_item_id')
             ->get();
 
         $year = $index + 1;
-        $counterpart = 0;
-        $dost = 0;
 
-        foreach ($libItems as $item) {
-            $amount = (float) $item->amount;
+        $counterpartTotal = (float) $libItems
+            ->filter(function ($item) {
+                return (int) ($item->counterpart_agency_id ?? 0) !== 0;
+            })
+            ->sum(function ($item) {
+                return (float) ($item->amount ?? 0);
+            });
 
-            if ((int) $item->counterpart_agency_id !== 0) {
-                $counterpart += $amount;
-            } else {
-                $dost += $amount;
-            }
-        }
+        $dostTotal = (float) $libItems
+            ->filter(function ($item) {
+                return (int) ($item->counterpart_agency_id ?? 0) === 0;
+            })
+            ->sum(function ($item) {
+                return (float) ($item->amount ?? 0);
+            });
+
+        $overallCounterpart += $counterpartTotal;
+        $overallDost += $dostTotal;
+
+        $counterpartColumns = $libItems
+            ->filter(function ($item) {
+                return (int) ($item->counterpart_agency_id ?? 0) !== 0;
+            })
+            ->pluck('counterpart_agency_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->map(function ($agencyId) {
+                return [
+                    'agency_id' => (int) $agencyId,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $dostColumns = $libItems
+            ->filter(function ($item) {
+                return (int) ($item->counterpart_agency_id ?? 0) === 0
+                    && (int) ($item->counterpart_dost ?? 0) > 0;
+            })
+            ->pluck('counterpart_dost')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->map(function ($agencyId) {
+                return [
+                    'agency_id' => (int) $agencyId,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $categoryMap = [
+            1 => 'Personnel Services',
+            2 => 'Maintenance and Other Operating Expenses',
+            3 => 'Capital Outlay',
+        ];
+
+        $categories = collect($categoryMap)->map(function ($title, $itemType) use ($libItems) {
+            $items = $libItems
+                ->filter(function ($item) use ($itemType) {
+                    return (int) ($item->item ?? 0) === (int) $itemType;
+                })
+                ->values()
+                ->map(function ($item) {
+                    $amount = (float) ($item->amount ?? 0);
+                    $isDost = (int) ($item->counterpart_agency_id ?? 0) === 0;
+
+                    return [
+                        'lib_item_id'          => (int) $item->lib_item_id,
+                        'resolved_title'       => $this->resolveLibItemTitle($item),
+                        'amount'               => round($amount, 2),
+                        'fund_group'           => $isDost ? 'dost' : 'counterpart',
+                        'column_agency_id'     => $isDost
+                            ? (int) ($item->counterpart_dost ?? 0)
+                            : (int) ($item->counterpart_agency_id ?? 0),
+                        'counterpart_agency_id'=> (int) ($item->counterpart_agency_id ?? 0),
+                        'counterpart_dost'     => (int) ($item->counterpart_dost ?? 0),
+                    ];
+                })
+                ->values()
+                ->all();
+
+            return [
+                'title' => $title,
+                'items' => $items,
+            ];
+        })->values()->all();
 
         $budgetData[] = [
-            'year'        => $year,
-            'counterpart' => round($counterpart, 2),
-            'dost'        => round($dost, 2),
-            'total'       => round($counterpart + $dost, 2),
+            'year'                => $year,
+            'counterpart'         => round($counterpartTotal, 2),
+            'dost'                => round($dostTotal, 2),
+            'total'               => round($counterpartTotal + $dostTotal, 2),
+            'counterpart_columns' => $counterpartColumns,
+            'dost_columns'        => $dostColumns,
+            'categories'          => $categories,
         ];
     }
 
@@ -5154,11 +5024,173 @@ public function getLibBudget($submissionId)
         'type'   => 'project',
         'budget' => $budgetData,
         'totals' => [
-            'counterpart_total' => round(collect($budgetData)->sum('counterpart'), 2),
-            'dost_total'        => round(collect($budgetData)->sum('dost'), 2),
-            'grand_total'       => round(collect($budgetData)->sum('total'), 2),
+            'counterpart_total' => round($overallCounterpart, 2),
+            'dost_total'        => round($overallDost, 2),
+            'grand_total'       => round($overallCounterpart + $overallDost, 2),
         ],
     ]);
+}
+
+private function resolveLibItemTitle($item): string
+{
+    $itemType = (int) ($item->item ?? 0);
+
+    if ($itemType === 1) {
+        return $this->resolvePersonnelServiceTitle($item);
+    }
+
+    if ($itemType === 2) {
+        return $this->resolveMooeTitle($item);
+    }
+
+    if ($itemType === 3) {
+        return $this->resolveCapitalOutlayTitle($item);
+    }
+
+    return '—';
+}
+
+private function resolvePersonnelServiceTitle($item): string
+{
+    $costType = (int) ($item->cost_type ?? 0) === 1 ? 'Indirect Cost' : 'Direct Cost';
+    $psType   = (int) ($item->ps_type ?? 0) === 1 ? 'Honoraria' : 'Salary';
+
+    $psItemTitle = $this->getPsItemTitle($item->ps_item_id ?? null);
+
+    $qty    = (float) ($item->ps_quantity ?? 0);
+    $months = (float) ($item->ps_num_duration ?? 0);
+    $amount = (float) ($item->amount ?? 0);
+
+    $ratePerMonth = ($qty > 0 && $months > 0)
+        ? ($amount / $qty / $months)
+        : $amount;
+
+    $line1 = $costType . ' - ' . $psType;
+    $line2 = trim(
+        ($qty > 0 ? $this->formatWholeNumber($qty) . ' ' : '') .
+        ($psItemTitle ?: 'PS Item') .
+        ' at ₱' . number_format($ratePerMonth, 2) . '/month' .
+        ($months > 0 ? ' × ' . $this->formatWholeNumber($months) . ' month(s)' : '')
+    );
+
+    return $line1 . '<br>' . $line2;
+}
+
+private function resolveMooeTitle($item): string
+{
+    $mooeTitle       = $this->getMooeTitle($item->mooe_id ?? null);
+    $mooeSubcatTitle = $this->getMooeSubcatTitle($item->mooe_subcat_id ?? null);
+    $mooeItemTitle   = $this->getMooeItemTitle($item->mooe_item_id ?? null);
+    $specification   = trim((string) ($item->mooe_specification ?? ''));
+
+    $parts = array_filter([
+        $mooeTitle,
+        $mooeSubcatTitle,
+        $mooeItemTitle,
+        $specification,
+    ]);
+
+    return !empty($parts) ? implode(' → ', $parts) : 'MOOE Item';
+}
+
+private function resolveCapitalOutlayTitle($item): string
+{
+    $qty         = (float) ($item->co_quantity ?? 0);
+    $description = trim((string) ($item->co_description ?? 'Capital Outlay Item'));
+    $coAmount    = (float) ($item->co_amount ?? 0);
+    $amount      = (float) ($item->amount ?? 0);
+
+    $unitAmount = $coAmount > 0
+        ? $coAmount
+        : (($qty > 0) ? ($amount / $qty) : $amount);
+
+    return trim(
+        ($qty > 0 ? $this->formatWholeNumber($qty) . ' × ' : '') .
+        $description .
+        ' at ₱' . number_format($unitAmount, 2) . ' each'
+    );
+}
+
+private function getPsItemTitle($psItemId): ?string
+{
+    static $cache = [];
+
+    if (!$psItemId) {
+        return null;
+    }
+
+    if (!array_key_exists($psItemId, $cache)) {
+        $psItem = PersonalServiceItems::with('personalService')
+            ->select('ps_item_id', 'ps_id', 'salary_grade', 'salary', 'mode_payment', 'year_rate')
+            ->find($psItemId);
+
+        if (!$psItem) {
+            $cache[$psItemId] = null;
+        } else {
+            $cache[$psItemId] = $psItem->personalService->title ?? null;
+        }
+    }
+
+    return $cache[$psItemId];
+}
+
+private function getMooeTitle($mooeId): ?string
+{
+    static $cache = [];
+
+    if (!$mooeId) {
+        return null;
+    }
+
+    if (!array_key_exists($mooeId, $cache)) {
+        $cache[$mooeId] = MOOE::where('mooe_id', $mooeId)
+            ->value('title');
+    }
+
+    return $cache[$mooeId];
+}
+
+private function getMooeSubcatTitle($subcatId): ?string
+{
+    static $cache = [];
+
+    if (!$subcatId) {
+        return null;
+    }
+
+    if (!array_key_exists($subcatId, $cache)) {
+        $cache[$subcatId] = MOOESubcategories::where('mooe_subcat_id', $subcatId)
+            ->value('title');
+    }
+
+    return $cache[$subcatId];
+}
+
+private function getMooeItemTitle($itemId): ?string
+{
+    static $cache = [];
+
+    if (!$itemId) {
+        return null;
+    }
+
+    if (!array_key_exists($itemId, $cache)) {
+        $cache[$itemId] = MOOEItems::where('mooe_item_id', $itemId)
+            ->value('title');
+    }
+
+    return $cache[$itemId];
+}
+
+private function formatWholeNumber($value): string
+{
+    $number = (float) $value;
+
+    if (floor($number) == $number) {
+        return (string) (int) $number;
+    }
+
+    return number_format($number, 2);
 }
 
 

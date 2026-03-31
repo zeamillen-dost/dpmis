@@ -335,23 +335,58 @@ function getHNRDAItem(id) {
 }
 
 const getHNRDATitle = id => getTitleById(id, hnrda.value, 'value', 'title')
+const isCallClosed = ref(false)
+const callClosedMessage = ref('')
 const acceptedTerms = ref(false);
 
 /* ---------------- nav ---------------- */
+
+async function fetchCallStatus() {
+  if (!submissionId.value) return
+
+  try {
+    await axios.get(`/submissions/${submissionId.value}/can-submit`)
+    isCallClosed.value = false
+    callClosedMessage.value = ''
+  } catch (error) {
+    if (error?.response?.status === 403) {
+      isCallClosed.value = true
+      callClosedMessage.value =
+        error?.response?.data?.message ||
+        error?.response?.data?.details ||
+        'The Call for Proposal is already closed.'
+      return
+    }
+
+    console.error('[Step 7] Failed to check call status:', error)
+  }
+}
+
 const handleNext = async () => {
   if (isSubmitting.value) return
+
+  if (isCallClosed.value) {
+    await Swal.fire({
+      icon: 'warning',
+      title: 'Submission is no longer allowed',
+      text: callClosedMessage.value || 'The Call for Proposal is already closed.',
+      confirmButtonColor: '#d33',
+    })
+    return
+  }
+
   if (!acceptedTerms.value) {
     return Swal.fire(
       'Terms required',
       'Please read and accept the Terms and Conditions before submitting.',
       'warning'
-    );
+    )
   }
 
   isSubmitting.value = true
 
   try {
-    await axios.patch(`/submissions/${proposalFormStore.submissionId}`, { step: 7 })
+    await axios.patch(`/submissions/${submissionId.value}`, { step: 7 })
 
     await Swal.fire({
       icon: 'success',
@@ -364,17 +399,18 @@ const handleNext = async () => {
   } catch (error) {
     console.error('[Step 7] Submission failed:', error)
 
-    // ✅ Get best message from backend (supports {details} or {message})
     const backendMsg =
       error?.response?.data?.details ||
       error?.response?.data?.message ||
       'The Call for Proposal is already closed.'
 
-    // ✅ If call is closed, show that message (no generic)
     if (
       error?.response?.status === 403 ||
       String(backendMsg).toLowerCase().includes('already closed')
     ) {
+      isCallClosed.value = true
+      callClosedMessage.value = backendMsg
+
       await Swal.fire({
         icon: 'warning',
         title: 'Submission is no longer allowed',
@@ -384,7 +420,6 @@ const handleNext = async () => {
       return
     }
 
-    // fallback
     await Swal.fire({
       icon: 'error',
       title: 'Error',
@@ -392,7 +427,6 @@ const handleNext = async () => {
       confirmButtonColor: '#d33',
     })
   } finally {
-    // ✅ ALWAYS stop spinning
     isSubmitting.value = false
   }
 }
@@ -424,6 +458,7 @@ await loadRequiredAgencies()   // fetch only needed agencies ✅
 await Promise.all([
   fetchSitesOfImplementation(),
   fetchEquipments(),
+  fetchCallStatus(),
 ])
 
 await fetchLineItemBudget()
@@ -1080,33 +1115,56 @@ const cooperatingAgencyTitles = computed(() => {
                 </label>
               </div>  
             </section>
-    <!-- Footer Buttons -->
-    <div class="mt-6 flex justify-between">
-      <button @click="handlePrev" type="button" class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-red-700">← Back</button>
-      <a href="/dashboard" class="px-4 py-2 border rounded">Cancel</a>
-      <button
-        type="submit"
-        @click="handleNext"
-        :disabled="isSubmitting"
-        class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-      >
-        <svg
-          v-if="isSubmitting"
-          class="animate-spin h-4 w-4 text-white"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor"
-            d="M4 12a8 8 0 018-8v8z">
-          </path>
-        </svg>
+<!-- Footer Buttons -->
+<div class="mt-6 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <button
+      @click="handlePrev"
+      type="button"
+      class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-red-700"
+    >
+      ← Back
+    </button>
 
-        <span v-if="isSubmitting">Submitting...</span>
-        <span v-else>Submit →</span>
-      </button>
+    <a
+      href="/dashboard"
+      class="px-4 py-2 border rounded bg-white hover:bg-gray-50"
+    >
+      Cancel
+    </a>
+  </div>
+
+  <div class="flex items-center gap-3">
+    <div
+      v-if="isCallClosed"
+      class="rounded border border-red-300 bg-red-50 px-4 py-2 text-red-700"
+    >
+      {{ callClosedMessage }}
     </div>
+
+    <button
+      type="submit"
+      @click="handleNext"
+      :disabled="isSubmitting || isCallClosed"
+      class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 min-w-[140px] justify-center"
+    >
+      <svg
+        v-if="isSubmitting"
+        class="animate-spin h-4 w-4 text-white"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+      </svg>
+
+      <span v-if="isSubmitting">Submitting...</span>
+      <span v-else-if="isCallClosed">Call Closed</span>
+      <span v-else>Submit →</span>
+    </button>
+  </div>
+</div>
   </div>
             <CSFModal
               :show="showCSFModal"

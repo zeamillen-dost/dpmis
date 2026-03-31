@@ -428,7 +428,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Route::get('/submissions/{submissionId}/program-lib-budget', [FullBlownSubmissionsController::class, 'getProgramLineItemBudget']);
     // Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLineItemBudget']);
         Route::get('/submissions/{submissionId}/lib-budget', [FullBlownSubmissionsController::class, 'getLibBudget']);
-
+Route::get('/submissions/{id}/can-submit', [FullBlownSubmissionsController::class, 'canSubmit']);
 
     Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
