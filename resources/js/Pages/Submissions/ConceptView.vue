@@ -342,7 +342,7 @@ const forwardBannerMessage = computed(() => {
   }
 
   if (forwardCountdown.value > 0) {
-    return `Wait a minute to successfully send. Auto-checking in ${formattedForwardCountdown.value}.`
+    return `Please wait a moment for it to send successfully.. Time remaining: ${formattedForwardCountdown.value}.`
   }
 
   return 'Checking latest forwarding status...'
