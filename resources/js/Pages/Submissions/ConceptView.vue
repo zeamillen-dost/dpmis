@@ -342,7 +342,7 @@ const forwardBannerMessage = computed(() => {
   }
 
   if (forwardCountdown.value > 0) {
-    return `Cron runs every minute. Auto-checking in ${formattedForwardCountdown.value}.`
+    return `Wait a minute to successfully send. Auto-checking in ${formattedForwardCountdown.value}.`
   }
 
   return 'Checking latest forwarding status...'
