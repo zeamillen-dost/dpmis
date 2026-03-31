@@ -1,5 +1,5 @@
   <script setup>
-import { ref, computed, watchEffect, nextTick } from 'vue';
+import { ref, computed, watch, watchEffect, nextTick, onBeforeUnmount } from 'vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
 import Exportbutton from '@/Components/ExportButton.vue';
 import html2pdf from 'html2pdf.js';
@@ -210,13 +210,6 @@ const currentConceptId = ref(null)
   })
 
 
-async function getCouncilToken(code) {
-  const { data } = await axios.get(`/councils/${code}/oauth-token`)
-  if (!data?.ok) throw new Error(data?.message || 'Token request failed.')
-  return data
-}
-
-
 const categoryMap = { "Agriculture, Aquatic and Natural Resources": 1, "Health": 2, "Industry, Energy and Emerging Technology": 3, "Disaster Risk Reduction and Climate Change Adaptation": 4 }; const typeMap = { "Basic": 1, "Applied": 2 };
 
 const statuses = ref([])
@@ -273,76 +266,264 @@ const latestStatus = computed(() => {
     })[0]
 })
 
-const COUNCIL_MAP = {
+const loading = ref(false)
+const selectedCouncil = ref(null)
+
+const DESIGNATED_COUNCIL_MAP = {
   1: 'NRCP',
   2: 'PCAARRD',
   3: 'PCIEERD',
   4: 'PCHRD',
-};
+}
 
-async function autoForwardToCouncil() {
-  const proposal = concept.value;
-  if (!proposal) return;
+const COUNCIL_BUTTON_MAP = {
+  NRCP: 4390,
+  PCAARRD: 4389,
+  PCIEERD: 4388,
+  PCHRD: 4387,
+  TAPI: 4471,
+}
 
-  const agencyId = proposal.call_proposal?.agency_id;
+const selectedStatusAction = ref('')
 
-  if (!agencyId || !COUNCIL_MAP[agencyId]) {
-    Swal.fire(
-      'Missing Council',
-      'This call proposal does not have a designated council (agency_id).',
-      'error'
-    );
-    return;
+const isForwardQueued = ref(false)
+const queuedCouncilName = ref('')
+const forwardCountdown = ref(0)
+
+let forwardCountdownTimer = null
+let forwardPollTimer = null
+
+function getCouncilNameByAgencyId(agencyId) {
+  return Object.keys(COUNCIL_BUTTON_MAP).find(
+    key => Number(COUNCIL_BUTTON_MAP[key]) === Number(agencyId)
+  ) || 'Council'
+}
+
+const isForwardedToCouncil = computed(() => {
+  const latestStatusId = Number(latestStatus.value?.status_id ?? 0)
+  const currentStatusId = Number(concept.value?.current_status ?? 0)
+  const latestStatusText = String(latestStatus.value?.status || '').trim().toLowerCase()
+  const conceptStatusText = String(concept.value?.status?.title || '').trim().toLowerCase()
+
+  return (
+    latestStatusId === 40 ||
+    currentStatusId === 40 ||
+    latestStatusText === 'forwarded to council' ||
+    conceptStatusText === 'forwarded to council'
+  )
+})
+
+const formattedForwardCountdown = computed(() => {
+  const total = Math.max(0, Number(forwardCountdown.value || 0))
+  const minutes = String(Math.floor(total / 60)).padStart(2, '0')
+  const seconds = String(total % 60).padStart(2, '0')
+  return `${minutes}:${seconds}`
+})
+
+const forwardBannerClass = computed(() => {
+  if (isForwardedToCouncil.value) {
+    return 'border-green-200 bg-green-50 text-green-800'
   }
 
-  const designatedCouncil = COUNCIL_MAP[agencyId];
+  return 'border-amber-200 bg-amber-50 text-amber-800'
+})
 
-  Swal.fire({
-    title: 'Forwarding...',
-    text: `Forwarding this proposal to ${designatedCouncil}. Please wait.`,
-    allowOutsideClick: false,
-    didOpen: () => Swal.showLoading()
-  });
+const forwardBannerTitle = computed(() => {
+  if (isForwardedToCouncil.value) {
+    return `Forwarded to ${queuedCouncilName.value || 'Council'}`
+  }
+
+  return `Queued to ${queuedCouncilName.value || 'Council'}`
+})
+
+const forwardBannerMessage = computed(() => {
+  if (isForwardedToCouncil.value) {
+    return 'The proposal was forwarded successfully.'
+  }
+
+  if (forwardCountdown.value > 0) {
+    return `Sending runs every minute. Auto-checking in ${formattedForwardCountdown.value}.`
+  }
+
+  return 'Checking latest forwarding status...'
+})
+
+function clearForwardTimers() {
+  if (forwardCountdownTimer) {
+    clearInterval(forwardCountdownTimer)
+    forwardCountdownTimer = null
+  }
+
+  if (forwardPollTimer) {
+    clearInterval(forwardPollTimer)
+    forwardPollTimer = null
+  }
+}
+
+function startForwardCountdown() {
+  if (forwardCountdownTimer) {
+    clearInterval(forwardCountdownTimer)
+  }
+
+  forwardCountdown.value = 60
+
+  forwardCountdownTimer = setInterval(() => {
+    if (isForwardedToCouncil.value) {
+      clearForwardTimers()
+      isForwardQueued.value = false
+      forwardCountdown.value = 0
+      return
+    }
+
+    if (forwardCountdown.value > 0) {
+      forwardCountdown.value--
+    }
+  }, 1000)
+}
+
+function startForwardPolling(conceptId) {
+  if (forwardPollTimer) {
+    clearInterval(forwardPollTimer)
+  }
+
+  forwardPollTimer = setInterval(async () => {
+    if (!conceptId) return
+
+    try {
+      await fetchStatuses(conceptId)
+
+      if (isForwardedToCouncil.value) {
+        clearForwardTimers()
+        isForwardQueued.value = false
+        forwardCountdown.value = 0
+
+        await getStatuses(conceptId)
+      } else if (forwardCountdown.value === 0) {
+        forwardCountdown.value = 60
+      }
+    } catch (err) {
+      console.error('❌ Forward polling failed:', err)
+    }
+  }, 5000)
+}
+
+watch(isForwardedToCouncil, async (value) => {
+  if (value) {
+    clearForwardTimers()
+    isForwardQueued.value = false
+    forwardCountdown.value = 0
+  }
+})
+
+onBeforeUnmount(() => {
+  clearForwardTimers()
+})
+
+const callProposalAgencyId = computed(() => {
+  return Number(concept.value?.call_proposal?.agency_id ?? 0)
+})
+
+const designatedCouncilCode = computed(() => {
+  return DESIGNATED_COUNCIL_MAP[callProposalAgencyId.value] ?? null
+})
+
+function selectCouncil(councilCode) {
+  selectedCouncil.value = COUNCIL_BUTTON_MAP[councilCode]
+}
+
+function cancelForwardSelection() {
+  selectedStatusAction.value = ''
+  selectedCouncil.value = null
+}
+
+watch(selectedStatusAction, async (newValue) => {
+  if (newValue !== 'forward') {
+    selectedCouncil.value = null
+    return
+  }
+
+  if (designatedCouncilCode.value && COUNCIL_BUTTON_MAP[designatedCouncilCode.value]) {
+    selectedCouncil.value = COUNCIL_BUTTON_MAP[designatedCouncilCode.value]
+  } else {
+    selectedCouncil.value = null
+  }
+
+  // if (callProposalAgencyId.value === 0) {
+  //   await Swal.fire(
+  //     'Missing Council',
+  //     'This call proposal does not have a designated council.',
+  //     'error'
+  //   )
+  // }
+})
+
+async function saveForwardRequest() {
+  const proposal = concept.value
+
+  if (!proposal?.concept_id) {
+    Swal.fire('Missing Concept', 'Concept ID not found.', 'error')
+    return
+  }
+
+  if (!selectedCouncil.value) {
+    Swal.fire('Missing Council', 'Please select a council.', 'warning')
+    return
+  }
+
+  loading.value = true
 
   try {
-    // Optional: retrieve OAuth token first
-    await getCouncilToken(designatedCouncil);
+    Swal.fire({
+      title: 'Saving...',
+      text: 'Queuing concept for API sending. Please wait.',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => Swal.showLoading(),
+    })
 
-    const payload = {
-      council: designatedCouncil,
-      concept_ids: [proposal.concept_id],
-      remarks: `Auto-forwarded to council based on call proposal (agency_id: ${agencyId})`,
-      debug: false
-    };
+    const chosenCouncilName = getCouncilNameByAgencyId(selectedCouncil.value)
 
-    const { data } = await axios.post('/forward-proposal', payload);
+    const { data } = await axios.post('/concepts/queue-api-tmp', {
+      concept_id: proposal.concept_id,
+      agency_id: selectedCouncil.value,
+    })
 
-    Swal.close();
-    
+    Swal.close()
+
     if (data?.ok) {
-      Swal.fire(
+      queuedCouncilName.value = chosenCouncilName
+      isForwardQueued.value = true
+
+      startForwardCountdown()
+      startForwardPolling(proposal.concept_id)
+
+      await Swal.fire(
         'Success',
-        `Successfully forwarded to ${designatedCouncil}!`,
+        data?.message || `Concept queued to ${chosenCouncilName}.`,
         'success'
-      );
-      await getStatuses(proposal.concept_id);
+      )
+
+      selectedStatusAction.value = ''
+      selectedCouncil.value = null
+
+      await fetchStatuses(proposal.concept_id)
     } else {
-      Swal.fire(
-        'Error',
-        data?.message || 'Forwarding failed.',
-        'error'
-      );
+      Swal.fire('Error', data?.message || 'Failed to queue concept.', 'error')
     }
   } catch (err) {
-    Swal.close();
-    console.error(err);
+    Swal.close()
+    console.error(err)
     Swal.fire(
       'Request Failed',
       err.response?.data?.message || err.message || 'Something went wrong.',
       'error'
-    );
+    )
+  } finally {
+    loading.value = false
   }
 }
+
 const projectDurationMonths = computed(() => {
   const c = concept.value;
 
@@ -619,21 +800,25 @@ const submissionDetailsRows = computed(() => {
   return rows
 })
 
-const selectedStatusAction = ref('')
 
 const handleStatusAction = async () => {
   if (!selectedStatusAction.value) return
 
   try {
     if (selectedStatusAction.value === 'forward') {
-      await autoForwardToCouncil()
+      // do nothing here
+      // the inline council box will appear and the user will click Save Forward Request
+      return
     } else if (selectedStatusAction.value === 'withdrawn') {
       await submitAdminDecision('withdrawn')
+      selectedStatusAction.value = ''
     } else if (selectedStatusAction.value === 'disapproved') {
       await submitAdminDecision('disapproved')
+      selectedStatusAction.value = ''
     }
-  } finally {
+  } catch (err) {
     selectedStatusAction.value = ''
+    throw err
   }
 }
 
@@ -740,6 +925,7 @@ const latestStatusLabel = computed(() => {
   <!-- Export Button Aligned to Left -->
   <br/>
 <br/>
+<!-- ACTION HEADER -->
 <div
   v-if="activeTile === 'actions'"
   class="max-w-6xl mx-auto flex justify-end items-center mt-2 mb-6 px-4 gap-4 flex-wrap"
@@ -757,7 +943,7 @@ const latestStatusLabel = computed(() => {
       id="statusAction"
       v-model="selectedStatusAction"
       @change="handleStatusAction"
-      :disabled="isFinalDecisionStatus"
+      :disabled="isFinalDecisionStatus || isForwardQueued"
       class="px-4 py-2 rounded border border-gray-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       <option value="">Select action</option>
@@ -783,6 +969,167 @@ const latestStatusLabel = computed(() => {
         Disapprove
       </option>
     </select>
+  </div>
+</div>
+
+<!-- FORWARDING BANNER -->
+<div
+  v-if="activeTile === 'actions' && (isForwardQueued || isForwardedToCouncil)"
+  class="max-w-6xl mx-auto px-4 mb-4"
+>
+  <div
+    class="border rounded-lg px-4 py-3 flex items-center gap-3"
+    :class="forwardBannerClass"
+  >
+    <div
+      v-if="!isForwardedToCouncil"
+      class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"
+    ></div>
+
+    <div
+      v-else
+      class="w-3 h-3 rounded-full bg-green-500"
+    ></div>
+
+    <div>
+      <p class="font-semibold">
+        {{ forwardBannerTitle }}
+      </p>
+      <p class="text-sm">
+        {{ forwardBannerMessage }}
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- COUNCIL PICKER -->
+<div
+  v-if="activeTile === 'actions' && selectedStatusAction === 'forward'"
+  class="max-w-6xl mx-auto px-4 mb-4"
+>
+  <div class="bg-blue-50 border border-blue-200 rounded-lg p-5 space-y-4">
+    <div>
+      <h3 class="text-sm font-semibold text-blue-800">
+        Forward to Council
+      </h3>
+
+      <p class="text-xs text-gray-500 mt-1">
+        Please select where this proposal will be sent.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <button
+        v-for="council in Object.keys(COUNCIL_BUTTON_MAP)"
+        :key="council"
+        type="button"
+        @click="selectCouncil(council)"
+        :class="[
+          'px-3 py-2 border rounded text-sm font-medium transition-all duration-200',
+          selectedCouncil === COUNCIL_BUTTON_MAP[council]
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-white hover:bg-blue-100 border-gray-300 text-gray-700'
+        ]"
+      >
+        {{ council }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- NEW: inline council box -->
+<div
+  v-if="activeTile === 'actions' && (isForwardQueued || isForwardedToCouncil)"
+  class="max-w-6xl mx-auto px-4 mb-4"
+>
+  <div
+    class="border rounded-lg px-4 py-3 flex items-center gap-3"
+    :class="forwardBannerClass"
+  >
+    <div
+      v-if="!isForwardedToCouncil"
+      class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"
+    ></div>
+
+    <div
+      v-else
+      class="w-3 h-3 rounded-full bg-green-500"
+    ></div>
+
+    <div>
+      <p class="font-semibold">
+        {{ forwardBannerTitle }}
+      </p>
+      <p class="text-sm">
+        {{ forwardBannerMessage }}
+      </p>
+    </div>
+  </div>
+
+
+  <div class="bg-blue-50 border border-blue-200 rounded-lg p-5 space-y-4">
+    <div>
+      <h3 class="text-sm font-semibold text-blue-800">
+        Forward to Council
+      </h3>
+<!-- 
+      <p
+        v-if="callProposalAgencyId === 0"
+        class="text-sm text-red-600 mt-2"
+      >
+        This call proposal does not have a designated council.
+      </p>
+
+      <p
+        v-else
+        class="text-sm text-gray-600 mt-2"
+      >
+        Designated council:
+        <span class="font-semibold text-blue-700">
+          {{ designatedCouncilCode }}
+        </span>
+      </p> -->
+
+      <p class="text-xs text-gray-500 mt-1">
+        Please select where this proposal will be sent.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <button
+        v-for="council in Object.keys(COUNCIL_BUTTON_MAP)"
+        :key="council"
+        type="button"
+        @click="selectCouncil(council)"
+        :class="[
+          'px-3 py-2 border rounded text-sm font-medium transition-all duration-200',
+          selectedCouncil === COUNCIL_BUTTON_MAP[council]
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-white hover:bg-blue-100 border-gray-300 text-gray-700'
+        ]"
+      >
+        {{ council }}
+      </button>
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <button
+        type="button"
+        @click="cancelForwardSelection"
+        class="px-4 py-2 rounded border border-gray-300 text-gray-700 hover:bg-gray-100"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        @click="saveForwardRequest"
+        :disabled="loading || !selectedCouncil"
+        class="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {{ loading ? 'Saving...' : 'Save Forward Request' }}
+      </button>
+    </div>
   </div>
 </div>
 

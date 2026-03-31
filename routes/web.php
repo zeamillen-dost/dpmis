@@ -391,7 +391,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/concepts/endorsed/full', [ConceptSubmissionsController::class, 'endorsedConceptsFull'])
                 ->name('concepts.endorsed.full');
         });
-
+    Route::post('/concepts/queue-api-tmp', [ConceptSubmissionsController::class, 'queueConceptToApiTmp']);
     Route::get('/api/titles', function () { return Titles::select('title_id as value', 'title')->get();});
     Route::delete('/lib/{libId}/counterpartAgency/{cpId}', [SubmissionLibController::class, 'deleteCounterpartAgency']);
     Route::put('/lib/{lib}/updateItem/{itemId}', [SubmissionLibController::class, 'updateItem']);

@@ -10,4 +10,5 @@ Artisan::command('inspire', function () {
 
 // ✅ schedule here (Laravel 12)
 // Schedule::command('concepts:sync-councils')->everyTenMinutes();
-Schedule::command('concepts:sync-councils')->everyThreeMinutes();
+//Schedule::command('concepts:sync-councils')->everyThreeMinutes();
+Schedule::command('concepts:sync-councils')->everyMinute();

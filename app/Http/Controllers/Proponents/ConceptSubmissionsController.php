@@ -914,6 +914,36 @@ class ConceptSubmissionsController extends Controller
             'agency_id'  => $agencyId,
         ]);
     }
+
+    public function queueConceptToApiTmp(Request $request) //for dost agency call 
+    {
+        $data = $request->validate([
+            'concept_id' => 'required|integer',
+            'agency_id'  => 'required|integer',
+        ]);
+
+        $concept = DB::table('utxvj_pm_submissions_conceptproposal')
+            ->where('concept_id', $data['concept_id'])
+            ->first();
+
+        if (!$concept) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Concept not found.',
+            ], 404);
+        }
+
+        $this->addToApiTmpQueue($data['concept_id'], $data['agency_id']);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Concept queued successfully.',
+            'concept_id' => (int) $data['concept_id'],
+            'agency_id' => (int) $data['agency_id'],
+            'sending' => 0,
+        ]);
+    }
+
     private function generateProposalCode($callProposalId, $proposalType, $conceptId)
     {
         $call = CallProposals::find($callProposalId);
