@@ -84,7 +84,7 @@ public function index(Request $request): Response
                     36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51
                 ])->count(),
                 'endorsed'         => (clone $conceptBase)->where('current_status', 53)->count(),
-                'not_endorsed'     => (clone $conceptBase)->where('current_status', 54)->count(),
+                'not_endorsed'     => (clone $conceptBase)->whereIn('current_status', [54,8,15,44])->count(),
             ],
             'fullblown' => [
                 'drafts'           => (clone $fullblownBase)->where('current_status', 1)->count(),
@@ -448,7 +448,7 @@ public function getCounts()
                 36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 50, 51
             ])->count(),
             'endorsed'         => (clone $conceptBase)->where('current_status', 53)->count(),
-            'not_endorsed'     => (clone $conceptBase)->where('current_status', 54)->count(),
+            'not_endorsed'     => (clone $conceptBase)->whereIn('current_status', [54, 8, 15, 44])->count(),
             
             'concept'          => (clone $conceptBase)->count(),
         ],

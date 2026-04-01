@@ -1241,13 +1241,12 @@ public function status($statusSlug): Response
                 'user.userData.institution',
             ])
             ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $underEvalStatusIds)
-
-            // ✅ ONLY Program/Project (exclude components)
-            ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
-
-            // ✅ ALWAYS mine (even if admin)
+            ->where(function ($q) {
+                $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+                  ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', 0)
+                  ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', '');
+            })
             ->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
-
             ->orderBy('date_submitted', 'desc')
             ->orderBy('concept_id', 'desc')
             ->get();
@@ -1260,8 +1259,39 @@ public function status($statusSlug): Response
         ]);
     }
 
+    // Special case: Not Endorsed
+    if ($statusSlug === 'not-endorsed') {
+
+        $notEndorsedStatusIds = [54, 8, 15, 44];
+
+        $proposals = ConceptProposal::with([
+                'program.user.userData',
+                'cooperatingAgency',
+                'callProposal',
+                'status',
+                'user.userData.institution',
+            ])
+            ->whereIn('utxvj_pm_submissions_conceptproposal.current_status', $notEndorsedStatusIds)
+            ->where(function ($q) {
+                $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+                  ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', 0)
+                  ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', '');
+            })
+            ->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
+            ->orderBy('date_submitted', 'desc')
+            ->orderBy('concept_id', 'desc')
+            ->get();
+
+        return Inertia::render('Submissions/ConceptStatusList', [
+            'statusLabel' => 'Not Endorsed',
+            'proposals'   => $proposals,
+            'roleId'      => $roleIds,
+            'statusId'    => -2,
+        ]);
+    }
+
     $slugMap = [
-        'not-endorsed'  => 'Not Endorsed',
+        'not-endorsed' => 'Not Endorsed',
     ];
 
     $lookupTitle = $slugMap[$statusSlug] ?? str_replace('-', ' ', ucfirst($statusSlug));
@@ -1280,13 +1310,12 @@ public function status($statusSlug): Response
             'user.userData.institution',
         ])
         ->where('utxvj_pm_submissions_conceptproposal.current_status', $status->status_id)
-
-        // ✅ ONLY Program/Project (exclude components)
-        ->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
-
-        // ✅ ALWAYS mine (even if admin)
+        ->where(function ($q) {
+            $q->whereNull('utxvj_pm_submissions_conceptproposal.reference_id')
+              ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', 0)
+              ->orWhere('utxvj_pm_submissions_conceptproposal.reference_id', '');
+        })
         ->where('utxvj_pm_submissions_conceptproposal.user_id', $userId)
-
         ->orderBy('date_submitted', 'desc')
         ->orderBy('concept_id', 'desc')
         ->get();

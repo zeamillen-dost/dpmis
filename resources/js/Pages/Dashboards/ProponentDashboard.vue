@@ -40,7 +40,7 @@ const menus = ref([
     {name: 'Received', link: route('concept.status', 'received'), icon: 'check-circle', color: 'bg-purple-200', key: 'received', section: 'concept' },
     {name: 'Under Evaluation', link: route('concept.status', 'under-evaluation'), icon: 'hourglass-half', color: 'bg-purple-200', key: 'under_evaluation', section: 'concept' },
     {name: 'Endorsed', link: route('concept.status', 'endorsed'), icon: 'thumbs-up', color: 'bg-purple-200', key: 'endorsed', section: 'concept' },
-    {name: 'Not Endorsed', link: route('concept.status', 'not-endorsed'), icon: 'thumbs-down', color: 'bg-purple-200', key: 'not-endorsed', section: 'concept'}
+    {name: 'Not Endorsed', link: route('concept.status', 'not-endorsed'), icon: 'thumbs-down', color: 'bg-purple-200', key: 'not_endorsed', section: 'concept'}
   ]
 
   },

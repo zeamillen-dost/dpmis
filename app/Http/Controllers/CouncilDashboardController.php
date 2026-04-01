@@ -118,7 +118,7 @@ class CouncilDashboardController extends Controller
             'forwarded_concept' => (clone $conceptBase)->where('c.current_status',40)->count(),
             'under_evaluation' => (clone $conceptBase)->where('c.current_status',45)->count(),
             'endorsed' => (clone $conceptBase)->where('c.current_status',53)->count(),
-            'not_endorsed' => (clone $conceptBase)->where('c.current_status',54)->count(),
+            'not_endorsed' => (clone $conceptBase)->whereIn('c.current_status',[54,8,15,44])->count(),
 
             // Fullblown
             'received' => (clone $fullblownBase)->whereIn('s.current_status',[2,3])->count(),
@@ -221,7 +221,7 @@ class CouncilDashboardController extends Controller
                     break;
 
                 case 'not-endorsed':
-                    $query->where('c.current_status', 54);
+                    $query->whereIn('c.current_status', [54,8,15,44]);
                     break;
             }
         }
@@ -304,7 +304,7 @@ class CouncilDashboardController extends Controller
                 'forwarded_concept' => (clone $conceptBase)->where('c.current_status',40)->count(),
                 'under_evaluation' => (clone $conceptBase)->where('c.current_status',45)->count(),
                 'endorsed' => (clone $conceptBase)->where('c.current_status',53)->count(),
-                'not_endorsed' => (clone $conceptBase)->where('c.current_status',54)->count(),
+                'not_endorsed' => (clone $conceptBase)->whereIn('c.current_status',[54,8,15,44])->count(),
 
                 // FULLBLOWN
                 'received' => (clone $fullblownBase)->whereIn('s.current_status',[2,3])->count(),

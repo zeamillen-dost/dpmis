@@ -692,7 +692,11 @@ class AdminUserController extends Controller
                 break;
 
             case 'endorsed-by-the-council':
+                 $query = $this->buildConceptQuery($type, $includeComponents);
+                break;
             case 'not-endorsed-by-the-council':
+                 $query = $this->buildConceptQuery($type, $includeComponents);
+                break;
             case 'disapprove-concept-proposals':
                 $query = $this->buildConceptQuery($type, $includeComponents);
                 break;
@@ -1130,7 +1134,7 @@ class AdminUserController extends Controller
         if ($type === 'endorsed-by-the-council') {
             $query->where('c.current_status', 53);
         } elseif ($type === 'not-endorsed-by-the-council') {
-            $query->where('c.current_status', 54);
+            $query->whereIn('c.current_status', [54,8,15,44]);
         } elseif ($type === 'new-concept-received') {
             $query->where('c.current_status', 3);
         } elseif ($type === 'forwarded-concept') {
