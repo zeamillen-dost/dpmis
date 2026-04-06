@@ -473,8 +473,11 @@ const removeEducation = async (index, edu) => {
           <div class="space-y-8">
 
             <div class="mt-6 flex flex-col items-center text-center text-sm font-semibold text-gray-700">
-             <img :src="route('profile.image', { filename: userDetails.user_data?.image })" alt="Profile Picture" class="w-32 h-32 object-cover rounded-full border mb-4"/>
-              
+              <img
+                :src="userDetails?.id ? route('profile.image', { user: userDetails.id }) : '/images/default-avatar.png'"
+                alt="Profile Picture"
+                class="w-32 h-32 object-cover rounded-full border mb-4"
+              />              
               <!-- Image Preview -->
               <div v-if="imagePreview" class="mt-2">
                 <img :src="imagePreview" alt="Preview" class="h-24 w-24 object-cover rounded border" />

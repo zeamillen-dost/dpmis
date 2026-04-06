@@ -164,6 +164,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile/projects/{usr_project_id}', [ProfileController::class, 'destroyProject'])
         ->name('profile.projects.destroy');
 
+    
+    Route::get('/profile-image/{user}', [ProfileImageController::class, 'show'])
+        ->whereNumber('user')
+        ->name('profile.image');
+
+    Route::post('/profile/image/update', [ProfileImageController::class, 'update'])
+        ->middleware('throttle:5,1')
+        ->name('profile.image.update');
+
     Route::put('/user/password', [PasswordController::class, 'update'])->name('user-password.update');
 
     Route::prefix('admin')->group(function () {
@@ -325,15 +334,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/concept/{id}/view', [ConceptSubmissionsController::class, 'view'])
     ->name('concept.view');
 
-    Route::middleware(['auth', 'verified'])->group(function () {
-        Route::get('/profile-image/{user}', [ProfileImageController::class, 'show'])
-            ->whereNumber('user')
-            ->name('profile.image');
-
-        Route::post('/profile/image/update', [ProfileImageController::class, 'update'])
-            ->middleware('throttle:5,1')
-            ->name('profile.image.update');
-    });
 
 
     Route::get('/admin/users', [AdminUserController::class, 'index']);

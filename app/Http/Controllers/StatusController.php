@@ -280,7 +280,7 @@ class StatusController extends Controller
                 } else {
                     // fallback to normal transition lookup
                     if (!is_null($prevInternalStatusId)) {
-                        $transitionId = DB::table('utxvj_pm_transitions')
+                        $transitionId = DB::table('utxvj_z_ajtechs_transitions')
                             ->where('connected_status_id', (int) $prevInternalStatusId)
                             ->where('outgoing_status_id', (int) $mappedDpmis)
                             ->value('transition_id');
@@ -358,11 +358,17 @@ class StatusController extends Controller
                             'id'     => $submissionId,
                         ]);
                     } catch (\Throwable $e) {
-                        Log::warning('cron apiresubmit failed', [
-                            'submission_id' => $submissionId,
-                            'error'         => $e->getMessage(),
-                        ]);
-                    }
+                            Log::error('Statuses.store failed', [
+                                'error' => $e->getMessage(),
+                                'line' => $e->getLine(),
+                                'file' => $e->getFile(),
+                            ]);
+
+                            return response()->json([
+                                'status' => 'error',
+                                'message' => $e->getMessage(),
+                            ], 500);
+                        }
                 } else {
                     $blocked = DB::table('utxvj_pm_submissions')
                         ->where('submission_id', $submissionId)
@@ -415,11 +421,16 @@ class StatusController extends Controller
 
             return response()->json(['status' => 'ok'], 200);
 
-        } catch (\Throwable $e) {
-            Log::error('Statuses.store failed', ['error' => $e->getMessage()]);
+       } catch (\Throwable $e) {
+            Log::error('Statuses.store failed', [
+                'error' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+            ]);
+
             return response()->json([
-                'status'  => 'error',
-                'message' => 'Failed to save status',
+                'status' => 'error',
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -433,13 +444,15 @@ class StatusController extends Controller
 
         try {
             $row = DB::transaction(function () use ($id, $data, $submissionId, $dpmis, $now) {
-                $exists = DB::table('utxvj_pm_submission_statuses')->where('id', $id)->exists();
+                $exists = DB::table('utxvj_pm_submission_statuses')
+                ->where('submission_status_id', $id)
+                ->exists();
                 if (!$exists) {
                     return null;
                 }
 
-                DB::table('utxvj_pm_submission_statuses')
-                    ->where('id', $id)
+              DB::table('utxvj_pm_submission_statuses')
+                ->where('submission_status_id', $id)
                     ->update([
                         'submission_id'     => $submissionId,
                         'agency_status_id'  => (int)$data['status_id'],
@@ -453,7 +466,9 @@ class StatusController extends Controller
                         'status_id'         => (int)$dpmis,
                     ]);
 
-                return DB::table('utxvj_pm_submission_statuses')->where('id', $id)->first();
+               return DB::table('utxvj_pm_submission_statuses')
+                ->where('submission_status_id', $id)
+                ->first();
             });
         } catch (Throwable $e) {
             Log::error('Statuses.update failed', ['e' => $e, 'id' => $id]);
