@@ -4535,7 +4535,16 @@ private function getLineItemBudgetSummaryData($submissionId)
                     'date_submitted' => Carbon::parse($revision->created_at)->format('M d, Y h:i:s A'),
                 ];
             });
-
+dd([
+    'submission_id' => $submission->submission_id ?? null,
+    'proposal_type' => $submission->proposal_type ?? null,
+    'public_title' => $submission->public_title ?? null,
+    'program_title' => $submission->program_title ?? null,
+    'program_proposal_code' => $submission->program_proposal_code ?? null,
+    'reference_id' => $submission->reference_id ?? null,
+    'concept_id' => $submission->concept_id ?? null,
+    'full_submission' => $submission,
+]);
         return Inertia::render('User/SubmissionDetails', [
             'submission' => array_merge((array) $submission, [
                 'revisions' => $submission->revisions,
