@@ -981,8 +981,17 @@ const showProjectTitleRow = computed(() =>
   !isProgramSubmission.value && hasProjectTitle.value
 )
 
-const showProgramTitleRow = computed(() => true)
+const showProgramTitleRow = computed(() => {
+  if (isProgramSubmission.value) return true
 
+  return (
+    isComponentSubmission.value &&
+    (
+      (submission.value?.reference_id && Number(submission.value.reference_id) > 0) ||
+      hasMeaningfulText(submission.value?.program_proposal_code)
+    )
+  )
+})
 const displayProgramTitle = computed(() => {
   if (isProgramSubmission.value) {
     return submission.value?.public_title || '—'
