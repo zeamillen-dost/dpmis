@@ -625,15 +625,18 @@ function getMainViewLink(submission) {
 }
 
 function getProgramViewLink(submission) {
-  if (!hasReferenceId(submission?.reference_id)) return '#'
-
-  // concept list
-  if (props.type === 'new-concept-received') {
-    return `/concept/${submission.reference_id}/view`
+  if (isProgramProposal(submission) && hasValidId(submission?.submission_id)) {
+    return `/submissions/${submission.submission_id}/view`
   }
 
-  // fullblown / submission list
-  return `/submissions/${submission.reference_id}/view`
+  if (hasReferenceId(submission?.reference_id)) {
+    if (props.type === 'new-concept-received') {
+      return `/concept/${submission.reference_id}/view`
+    }
+    return `/submissions/${submission.reference_id}/view`
+  }
+
+  return '#'
 }
 </script>
 <template>
@@ -839,7 +842,7 @@ function getProgramViewLink(submission) {
 
           <!-- Program Title -->
           <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <template v-if="hasReferenceId(submission.reference_id) && submission.program_title && submission.program_title !== '-'">
+            <template v-if="submission.program_title && submission.program_title !== '-'">
               <Link :href="getProgramViewLink(submission)">
                 {{ submission.program_title }}
               </Link>
