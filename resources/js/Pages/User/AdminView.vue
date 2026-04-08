@@ -61,7 +61,7 @@ const fetchSubmissions = async () => {
         current_status: filter.current_status,
 
         // ✅ THIS is your leader dropdown
-        leader_id: filter.user_id,
+        user_id: filter.user_id,
 
         implementing_agency_id: filter.implementing_agency_id,
         cfp_agency: filter.cfp_agency,
@@ -313,9 +313,12 @@ const isPureProponent = computed(() =>
 )
 
 const displaySubmissions = computed(() => {
-  let rows = (submissionLists.value || []).filter(s => !isProgramProposal(s))
+  let rows = submissionLists.value || []
 
-  // keep your existing proponent rule
+  if (!filter.search?.trim()) {
+    rows = rows.filter(s => !isProgramProposal(s))
+  }
+
   if (isPureProponent.value) {
     rows = rows.filter(s => !hasReferenceId(s.reference_id))
   }
@@ -798,8 +801,8 @@ function getProgramViewLink(submission) {
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('program_title')">Program Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('implementing_agency')">Implementing Agency</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('region')">Region</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_leader')">Proposal Leader</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('cfp')">Call for Proposal</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('submitter_name')">Proposal Leader</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('call_proposal_title')">Call for Proposal</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('date_submitted')">Date Submitted</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('current_status')">Current Status</th>
           <th class="px-4 py-3">Action</th>
