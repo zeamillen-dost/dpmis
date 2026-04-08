@@ -556,19 +556,19 @@ class AdminUserController extends Controller
 
         $hasProponentRole = in_array(2, $roleIds, true);
 
-        // ✅ only role 2 = pure proponent
+        // only role 2 = pure proponent
         $isPureProponent = $hasProponentRole && count($roleIds) === 1;
 
-        // ✅ admin/staff roles
+        // admin/staff roles
         $hasElevatedRole = count(array_intersect($roleIds, [1, 3, 8])) > 0;
 
-        // ✅ pure proponents stay restricted
+        // pure proponents stay restricted
         $restrictToUser = $isPureProponent;
 
-        // ✅ elevated users can see component projects
+        // elevated users can see component projects
         $includeComponents = $hasElevatedRole;
 
-        // ✅ helper: treat NULL and 0 as empty
+        // helper: treat NULL and 0 as empty
         $whereNullOrZero = function ($query, string $col) {
             return $query->where(function ($q) use ($col) {
                 $q->whereNull($col)->orWhere($col, 0);
@@ -589,59 +589,59 @@ class AdminUserController extends Controller
         // =========================================================
         // FULLBLOWN BASE QUERY
         // =========================================================
-    $query = DB::table('utxvj_pm_submissions as a')
-        ->select(
-            'a.submission_id',
-            'a.reference_id',
-            'a.proposal_type',
-            'stat.title as current_status_title',
-            'stat.legend as current_status_legend',
-            'cp.title as call_proposal_title',
-            'sd.proposal_code',
+        $query = DB::table('utxvj_pm_submissions as a')
+            ->select(
+                'a.submission_id',
+                'a.reference_id',
+                'a.proposal_type',
+                'stat.title as current_status_title',
+                'stat.legend as current_status_legend',
+                'cp.title as call_proposal_title',
+                'sd.proposal_code',
 
-            DB::raw("
-                CASE
-                    WHEN a.proposal_type IN (1,3,5) THEN '-'
-                    ELSE COALESCE(sd.public_title, '-')
-                END as project_title
-            "),
+                DB::raw("
+                    CASE
+                        WHEN a.proposal_type IN (1,3,5) THEN '-'
+                        ELSE COALESCE(sd.public_title, '-')
+                    END as project_title
+                "),
 
-            DB::raw("
-                CASE
-                    WHEN a.proposal_type IN (1,3,5) THEN COALESCE(sd.public_title, '-')
-                    WHEN a.reference_id IS NOT NULL AND a.reference_id <> 0 THEN COALESCE(refsd.public_title, '-')
-                    ELSE '-'
-                END as program_title
-            "),
+                DB::raw("
+                    CASE
+                        WHEN a.proposal_type IN (1,3,5) THEN COALESCE(sd.public_title, '-')
+                        WHEN a.reference_id IS NOT NULL AND a.reference_id <> 0 THEN COALESCE(refsd.public_title, '-')
+                        ELSE '-'
+                    END as program_title
+                "),
 
-            'agen.title as implementing_agency_title',
-            'u.name as submitter_name',
+                'agen.title as implementing_agency_title',
+                'u.name as submitter_name',
 
-            DB::raw("
-                CASE
-                    WHEN a.proposal_type IN (1,3,5) THEN COALESCE(u.name, '-')
-                    WHEN a.reference_id IS NOT NULL AND a.reference_id <> 0 THEN COALESCE(program_user.name, '-')
-                    ELSE '-'
-                END as program_leader_name
-            "),
+                DB::raw("
+                    CASE
+                        WHEN a.proposal_type IN (1,3,5) THEN COALESCE(u.name, '-')
+                        WHEN a.reference_id IS NOT NULL AND a.reference_id <> 0 THEN COALESCE(program_user.name, '-')
+                        ELSE '-'
+                    END as program_leader_name
+                "),
 
-            'sd.date_submitted',
-            'a.user_id',
-            'a.current_status',
-            'a.call_proposal_id',
-            'cp.agency_id as cfp_agency_id',
-            'sd.implementing_agency_id'
-        )
-        ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'a.submission_id')
-        ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'a.reference_id')
-        ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'refsub.submission_id')
-        ->leftJoin('users as program_user', 'program_user.id', '=', 'refsub.user_id')
-        ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
-        ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
-        ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
-        ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'a.current_status');
+                'sd.date_submitted',
+                'a.user_id',
+                'a.current_status',
+                'a.call_proposal_id',
+                'cp.agency_id as cfp_agency_id',
+                'sd.implementing_agency_id'
+            )
+            ->leftJoin('utxvj_pm_submission_data as sd', 'sd.submission_id', '=', 'a.submission_id')
+            ->leftJoin('utxvj_pm_submissions as refsub', 'refsub.submission_id', '=', 'a.reference_id')
+            ->leftJoin('utxvj_pm_submission_data as refsd', 'refsd.submission_id', '=', 'refsub.submission_id')
+            ->leftJoin('users as program_user', 'program_user.id', '=', 'refsub.user_id')
+            ->leftJoin('utxvj_pm_agencies as agen', 'agen.agency_id', '=', 'sd.implementing_agency_id')
+            ->leftJoin('utxvj_pm_call_proposals as cp', 'cp.call_proposal_id', '=', 'a.call_proposal_id')
+            ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+            ->leftJoin('utxvj_pm_statuses as stat', 'stat.status_id', '=', 'a.current_status');
 
-        // ✅ Non-admin keeps original behavior: hide components
+        // Non-admin keeps original behavior: hide components
         if (! $includeComponents) {
             $query->where(function ($q) {
                 $q->whereNull('a.reference_id')
@@ -662,22 +662,22 @@ class AdminUserController extends Controller
                 $query = $this->buildConceptQuery($type, $includeComponents);
                 break;
 
-    case 'new-fullblown-received':
-        $query->where('a.current_status', 3);
-        $whereNullOrZero($query, 'a.program_id');
+            case 'new-fullblown-received':
+                $query->where('a.current_status', 3);
+                $whereNullOrZero($query, 'a.program_id');
 
-        if ($includeComponents) {
-            $query->where(function ($q) {
-                $q->where('a.agency_id', 0)
-                ->orWhere(function ($q2) {
-                    $q2->whereNotNull('a.reference_id')
-                        ->where('a.reference_id', '<>', 0);
-                });
-            });
-        } else {
-            $query->where('a.agency_id', 0);
-        }
-        break;
+                if ($includeComponents) {
+                    $query->where(function ($q) {
+                        $q->where('a.agency_id', 0)
+                        ->orWhere(function ($q2) {
+                            $q2->whereNotNull('a.reference_id')
+                                ->where('a.reference_id', '<>', 0);
+                        });
+                    });
+                } else {
+                    $query->where('a.agency_id', 0);
+                }
+                break;
 
             case 'new-concept-received':
                 $query = $this->buildConceptQuery($type, $includeComponents);
@@ -692,11 +692,13 @@ class AdminUserController extends Controller
                 break;
 
             case 'endorsed-by-the-council':
-                 $query = $this->buildConceptQuery($type, $includeComponents);
+                $query = $this->buildConceptQuery($type, $includeComponents);
                 break;
+
             case 'not-endorsed-by-the-council':
-                 $query = $this->buildConceptQuery($type, $includeComponents);
+                $query = $this->buildConceptQuery($type, $includeComponents);
                 break;
+
             case 'disapprove-concept-proposals':
                 $query = $this->buildConceptQuery($type, $includeComponents);
                 break;
@@ -827,18 +829,27 @@ class AdminUserController extends Controller
                 break;
 
             default:
-                $query->where('a.current_status', '>', 1);
-                $whereNullOrZero($query, 'a.program_id');
+                // IMPORTANT:
+                // For fullblown search, do not restrict results by status/program_id
+                // so searching "TARDIS" behaves more like SQL title search.
+                if ($search === '') {
+                    $query->where('a.current_status', '>', 1);
+                    $whereNullOrZero($query, 'a.program_id');
+                }
                 break;
         }
 
         $firstTable = $query->from;
         $isConceptQuery = str_contains($firstTable, 'submissions_conceptproposal');
 
+        // Keep concept restriction.
+        // For fullblown, only restrict proposal_type when there is NO search.
         if ($isConceptQuery) {
             $query->whereNotIn('c.proposal_type', [1, 3, 5]);
         } else {
-            $query->whereNotIn('a.proposal_type', [1, 3, 5]);
+            if ($search === '') {
+                $query->whereNotIn('a.proposal_type', [1, 3, 5]);
+            }
         }
 
         // =========================================================
@@ -879,19 +890,6 @@ class AdminUserController extends Controller
         // =========================================================
         // FILTERS
         // =========================================================
-        if ($leaderId = $request->input('leader_id')) {
-            if ($isConceptQuery) {
-                $query->where(function ($q) use ($leaderId) {
-                    $q->where('c.user_id', $leaderId)
-                    ->orWhere('p.user_id', $leaderId);
-                });
-            } else {
-                $query->where(function ($q) use ($leaderId) {
-                    $q->where('a.user_id', $leaderId)
-                    ->orWhere('refsub.user_id', $leaderId);
-                });
-            }
-        }
 
         if (!empty($filterRegionId)) {
             $regionId = (int) $filterRegionId;
@@ -913,30 +911,24 @@ class AdminUserController extends Controller
             }
         }
 
+        // SEARCH
+        // Concept query keeps broader search.
+        // Fullblown query is title-only to match SQL behavior.
         if ($search !== '') {
             if ($isConceptQuery) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('c.public_title', 'like', "%{$search}%")
-                    ->orWhere('c.proposal_code', 'like', "%{$search}%")
-                    ->orWhere('p.public_title', 'like', "%{$search}%")
-                    ->orWhere('cp.title', 'like', "%{$search}%")
-                    ->orWhere('inst.title', 'like', "%{$search}%")
-                    ->orWhere('ud.institution_other', 'like', "%{$search}%")
-                    ->orWhere('u.name', 'like', "%{$search}%")
-                    ->orWhere('puser.name', 'like', "%{$search}%")
-                    ->orWhere('regagg.region_titles', 'like', "%{$search}%");
+                    $q->where('c.public_title', 'like', '%' . $search . '%')
+                    ->orWhere('c.proposal_code', 'like', '%' . $search . '%')
+                    ->orWhere('p.public_title', 'like', '%' . $search . '%')
+                    ->orWhere('cp.title', 'like', '%' . $search . '%')
+                    ->orWhere('inst.title', 'like', '%' . $search . '%')
+                    ->orWhere('ud.institution_other', 'like', '%' . $search . '%')
+                    ->orWhere('u.name', 'like', '%' . $search . '%')
+                    ->orWhere('puser.name', 'like', '%' . $search . '%')
+                    ->orWhere('regagg.region_titles', 'like', '%' . $search . '%');
                 });
             } else {
-                $query->where(function ($q) use ($search) {
-                    $q->where('sd.public_title', 'like', "%{$search}%")
-                    ->orWhere('sd.proposal_code', 'like', "%{$search}%")
-                    ->orWhere('refsd.public_title', 'like', "%{$search}%")
-                    ->orWhere('cp.title', 'like', "%{$search}%")
-                    ->orWhere('agen.title', 'like', "%{$search}%")
-                    ->orWhere('u.name', 'like', "%{$search}%")
-                    ->orWhere('program_user.name', 'like', "%{$search}%")
-                    ->orWhere('regagg.region_titles', 'like', "%{$search}%");
-                });
+                $query->where('sd.public_title', 'like', '%' . $search . '%');
             }
         }
 
@@ -949,7 +941,17 @@ class AdminUserController extends Controller
         }
 
         if (!empty($filterLeaderUser)) {
-            $query->where($isConceptQuery ? 'c.user_id' : 'a.user_id', (int) $filterLeaderUser);
+            if ($isConceptQuery) {
+                $query->where(function ($q) use ($filterLeaderUser) {
+                    $q->where('c.user_id', (int) $filterLeaderUser)
+                    ->orWhere('p.user_id', (int) $filterLeaderUser);
+                });
+            } else {
+                $query->where(function ($q) use ($filterLeaderUser) {
+                    $q->where('a.user_id', (int) $filterLeaderUser)
+                    ->orWhere('refsub.user_id', (int) $filterLeaderUser);
+                });
+            }
         }
 
         if (!empty($filterImplAgencyId)) {
@@ -978,7 +980,7 @@ class AdminUserController extends Controller
             }
         }
 
-        // ✅ Pure proponent keeps old restriction
+        // Pure proponent keeps restriction
         if ($restrictToUser) {
             if ($isConceptQuery) {
                 $query->where('c.user_id', $user->id);
@@ -1037,7 +1039,7 @@ class AdminUserController extends Controller
         if ($request->wantsJson()) {
             return response()->json($submissions);
         }
-    // dd($submissions->items());
+
         return Inertia::render('User/AdminView', [
             'type' => $type,
             'submissions' => $submissions,

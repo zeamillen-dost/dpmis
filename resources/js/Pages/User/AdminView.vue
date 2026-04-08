@@ -375,7 +375,7 @@ const queryPayload = computed(() => {
     search: filter.search || undefined,
     call_proposal_id: filter.call_proposal_id || undefined,
     current_status: filter.current_status || undefined,
-    leader_id: filter.user_id || undefined,
+    user_id: filter.user_id || undefined,
     implementing_agency_id: filter.implementing_agency_id || undefined,
     cfp_agency: filter.cfp_agency || undefined,
     evaluating_agency: filter.evaluating_agency || undefined,
