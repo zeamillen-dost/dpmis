@@ -130,6 +130,9 @@ public function index(Request $request): Response
             ->whereNull('program_id')
             ->where('agency_id', '<>', 0)
             ->count(),
+        'all_concept_submissions'=> (clone $adminConceptBase)
+          ->where('current_status', '>=', 3)
+            ->count(),
         'technicom' => (clone $adminFullblownBase)
             ->where('current_status', 3)
             ->whereNull('program_id')
