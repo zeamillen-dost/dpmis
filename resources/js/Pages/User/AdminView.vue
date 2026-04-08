@@ -797,12 +797,12 @@ function getProgramViewLink(submission) {
             <input v-if="canDisapprove && isNewConceptReceived" type="checkbox" v-model="selectAll" @change="toggleSelectAll" />
           </th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('proposal_code')">Proposal Code</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('public_title')">Project Title</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_title')">Project Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('program_title')">Program Title</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('implementing_agency')">Implementing Agency</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('region')">Region</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('project_leader')">Proposal Leader</th>
-          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('cfp')">Call for Proposal</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('submitter_name')">Proposal Leader</th>
+          <th class="px-4 py-3 cursor-pointer" @click="toggleSort('call_proposal_title')">Call for Proposal</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('date_submitted')">Date Submitted</th>
           <th class="px-4 py-3 cursor-pointer" @click="toggleSort('current_status')">Current Status</th>
           <th class="px-4 py-3">Action</th>

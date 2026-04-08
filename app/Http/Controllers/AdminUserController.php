@@ -599,11 +599,8 @@ class AdminUserController extends Controller
                 'cp.title as call_proposal_title',
                 'sd.proposal_code',
 
-                DB::raw("
-                    CASE
-                        WHEN a.proposal_type IN (1,3,5) THEN '-'
-                        ELSE COALESCE(sd.public_title, '-')
-                    END as project_title
+               DB::raw("
+                    COALESCE(sd.public_title, '-') as project_title
                 "),
 
                 DB::raw("
