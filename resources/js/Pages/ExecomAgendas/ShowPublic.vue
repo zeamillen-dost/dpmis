@@ -15,28 +15,30 @@
                         shown in the preview.
                     </p>
                 </div>
-                <div class="hidden sm:flex items-center gap-2" v-if="canEdit">
+                <div class="hidden sm:flex items-center gap-2">
                     <button class="chip" @click="addPrefaceItem">
                         Add preface item
                     </button>
                 </div>
             </div>
 
-            <!-- Title + subtitle (HIDE when !canEdit) -->
+            <!-- Title + subtitle -->
             <div class="grid gap-3 sm:grid-cols-2 mb-4" v-if="canEdit">
-                <input
+                <textarea
                     v-model="header.title"
-                    class="input"
+                    class="textarea"
+                    rows="2"
                     placeholder="Main title (e.g., DOST-GIA EXECOM Meeting R2025-09)"
                 />
-                <input
+                <textarea
                     v-model="header.subtitle"
-                    class="input"
+                    class="textarea"
+                    rows="2"
                     placeholder="Subtitle (e.g., 1 Aug 2025; 9:00 AM; OSEC Conference Room; DOST Main Building)"
                 />
             </div>
 
-            <!-- Preface list (HIDE when !canEdit) -->
+            <!-- Preface list -->
             <div class="mt-4" v-if="canEdit">
                 <div class="flex items-center justify-between mb-3 sm:mb-2">
                     <h4 class="font-semibold">Preface items</h4>
@@ -55,9 +57,10 @@
                         class="input sm:col-span-1"
                         placeholder="Label (e.g., A.)"
                     />
-                    <input
+                    <textarea
                         v-model="p.text"
-                        class="input sm:col-span-4"
+                        class="textarea sm:col-span-4"
+                        rows="2"
                         placeholder="Text (e.g., Approval of the Provisional Agenda ...)"
                     />
                     <button
@@ -75,15 +78,16 @@
                         class="input sm:col-span-1"
                         placeholder="E."
                     />
-                    <input
+                    <textarea
                         v-model="header.closing.text"
-                        class="input sm:col-span-5"
+                        class="textarea sm:col-span-5"
+                        rows="2"
                         placeholder="Adjournment of the DOST-GIA EXECOM Meeting (5:00 PM)"
                     />
                 </div>
             </div>
 
-            <!-- Preview (always visible) -->
+            <!-- Preview -->
             <div class="mt-5 rounded-xl border p-4 sm:p-5 bg-zinc-50/60">
                 <h1
                     class="text-2xl sm:text-3xl font-extrabold text-indigo-700 leading-tight text-center"
@@ -98,171 +102,35 @@
                 <ul class="mt-3 space-y-1.5 text-sm sm:text-base">
                     <li v-for="p in header.preface" :key="p.id">
                         <span class="font-bold">{{ p.label }}</span>
-                        <span class="align-middle">{{ p.text }}</span>
+                        <span class="align-middle"> {{ p.text }}</span>
                     </li>
                     <li>
-                        <span class="font-bold">{{
-                            header.closing.label
-                        }}</span>
-                        <span class="align-middle">{{
-                            header.closing.text
-                        }}</span>
+                        <span class="font-bold">{{ header.closing.label }}</span>
+                        <span class="align-middle">
+                            {{ header.closing.text }}
+                        </span>
                     </li>
                 </ul>
             </div>
         </div>
 
-        <!-- ===== Controls (Sections + Rows) ===== -->
-        <div class="grid gap-6 lg:grid-cols-2" v-if="canEdit">
-            <!-- Add/Configure Section -->
-            <div
-                class="p-5 sm:p-6 rounded-2xl shadow bg-white ring-1 ring-black/5"
-            >
-                <div class="flex items-start justify-between gap-4 mb-4">
-                    <h3 class="text-lg font-semibold">Add / Update Section</h3>
-                </div>
-
-                <div class="grid gap-3 sm:grid-cols-3">
-                    <input
-                        v-model="draftSection.title"
-                        type="text"
-                        placeholder="Section title (e.g., PCAARRD)"
-                        class="input"
-                    />
-                    <input
-                        v-model="draftSection.color"
-                        type="text"
-                        placeholder="#4ade80 or rgb() or tailwind class"
-                        class="input"
-                    />
-                    <button
-                        @click="addOrUpdateSection"
-                        class="btn w-full sm:w-auto"
-                    >
-                        {{
-                            editingSectionId ? "Update Section" : "Add Section"
-                        }}
-                    </button>
-                </div>
-
-                <p class="text-xs text-zinc-500 mt-2">
-                    Color accepts HEX (e.g., <code>#ff69b4</code>),
-                    <code>rgb()</code>, or a Tailwind class (e.g.,
-                    <code>bg-green-500</code>).
-                </p>
-
-                <div class="flex flex-wrap gap-2 mt-3">
-                    <button
-                        v-for="(preset, key) in presets"
-                        :key="key"
-                        @click="usePreset(preset)"
-                        class="px-3 py-1 rounded-full text-xs border bg-white hover:bg-zinc-50 transition"
-                    >
-                        {{ preset.title }}
-                    </button>
-                </div>
-
-                <label
-                    class="mt-3 inline-flex items-center gap-2 text-sm select-none"
-                >
-                    <input type="checkbox" v-model="draftSection.divider" />
-                    <span>Divider-only (no rows inside this section)</span>
-                </label>
+        <!-- ===== Table Toolbar ===== -->
+        <div
+            v-if="canEdit"
+            class="flex flex-wrap items-center justify-between gap-3"
+        >
+            <div class="flex flex-wrap gap-2">
+                <button class="btn" @click="openSectionDialog()">
+                    Add Section
+                </button>
+                <button class="btn btn-ghost" @click="loadSample">
+                    Load Sample
+                </button>
             </div>
 
-            <!-- Add Row -->
-            <div
-                class="p-5 sm:p-6 rounded-2xl shadow bg-white ring-1 ring-black/5"
-            >
-                <div class="flex items-start justify-between gap-4 mb-4">
-                    <h3 class="text-lg font-semibold">Add Row</h3>
-                    <div class="flex items-center gap-2">
-                        <button @click="resetRow" class="btn btn-ghost">
-                            Clear
-                        </button>
-                    </div>
-                </div>
-
-                <div class="grid gap-3 sm:grid-cols-6">
-                    <select
-                        v-model="draftRow.sectionId"
-                        class="input col-span-6 sm:col-span-6"
-                    >
-                        <option disabled value="">Select section</option>
-                        <option
-                            v-for="s in sections"
-                            :key="s.id"
-                            :value="s.id"
-                            :disabled="s.divider"
-                        >
-                            {{ s.title }} {{ s.divider ? " (divider)" : "" }}
-                        </option>
-                    </select>
-
-                    <textarea
-                        v-model="draftRow.time"
-                        placeholder="Target Time"
-                        class="input sm:col-span-6"
-                    />
-                    <textarea
-                        v-model="draftRow.program"
-                        placeholder="Program / Project"
-                        class="input sm:col-span-6"
-                    />
-                    <input
-                        v-model="draftRow.nature"
-                        type="text"
-                        placeholder="Nature of Request / Field"
-                        class="input sm:col-span-3"
-                    />
-                    <input
-                        v-model="draftRow.agency"
-                        type="text"
-                        placeholder="Implementing / Monitoring Agency"
-                        class="input sm:col-span-2"
-                    />
-                    <select
-                        v-model="draftRow.status"
-                        class="input sm:col-span-1"
-                    >
-                        <option value="">Status</option>
-                        <option>DONE</option>
-                        <option>ONGOING</option>
-                        <option>STANDBY</option>
-                    </select>
-                </div>
-
-                <!-- Background selector -->
-                <input
-                    v-model="draftRow.bg"
-                    type="text"
-                    placeholder="Row background (e.g., bg-orange-300 or #ffe5d0)"
-                    class="input mt-3"
-                />
-                <div class="mt-2 flex items-center gap-2">
-                    <button
-                        type="button"
-                        class="chip"
-                        @click="draftRow.bg = PEACH"
-                    >
-                        Peach (old site look)
-                    </button>
-                    <button
-                        type="button"
-                        class="chip"
-                        @click="draftRow.bg = ''"
-                        title="No custom background"
-                    >
-                        Clear
-                    </button>
-                </div>
-
-                <div class="mt-4 flex flex-wrap gap-2">
-                    <button @click="addRow" class="btn">Add Row</button>
-                    <button @click="resetRow" class="btn btn-ghost">
-                        Clear
-                    </button>
-                </div>
+            <div class="text-sm text-zinc-500">
+                Use the buttons inside each section or row to insert items from
+                top, bottom, above, or below.
             </div>
         </div>
 
@@ -284,51 +152,77 @@
                                 Implementing / Monitoring Agency
                             </th>
                             <th class="th2 w-36">Status</th>
-                            <th class="th2 w-28" v-if="canEdit">Actions</th>
+                            <th class="th2 w-56" v-if="canEdit">Actions</th>
                         </tr>
                     </thead>
 
-                    <tbody>
-                        <template
-                            v-for="(section, sIdx) in sections"
-                            :key="section.id"
-                        >
+                    <tbody v-if="sections.length">
+                        <template v-for="section in sections" :key="section.id">
                             <!-- Section header row -->
                             <tr>
                                 <td :colspan="tableColspan" class="p-0">
                                     <div
                                         :class="headerClass(section.color)"
                                         :style="headerStyle(section.color)"
-                                        class="p-6 font-semibold tracking-wide flex items-center justify-between section-head"
+                                        class="p-4 sm:p-5 font-semibold tracking-wide section-head"
                                     >
-                                        <span></span>
-                                        <span
-                                            class="truncate text-2xl font-bold"
-                                            >{{ section.title }}</span
-                                        >
-                                        <div class="flex items-center gap-2">
-                                            <button
-                                                class="chip ghost"
-                                                @click="
-                                                    startEditSection(section)
-                                                "
-                                                title="Edit section"
+                                        <div class="section-head-inner">
+                                            <div class="section-head-spacer"></div>
+
+                                            <div class="section-head-title">
+                                                {{ section.title }}
+                                            </div>
+
+                                            <div
+                                                class="section-head-actions"
                                                 v-if="canEdit"
                                             >
-                                                Edit
-                                            </button>
-                                            <button
-                                                class="chip danger"
-                                                @click="
-                                                    removeSection(section.id)
-                                                "
-                                                title="Remove section"
-                                                v-if="canEdit"
-                                            >
-                                                Remove
-                                            </button>
+                                                <button
+                                                    class="chip ghost"
+                                                    @click="startEditSection(section)"
+                                                    title="Edit section"
+                                                >
+                                                    Edit
+                                                </button>
+
+                                                <button
+                                                    v-if="!section.divider"
+                                                    class="chip ghost"
+                                                    @click="openAddRow(section.id, 'top')"
+                                                    title="Add row to top"
+                                                >
+                                                    Add Top
+                                                </button>
+
+                                                <button
+                                                    v-if="!section.divider"
+                                                    class="chip ghost"
+                                                    @click="openAddRow(section.id, 'bottom')"
+                                                    title="Add row to bottom"
+                                                >
+                                                    Add Bottom
+                                                </button>
+
+                                                <button
+                                                    class="chip danger"
+                                                    @click="removeSection(section.id)"
+                                                    title="Remove section"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
+                                </td>
+                            </tr>
+
+                            <!-- Divider-only notice -->
+                            <tr v-if="section.divider" class="bg-white">
+                                <td
+                                    class="td2 text-zinc-500 italic text-center"
+                                    :colspan="tableColspan"
+                                >
+                                    Divider section
                                 </td>
                             </tr>
 
@@ -336,7 +230,7 @@
                             <tr
                                 v-for="(row, rIdx) in section.rows"
                                 :key="row.id"
-                                class="odd:bg-white even:bg-zinc-50 hover:bg-indigo-50/40 transition-colors"
+                                class="agenda-row"
                                 :class="rowBgClass(row.bg)"
                                 :style="rowBgStyle(row.bg)"
                             >
@@ -345,35 +239,25 @@
                                 </td>
 
                                 <td class="td2 font-medium">
-                                    <span :title="row.time">{{
-                                        row.time
-                                    }}</span>
+                                    <div class="row-text" :title="row.time">
+                                        {{ row.time }}
+                                    </div>
                                 </td>
 
-                                <!-- show full text (wrap), no line clamp -->
                                 <td class="td2">
-                                    <div
-                                        class="whitespace-pre-wrap break-words"
-                                        :title="row.program"
-                                    >
+                                    <div class="row-text" :title="row.program">
                                         {{ row.program }}
                                     </div>
                                 </td>
 
                                 <td class="td2">
-                                    <div
-                                        class="whitespace-pre-wrap break-words"
-                                        :title="row.nature"
-                                    >
+                                    <div class="row-text" :title="row.nature">
                                         {{ row.nature }}
                                     </div>
                                 </td>
 
                                 <td class="td2">
-                                    <div
-                                        class="whitespace-pre-wrap break-words"
-                                        :title="row.agency"
-                                    >
+                                    <div class="row-text" :title="row.agency">
                                         {{ row.agency }}
                                     </div>
                                 </td>
@@ -388,21 +272,33 @@
                                 </td>
 
                                 <td class="td2" v-if="canEdit">
-                                    <div class="flex gap-2 justify-center">
+                                    <div
+                                        class="flex flex-wrap gap-2 justify-center"
+                                    >
                                         <button
                                             class="btn-mini"
-                                            @click="
-                                                openEditRow(section.id, row.id)
-                                            "
+                                            @click="openAddRow(section.id, 'above', row.id)"
+                                            title="Add row above"
+                                        >
+                                            + Above
+                                        </button>
+                                        <button
+                                            class="btn-mini"
+                                            @click="openAddRow(section.id, 'below', row.id)"
+                                            title="Add row below"
+                                        >
+                                            + Below
+                                        </button>
+                                        <button
+                                            class="btn-mini"
+                                            @click="openEditRow(section.id, row.id)"
                                             title="Edit row"
                                         >
                                             Edit
                                         </button>
                                         <button
                                             class="btn-mini danger"
-                                            @click="
-                                                removeRow(section.id, row.id)
-                                            "
+                                            @click="removeRow(section.id, row.id)"
                                             title="Delete row"
                                         >
                                             Del
@@ -425,33 +321,33 @@
                             </tr>
                         </template>
                     </tbody>
+
+                    <tbody v-else>
+                        <tr>
+                            <td
+                                :colspan="tableColspan"
+                                class="td2 text-center py-10"
+                            >
+                                <div class="space-y-3">
+                                    <p class="text-zinc-500">
+                                        No sections yet.
+                                    </p>
+                                    <button
+                                        v-if="canEdit"
+                                        class="btn"
+                                        @click="openSectionDialog()"
+                                    >
+                                        Add First Section
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
                 </table>
             </div>
         </div>
-        <!-- ===== Bottom Preface (BEFORE Legend) ===== -->
-        <!-- <div
-            class="p-5 sm:p-6 rounded-2xl shadow bg-white ring-1 ring-black/5 mt-8"
-        >
-            <h3 class="text-lg font-semibold">Preface</h3>
-            <div class="rounded-xl border p-4 sm:p-5 mt-3 bg-zinc-50/60">
-                <ul class="space-y-1 text-sm sm:text-base">
-                    <li v-for="p in header.preface" :key="p.id">
-                        <span class="font-bold">{{ p.label }}</span>
-                        <span class="align-middle"> {{ p.text }} </span>
-                    </li>
-                    <li>
-                        <span class="font-bold">{{
-                            header.closing.label
-                        }}</span>
-                        <span class="align-middle">
-                            {{ header.closing.text }}
-                        </span>
-                    </li>
-                </ul>
-            </div>
-        </div> -->
 
-        <!-- ===== Legend (AFTER) ===== -->
+        <!-- ===== Legend ===== -->
         <div class="p-5 sm:p-6 rounded-2xl shadow bg-white ring-1 ring-black/5">
             <div class="flex items-start justify-between gap-4">
                 <h3 class="text-lg font-semibold">Legend (Function)</h3>
@@ -460,7 +356,6 @@
                 </button>
             </div>
 
-            <!-- Legend editor (HIDE when !canEdit) -->
             <div class="mt-4 space-y-2" v-if="canEdit">
                 <div
                     class="grid gap-2 sm:gap-3 sm:grid-cols-6 items-start"
@@ -472,9 +367,10 @@
                         class="input sm:col-span-1"
                         placeholder="1.a"
                     />
-                    <input
+                    <textarea
                         v-model="it.text"
-                        class="input sm:col-span-4"
+                        class="textarea sm:col-span-4"
+                        rows="2"
                         placeholder="Meaning (e.g., R&D)"
                     />
                     <button
@@ -486,7 +382,6 @@
                 </div>
             </div>
 
-            <!-- Legend read-only view (always visible) -->
             <div class="rounded-xl border p-4 sm:p-5 mt-4 bg-zinc-50/60">
                 <p class="font-semibold mb-2">Legend (Function):</p>
                 <ul class="space-y-1">
@@ -507,94 +402,206 @@
             <button class="btn" @click="saveAgenda" v-if="canEdit">
                 Save (POST)
             </button>
-            <button class="btn btn-ghost" @click="loadSample" v-if="canEdit">
-                Load Sample
-            </button>
         </div>
     </div>
 
-    <!-- ===== Row Edit Modal ===== -->
+    <!-- ===== Section Modal ===== -->
     <div
-        v-if="editRowDialog.open"
+        v-if="sectionDialog.open"
         class="fixed inset-0 z-50 flex items-center justify-center"
-        @keydown.esc.prevent="closeRowEdit"
+        @keydown.esc.prevent="closeSectionDialog"
     >
-        <!-- backdrop -->
-        <div class="absolute inset-0 bg-black/40" @click="closeRowEdit"></div>
+        <div
+            class="absolute inset-0 bg-black/40"
+            @click="closeSectionDialog"
+        ></div>
 
-        <!-- dialog -->
         <div
             class="relative z-10 w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-6 shadow-xl ring-1 ring-black/5"
             role="dialog"
             aria-modal="true"
         >
             <div class="flex items-start justify-between mb-4">
-                <h3 class="text-lg font-semibold">Edit Row</h3>
-                <button class="chip" @click="closeRowEdit">Close</button>
+                <h3 class="text-lg font-semibold">
+                    {{
+                        sectionDialog.mode === "edit"
+                            ? "Edit Section"
+                            : "Add Section"
+                    }}
+                </h3>
+                <button class="chip" @click="closeSectionDialog">Close</button>
+            </div>
+
+            <div class="space-y-4">
+                <textarea
+                    v-model="sectionDialog.model.title"
+                    class="textarea"
+                    rows="3"
+                    placeholder="Section title"
+                />
+                <input
+                    v-model="sectionDialog.model.color"
+                    type="text"
+                    placeholder="#4ade80 or rgb() or tailwind class"
+                    class="input"
+                />
+
+                <p class="text-xs text-zinc-500">
+                    Color accepts HEX (e.g., <code>#ff69b4</code>),
+                    <code>rgb()</code>, or a Tailwind class (e.g.,
+                    <code>bg-green-500</code>).
+                </p>
+
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-for="(preset, key) in presets"
+                        :key="key"
+                        @click="usePreset(preset)"
+                        type="button"
+                        class="px-3 py-1 rounded-full text-xs border bg-white hover:bg-zinc-50 transition"
+                    >
+                        {{ preset.title }}
+                    </button>
+                </div>
+
+                <label
+                    class="inline-flex items-center gap-2 text-sm select-none"
+                >
+                    <input
+                        type="checkbox"
+                        v-model="sectionDialog.model.divider"
+                    />
+                    <span>Divider-only (no rows inside this section)</span>
+                </label>
+            </div>
+
+            <div class="mt-5 flex justify-end gap-2">
+                <button class="btn btn-ghost" @click="closeSectionDialog">
+                    Cancel
+                </button>
+                <button class="btn" @click="saveSectionDialog">
+                    {{
+                        sectionDialog.mode === "edit"
+                            ? "Save Section"
+                            : "Add Section"
+                    }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Row Add/Edit Modal ===== -->
+    <div
+        v-if="rowDialog.open"
+        class="fixed inset-0 z-50 flex items-center justify-center"
+        @keydown.esc.prevent="closeRowDialog"
+    >
+        <div class="absolute inset-0 bg-black/40" @click="closeRowDialog"></div>
+
+        <div
+            class="relative z-10 w-full max-w-3xl rounded-2xl bg-white p-5 sm:p-6 shadow-xl ring-1 ring-black/5"
+            role="dialog"
+            aria-modal="true"
+        >
+            <div class="flex items-start justify-between mb-4">
+                <h3 class="text-lg font-semibold">
+                    {{ rowDialog.mode === "edit" ? "Edit Row" : "Add Row" }}
+                </h3>
+                <button class="chip" @click="closeRowDialog">Close</button>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-6">
+                <div class="sm:col-span-6" v-if="rowDialog.mode === 'add'">
+                    <label class="block text-sm font-medium mb-1">
+                        Insert position
+                    </label>
+                    <select v-model="rowDialog.insertMode" class="input">
+                        <option value="top">Top of section</option>
+                        <option value="bottom">Bottom of section</option>
+                        <option
+                            value="above"
+                            :disabled="!rowDialog.anchorRowId"
+                        >
+                            Above selected row
+                        </option>
+                        <option
+                            value="below"
+                            :disabled="!rowDialog.anchorRowId"
+                        >
+                            Below selected row
+                        </option>
+                    </select>
+                </div>
+
                 <textarea
-                    v-model="editRowDialog.model.time"
-                    class="input sm:col-span-2"
-                    rows="5"
+                    v-model="rowDialog.model.time"
+                    class="textarea sm:col-span-2"
+                    rows="4"
                     placeholder="Target Time"
                 />
                 <textarea
-                    v-model="editRowDialog.model.program"
-                    class="input sm:col-span-4"
+                    v-model="rowDialog.model.program"
+                    class="textarea sm:col-span-4"
+                    rows="4"
                     placeholder="Program / Project"
-                    rows="5"
-                />
-                <input
-                    v-model="editRowDialog.model.nature"
-                    class="input sm:col-span-3"
-                    placeholder="Nature of Request / Field"
                 />
                 <textarea
-                    v-model="editRowDialog.model.agency"
-                    class="input sm:col-span-2"
-                    rows="5"
+                    v-model="rowDialog.model.nature"
+                    class="textarea sm:col-span-3"
+                    rows="4"
+                    placeholder="Nature of Request / S&T Field / Function"
+                />
+                <textarea
+                    v-model="rowDialog.model.agency"
+                    class="textarea sm:col-span-2"
+                    rows="4"
                     placeholder="Implementing / Monitoring Agency"
                 />
                 <select
-                    v-model="editRowDialog.model.status"
+                    v-model="rowDialog.model.status"
                     class="input sm:col-span-1"
                 >
                     <option value="">Status</option>
                     <option>DONE</option>
                     <option>ONGOING</option>
                     <option>STANDBY</option>
+                    <option>FOR APPROVAL</option>
+                    <option>APPROVED</option>
+                    <option>REJECTED</option>
                 </select>
-            </div>
-            <!-- Background color for this row -->
-            <div class="sm:col-span-6 flex items-center gap-2 mt-3">
-                <input
-                    v-model="editRowDialog.model.bg"
-                    class="input"
-                    placeholder="Row background (e.g., bg-orange-300 or #ffe5d0)"
-                />
-                <button
-                    type="button"
-                    class="chip"
-                    @click="editRowDialog.model.bg = PEACH"
-                >
-                    Peach (old site look)
-                </button>
-                <button
-                    type="button"
-                    class="chip"
-                    @click="editRowDialog.model.bg = ''"
-                >
-                    Clear
-                </button>
+
+                <div class="sm:col-span-6">
+                    <input
+                        v-model="rowDialog.model.bg"
+                        class="input"
+                        placeholder="Row background (e.g., bg-orange-300 or #ffe5d0)"
+                    />
+                    <div class="mt-2 flex items-center gap-2 flex-wrap">
+                        <button
+                            type="button"
+                            class="chip"
+                            @click="rowDialog.model.bg = PEACH"
+                        >
+                            Peach (old site look)
+                        </button>
+                        <button
+                            type="button"
+                            class="chip"
+                            @click="rowDialog.model.bg = ''"
+                        >
+                            Clear
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div class="mt-5 flex justify-end gap-2">
-                <button class="btn btn-ghost" @click="closeRowEdit">
+                <button class="btn btn-ghost" @click="closeRowDialog">
                     Cancel
                 </button>
-                <button class="btn" @click="saveRowEdit">Save changes</button>
+                <button class="btn" @click="saveRowDialog">
+                    {{ rowDialog.mode === "edit" ? "Save changes" : "Add Row" }}
+                </button>
             </div>
         </div>
     </div>
@@ -604,12 +611,9 @@
 import { reactive, ref, computed, onMounted, watch } from "vue";
 import axios from "axios";
 import { usePage } from "@inertiajs/vue3";
-
-// SweetAlert2
 import Swal from "sweetalert2";
 import "sweetalert2/dist/sweetalert2.min.css";
 
-// Reusable toast
 const Toast = Swal.mixin({
     toast: true,
     position: "top-end",
@@ -617,6 +621,7 @@ const Toast = Swal.mixin({
     timerProgressBar: true,
     showConfirmButton: false,
 });
+
 const PEACH = "#FDE9A8";
 
 /* ========= Auth / Permissions ========= */
@@ -625,6 +630,7 @@ const user = computed(() => page.props?.auth?.user ?? null);
 const roles = computed(() =>
     Array.isArray(user.value?.roles) ? user.value.roles : []
 );
+
 const isProponent = computed(() =>
     roles.value.some(
         (r) =>
@@ -632,42 +638,37 @@ const isProponent = computed(() =>
             r?.role_id === 1
     )
 );
-const canEdit = computed(() => isProponent.value);
 
-// Dynamic table colspan (hide Actions column for non-editors)
+const canEdit = computed(() => isProponent.value);
 const tableColspan = computed(() => (canEdit.value ? 7 : 6));
 
-/* ========= State ========= */
-const sections = reactive([]);
-const editingSectionId = ref(null);
-const draftSection = reactive({ title: "", color: "", divider: false });
+/* ========= Helpers ========= */
+function uid() {
+    return Math.random().toString(36).slice(2, 9);
+}
 
-const draftRow = reactive({
-    sectionId: "",
-    time: "",
-    program: "",
-    nature: "",
-    agency: "",
-    status: "",
-    bg: "bg-orange-300", // default to Tailwind Orange 300
-});
-
-// Modal state for row editing
-const editRowDialog = reactive({
-    open: false,
-    sectionId: null,
-    rowId: null,
-    model: {
+function emptyRowModel() {
+    return {
         time: "",
         program: "",
         nature: "",
         agency: "",
         status: "",
-        bg: "",
-    },
-});
+        bg: PEACH,
+    };
+}
 
-// Header / Preface
+function emptySectionModel() {
+    return {
+        title: "",
+        color: "",
+        divider: false,
+    };
+}
+
+/* ========= State ========= */
+const sections = reactive([]);
+
 const header = reactive({
     title: "DOST-GIA EXECOM Meeting R2025-09",
     subtitle:
@@ -701,7 +702,6 @@ const header = reactive({
     }),
 });
 
-// Legend
 const legend = reactive({
     items: reactive([
         { id: uid(), code: "1.a", text: "R&D" },
@@ -723,7 +723,23 @@ const legend = reactive({
     ]),
 });
 
-// Quick presets
+const sectionDialog = reactive({
+    open: false,
+    mode: "add",
+    sectionId: null,
+    model: emptySectionModel(),
+});
+
+const rowDialog = reactive({
+    open: false,
+    mode: "add",
+    sectionId: null,
+    rowId: null,
+    anchorRowId: null,
+    insertMode: "bottom",
+    model: emptyRowModel(),
+});
+
 const presets = {
     lunch: {
         title: "LUNCH BREAK (12:01–1:00 PM / 1 HOUR)",
@@ -742,51 +758,63 @@ const presets = {
     pchrd: { title: "PCHRD", color: "#FF69B4" },
 };
 
-/* ========= Helpers ========= */
-function uid() {
-    return Math.random().toString(36).slice(2, 9);
-}
-
 function usePreset(preset) {
-    draftSection.title = preset.title;
-    draftSection.color = preset.color;
-    draftSection.divider = !!preset.divider;
+    sectionDialog.model.title = preset.title;
+    sectionDialog.model.color = preset.color;
+    sectionDialog.model.divider = !!preset.divider;
 }
 
-/* Sections */
-function addOrUpdateSection() {
-    if (!draftSection.title && !draftSection.divider) return;
-    if (editingSectionId.value) {
-        const idx = sections.findIndex((s) => s.id === editingSectionId.value);
+/* ========= Sections ========= */
+function openSectionDialog() {
+    sectionDialog.open = true;
+    sectionDialog.mode = "add";
+    sectionDialog.sectionId = null;
+    sectionDialog.model = emptySectionModel();
+}
+
+function startEditSection(section) {
+    sectionDialog.open = true;
+    sectionDialog.mode = "edit";
+    sectionDialog.sectionId = section.id;
+    sectionDialog.model = {
+        title: section.title || "",
+        color: section.color || "",
+        divider: !!section.divider,
+    };
+}
+
+function closeSectionDialog() {
+    sectionDialog.open = false;
+    sectionDialog.mode = "add";
+    sectionDialog.sectionId = null;
+    sectionDialog.model = emptySectionModel();
+}
+
+function saveSectionDialog() {
+    if (!sectionDialog.model.title && !sectionDialog.model.divider) return;
+
+    if (sectionDialog.mode === "edit" && sectionDialog.sectionId) {
+        const idx = sections.findIndex((s) => s.id === sectionDialog.sectionId);
         if (idx !== -1) {
-            sections[idx].title = draftSection.title;
-            sections[idx].color = draftSection.color || sections[idx].color;
-            sections[idx].divider = !!draftSection.divider;
+            sections[idx].title = sectionDialog.model.title;
+            sections[idx].color =
+                sectionDialog.model.color || sections[idx].color;
+            sections[idx].divider = !!sectionDialog.model.divider;
         }
-        editingSectionId.value = null;
         Toast.fire({ icon: "success", title: "Section updated" });
     } else {
         sections.push({
             id: uid(),
-            title: draftSection.title,
-            color: draftSection.color || "#2563EB",
+            title: sectionDialog.model.title,
+            color: sectionDialog.model.color || "#2563EB",
             rows: [],
-            divider: !!draftSection.divider,
+            divider: !!sectionDialog.model.divider,
         });
         Toast.fire({ icon: "success", title: "Section added" });
     }
-    draftSection.title = "";
-    draftSection.color = "";
-    draftSection.divider = false;
 
+    closeSectionDialog();
     markDirtyAndMaybeAutosave();
-}
-
-function startEditSection(section) {
-    editingSectionId.value = section.id;
-    draftSection.title = section.title;
-    draftSection.color = section.color;
-    draftSection.divider = !!section.divider;
 }
 
 async function removeSection(id) {
@@ -801,80 +829,112 @@ async function removeSection(id) {
 
     const idx = sections.findIndex((s) => s.id === id);
     if (idx !== -1) sections.splice(idx, 1);
+
     Toast.fire({ icon: "success", title: "Section removed" });
-
     markDirtyAndMaybeAutosave();
 }
 
-/* Rows */
-function addRow() {
-    if (!draftRow.sectionId) return;
-    const section = sections.find((s) => s.id === draftRow.sectionId);
+/* ========= Rows ========= */
+function openAddRow(sectionId, placement = "bottom", anchorRowId = null) {
+    const section = sections.find((s) => s.id === sectionId);
     if (!section || section.divider) return;
-    section.rows.push({
-        id: uid(),
-        time: draftRow.time,
-        program: draftRow.program,
-        nature: draftRow.nature,
-        agency: draftRow.agency,
-        status: draftRow.status,
-        bg: draftRow.bg, // Tailwind bg-orange-300 default
-    });
-    resetRow();
-    Toast.fire({ icon: "success", title: "Row added" });
 
-    markDirtyAndMaybeAutosave();
+    rowDialog.open = true;
+    rowDialog.mode = "add";
+    rowDialog.sectionId = sectionId;
+    rowDialog.rowId = null;
+    rowDialog.anchorRowId = anchorRowId;
+    rowDialog.insertMode = placement;
+    rowDialog.model = emptyRowModel();
 }
 
-// open modal instead of removing row
 function openEditRow(sectionId, rowId) {
-    const s = sections.find((x) => x.id === sectionId);
-    if (!s) return;
-    const row = s.rows.find((r) => r.id === rowId);
+    const section = sections.find((s) => s.id === sectionId);
+    if (!section) return;
+
+    const row = section.rows.find((r) => r.id === rowId);
     if (!row) return;
 
-    editRowDialog.sectionId = sectionId;
-    editRowDialog.rowId = rowId;
-    editRowDialog.model.time = row.time || "";
-    editRowDialog.model.program = row.program || "";
-    editRowDialog.model.nature = row.nature || "";
-    editRowDialog.model.agency = row.agency || "";
-    editRowDialog.model.status = row.status || "";
-    editRowDialog.model.bg = row.bg || "";
-    editRowDialog.open = true;
-}
-
-function closeRowEdit() {
-    editRowDialog.open = false;
-    editRowDialog.sectionId = null;
-    editRowDialog.rowId = null;
-    editRowDialog.model = {
-        time: "",
-        program: "",
-        nature: "",
-        agency: "",
-        status: "",
-        bg: "",
+    rowDialog.open = true;
+    rowDialog.mode = "edit";
+    rowDialog.sectionId = sectionId;
+    rowDialog.rowId = rowId;
+    rowDialog.anchorRowId = null;
+    rowDialog.insertMode = "bottom";
+    rowDialog.model = {
+        time: row.time || "",
+        program: row.program || "",
+        nature: row.nature || "",
+        agency: row.agency || "",
+        status: row.status || "",
+        bg: row.bg || "",
     };
 }
 
-function saveRowEdit() {
-    const s = sections.find((x) => x.id === editRowDialog.sectionId);
-    if (!s) return;
-    const idx = s.rows.findIndex((r) => r.id === editRowDialog.rowId);
-    if (idx === -1) return;
+function closeRowDialog() {
+    rowDialog.open = false;
+    rowDialog.mode = "add";
+    rowDialog.sectionId = null;
+    rowDialog.rowId = null;
+    rowDialog.anchorRowId = null;
+    rowDialog.insertMode = "bottom";
+    rowDialog.model = emptyRowModel();
+}
 
-    const r = s.rows[idx];
-    r.time = editRowDialog.model.time;
-    r.program = editRowDialog.model.program;
-    r.nature = editRowDialog.model.nature;
-    r.agency = editRowDialog.model.agency;
-    r.status = editRowDialog.model.status;
-    r.bg = editRowDialog.model.bg;
+function saveRowDialog() {
+    const section = sections.find((s) => s.id === rowDialog.sectionId);
+    if (!section || section.divider) return;
 
-    closeRowEdit();
-    Toast.fire({ icon: "success", title: "Row updated" });
+    if (rowDialog.mode === "edit" && rowDialog.rowId) {
+        const idx = section.rows.findIndex((r) => r.id === rowDialog.rowId);
+        if (idx === -1) return;
 
+        section.rows[idx] = {
+            ...section.rows[idx],
+            time: rowDialog.model.time,
+            program: rowDialog.model.program,
+            nature: rowDialog.model.nature,
+            agency: rowDialog.model.agency,
+            status: rowDialog.model.status,
+            bg: rowDialog.model.bg,
+        };
+
+        Toast.fire({ icon: "success", title: "Row updated" });
+    } else {
+        const newRow = {
+            id: uid(),
+            time: rowDialog.model.time,
+            program: rowDialog.model.program,
+            nature: rowDialog.model.nature,
+            agency: rowDialog.model.agency,
+            status: rowDialog.model.status,
+            bg: rowDialog.model.bg,
+        };
+
+        if (rowDialog.insertMode === "top") {
+            section.rows.unshift(newRow);
+        } else if (rowDialog.insertMode === "bottom") {
+            section.rows.push(newRow);
+        } else if (rowDialog.insertMode === "above") {
+            const idx = section.rows.findIndex(
+                (r) => r.id === rowDialog.anchorRowId
+            );
+            if (idx === -1) section.rows.push(newRow);
+            else section.rows.splice(idx, 0, newRow);
+        } else if (rowDialog.insertMode === "below") {
+            const idx = section.rows.findIndex(
+                (r) => r.id === rowDialog.anchorRowId
+            );
+            if (idx === -1) section.rows.push(newRow);
+            else section.rows.splice(idx + 1, 0, newRow);
+        } else {
+            section.rows.push(newRow);
+        }
+
+        Toast.fire({ icon: "success", title: "Row added" });
+    }
+
+    closeRowDialog();
     markDirtyAndMaybeAutosave();
 }
 
@@ -887,25 +947,17 @@ async function removeRow(sectionId, rowId) {
     });
     if (!res.isConfirmed) return;
 
-    const s = sections.find((s) => s.id === sectionId);
-    if (!s) return;
-    s.rows = s.rows.filter((r) => r.id !== rowId);
-    Toast.fire({ icon: "success", title: "Row deleted" });
+    const section = sections.find((s) => s.id === sectionId);
+    if (!section) return;
 
+    const idx = section.rows.findIndex((r) => r.id === rowId);
+    if (idx !== -1) section.rows.splice(idx, 1);
+
+    Toast.fire({ icon: "success", title: "Row deleted" });
     markDirtyAndMaybeAutosave();
 }
 
-function resetRow() {
-    draftRow.sectionId = "";
-    draftRow.time = "";
-    draftRow.program = "";
-    draftRow.nature = "";
-    draftRow.agency = "";
-    draftRow.status = "";
-    draftRow.bg = "bg-orange-300"; // reset default to orange-300
-}
-
-/* Header/Legend helpers */
+/* ========= Header / Legend ========= */
 function addPrefaceItem() {
     if (!canEdit.value) return;
     header.preface.push({ id: uid(), label: "", text: "" });
@@ -913,16 +965,9 @@ function addPrefaceItem() {
     markDirtyAndMaybeAutosave();
 }
 
-// Row background helpers: accept Tailwind 'bg-*' or any CSS color
-function rowBgClass(bg) {
-    return bg?.startsWith?.("bg-") ? bg : ""; // Tailwind class path
-}
-function rowBgStyle(bg) {
-    return bg?.startsWith?.("bg-") ? {} : bg ? { backgroundColor: bg } : {};
-}
-
 async function removePrefaceItem(id) {
     if (!canEdit.value) return;
+
     const res = await Swal.fire({
         title: "Remove this preface item?",
         icon: "warning",
@@ -930,19 +975,24 @@ async function removePrefaceItem(id) {
         confirmButtonText: "Remove",
     });
     if (!res.isConfirmed) return;
+
     const i = header.preface.findIndex((p) => p.id === id);
     if (i !== -1) header.preface.splice(i, 1);
+
     Toast.fire({ icon: "success", title: "Preface item removed" });
     markDirtyAndMaybeAutosave();
 }
+
 function addLegendItem() {
     if (!canEdit.value) return;
     legend.items.push({ id: uid(), code: "", text: "" });
     Toast.fire({ icon: "success", title: "Legend item added" });
     markDirtyAndMaybeAutosave();
 }
+
 async function removeLegendItem(id) {
     if (!canEdit.value) return;
+
     const res = await Swal.fire({
         title: "Remove this legend item?",
         icon: "warning",
@@ -950,21 +1000,32 @@ async function removeLegendItem(id) {
         confirmButtonText: "Remove",
     });
     if (!res.isConfirmed) return;
+
     const i = legend.items.findIndex((x) => x.id === id);
     if (i !== -1) legend.items.splice(i, 1);
+
     Toast.fire({ icon: "success", title: "Legend item removed" });
     markDirtyAndMaybeAutosave();
 }
 
-/* Styling helpers for colored section headers */
+/* ========= Styling Helpers ========= */
+function rowBgClass(bg) {
+    return bg?.startsWith?.("bg-") ? bg : "";
+}
+
+function rowBgStyle(bg) {
+    return bg?.startsWith?.("bg-") ? {} : bg ? { backgroundColor: bg } : {};
+}
+
 function headerClass(color) {
     return color?.startsWith?.("bg-") ? `${color} text-white` : "text-white";
 }
+
 function headerStyle(color) {
     return color?.startsWith?.("bg-") ? {} : { backgroundColor: color };
 }
 
-/* ===== Id Normalizer ===== */
+/* ========= Id Normalizer ========= */
 function withIds(payload) {
     const ensureId = (x) => (x && x.id ? x : { id: uid(), ...(x || {}) });
 
@@ -987,7 +1048,6 @@ function withIds(payload) {
         divider: !!s?.divider,
         rows: Array.isArray(s?.rows)
             ? s.rows.map((r) => {
-                  // make sure bg survives / map possible legacy keys
                   const bg =
                       r?.bg ??
                       r?.background ??
@@ -1010,7 +1070,7 @@ function withIds(payload) {
     return { header: headerOut, sections: sectionsOut, legend: legendOut };
 }
 
-/* ===== Load from API and Save to Server ===== */
+/* ========= Load / Save ========= */
 const clean = (v) => JSON.parse(JSON.stringify(v));
 
 async function loadAgenda(slug = "current") {
@@ -1043,6 +1103,7 @@ function debounce(fn, ms = 800) {
         t = setTimeout(() => fn(...args), ms);
     };
 }
+
 const debouncedSave = debounce(() => {
     if (!canEdit.value) return;
     if (dirty.value) saveAgenda();
@@ -1065,6 +1126,7 @@ async function saveAgenda() {
     let savingModal;
     try {
         saving.value = true;
+
         savingModal = Swal.fire({
             title: "Saving…",
             allowOutsideClick: false,
@@ -1083,6 +1145,7 @@ async function saveAgenda() {
     } catch (e) {
         console.log("[saveAgenda] payload (clean):", payload);
         console.log("[saveAgenda] save error:", e?.response?.data);
+
         Swal.fire({
             icon: "error",
             title: "Save failed",
@@ -1096,30 +1159,41 @@ async function saveAgenda() {
     }
 }
 
-/* ===== Numbering ===== */
+/* ========= Numbering ========= */
 const sectionOffsets = computed(() => {
     const m = new Map();
     let running = 0;
+
     for (const s of sections) {
         m.set(s.id, running);
         running += s.rows.length;
     }
+
     return m;
 });
+
 function rowNumber(sectionId, rowIdx) {
     return (sectionOffsets.value.get(sectionId) || 0) + rowIdx + 1;
 }
 
-/* ===== Samples, Logs, Lifecycle ===== */
+/* ========= Sample / Status / Lifecycle ========= */
 function loadSample() {
     if (!canEdit.value) return;
+
     sections.splice(0);
     sections.push(
-        { id: uid(), title: "LUNCH BREAK", color: "#F59E0B", rows: [] },
+        {
+            id: uid(),
+            title: "LUNCH BREAK",
+            color: "#F59E0B",
+            rows: [],
+            divider: true,
+        },
         {
             id: uid(),
             title: "PCAARRD-Endorsed New Programs/Projects (Non-DOST Agencies)",
             color: "#22C55E",
+            divider: false,
             rows: [
                 {
                     id: uid(),
@@ -1129,7 +1203,7 @@ function loadSample() {
                     nature: "1.a - R&D Budget Portfolio",
                     agency: "UPLB",
                     status: "DONE",
-                    bg: "bg-orange-300",
+                    bg: PEACH,
                 },
             ],
         },
@@ -1137,26 +1211,47 @@ function loadSample() {
             id: uid(),
             title: "PCIEERD Ongoing Programs/Projects For Renewal",
             color: "#2563EB",
+            divider: false,
             rows: [],
         },
-        { id: uid(), title: "NRCP", color: "#92400E", rows: [] },
-        { id: uid(), title: "PCHRD", color: "#FF69B4", rows: [] }
+        {
+            id: uid(),
+            title: "NRCP",
+            color: "#92400E",
+            divider: false,
+            rows: [],
+        },
+        {
+            id: uid(),
+            title: "PCHRD",
+            color: "#FF69B4",
+            divider: false,
+            rows: [],
+        }
     );
+
     Toast.fire({ icon: "info", title: "Sample loaded (not saved)" });
 }
 
 function statusPill(status) {
     const s = (status || "").toUpperCase().trim();
-    if (s === "DONE" || s === "APPROVED")
+
+    if (s === "DONE" || s === "APPROVED") {
         return "bg-emerald-50 text-emerald-700 ring-emerald-200";
-    if (s === "ONGOING" || s === "IN PROGRESS")
+    }
+    if (s === "ONGOING" || s === "IN PROGRESS") {
         return "bg-blue-50 text-blue-700 ring-blue-200";
-    if (s === "STANDBY" || s === "PENDING")
+    }
+    if (s === "STANDBY" || s === "PENDING") {
         return "bg-amber-50 text-amber-700 ring-amber-200";
-    if (s === "FOR APPROVAL")
+    }
+    if (s === "FOR APPROVAL") {
         return "bg-indigo-50 text-indigo-700 ring-indigo-200";
-    if (s === "REJECTED" || s === "CANCELLED")
+    }
+    if (s === "REJECTED" || s === "CANCELLED") {
         return "bg-rose-50 text-rose-700 ring-rose-200";
+    }
+
     return "bg-zinc-50 text-zinc-700 ring-zinc-200";
 }
 
@@ -1183,41 +1278,102 @@ watch(
 .input {
     @apply w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500;
 }
+
+.textarea {
+    @apply w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y min-h-[44px];
+}
+
 .btn {
     @apply inline-flex items-center justify-center rounded-xl px-4 py-2 font-medium shadow-sm bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98];
 }
+
 .btn-ghost {
     @apply bg-transparent text-indigo-600 hover:bg-indigo-50;
 }
+
 .th2 {
-    @apply px-3 py-2 text-xs font-semibold uppercase tracking-wide text-zinc-600 border border-zinc-200;
+    @apply px-3 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-600 border border-zinc-300 bg-zinc-50;
 }
+
 .td2 {
-    @apply px-3 py-2 align-top border border-zinc-200;
+    @apply px-3 py-3 align-top border border-zinc-300 text-zinc-900;
 }
+
 .chip {
     @apply text-xs px-2 py-1 rounded-md border border-zinc-300 hover:bg-zinc-50;
 }
+
 .chip.danger {
     @apply border-red-200 text-red-600 hover:bg-red-50;
 }
-/* Section header: keep colored bg but add subtle divider */
+
+.chip.ghost {
+    @apply border-white/60 text-white hover:bg-white/10;
+}
+
 .section-head {
     @apply text-white border-y border-white/30;
 }
-/* Small buttons for Actions column */
+
+.section-head-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.section-head-title {
+    @apply text-xl sm:text-2xl font-bold text-center leading-tight;
+    justify-self: center;
+    text-align: center;
+}
+
+.section-head-actions {
+    @apply flex flex-wrap items-center gap-2;
+    justify-self: end;
+}
+
+.section-head-spacer {
+    min-width: 1px;
+}
+
+.agenda-row {
+    @apply hover:bg-indigo-50/30 transition-colors;
+}
+
+.row-text {
+    @apply whitespace-pre-wrap break-words leading-relaxed text-zinc-900 font-medium;
+}
+
 .btn-mini {
     @apply inline-flex items-center justify-center px-2 py-1 text-xs rounded-md border border-zinc-300 hover:bg-zinc-50;
 }
+
 .btn-mini.danger {
     @apply border-rose-300 text-rose-600 hover:bg-rose-50;
 }
-/* Status badge/pill */
+
 .status-pill {
     @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset;
 }
-/* Chips in section header */
-.chip.ghost {
-    @apply border-white/60 text-white hover:bg-white/10;
+
+@media (max-width: 640px) {
+    .section-head-inner {
+        grid-template-columns: 1fr;
+    }
+
+    .section-head-title {
+        order: 1;
+    }
+
+    .section-head-actions {
+        order: 2;
+        justify-self: center;
+    }
+
+    .section-head-spacer {
+        display: none;
+    }
 }
 </style>

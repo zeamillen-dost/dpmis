@@ -24,6 +24,8 @@ const page = ref(props.submissions?.current_page || 1)
 const limit = ref(props.submissions?.per_page || 10)
 const isLoading = ref(false)
 
+let searchTimer = null
+
 const statusLabel = computed(() =>
   props.type?.toUpperCase().replace(/-/g, ' ') || 'ALL SUBMISSIONS'
 )
@@ -59,17 +61,30 @@ function fetchSubmissions() {
   })
 }
 
-watch([sortBy, sortDir, page, limit], () => {
+watch([sortBy, sortDir], () => {
+  page.value = 1
   fetchSubmissions()
 })
 
-watch(search, () => {
-  page.value = 1
+watch(page, () => {
   fetchSubmissions()
 })
 
 watch(limit, () => {
   page.value = 1
+  fetchSubmissions()
+})
+
+watch(search, () => {
+  page.value = 1
+
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+  }
+
+  searchTimer = setTimeout(() => {
+    fetchSubmissions()
+  }, 350)
 })
 
 const toggleSort = (column) => {
@@ -79,6 +94,11 @@ const toggleSort = (column) => {
     sortBy.value = column
     sortDir.value = 'asc'
   }
+}
+
+function sortIndicator(column) {
+  if (sortBy.value !== column) return ''
+  return sortDir.value === 'asc' ? ' ▲' : ' ▼'
 }
 
 function hexToRgb(hex) {
@@ -123,7 +143,8 @@ function statusStyle(submission) {
     fontWeight: '600',
     display: 'inline-block',
     lineHeight: '1.2',
-    fontSize: '0.95rem',
+    fontSize: '0.875rem',
+    whiteSpace: 'normal',
   }
 }
 
@@ -156,12 +177,9 @@ const viewLink = (c) => {
 <template>
   <Head :title="`Council Proposals: ${statusLabel}`" />
 
-  <div class="w-full px-6">
-    <br /><br />
-
-    <h2 class="text-2xl font-bold mb-4">
+  <div class="w-full px-6 py-6">
+    <h2 class="text-2xl font-bold mb-5">
       Council Proposals: {{ statusLabel }}
-
       <span
         v-if="props.council"
         class="text-sm font-semibold text-gray-600 ml-2"
@@ -170,18 +188,47 @@ const viewLink = (c) => {
       </span>
     </h2>
 
-    <div class="mb-4 flex justify-end items-center gap-4">
-      <div class="flex gap-2">
+    <!-- Toolbar -->
+    <div class="mb-4 flex flex-wrap items-end justify-start gap-3 rounded-lg bg-white p-4 shadow">
+      <div class="flex flex-col">
+        <label class="text-sm font-medium text-gray-700 mb-1">Search</label>
         <input
           v-model="search"
           type="text"
           placeholder="Search by Proposal Title / Code..."
-          class="border border-gray-300 rounded px-4 py-2 w-full max-w-md"
+          class="border border-gray-300 rounded px-4 py-2 w-[320px] md:w-[420px] lg:w-[520px]"
         />
+      </div>
 
+      <div class="flex flex-col">
+        <label class="text-sm font-medium text-gray-700 mb-1">Sort By</label>
+        <select
+          v-model="sortBy"
+          class="border border-gray-300 rounded px-4 py-2 min-w-[180px]"
+        >
+          <option value="date_submitted">Date Submitted</option>
+          <option value="proposal_code">Proposal Code</option>
+          <option value="public_title">Proposal Title</option>
+          <option value="current_status">Current Status</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col">
+        <label class="text-sm font-medium text-gray-700 mb-1">Direction</label>
+        <select
+          v-model="sortDir"
+          class="border border-gray-300 rounded px-4 py-2 min-w-[140px]"
+        >
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col">
+        <label class="text-sm font-medium text-gray-700 mb-1">Show</label>
         <select
           v-model="limit"
-          class="border border-gray-300 rounded px-5 py-2"
+          class="border border-gray-300 rounded px-4 py-2 min-w-[90px]"
         >
           <option :value="10">10</option>
           <option :value="25">25</option>
@@ -190,99 +237,112 @@ const viewLink = (c) => {
       </div>
     </div>
 
-    <div v-if="isLoading" class="text-gray-500">
+    <div v-if="isLoading" class="mb-3 text-gray-500">
       Loading submissions...
     </div>
 
-    <table class="min-w-full bg-white shadow rounded">
-      <thead>
-        <tr class="bg-blue-200 text-left text-lg uppercase text-black-600">
-          <th
-            class="px-4 py-3 cursor-pointer"
-            @click="toggleSort('proposal_code')"
-          >
-            Proposal Code
-          </th>
+    <!-- Table -->
+    <div class="overflow-x-auto rounded-lg bg-white shadow">
+      <table class="min-w-full table-fixed">
+        <colgroup>
+          <col style="width: 12%" />
+          <col style="width: 56%" />
+          <col style="width: 12%" />
+          <col style="width: 14%" />
+          <col style="width: 6%" />
+        </colgroup>
 
-          <th
-            class="px-4 py-3 cursor-pointer"
-            @click="toggleSort('public_title')"
-          >
-            Proposal Title
-          </th>
-
-          <th
-            class="px-4 py-3 cursor-pointer"
-            @click="toggleSort('date_submitted')"
-          >
-            Date Submitted
-          </th>
-
-          <th
-            class="px-4 py-3 cursor-pointer"
-            @click="toggleSort('current_status')"
-          >
-            Current Status
-          </th>
-
-          <th class="px-4 py-3">
-            Action
-          </th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <tr
-          v-for="submission in displaySubmissions"
-          :key="submission.submission_id || submission.concept_id"
-          class="border-t"
-        >
-          <td class="px-4 py-2 text-lg">
-            {{ submission.proposal_code ?? '-' }}
-          </td>
-
-          <td class="px-4 py-2 text-blue-600 hover:underline text-lg">
-            <Link :href="viewLink(submission)">
-              {{ submission.public_title ?? '-' }}
-            </Link>
-          </td>
-
-          <td class="px-4 py-2 text-lg">
-            {{ submission.date_submitted ?? '-' }}
-          </td>
-
-          <td class="px-4 py-2 text-lg">
-            <span :style="statusStyle(submission)">
-              {{ submission.current_status_title ?? '-' }}
-            </span>
-          </td>
-
-          <td class="px-4 py-2 text-lg">
-            <Link
-              :href="viewLink(submission)"
-              class="text-blue-600 hover:underline"
+        <thead>
+          <tr class="bg-blue-200 text-left text-sm uppercase text-black">
+            <th
+              class="px-4 py-3 cursor-pointer font-semibold"
+              @click="toggleSort('proposal_code')"
             >
-              View
-            </Link>
-          </td>
-        </tr>
+              Proposal Code{{ sortIndicator('proposal_code') }}
+            </th>
 
-        <tr v-if="!displaySubmissions.length">
-          <td colspan="5" class="px-4 py-6 text-center text-gray-500">
-            No submissions found.
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            <th
+              class="px-4 py-3 cursor-pointer font-semibold"
+              @click="toggleSort('public_title')"
+            >
+              Proposal Title{{ sortIndicator('public_title') }}
+            </th>
 
-    <div class="mt-4 flex justify-between items-center text-lg text-red-600">
-      <span v-if="pagination.total > 0">
-        Showing {{ pagination.from }}
-        to {{ pagination.to }}
-        of {{ pagination.total }}
+            <th
+              class="px-4 py-3 cursor-pointer font-semibold"
+              @click="toggleSort('date_submitted')"
+            >
+              Date Submitted{{ sortIndicator('date_submitted') }}
+            </th>
+
+            <th
+              class="px-4 py-3 cursor-pointer font-semibold"
+              @click="toggleSort('current_status')"
+            >
+              Current Status{{ sortIndicator('current_status') }}
+            </th>
+
+            <th class="px-4 py-3 font-semibold text-center">
+              Action
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr
+            v-for="submission in displaySubmissions"
+            :key="submission.submission_id || submission.concept_id"
+            class="border-t hover:bg-gray-50"
+          >
+            <td class="px-4 py-3 text-sm align-top break-words">
+              {{ submission.proposal_code ?? '-' }}
+            </td>
+
+            <td class="px-4 py-3 align-top">
+              <Link
+                :href="viewLink(submission)"
+                class="text-blue-600 hover:underline text-sm leading-6 break-words whitespace-normal block"
+              >
+                {{ submission.public_title ?? '-' }}
+              </Link>
+            </td>
+
+            <td class="px-4 py-3 text-sm align-top whitespace-nowrap">
+              {{ submission.date_submitted ?? '-' }}
+            </td>
+
+            <td class="px-4 py-3 text-sm align-top">
+              <span :style="statusStyle(submission)">
+                {{ submission.current_status_title ?? '-' }}
+              </span>
+            </td>
+
+            <td class="px-4 py-3 text-sm align-top text-center whitespace-nowrap">
+              <Link
+                :href="viewLink(submission)"
+                class="text-blue-600 hover:underline"
+              >
+                View
+              </Link>
+            </td>
+          </tr>
+
+          <tr v-if="!displaySubmissions.length">
+            <td colspan="5" class="px-4 py-6 text-center text-gray-500">
+              No submissions found.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="mt-4 flex flex-wrap justify-between items-center gap-3 text-sm">
+      <span v-if="pagination.total > 0" class="text-red-600 font-medium">
+        Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }}
       </span>
 
-      <span v-else>
+      <span v-else class="text-gray-500">
         No submissions found.
       </span>
 
@@ -290,7 +350,7 @@ const viewLink = (c) => {
         <button
           :disabled="page <= 1"
           @click="page--"
-          class="bg-red-600 text-white px-4 py-1 border rounded hover:bg-red-700 disabled:opacity-50"
+          class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50"
         >
           Prev
         </button>
@@ -298,7 +358,7 @@ const viewLink = (c) => {
         <button
           :disabled="page >= pagination.last_page"
           @click="page++"
-          class="bg-blue-600 text-white px-4 py-1 border rounded hover:bg-blue-700 disabled:opacity-50"
+          class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
         >
           Next
         </button>

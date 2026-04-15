@@ -432,6 +432,7 @@ Route::get('/submissions/{id}/can-submit', [FullBlownSubmissionsController::clas
 
     Route::get('/fullblown/status', [FullBlownSubmissionsController::class, 'statusPage'])->name('submissions.status-page');
     Route::get('/fullblown/filter', [FullBlownSubmissionsController::class, 'filterByStatus'])->name('submissions.filter');
+    Route::get('/admin/proposals/classification-options', [AdminUserController::class, 'classificationOptions']);
     Route::get('/dashboard-counts', [DashboardController::class, 'getCounts']);
     Route::get('/submissions/{id}/view', [FullBlownSubmissionsController::class, 'viewDetails'])->name('proponent.submissions.viewDetails');
 

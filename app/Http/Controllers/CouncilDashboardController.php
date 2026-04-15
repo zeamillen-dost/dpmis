@@ -78,22 +78,41 @@ class CouncilDashboardController extends Controller
 
     private function applyCouncilFilter($query, array $roleIds, ?string $councilKeyFromQuery)
     {
-        $allowedRoles = [1,11,12,13,14,15];
+        $allowedRoles = [1, 11, 12, 13, 14, 15];
 
         if (!array_intersect($roleIds, $allowedRoles)) {
             abort(403);
         }
 
         $roleCouncil = $this->resolveRoleBasedCouncilKey($roleIds);
-        $agencyMap = $this->councilAgencyMap();
+        $agencyMap   = $this->councilAgencyMap();
+        $codeMap     = $this->codeTokenMap();
 
-        if ($roleCouncil !== 'all' && isset($agencyMap[$roleCouncil])) {
-
-            $agencyId = $agencyMap[$roleCouncil];
-
-            $query->where('cp.agency_id', $agencyId);
-
+        // Admin can see all
+        if ($roleCouncil === 'all') {
+            return [$roleCouncil];
         }
+
+        $agencyId  = $agencyMap[$roleCouncil] ?? null;
+        $codeToken = $codeMap[$roleCouncil] ?? null;
+
+        $query->where(function ($q) use ($agencyId, $codeToken) {
+            // Normal case: properly tagged by agency_id
+            if (!is_null($agencyId)) {
+                $q->where('cp.agency_id', $agencyId);
+            }
+
+            // Fallback case: agency_id is 0/null, so use cp.code
+            if (!empty($codeToken)) {
+                $q->orWhere(function ($sub) use ($codeToken) {
+                    $sub->where(function ($x) {
+                        $x->whereNull('cp.agency_id')
+                        ->orWhere('cp.agency_id', 0);
+                    })
+                    ->whereRaw('UPPER(TRIM(cp.code)) = ?', [strtoupper($codeToken)]);
+                });
+            }
+        });
 
         return [$roleCouncil];
     }
