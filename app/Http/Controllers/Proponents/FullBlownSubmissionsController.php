@@ -3026,76 +3026,80 @@ public function listBySubmission($submission_id)
     public function saveStep6(Request $request)
     {
         if (!$request->hasFile('files') && !$request->hasFile('files.0')) {
-            return response()->json(['success' => true, 'saved_files' => []]);
+            return response()->json([
+                'success' => true,
+                'saved_files' => []
+            ]);
         }
-
 
         $request->validate([
             'files'         => 'array|min:1',
-            'files.*'       => 'file|mimes:pdf|max:51200', // max 50MB
+            'files.*'       => 'file|mimes:pdf|max:51200', // 50 MB
             'types'         => 'array',
-            'types.*'       => 'required|string|max:255',
+            'types.*'       => 'required',
             'submission_id' => 'required|integer',
         ]);
 
         $files = $request->file('files') ?? [];
         $types = $request->input('types', []);
-        $submission_id = $request->input('submission_id');
+        $submissionId = (int) $request->input('submission_id');
         $saved = [];
 
         if (count($files) !== count($types)) {
-            return response()->json(['success' => false, 'message' => 'Files and types count mismatch'], 422);
+            return response()->json([
+                'success' => false,
+                'message' => 'Files and types count mismatch'
+            ], 422);
         }
 
         foreach ($files as $i => $file) {
-            if (!$file) continue;
+            if (!$file) {
+                continue;
+            }
 
-            $supplementaryId = (int)($types[$i] ?? 0);
-            $typeLabel = $types[$i] ?? 'Supplementary';
-            $origName  = $file->getClientOriginalName();
-            $ext       = 'pdf';
+            $supplementaryId = (int) ($types[$i] ?? 0);
+            $origName = $file->getClientOriginalName();
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'pdf');
 
             DB::beginTransaction();
 
             try {
-                $conceptFileId = SubmissionFiles::insertGetId([
-                    'submission_id'   => $submission_id,
-                    'title'           => '',
-                    'type'            => 'supplementary',
-                    'size'            => 0,
-                    'title_orig'      => $origName,
-                    'upload_type'     => $supplementaryId,
-                    'date_uploaded'   => now(),
-                    'date_modified'   => now(),
-                    'bytes'           => $file->getSize(),
+                $fileId = SubmissionFiles::insertGetId([
+                    'submission_id'  => $submissionId,
+                    'title'          => '',
+                    'type'           => 'supplementary',
+                    'size'           => 0,
+                    'title_orig'     => $origName,
+                    'upload_type'    => $supplementaryId,
+                    'date_uploaded'  => now(),
+                    'date_modified'  => now(),
+                    'bytes'          => $file->getSize(),
                 ]);
 
-                $baseName = "{$submission_id}-{$conceptFileId}-supplementary";
+                $baseName = "{$submissionId}-{$fileId}-supplementary";
                 $fileName = "{$baseName}.{$ext}";
 
-                // 📁 Save directly to public/storage/submissions/{id}/supplementary
-                $publicDir = public_path("storage/submissions/{$submission_id}/supplementary");
+                $publicDir = public_path("storage/submissions/{$submissionId}/supplementary");
                 File::ensureDirectoryExists($publicDir);
-                $fullPath = $publicDir . DIRECTORY_SEPARATOR . $fileName;
 
+                $fullPath = $publicDir . DIRECTORY_SEPARATOR . $fileName;
                 File::put($fullPath, File::get($file->getRealPath()));
 
-                SubmissionFiles::where('file_id', $conceptFileId)
-                    ->update([
-                        'title' => $fileName,
-                        'size'  => $file->getSize(),
-                    ]);
+                SubmissionFiles::where('file_id', $fileId)->update([
+                    'title' => $fileName,
+                    'size'  => $file->getSize(),
+                ]);
 
                 DB::commit();
 
                 $saved[] = [
-                    'file_id'        => $conceptFileId,
-                    'submission_id'  => $submission_id,
-                    'title'          => $fileName,
-                    'title_orig'     => $origName,
-                    'type'           => $typeLabel,
-                    'size'           => $file->getSize(),
-                    'date_uploaded'  => now()->toDateTimeString(),
+                    'file_id'       => $fileId,
+                    'submission_id' => $submissionId,
+                    'title'         => $fileName,
+                    'title_orig'    => $origName,
+                    'upload_type'   => $supplementaryId,
+                    'size'          => $file->getSize(),
+                    'date_uploaded' => now()->toDateTimeString(),
                 ];
             } catch (\Throwable $e) {
                 DB::rollBack();
@@ -3148,7 +3152,7 @@ public function listBySubmission($submission_id)
             ], 404);
         }
 
-        $mime = \File::mimeType($absPath) ?: 'application/octet-stream';
+        $mime = \File::mimeType($absPath) ?: 'application/pdf';
         $inlineName = $row->title_orig ?: $row->title;
 
         return response()->file($absPath, [
@@ -3165,7 +3169,9 @@ public function listBySubmission($submission_id)
             return response()->json(['message' => 'File not found.'], 404);
         }
 
-        $path = storage_path("submissions/{$file->submission_id}/supplementary/{$file->title}");
+        // FIXED: use the same path pattern as save/download/view
+        $path = public_path("storage/submissions/{$file->submission_id}/supplementary/{$file->title}");
+
         if (\File::exists($path)) {
             \File::delete($path);
         }
