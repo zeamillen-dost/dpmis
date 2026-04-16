@@ -163,22 +163,19 @@ async function loadRequiredAgencies() {
 /* ---------------- steps ---------------- */
 async function loadSteps() {
   try {
-    const [s1, s2, s3, s6,teamRes, filesRes] = await Promise.all([
+    const [s1, s2, s3, s6, teamRes] = await Promise.all([
       axios.get(`/submissions/${submissionId.value}/step1`),
       axios.get(`/submissions/${submissionId.value}/step2b`),
       axios.get(`/submissions/${submissionId.value}/step3`),
       axios.get(`/submissions/${submissionId.value}/step6`),
-      axios.get(`/submissions/${submissionId.value}/team-members`),
-      axios.get(`/submission/${submissionId.value}/supplementary-files`)
+      axios.get(`/submissions/${submissionId.value}/team-members`)
     ])
+
     step1.value = s1.data
     step2.value = s2.data
-
     step3.value = s3.data
     step6.value = s6.data
     team.value = teamRes.data?.members || []
-    files.value = filesRes.data?.files || []
-
   } catch (e) {
     console.warn('Failed to load one or more steps:', e)
   }
@@ -212,6 +209,87 @@ async function loadLibraries() {
     console.warn('Failed to load libraries:', error)
   }
 }
+
+async function loadSupplementaryTypes() {
+  try {
+    const { data } = await axios.get('/supplementaries')
+    supplementaryTypes.value = Array.isArray(data) ? data : []
+  } catch (e) {
+    console.warn('[S7] Failed to load supplementary types:', e)
+    supplementaryTypes.value = []
+  }
+}
+
+function getSupplementaryTypeLabel(file) {
+  const typeId = String(file?.upload_type ?? '').trim()
+  const match = supplementaryTypes.value.find(t => String(t.id) === typeId)
+  return match?.title || file?.type || '—'
+}
+
+function normalizeSupplementaryFiles(payload) {
+  const raw = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.files)
+      ? payload.files
+      : []
+
+  return raw.map(file => ({
+    ...file,
+    type_label: getSupplementaryTypeLabel(file),
+    display_name: file.title_orig || file.title || file.file_name || '—',
+    display_date: (file.date_uploaded || file.created_at || '').slice(0, 10) || '—',
+    revision: file.revision ?? 0,
+  }))
+}
+
+async function fetchSubmissionSupplementaryFiles(targetSubmissionId) {
+  if (!targetSubmissionId) return []
+
+  try {
+    const { data } = await axios.get(`/submissions/${targetSubmissionId}/step6`)
+    return normalizeSupplementaryFiles(data)
+  } catch (e) {
+    console.warn(`[S7] Failed to load supplementary files for submission ${targetSubmissionId}:`, e)
+    return []
+  }
+}
+
+async function fetchReviewSupplementaryFiles() {
+  if (!submissionId.value) return
+
+  // PROGRAM: show per component project
+  if (isProgram.value) {
+    try {
+      const { data } = await axios.get(`/submissions/${submissionId.value}/components`)
+      componentProjects.value = Array.isArray(data?.rows) ? data.rows : []
+
+      const grouped = {}
+
+      await Promise.all(
+        componentProjects.value.map(async (project) => {
+          grouped[project.submission_id] = await fetchSubmissionSupplementaryFiles(project.submission_id)
+        })
+      )
+
+      componentFilesBySubmission.value = grouped
+      files.value = []
+    } catch (e) {
+      console.warn('[S7] Failed to load program component files:', e)
+      componentProjects.value = []
+      componentFilesBySubmission.value = {}
+      files.value = []
+    }
+
+    return
+  }
+
+  // PROJECT: show files from this submission only
+  files.value = await fetchSubmissionSupplementaryFiles(submissionId.value)
+  componentProjects.value = []
+  componentFilesBySubmission.value = {}
+}
+
+
 
 const sitesOfImplementation = ref([])
 const isLoadingSites = ref(false)
@@ -282,6 +360,10 @@ const displaySites = computed(() =>
 
 const files = ref([])
 const team = ref([]);
+
+const supplementaryTypes = ref([])
+const componentProjects = ref([])
+const componentFilesBySubmission = ref({})
 /* ---------------- helpers ---------------- */
 function getTitleById(id, list, key = 'id', label = 'title') {
   const arr = normalizeList(list)
@@ -447,21 +529,22 @@ onMounted(async () => {
   }
 })
 
-const isLoadingStep7 = ref(true) 
+const isLoadingStep7 = ref(true)
 onMounted(async () => {
   isLoadingStep7.value = true
 
-await loadLibraries()          // no agencies here now
-await loadSteps()              // step2 now exists
-await loadRequiredAgencies()   // fetch only needed agencies ✅
+  await loadLibraries()
+  await loadSupplementaryTypes()
+  await loadSteps()
+  await loadRequiredAgencies()
 
-await Promise.all([
-  fetchSitesOfImplementation(),
-  fetchEquipments(),
-  fetchCallStatus(),
-])
-
-await fetchLineItemBudget()
+  await Promise.all([
+    fetchSitesOfImplementation(),
+    fetchEquipments(),
+    fetchCallStatus(),
+    fetchLineItemBudget(),
+    fetchReviewSupplementaryFiles(),
+  ])
 
   isLoadingStep7.value = false
 })
@@ -1053,27 +1136,76 @@ const cooperatingAgencyTitles = computed(() => {
 
 
         <!-- STEP 6: Supplementary Files -->
-        <section v-if="files.length" class="text-sm space-y-2 mb-8">
+        <section v-if="isProgram || files.length" class="text-sm space-y-2 mb-8">
           <h3 class="font-semibold text-blue-800 text-lg">Step 5: Supplementary Files</h3>
 
-          <table class="w-full text-left border shadow text-sm">
-            <thead class="bg-blue-300 font-semibold">
-              <tr>
-                <th class="p-2 border">TYPE</th>
-                <th class="p-2 border">FILE NAME</th>
-                <th class="p-2 border">DATE UPLOADED</th>
-                <th class="p-2 border">REVISION</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="file in files" :key="file.file_name">
-                <td class="p-2 border">{{ file.type || '—' }}</td>
-                <td class="p-2 border">{{ file.file_name || '—' }}</td>
-                <td class="p-2 border">{{ file.date_uploaded || '—' }}</td>
-                <td class="p-2 border text-center">{{ file.revision ?? 0 }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <!-- PROGRAM VIEW: files per component project -->
+          <template v-if="isProgram">
+            <div v-if="componentProjects.length === 0" class="text-sm text-gray-500 italic">
+              No component projects found.
+            </div>
+
+            <div
+              v-for="project in componentProjects"
+              :key="project.submission_id"
+              class="mb-6 border rounded shadow-sm overflow-hidden"
+            >
+              <div class="bg-green-100 px-4 py-2 font-semibold text-gray-800">
+                {{ project.title || 'Untitled Project' }}
+              </div>
+
+              <table class="w-full text-left border-t text-sm">
+                <thead class="bg-blue-300 font-semibold">
+                  <tr>
+                    <th class="p-2 border">TYPE</th>
+                    <th class="p-2 border">FILE NAME</th>
+                    <th class="p-2 border">DATE UPLOADED</th>
+                    <th class="p-2 border">REVISION</th>
+                  </tr>
+                </thead>
+                <tbody v-if="(componentFilesBySubmission[project.submission_id] || []).length">
+                  <tr
+                    v-for="file in componentFilesBySubmission[project.submission_id]"
+                    :key="file.file_id"
+                  >
+                    <td class="p-2 border">{{ file.type_label || '—' }}</td>
+                    <td class="p-2 border">{{ file.display_name || '—' }}</td>
+                    <td class="p-2 border">{{ file.display_date || '—' }}</td>
+                    <td class="p-2 border text-center">{{ file.revision ?? 0 }}</td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr>
+                    <td colspan="4" class="p-2 border text-center text-gray-500 italic">
+                      No supplementary files uploaded for this component project.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- PROJECT VIEW: single submission files -->
+          <template v-else>
+            <table class="w-full text-left border shadow text-sm">
+              <thead class="bg-blue-300 font-semibold">
+                <tr>
+                  <th class="p-2 border">TYPE</th>
+                  <th class="p-2 border">FILE NAME</th>
+                  <th class="p-2 border">DATE UPLOADED</th>
+                  <th class="p-2 border">REVISION</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="file in files" :key="file.file_id">
+                  <td class="p-2 border">{{ file.type_label || '—' }}</td>
+                  <td class="p-2 border">{{ file.display_name || '—' }}</td>
+                  <td class="p-2 border">{{ file.display_date || '—' }}</td>
+                  <td class="p-2 border text-center">{{ file.revision ?? 0 }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
         </section>
       </div>
 
