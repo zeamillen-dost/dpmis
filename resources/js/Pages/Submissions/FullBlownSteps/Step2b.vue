@@ -160,7 +160,7 @@ const selectedPortfolio = computed({
         );
         return (
             (libraries.value.portfolio || []).find(
-                (i) => i.portfolio_id === id
+                (i) => Number(i.portfolio_id) === id
             ) || null
         );
     },
@@ -650,7 +650,7 @@ function validateRequiredFields() {
         errors.push("SDG Addressed");
     if (!selectedsocioE.value || selectedsocioE.value.length === 0)
         errors.push("8-Point Socio-Economic Agenda");
-    if (!selectedPortfolio.value) errors.push("DOST Portfolio");
+    if (!localData.value.portfolio_ids) errors.push("DOST Portfolio");
 
     // Conditional per type
     if (checkIsProgram(type)) {
@@ -944,6 +944,41 @@ const proposalType = computed(() => {
 const isRDOrNonRDProposal = computed(
     () => proposalType.value === 1 || proposalType.value === 2
 );
+
+const rdPortfolioOption = computed(() => {
+    return (portfolio.value || []).find(
+        (item) => Number(item.portfolio_id) === 1
+    ) || null;
+});
+
+const filteredPortfolioOptions = computed(() => {
+    if (isRDOrNonRDProposal.value) {
+        return rdPortfolioOption.value ? [rdPortfolioOption.value] : [];
+    }
+
+    return (portfolio.value || []).filter(
+        (item) => Number(item.portfolio_id) !== 1
+    );
+});
+
+watchEffect(() => {
+    const isRd = isRDOrNonRDProposal.value;
+    const current = String(localData.value.portfolio_ids || "")
+        .replace(/"/g, "")
+        .trim();
+
+    if (isRd && current !== "1") {
+        proposalFormStore.updateStep("step2b", {
+            portfolio_ids: `"1"`,
+        });
+    }
+
+    if (!isRd && current === "1") {
+        proposalFormStore.updateStep("step2b", {
+            portfolio_ids: null,
+        });
+    }
+});
 
 // Clears the paired value when the *_enabled checkbox is turned OFF
 const toggleSixPs = (enabledKey, valueKey, type = "text") => {
@@ -1532,6 +1567,8 @@ const blockTyping = (e) => {
                         <label class="block font-bold text-left"
                             >R&D Priority Area and Program</label
                         >
+
+                    </template>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <!-- HNRDA -->
                             <div>
@@ -1594,8 +1631,6 @@ const blockTyping = (e) => {
                                 </div>
                             </div>
                         </div>
-                    </template>
-
                     <!-- SDG -->
                     <div>
                         <label class="font-bold text-left"
@@ -1668,27 +1703,43 @@ const blockTyping = (e) => {
 
                     <!-- DOST Portfolio -->
                     <div>
-                        <label class="font-bold text-left"
-                            >DOST Portfolio:
-                            <span class="text-red-500">*</span></label
-                        >
+                        <label class="font-bold text-left">
+                            DOST Portfolio:
+                            <span class="text-red-500">*</span>
+                        </label>
+
                         <div class="w-full mt-2">
-                            <Multiselect
-                                v-model="selectedPortfolio"
-                                :options="portfolio"
-                                :multiple="false"
-                                placeholder="Select DOST Portfolio"
-                                track-by="portfolio_id"
-                                label="title"
-                                :class="[
-                                    'border rounded',
-                                    isSubmitted && !selectedPortfolio
-                                        ? 'border-red-500'
-                                        : 'border-gray-500',
-                                ]"
-                            />
+                            <template v-if="isRDOrNonRDProposal">
+                                <input
+                                    type="text"
+                                    value="Research and Development"
+                                    readonly
+                                    class="w-full border rounded px-3 py-2 bg-gray-100 text-black border-gray-500"
+                                />
+                            </template>
+
+                            <template v-else>
+                                <Multiselect
+                                    v-model="selectedPortfolio"
+                                    :options="filteredPortfolioOptions"
+                                    :multiple="false"
+                                    :can-clear="true"
+                                    :searchable="true"
+                                    :close-on-select="true"
+                                    placeholder="Select DOST Portfolio"
+                                    track-by="portfolio_id"
+                                    label="title"
+                                    :class="[
+                                        'border rounded',
+                                        isSubmitted && !localData.portfolio_ids
+                                            ? 'border-red-500'
+                                            : 'border-gray-500'
+                                    ]"
+                                />
+                            </template>
+
                             <p
-                                v-if="isSubmitted && !selectedPortfolio"
+                                v-if="isSubmitted && !localData.portfolio_ids"
                                 class="text-red-500 text-sm mt-1"
                             >
                                 This field is required.

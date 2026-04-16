@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch, nextTick } from "vue";
+import { ref, onMounted, computed, watch, nextTick, watchEffect } from "vue";
 import { usePage, router } from "@inertiajs/vue3";
 import axios from "axios";
 import Swal from "sweetalert2";
@@ -378,12 +378,13 @@ const selectedsocioE = computed({
 });
 const selectedPortfolio = computed({
     get() {
-        const id = Number(
-            localData.value.portfolio_ids?.replace(/"/g, "").trim()
-        );
+        const current = String(localData.value.portfolio_ids || "")
+            .replace(/"/g, "")
+            .trim();
+
         return (
-            (libraries.value.portfolio || []).find(
-                (i) => i.portfolio_id === id
+            (portfolio.value || []).find(
+                (i) => String(i.portfolio_id) === current
             ) || null
         );
     },
@@ -647,7 +648,7 @@ function validateRequiredFields() {
         errors.push("SDG Addressed");
     if (!selectedsocioE.value || selectedsocioE.value.length === 0)
         errors.push("8-Point Socio-Economic Agenda");
-    if (!selectedPortfolio.value) errors.push("DOST Portfolio");
+    if (!localData.value.portfolio_ids) errors.push("DOST Portfolio");
 
     if ( checkIsRDProject(type) || checkIsNonRDProject(type) || checkIsStartupProject(type)) {
         if (!sitesOfImplementation.value.length)
@@ -792,6 +793,17 @@ watch(selectedConcept, async (v) => {
     if (v) await prefillFromConcept();
 });
 const isSubmitted = ref(false);
+function scrollToFirstError() {
+    const errorElement = document.querySelector(
+        '.multiselect[aria-invalid="true"], .border-red-500'
+    );
+    if (errorElement) {
+        errorElement.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+}
+
 /* ====== Actions ====== */
 async function handleNext() {
     isSubmitted.value = true;
@@ -1029,6 +1041,8 @@ function checkIsStartupProject(type) {
     return Number(type) === 6;
 }
 
+
+
 const componentConcept = ref(null);
 
 const proposalType = computed(() => {
@@ -1045,6 +1059,44 @@ const isRDProject = computed(() => checkIsRDProject(proposalType.value));
 const isNonRDProject = computed(() => checkIsNonRDProject(proposalType.value));
 const isStartupProject = computed(() => checkIsStartupProject(proposalType.value));
 
+const shouldAutoRDPortfolio = computed(() => isRDProject.value);
+
+const rdPortfolioOption = computed(() => {
+    return (portfolio.value || []).find(
+        (item) => Number(item.portfolio_id) === 1
+    ) || null;
+});
+
+const filteredPortfolioOptions = computed(() => {
+    if (shouldAutoRDPortfolio.value) {
+        return rdPortfolioOption.value ? [rdPortfolioOption.value] : [];
+    }
+
+    return (portfolio.value || []).filter(
+        (item) => Number(item.portfolio_id) !== 1
+    );
+});
+
+
+
+watchEffect(() => {
+    const isRd = shouldAutoRDPortfolio.value;
+    const current = String(localData.value.portfolio_ids || "")
+        .replace(/"/g, "")
+        .trim();
+
+    if (isRd && current !== "1") {
+        proposalFormStore.updateStep("component", {
+            portfolio_ids: `"1"`,
+        });
+    }
+
+    if (!isRd && current === "1") {
+        proposalFormStore.updateStep("component", {
+            portfolio_ids: null,
+        });
+    }
+});
 watch(
     proposalType,
     (val) => {
@@ -1999,16 +2051,43 @@ const blockTyping = (e) => {
                                 DOST Portfolio:
                                 <span class="text-red-500">*</span>
                             </label>
+
                             <div class="w-full mt-2">
-                                <Multiselect
-                                    v-model="selectedPortfolio"
-                                    :options="portfolio"
-                                    :multiple="false"
-                                    placeholder="Select DOST Portfolio"
-                                    track-by="portfolio_id"
-                                    label="title"
-                                    class="border border-gray-500 rounded"
-                                />
+                                <template v-if="shouldAutoRDPortfolio">
+                                    <input
+                                        type="text"
+                                        value="Research and Development"
+                                        readonly
+                                        class="w-full border rounded px-3 py-2 bg-gray-100 text-black border-gray-500"
+                                    />
+                                </template>
+
+                                <template v-else>
+                                    <Multiselect
+                                        v-model="selectedPortfolio"
+                                        :options="filteredPortfolioOptions"
+                                        :multiple="false"
+                                        :can-clear="true"
+                                        :searchable="true"
+                                        :close-on-select="true"
+                                        placeholder="Select DOST Portfolio"
+                                        track-by="portfolio_id"
+                                        label="title"
+                                        :class="[
+                                            'border rounded',
+                                            isSubmitted && !localData.portfolio_ids
+                                                ? 'border-red-500'
+                                                : 'border-gray-500'
+                                        ]"
+                                    />
+                                </template>
+
+                                <p
+                                    v-if="isSubmitted && !localData.portfolio_ids"
+                                    class="text-red-500 text-sm mt-1"
+                                >
+                                    This field is required.
+                                </p>
                             </div>
                         </div>
                     </div>

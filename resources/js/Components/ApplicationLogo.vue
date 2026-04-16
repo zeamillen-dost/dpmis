@@ -5,5 +5,5 @@
         />
     </svg> -->
     
-  <img src="https://dpmis.dost.gov.ph/images/banners/icon-v3.1.png" alt="DOST Project Management Information System"/>
+  <img src="https://dpmisv2.dost.gov.ph/images/icon-v3.1.png" alt="DOST Project Management Information System"/>
 </template>

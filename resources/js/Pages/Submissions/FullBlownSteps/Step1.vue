@@ -211,13 +211,13 @@ async function fetchComponentRowsForConversion() {
 
     componentRows.value = extractRows(data)
 
-    console.log('componentRows:', componentRows.value)
-    console.log('programCurrentStatus:', programCurrentStatus.value)
-    console.log('hasNotEndorsedProgram:', hasNotEndorsedProgram.value)
-    console.log('hasNotEndorsedComponent:', hasNotEndorsedComponent.value)
-    console.log('endorsedComponentRows:', endorsedComponentRows.value)
-    console.log('shouldOfferConvertToProject:', shouldOfferConvertToProject.value)
-    console.log('canActuallyConvertToProject:', canActuallyConvertToProject.value)
+    // console.log('componentRows:', componentRows.value)
+    // console.log('programCurrentStatus:', programCurrentStatus.value)
+    // console.log('hasNotEndorsedProgram:', hasNotEndorsedProgram.value)
+    // console.log('hasNotEndorsedComponent:', hasNotEndorsedComponent.value)
+    // console.log('endorsedComponentRows:', endorsedComponentRows.value)
+    // console.log('shouldOfferConvertToProject:', shouldOfferConvertToProject.value)
+    // console.log('canActuallyConvertToProject:', canActuallyConvertToProject.value)
   } catch (e) {
     console.error('❌ Failed to fetch components for conversion check', e)
     componentRows.value = []
