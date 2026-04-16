@@ -485,14 +485,7 @@ async function fetchLineItemBudget() {
   isLoadingBudget.value = true
 
   try {
-    let res
-
-    if (isProgram.value) {
-      res = await axios.get(`/submissions/${submissionId.value}/program-lib-budget`)
-    } else {
-      res = await axios.get(`/submissions/${submissionId.value}/lib-budget`)
-    }
-
+    const res = await axios.get(`/submissions/${submissionId.value}/lib-budget`)
     const payload = res.data || {}
 
     if (isProgram.value) {
