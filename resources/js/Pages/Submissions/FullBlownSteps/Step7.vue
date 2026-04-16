@@ -1151,6 +1151,7 @@ const cooperatingAgencyTitles = computed(() => {
               class="mb-6 border rounded shadow-sm overflow-hidden"
             >
               <div class="bg-green-100 px-4 py-2 font-semibold text-gray-800">
+                <span class="font-semibold">Component Project Title:</span>
                 {{ project.title || 'Untitled Project' }}
               </div>
 

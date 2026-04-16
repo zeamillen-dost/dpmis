@@ -525,7 +525,10 @@ const canProceed = computed(() => {
             class="border rounded-md overflow-hidden bg-white"
           >
             <div class="bg-green-100 px-4 py-2 flex items-center justify-between">
-              <div class="font-semibold">{{ project.title || `Component ${project.submission_id}` }}</div>
+              <div class="text-gray-800">
+                <span class="font-semibold">Component Project Title:</span>
+                <span class="ml-1">{{ project.title || `Component ${project.submission_id}` }}</span>
+              </div>
               <AddnewButton @click="addSupplementaryFile(project.submission_id)">
                 Upload a New File
               </AddnewButton>
