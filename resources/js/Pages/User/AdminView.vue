@@ -601,42 +601,75 @@ function hasValidId(val) {
   return val !== null && val !== undefined && val !== '' && Number(val) > 0
 }
 
+function normalizeProposalCode(code) {
+  return String(code || '').trim().toUpperCase()
+}
+
 function isConceptRow(submission) {
-  return String(submission?.proposal_code || '').startsWith('CP-')
+  return normalizeProposalCode(submission?.proposal_code).startsWith('CP-')
+}
+
+function extractIdFromProposalCode(code) {
+  const normalized = String(code || '').trim()
+  if (!normalized) return null
+
+  const parts = normalized.split('-')
+  const lastPart = parts[parts.length - 1]
+
+  return hasValidId(lastPart) ? Number(lastPart) : null
+}
+
+function getConceptIdForRoute(submission) {
+  if (hasValidId(submission?.concept_id)) {
+    return Number(submission.concept_id)
+  }
+
+  // fallback: derive from CP proposal code
+  if (isConceptRow(submission)) {
+    return extractIdFromProposalCode(submission?.proposal_code)
+  }
+
+  return null
+}
+
+function getSubmissionIdForRoute(submission) {
+  if (hasValidId(submission?.submission_id)) {
+    return Number(submission.submission_id)
+  }
+
+  return null
 }
 
 function getMainViewLink(submission) {
-  // true concept row
-  if (isConceptRow(submission) && hasValidId(submission?.concept_id)) {
-    return `/concept/${submission.concept_id}/view`
+  // proposal_code is the source of truth
+  if (isConceptRow(submission)) {
+    const conceptId = getConceptIdForRoute(submission)
+    return conceptId ? `/concept/${conceptId}/view` : '#'
   }
 
-  // normal admin submission row
-  if (hasValidId(submission?.submission_id)) {
-    return `/submissions/${submission.submission_id}/view`
-  }
-
-  // safe fallback only if backend is inconsistent
-  if (!isConceptRow(submission) && hasValidId(submission?.concept_id)) {
-    return `/submissions/${submission.concept_id}/view`
+  const submissionId = getSubmissionIdForRoute(submission)
+  if (submissionId) {
+    return `/submissions/${submissionId}/view`
   }
 
   return '#'
 }
 
 function getProgramViewLink(submission) {
-  if (isProgramProposal(submission) && hasValidId(submission?.submission_id)) {
-    return `/submissions/${submission.submission_id}/view`
-  }
-
+  // if the program title belongs to a concept flow, go to concept route
   if (hasReferenceId(submission?.reference_id)) {
-    if (props.type === 'new-concept-received') {
-      return `/concept/${submission.reference_id}/view`
-    }
-    return `/submissions/${submission.reference_id}/view`
+    return isConceptRow(submission)
+      ? `/concept/${submission.reference_id}/view`
+      : `/submissions/${submission.reference_id}/view`
   }
 
-  return '#'
+  if (isConceptRow(submission)) {
+    const conceptId = getConceptIdForRoute(submission)
+    return conceptId ? `/concept/${conceptId}/view` : '#'
+  }
+
+  const submissionId = getSubmissionIdForRoute(submission)
+  return submissionId ? `/submissions/${submissionId}/view` : '#'
 }
 </script>
 <template>
@@ -815,7 +848,7 @@ function getProgramViewLink(submission) {
       <tbody>
         <tr
           v-for="submission in displaySubmissions"
-          :key="submission.submission_id ?? submission.concept_id"
+          :key="submission.proposal_code ?? `${submission.concept_id ?? 'x'}-${submission.submission_id ?? 'x'}`"
           class="border-t"
         >
           <!-- Checkbox -->
