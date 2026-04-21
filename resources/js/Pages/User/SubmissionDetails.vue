@@ -699,7 +699,7 @@ const submitFinalProposal = async () => {
       return;
     }
 
-    const response = await axios.post(`/api/submissions/${id}/submit-final`);
+    const response = await axios.post(`/api/submissions/revise/${id}/submit-final`);
 
     Swal.fire({
       icon: 'success',
@@ -717,7 +717,7 @@ const submitFinalProposal = async () => {
     Swal.fire({
       icon: 'error',
       title: 'Submission Failed',
-      text: error?.response?.data?.message || 'There was an error submitting your proposal.',
+      text: error?.response?.data?.error || error?.response?.data?.message || 'There was an error submitting your proposal.',
     });
   }
 };
