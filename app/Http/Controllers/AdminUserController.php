@@ -914,21 +914,31 @@ class AdminUserController extends Controller
         // SEARCH
         // Concept query keeps broader search.
         // Fullblown query is title-only to match SQL behavior.
+        // SEARCH
         if ($search !== '') {
             if ($isConceptQuery) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('c.public_title', 'like', '%' . $search . '%')
-                    ->orWhere('c.proposal_code', 'like', '%' . $search . '%')
-                    ->orWhere('p.public_title', 'like', '%' . $search . '%')
-                    ->orWhere('cp.title', 'like', '%' . $search . '%')
-                    ->orWhere('inst.title', 'like', '%' . $search . '%')
-                    ->orWhere('ud.institution_other', 'like', '%' . $search . '%')
-                    ->orWhere('u.name', 'like', '%' . $search . '%')
-                    ->orWhere('puser.name', 'like', '%' . $search . '%')
-                    ->orWhere('regagg.region_titles', 'like', '%' . $search . '%');
+                    $q->where('c.proposal_code', 'like', '%' . $search . '%')
+                        ->orWhere('c.public_title', 'like', '%' . $search . '%')
+                        ->orWhere('p.public_title', 'like', '%' . $search . '%')
+                        ->orWhere('cp.title', 'like', '%' . $search . '%')
+                        ->orWhere('inst.title', 'like', '%' . $search . '%')
+                        ->orWhere('ud.institution_other', 'like', '%' . $search . '%')
+                        ->orWhere('u.name', 'like', '%' . $search . '%')
+                        ->orWhere('puser.name', 'like', '%' . $search . '%')
+                        ->orWhere('regagg.region_titles', 'like', '%' . $search . '%');
                 });
             } else {
-                $query->where('sd.public_title', 'like', '%' . $search . '%');
+                $query->where(function ($q) use ($search) {
+                    $q->where('sd.proposal_code', 'like', '%' . $search . '%')
+                        ->orWhere('sd.public_title', 'like', '%' . $search . '%')
+                        ->orWhere('refsd.public_title', 'like', '%' . $search . '%')
+                        ->orWhere('cp.title', 'like', '%' . $search . '%')
+                        ->orWhere('agen.title', 'like', '%' . $search . '%')
+                        ->orWhere('u.name', 'like', '%' . $search . '%')
+                        ->orWhere('program_user.name', 'like', '%' . $search . '%')
+                        ->orWhere('regagg.region_titles', 'like', '%' . $search . '%');
+                });
             }
         }
 
