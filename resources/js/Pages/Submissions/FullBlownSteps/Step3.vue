@@ -663,35 +663,36 @@ const resolvedComponentProposalType = computed(() => {
 
         <CounterpartModal v-model="modalVisible" :formData="selectedCounterpart" @save="saveCounterpart" />
 
-        <div class="mt-6 flex justify-between">
-          <button
-            v-if="!isRevisionMode"
-            @click="handlePrev"
-            type="button"
-            class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
-          >
-            ← Back
-          </button>
+<div class="mt-6 flex items-center">
+  <button
+    v-if="!isRevisionMode"
+    @click="handlePrev"
+    type="button"
+    class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
+  >
+    ← Back
+  </button>
 
-          <button
-            v-if="!isRevisionMode"
-            type="submit"
-            @click="handleNext"
-            :disabled="isBelowThreshold || hasZeroYearTotal"
-            class="px-4 py-2 border rounded text-white"
-            :class="(isBelowThreshold || hasZeroYearTotal) ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
-          >
-            Next →
-          </button>
+  <button
+    v-if="!isRevisionMode"
+    type="submit"
+    @click="handleNext"
+    :disabled="isBelowThreshold || hasZeroYearTotal"
+    class="px-4 py-2 border rounded text-white ml-auto"
+    :class="(isBelowThreshold || hasZeroYearTotal) ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
+  >
+    Next →
+  </button>
 
-          <button
-            v-if="isRevisionMode"
-            @click="DoneRevision"
-            class="px-4 py-2 border rounded bg-red-600 text-white hover:bg-blue-700"
-          >
-            Done Revision
-          </button>
-        </div>
+  <button
+    v-if="isRevisionMode"
+    @click="DoneRevision"
+    type="button"
+    class="ml-auto px-4 py-2 border rounded bg-green-600 text-white hover:bg-green-700"
+  >
+    Done Revision
+  </button>
+</div>
       </div>
     </div>
   </div>
