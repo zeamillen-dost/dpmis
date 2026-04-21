@@ -688,26 +688,36 @@ const submitFinalProposal = async () => {
 
     if (!isConfirmed) return;
 
-    const id = props.submissionId ?? proposalFormStore.submissionId;
+    const id = submission.value?.submission_id;
+
+    if (!id) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Submission Failed',
+        text: 'No submission ID found.',
+      });
+      return;
+    }
+
     const response = await axios.post(`/api/submissions/${id}/submit-final`);
 
     Swal.fire({
       icon: 'success',
       title: 'Submitted!',
-      text: 'Your proposal has been submitted successfully.',
+      text: response?.data?.message || 'Your proposal has been submitted successfully.',
       timer: 2000,
       showConfirmButton: false
     });
 
-    // Redirect to view page
     window.location.href = `/submissions/${id}/view`;
 
   } catch (error) {
     console.error('Final submission failed', error);
+
     Swal.fire({
       icon: 'error',
       title: 'Submission Failed',
-      text: 'There was an error submitting your proposal.',
+      text: error?.response?.data?.message || 'There was an error submitting your proposal.',
     });
   }
 };
