@@ -3688,7 +3688,7 @@ const blockTyping = (e) => {
             </div>
 
             <!-- DISCUSSION  -->
-            <div v-if="checkIsProgram(proposalType)">
+            <div v-if="checkIsProgram(proposalType) || checkIsNonRDProject(proposalType)">
                 <div class="border rounded shadow-lg bg-white">
                     <div
                         class="w-full px-6 py-3 bg-blue-200 font-semibold text-black-900 border-b border-blue-200"
