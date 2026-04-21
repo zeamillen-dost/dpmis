@@ -687,6 +687,7 @@ function validateRequiredFields() {
         if (!localData.value.economic_impact) errors.push("Economic Impact");
         if (!localData.value.beneficiaries) errors.push("Target Beneficiaries");
         if (!localData.value.sustainability) errors.push("Sustainability Plan");
+         if (!localData.value.literature_cited) errors.push("Literature Cited");
 
         // ✅ 6Ps validation: At least one output anywhere across all categories
         const sixPs = localData.value.six_ps || {};
@@ -785,7 +786,7 @@ function validateRequiredFields() {
             errors.push("Limitations of the Project");
         if (!localData.value.risks_assumptions)
             errors.push("Risk Management Plan");
-        if (!localData.value.literature_cited) errors.push("Literature Cited");
+       
         if (!localData.value.scientific_framework)
             errors.push("Scientific Basis / Theoretical Framework");
 
