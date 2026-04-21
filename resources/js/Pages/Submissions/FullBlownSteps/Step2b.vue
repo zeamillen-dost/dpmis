@@ -3785,14 +3785,13 @@ const blockTyping = (e) => {
                                         <td class="border px-4 py-2">
                                             {{ item.justification }}
                                         </td>
-                                        <td
-                                            class="border px-4 py-2 text-center"
-                                        >
+                                        <td class="border px-4 py-2 text-center">
                                             <button
+                                                type="button"
                                                 class="text-red-600 hover:text-red-800"
                                                 @click="removeEquipment(index)"
                                             >
-                                                <i class="fa fa-trash"></i>
+                                                <font-awesome-icon icon="fa-solid fa-trash" />
                                             </button>
                                         </td>
                                     </tr>
