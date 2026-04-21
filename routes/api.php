@@ -148,7 +148,7 @@ Route::post('/submissions/revise/update', [FullBlownSubmissionsController::class
 Route::prefix('submissions/revise')->group(function () {
     Route::post('/lib/create', [FullBlownSubmissionsController::class, 'createRevisionLib']); // create audit trail copy
     Route::post('/lib/update', [SubmissionLibController::class, 'updateRevisionLib']); // update audit trail during editing
-     Route::post('  {submission}/submit-final', [CouncilAPIController::class, 'apisubmitRevision'])
+     Route::post('/{submission}/submit-final', [CouncilAPIController::class, 'apisubmitRevision'])
         ->whereNumber('submission')
         ->name('submissions.submit-final');
 });
