@@ -790,13 +790,45 @@ $fo = $this->forwardData(
             return response()->json(['error' => 'Submission not found'], 404);
         }
 
-        $agencyId = $submission->submissionData->implementing_agency_id ?? null;
+        // ✅ get agency from call proposal instead of implementing agency
+        $call = \App\Models\CallProposals::where('call_proposal_id', $submission->call_proposal_id)->first();
+
+        if (!$call) {
+            return response()->json([
+                'error' => 'Call proposal not found',
+                'debug' => [
+                    'submission_id' => $submissionId,
+                    'call_proposal_id' => $submission->call_proposal_id,
+                ]
+            ], 404);
+        }
+
+        $agencyId = $call->agency_id ?? null;
+
+        if (!$agencyId) {
+            return response()->json([
+                'error' => 'Call proposal agency_id is missing',
+                'debug' => [
+                    'submission_id' => $submissionId,
+                    'call_proposal_id' => $submission->call_proposal_id,
+                ]
+            ], 404);
+        }
+
         $api = API::where('agency_id', $agencyId)->first();
 
         if (!$api) {
-            return response()->json(['error' => 'API config not found for agency'], 404);
+            return response()->json([
+                'error' => 'API config not found for agency',
+                'debug' => [
+                    'submission_id' => $submissionId,
+                    'call_proposal_id' => $submission->call_proposal_id,
+                    'agency_id_used' => $agencyId,
+                ]
+            ], 404);
         }
 
+        // ✅ restore token request
         $token = $this->requestToken($api);
         if (!$token) {
             $this->updateAPIStatus(2, $submissionId); // Failed
@@ -810,24 +842,33 @@ $fo = $this->forwardData(
             if (in_array((int) $submission->proposal_type, [1, 3, 5], true)) {
                 $endpointProgram = rtrim($api->uri, '/') . $api->endpoint_programs;
                 $programPayload = $this->getAPIProgramData($submissionId);
-$ok = $this->forwardData(
-    $programPayload,
-    $token,
-    $endpointProgram,
-    $api,
-    $submissionId,    // reference
-    $submissionId     // log id
-);
+
+                $ok = $this->forwardData(
+                    $programPayload,
+                    $token,
+                    $endpointProgram,
+                    $api,
+                    $submissionId,    // reference
+                    $submissionId     // log id
+                );
+
                 if (!$ok) {
                     Log::warning("Failed to send revised Program ID: {$submissionId}");
                     $failed = true;
                 }
 
                 $components = $this->getSubmissionComponentProjects($submissionId);
+
                 foreach ($components as $component) {
                     $projectPayload = $this->getAPIProjectData($component->submission_id);
                     $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+
                     $token = $this->requestToken($api);
+                    if (!$token) {
+                        $failed = true;
+                        Log::warning("Authorization failed for revised component project: {$component->submission_id}");
+                        continue;
+                    }
 
                     $ok = $this->forwardData(
                         $projectPayload,
@@ -837,6 +878,7 @@ $ok = $this->forwardData(
                         $component->submission_id,   // reference
                         $component->submission_id    // log id
                     );
+
                     if (!$ok) {
                         $failed = true;
                         Log::warning("Failed to send revised component project: {$component->submission_id}");
@@ -845,8 +887,10 @@ $ok = $this->forwardData(
 
                     // LIB section for component
                     $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+
                     foreach ($this->getAPILIBData($component->submission_id, $agencyId) as $lib) {
                         unset($lib['submission_id'], $lib['proposal_code']);
+
                         $lr = $this->forwardData(
                             $lib,
                             $token,
@@ -855,6 +899,7 @@ $ok = $this->forwardData(
                             $lib['lib_id'] ?? null,      // reference
                             $component->submission_id    // log id
                         );
+
                         if (!$lr) {
                             $failed = true;
                             $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
@@ -866,6 +911,7 @@ $ok = $this->forwardData(
                 // Project only
                 $projectPayload = $this->getAPIProjectData($submissionId);
                 $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
+
                 $ok = $this->forwardData(
                     $projectPayload,
                     $token,
@@ -881,8 +927,10 @@ $ok = $this->forwardData(
                 }
 
                 $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
+
                 foreach ($this->getAPILIBData($submissionId, $agencyId) as $lib) {
                     unset($lib['submission_id'], $lib['proposal_code']);
+
                     $lr = $this->forwardData(
                         $lib,
                         $token,
@@ -891,6 +939,7 @@ $ok = $this->forwardData(
                         $lib['lib_id'] ?? null,      // reference
                         $submissionId                // log id
                     );
+
                     if (!$lr) {
                         $failed = true;
                         $this->saveLIBLog(['lib_id' => $lib['lib_id'] ?? null]);
@@ -910,9 +959,18 @@ $ok = $this->forwardData(
             return response()->json(['success' => true]);
 
         } catch (\Throwable $e) {
-            Log::error('Revision API error: ' . $e->getMessage());
+            Log::error('Revision API error: ' . $e->getMessage(), [
+                'submission_id' => $submissionId,
+                'call_proposal_id' => $submission->call_proposal_id ?? null,
+                'agency_id_used' => $agencyId ?? null,
+            ]);
+
             $this->updateAPIStatus(2, $submissionId);
-            return response()->json(['error' => 'Internal server error'], 500);
+
+            return response()->json([
+                'error' => 'Internal server error',
+                'message' => $e->getMessage(),
+            ], 500);
         }
     }
 
