@@ -146,6 +146,55 @@
             display: none !important;
         }
     }
+    .page-break {
+    page-break-before: always;
+}
+
+.category-cell {
+    font-weight: 700;
+    vertical-align: middle !important;
+}
+
+.tight-note {
+    font-size: 7px;
+    font-weight: 400;
+}
+
+.blank-box {
+    min-height: 28px;
+}
+
+.certification {
+    margin-top: 10px;
+    font-size: 9px;
+    line-height: 1.15;
+    text-align: justify;
+    font-weight: 700;
+}
+
+.footer-note {
+    margin-top: 3px;
+    font-size: 8px;
+    font-style: italic;
+}
+
+.footer-title {
+    text-align: center;
+    margin-top: 120px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.signature-table td,
+.signature-table th {
+    height: 22px;
+}
+
+.v-top {
+    vertical-align: top !important;
+}
+
 </style>
 </head>
 <body>
@@ -232,13 +281,83 @@
         try {
             $s = \Carbon\Carbon::parse($start);
             $e = \Carbon\Carbon::parse($end);
-            $months = (($e->year - $s->year) * 12) + ($e->month - $s->month);
-            if ($e->day >= $s->day) $months++;
-            return $months > 0 ? $months : '—';
+
+            return $s->diffInMonths($e);
         } catch (\Throwable $e) {
             return '—';
         }
     };
+
+    $cleanText = function ($value) {
+        return str_replace('+', ' ', (string) $value);
+    };
+
+    $leaderName = $cleanText(data_get($submission, 'project_leader', ''));
+
+    // try several possible places
+    $leaderGender = data_get($submission, 'project_leader_gender')
+        ?? data_get($submission, 'gender')
+        ?? data_get($details, 'project_leader_gender')
+        ?? data_get($details, 'gender')
+        ?? data_get($projectTeamMembers, '0.gender')
+        ?? '';
+
+    $leaderGender = $cleanText($leaderGender);
+
+    $leaderDisplay = trim($leaderName . ($leaderGender !== '' ? ' / ' . $leaderGender : ''));
+
+    $filledHtml = function ($value) {
+    $plain = trim(strip_tags((string)($value ?? '')));
+    return $plain !== '' ? $value : '&nbsp;';
+};
+
+$hasValue = function ($value) {
+    if (is_null($value)) return false;
+    return trim(strip_tags((string)$value)) !== '';
+};
+
+$markValue = function ($enabled, $value = null) use ($hasValue) {
+    return (($enabled ?? 0) || $hasValue($value)) ? '☑' : '☐';
+};
+
+$showValue = function ($value) {
+    return $value === null || $value === '' ? '' : $value;
+};
+
+$budgetRows = collect($projectBudgetRows ?? [])->map(function ($budget, $index) {
+    $categories = collect($budget['categories'] ?? []);
+
+    $sumByKeywords = function ($keywords) use ($categories) {
+        return $categories
+            ->filter(function ($cat) use ($keywords) {
+                $title = strtolower((string)($cat['title'] ?? ''));
+                foreach ($keywords as $keyword) {
+                    if (str_contains($title, strtolower($keyword))) return true;
+                }
+                return false;
+            })
+            ->sum(function ($cat) {
+                return collect($cat['items'] ?? [])->sum(fn($item) => (float)($item['amount'] ?? 0));
+            });
+    };
+
+    $ps = $sumByKeywords(['personal service', 'ps']);
+    $mooe = $sumByKeywords(['mooe', 'maintenance']);
+    $eo = $sumByKeywords(['equipment', 'co', 'capital outlay', 'eo']);
+
+    return [
+        'label' => 'Year ' . ($index + 1),
+        'ps' => $ps,
+        'mooe' => $mooe,
+        'eo' => $eo,
+        'total' => $ps + $mooe + $eo,
+    ];
+})->values();
+
+$teamMembers = $projectTeamMembers ?? [];
+
+
+
 @endphp
 
 <div class="screen-only">
@@ -260,8 +379,7 @@
             <td>
                 <div class="inline-field"><span class="field-label">Program Title:</span> {{ data_get($submission, 'program_title', '') }}</div>
                 <div class="inline-field"><span class="field-label">Project Title:</span> {{ data_get($submission, 'public_title', '') }}</div>
-                <div class="inline-field"><span class="field-label">Project Leader/Sex:</span> {{ data_get($submission, 'project_leader', '') }}</div>
-                <div class="inline-field"><span class="field-label">Project Duration (number of months):</span> {{ $durationMonths($details['target_start_date'] ?? null, $details['target_completion_date'] ?? null) }}</div>
+                <div class="inline-field"><span class="field-label">Project Leader/Sex:</span> {{ $leaderDisplay }}</div>                <div class="inline-field"><span class="field-label">Project Duration (number of months):</span> {{ $durationMonths($details['target_start_date'] ?? null, $details['target_completion_date'] ?? null) }}</div>
 
                 <div class="inline-field indent"><span class="field-label">Project Start Date:</span> {{ $formatDate($details['target_start_date'] ?? null) }}</div>
                 <div class="inline-field indent"><span class="field-label">Project End Date:</span> {{ $formatDate($details['target_completion_date'] ?? null) }}</div>

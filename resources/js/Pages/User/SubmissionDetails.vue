@@ -3,7 +3,6 @@ import { ref, computed, watch, reactive,onMounted  } from 'vue';
 import { usePage, router } from '@inertiajs/vue3';
 import ForwardProposalButton from '@/Components/ForwardProposalButton.vue';
 import Exportbutton from '@/Components/ExportButton.vue';
-import html2pdf from 'html2pdf.js';
 import TinyEditor from '@/Components/TinyEditor.vue'
 import SendEmailModal from './SendEmailModal.vue';
 import Modal from '@/Components/Modal.vue'
@@ -25,6 +24,8 @@ const props = defineProps({
 
 const page = usePage();
 const submission = computed(() => page.props.submission);
+const isRDProject = computed(() => Number(submission.value?.proposal_type) === 2);
+
 //console.log("submission data: ", submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
 const files = ref([]);
@@ -153,8 +154,57 @@ const showCouncilModal = ref(false);
 
 // PDF export function
 function exportToPDF() {
-  const element = document.body; // Adjust to the correct element selector
-  html2pdf().from(element).save('proposal.pdf');
+  if (!isRDProject.value) {
+    Swal.fire(
+      'Template not available',
+      'This print template is currently configured for RD Project only.',
+      'info'
+    )
+    return
+  }
+
+  const payload = {
+    submission: submission.value,
+    pillars: pillars.value,
+    priorityAreas: priorityAreas.value,
+    hnrda: hnrda.value,
+    hnrdaItems: hnrdaItems.value,
+    sdgs: sdgs.value,
+    grantTypes: grantTypes.value,
+    agencies: agencies.value,
+    sites: displaySites.value,
+    projectTeamMembers: projectTeamMembers.value,
+    projectBudgetRows: projectBudgetRows.value,
+    libBudgetTotals: libBudgetTotals.value,
+  }
+
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/submissions/print/rd'
+  form.target = '_blank'
+  form.style.display = 'none'
+
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+  if (!csrf) {
+    Swal.fire('Export failed', 'CSRF token not found.', 'error')
+    return
+  }
+
+  const csrfInput = document.createElement('input')
+  csrfInput.type = 'hidden'
+  csrfInput.name = '_token'
+  csrfInput.value = csrf
+  form.appendChild(csrfInput)
+
+  const payloadInput = document.createElement('input')
+  payloadInput.type = 'hidden'
+  payloadInput.name = 'payload'
+  payloadInput.value = JSON.stringify(payload)
+  form.appendChild(payloadInput)
+
+  document.body.appendChild(form)
+  form.submit()
+  form.remove()
 }
 
 

@@ -654,3 +654,6 @@ Route::post('/admin/rdplan/save', [RdPlanController::class, 'save']);
 
 Route::get('/downloads', [DownloadController::class, 'index'])->name('downloads');
 Route::get('/downloads/file', [DownloadController::class, 'download'])->name('downloads.file');
+
+Route::post('/submissions/print/rd', [DownloadController::class, 'rd'])
+    ->name('submissions.print.rd');

@@ -4425,7 +4425,6 @@ private function getLineItemBudgetSummaryData($submissionId)
 
     public function getProjectTeamMembers($submissionId)
     {
-        
         return DB::table('users as us')
             ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 'us.id')
             ->leftJoin('utxvj_pm_user_roles as ur', 'ur.user_id', '=', 'us.id')
@@ -4437,7 +4436,14 @@ private function getLineItemBudgetSummaryData($submissionId)
                 'us.name',
                 'us.email',
                 'ud.expertise',
-                'pr.title as role'
+                'pr.title as role',
+                DB::raw("
+                    CASE
+                        WHEN ud.gender = 1 THEN 'Male'
+                        WHEN ud.gender = 0 THEN 'Female'
+                        ELSE ''
+                    END as gender
+                ")
             )
             ->where('sub.submission_id', $submissionId)
             ->get();

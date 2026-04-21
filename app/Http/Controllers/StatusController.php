@@ -164,14 +164,15 @@ class StatusController extends Controller
                  * ONLY for fullblown submissions
                  * ----------------------------------------- */
                 if (!$isConcept) {
-                    if ((int) $mappedDpmis === 49) {
+                    // status_type 12 = Excluded from program
+                    if ((int) $statusType === 12) {
                         $programId = DB::table('utxvj_pm_submissions')
                             ->where('submission_id', $submissionId)
                             ->value('program_id');
 
                         $update = [
                             'date_status_modified' => $payload['date_created'],
-                            'current_status'       => 49,
+                            'current_status'       => (int) $statusType,
                         ];
 
                         if (!is_null($programId)) {
@@ -201,7 +202,7 @@ class StatusController extends Controller
                     } else {
                         $blocked = DB::table('utxvj_pm_submissions')
                             ->where('submission_id', $submissionId)
-                            ->whereIn('current_status', [15, 50, 28])
+                            ->whereIn('current_status', [15, 50, 28]) // review this if current_status now stores status_type
                             ->exists();
 
                         if (!$blocked) {
@@ -209,7 +210,7 @@ class StatusController extends Controller
                                 ->where('submission_id', $submissionId)
                                 ->update([
                                     'date_status_modified' => $payload['date_created'],
-                                    'current_status'       => (int) $data['status_id'],
+                                    'current_status'       => (int) $statusType,
                                 ]);
                         }
                     }
@@ -237,7 +238,7 @@ class StatusController extends Controller
                         }
 
                         $updatePayload = [
-                            'current_status' => (int) $mappedDpmis,
+                            'current_status' => (int) $statusType,
                         ];
 
                         if (Schema::hasColumn($tbl, 'updated_at')) {
