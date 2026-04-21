@@ -3704,6 +3704,8 @@ const blockTyping = (e) => {
                         />
                     </div>
                 </div>
+            </div>
+             <div v-if="checkIsProgram(proposalType) ">
                 <!-- SUMMARY OF EQUIPMENT -->
                 <div class="border rounded shadow-lg bg-white mt-6">
                     <div
