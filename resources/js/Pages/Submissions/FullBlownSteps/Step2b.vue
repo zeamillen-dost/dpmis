@@ -3652,7 +3652,7 @@ const blockTyping = (e) => {
                 </div>
             </div>
 
-            <div v-if=" checkIsRDProject(proposalType)|| checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType)">
+            <div v-if=" checkIsRDProject(proposalType)|| checkIsStartupProject(proposalType) ||  checkIsTechnicomProject(proposalType) || checkIsNonRDProject(proposalType)">
                 <!-- (18) LITERATURE CITED -->
                 <div class="border rounded shadow-lg bg-white">
                     <div
