@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Log;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 use App\Http\Controllers\ChatbotController;
+use App\Http\Controllers\ProjectManagerController;
+
 
 
 
@@ -248,6 +250,27 @@ Route::prefix('v1')
 
     });
 
+
+Route::prefix('v1')
+    ->middleware([CheckToken::using('dpmis:write')])
+    ->group(function () {
+        Route::post('projectmanagers', [ProjectManagerController::class, 'store']);
+        Route::put('projectmanagers/{id}', [ProjectManagerController::class, 'update']);
+
+        Route::post('projectmanagerseducation', [ProjectManagerController::class, 'storeEducation']);
+        Route::put('projectmanagerseducation/{id}', [ProjectManagerController::class, 'updateEducation']);
+        Route::delete('projectmanagerseducation/{id}', [ProjectManagerController::class, 'destroyEducation']);
+
+        Route::put('projectManagersAssignment/{project_id}', [ProjectManagerController::class, 'assignProjectManager']);
+    });
+
+Route::prefix('v1')
+    ->middleware([CheckToken::using('dpmis:read')])
+    ->group(function () {
+        Route::get('projectmanagers/{id}', [ProjectManagerController::class, 'show']);
+        Route::get('projectmanagerseducation/{id}', [ProjectManagerController::class, 'showEducation']);
+        Route::get('projectManagersAssignment/{project_id}', [ProjectManagerController::class, 'showAssignment']);
+    });
 // // Example if you want to allow either read OR write:
 // Route::get('v1/example', [SomeController::class, 'show'])
 //     ->middleware([ CheckTokenForAnyScope::using(['dpmis:read','dpmis:write']) ]);

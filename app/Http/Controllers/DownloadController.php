@@ -65,28 +65,45 @@ class DownloadController extends Controller
         return $disk->download($path, basename($path));
     }
 
+    protected function buildPrintViewData(array $payload): array
+    {
+        return [
+            'submission'         => $payload['submission'] ?? [],
+            'pillars'            => $payload['pillars'] ?? [],
+            'priorityAreas'      => $payload['priorityAreas'] ?? [],
+            'hnrda'              => $payload['hnrda'] ?? [],
+            'hnrdaItems'         => $payload['hnrdaItems'] ?? [],
+            'sdgs'               => $payload['sdgs'] ?? [],
+            'grantTypes'         => $payload['grantTypes'] ?? [],
+            'agencies'           => $payload['agencies'] ?? [],
+            'sites'              => $payload['sites'] ?? [],
+            'projectTeamMembers' => $payload['projectTeamMembers'] ?? [],
+            'projectBudgetRows'  => $payload['projectBudgetRows'] ?? [],
+            'libBudgetTotals'    => $payload['libBudgetTotals'] ?? [],
+        ];
+    }
+
     public function rd(Request $request)
     {
         $payload = json_decode($request->input('payload', '{}'), true);
 
         $submission = $payload['submission'] ?? [];
-        $proposalType = (int)($submission['proposal_type'] ?? 0);
+        $proposalType = (int) ($submission['proposal_type'] ?? 0);
 
         abort_unless($proposalType === 2, 404, 'This print template is for RD Project only.');
 
-        return view('exports.rd', [
-            'submission'          => $submission,
-            'pillars'             => $payload['pillars'] ?? [],
-            'priorityAreas'       => $payload['priorityAreas'] ?? [],
-            'hnrda'               => $payload['hnrda'] ?? [],
-            'hnrdaItems'          => $payload['hnrdaItems'] ?? [],
-            'sdgs'                => $payload['sdgs'] ?? [],
-            'grantTypes'          => $payload['grantTypes'] ?? [],
-            'agencies'            => $payload['agencies'] ?? [],
-            'sites'               => $payload['sites'] ?? [],
-            'projectTeamMembers'  => $payload['projectTeamMembers'] ?? [],
-            'projectBudgetRows'   => $payload['projectBudgetRows'] ?? [],
-            'libBudgetTotals'     => $payload['libBudgetTotals'] ?? [],
-        ]);
+        return view('exports.rd', $this->buildPrintViewData($payload));
+    }
+
+    public function nonrd(Request $request)
+    {
+        $payload = json_decode($request->input('payload', '{}'), true);
+
+        $submission = $payload['submission'] ?? [];
+        $proposalType = (int) ($submission['proposal_type'] ?? 0);
+
+        abort_unless($proposalType === 4, 404, 'This print template is for Non-RD Project only.');
+
+        return view('exports.nonrd', $this->buildPrintViewData($payload));
     }
 }

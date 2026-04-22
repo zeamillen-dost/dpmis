@@ -657,3 +657,5 @@ Route::get('/downloads/file', [DownloadController::class, 'download'])->name('do
 
 Route::post('/submissions/print/rd', [DownloadController::class, 'rd'])
     ->name('submissions.print.rd');
+Route::post('/submissions/print/nonrd', [DownloadController::class, 'nonrd'])
+    ->name('submissions.print.nonrd');
