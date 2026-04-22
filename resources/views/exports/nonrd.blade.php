@@ -1010,16 +1010,22 @@ $sdgLine = implode(', ', array_map($cleanText, $selectedSdgs ?? []));
         </tr>
         <tr>
             <td>
-                <div class="richtext">{!! 'NO DATA' !!}</div>
+                <div class="richtext">{!! $filledHtml(data_get($details, 'expected_outcome')) !!}</div>
             </td>
         </tr>
         <!-- (13) -->
         <tr>
             <td class="section-head">POTENTIAL IMPACTS (2Is)</td>
         </tr>
+        
         <tr>
             <td>
-                <div class="richtext">{!! 'NO DATA' !!}</div>
+                <div class="richtext">Social Impact: {!! $filledHtml(data_get($details, 'social_impact')) !!}</div>
+            </td>
+        </tr>
+                <tr>
+            <td>
+                <div class="richtext">Economic Impact: {!! $filledHtml(data_get($details, 'economic_impact')) !!}</div>
             </td>
         </tr>
 
