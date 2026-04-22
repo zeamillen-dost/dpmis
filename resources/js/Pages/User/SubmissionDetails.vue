@@ -25,6 +25,7 @@ const props = defineProps({
 const page = usePage();
 const submission = computed(() => page.props.submission);
 const isRDProject = computed(() => Number(submission.value?.proposal_type) === 2);
+const isNonRDProject = computed(() => Number(submission.value?.proposal_type) === 4);
 
 //console.log("submission data: ", submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
@@ -154,10 +155,19 @@ const showCouncilModal = ref(false);
 
 // PDF export function
 function exportToPDF() {
-  if (!isRDProject.value) {
+  let printRoute = ''
+  let templateName = ''
+
+  if (isRDProject.value) {
+    printRoute = '/submissions/print/rd'
+    templateName = 'RD Project'
+  } else if (isNonRDProject.value) {
+    printRoute = '/submissions/print/nonrd'
+    templateName = 'Non-R&D Project'
+  } else {
     Swal.fire(
       'Template not available',
-      'This print template is currently configured for RD Project only.',
+      'This print template is currently configured only for RD Project and Non-R&D Project.',
       'info'
     )
     return
@@ -180,7 +190,7 @@ function exportToPDF() {
 
   const form = document.createElement('form')
   form.method = 'POST'
-  form.action = '/submissions/print/rd'
+  form.action = printRoute
   form.target = '_blank'
   form.style.display = 'none'
 
@@ -206,7 +216,6 @@ function exportToPDF() {
   form.submit()
   form.remove()
 }
-
 
 function normalizeList(x) {
   // return an array no matter how the API wraps it
@@ -1015,6 +1024,36 @@ function hasMeaningfulText(value) {
   const s = String(value ?? '').trim()
   return s !== '' && s !== '-' && s !== '—' && s.toLowerCase() !== '-none-'
 }
+
+function hasMeaningfulHtml(value) {
+  if (value === null || value === undefined) return false
+
+  const html = String(value).trim()
+  if (!html) return false
+
+  // fallback if window/document is not available
+  if (typeof window === 'undefined') {
+    const textOnly = html
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .trim()
+
+    return textOnly !== ''
+  }
+
+  const temp = document.createElement('div')
+  temp.innerHTML = html
+
+  // if content has media/table, treat as meaningful
+  const hasMedia = !!temp.querySelector('img, video, iframe, embed, object, table')
+
+  const textOnly = (temp.textContent || '')
+    .replace(/\u00A0/g, ' ')
+    .trim()
+
+  return hasMedia || textOnly !== ''
+}
+
 
 const isProgramSubmission = computed(() =>
   [1, 3, 5].includes(Number(submission.value?.proposal_type))

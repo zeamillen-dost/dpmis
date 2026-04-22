@@ -105,5 +105,6 @@ class DownloadController extends Controller
         abort_unless($proposalType === 4, 404, 'This print template is for Non-RD Project only.');
 
         return view('exports.nonrd', $this->buildPrintViewData($payload));
+        
     }
 }

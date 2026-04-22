@@ -1059,7 +1059,7 @@ $teamMembers = $projectTeamMembers ?? [];
     <div class="instructions-section-title">I. General Instruction:</div>
     <p>
         Submit through the DOST Project Management Information System (DPMIS),
-        http://dpmis.dost.gov.ph, the detailed R&amp;D proposal for the component project together with the detailed proposal of the whole Program, project workplan, line-item budget (LIB), 1-page curriculum vitae of the Project Leader, and Certificate of Incorporation or DTI Registration (if applicable) and other applicable supporting documents required under item II.23 below. Also, submit four (4) copies of the proposal together with its supporting documents. Use Arial font, 11 font size.
+        http://dpmisv2.dost.gov.ph, the detailed R&amp;D proposal for the component project together with the detailed proposal of the whole Program, project workplan, line-item budget (LIB), 1-page curriculum vitae of the Project Leader, and Certificate of Incorporation or DTI Registration (if applicable) and other applicable supporting documents required under item II.23 below. Also, submit four (4) copies of the proposal together with its supporting documents. Use Arial font, 11 font size.
     </p>
 
     <div class="instructions-section-title">II. Operational Definition of Terms:</div>
