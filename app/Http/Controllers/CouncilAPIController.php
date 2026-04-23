@@ -786,9 +786,25 @@ $fo = $this->forwardData(
             ->where('submission_id', $submissionId)
             ->first();
 
-        if (!$submission) {
+       if (!$submission) {
             return response()->json(['error' => 'Submission not found'], 404);
         }
+
+        DB::transaction(function () use ($submissionId) {
+            DB::table('utxvj_pm_submissions')
+                ->where('submission_id', $submissionId)
+                ->update([
+                    'revision_id' => 1,
+                    'updated_at'  => now(),
+                ]);
+
+            DB::table('utxvj_pm_submission_data')
+                ->where('submission_id', $submissionId)
+                ->update([
+                    'revision_id' => 1,
+                    'updated_at'  => now(),
+                ]);
+        });
 
         // ✅ get agency from call proposal instead of implementing agency
         $call = \App\Models\CallProposals::where('call_proposal_id', $submission->call_proposal_id)->first();
@@ -828,7 +844,6 @@ $fo = $this->forwardData(
             ], 404);
         }
 
-        // ✅ restore token request
         $token = $this->requestToken($api);
         if (!$token) {
             $this->updateAPIStatus(2, $submissionId); // Failed
@@ -848,8 +863,8 @@ $fo = $this->forwardData(
                     $token,
                     $endpointProgram,
                     $api,
-                    $submissionId,    // reference
-                    $submissionId     // log id
+                    $submissionId,
+                    $submissionId
                 );
 
                 if (!$ok) {
@@ -875,8 +890,8 @@ $fo = $this->forwardData(
                         $token,
                         $endpointProject,
                         $api,
-                        $component->submission_id,   // reference
-                        $component->submission_id    // log id
+                        $component->submission_id,
+                        $component->submission_id
                     );
 
                     if (!$ok) {
@@ -885,7 +900,6 @@ $fo = $this->forwardData(
                         continue;
                     }
 
-                    // LIB section for component
                     $endpointLIB = rtrim($api->uri, '/') . $this->interpolateLibEndpoint($api->endpoint_lib, $proposalCode);
 
                     foreach ($this->getAPILIBData($component->submission_id, $agencyId) as $lib) {
@@ -896,8 +910,8 @@ $fo = $this->forwardData(
                             $token,
                             $endpointLIB,
                             $api,
-                            $lib['lib_id'] ?? null,      // reference
-                            $component->submission_id    // log id
+                            $lib['lib_id'] ?? null,
+                            $component->submission_id
                         );
 
                         if (!$lr) {
@@ -908,7 +922,6 @@ $fo = $this->forwardData(
                     }
                 }
             } else {
-                // Project only
                 $projectPayload = $this->getAPIProjectData($submissionId);
                 $endpointProject = rtrim($api->uri, '/') . $api->endpoint_projects;
 
@@ -917,8 +930,8 @@ $fo = $this->forwardData(
                     $token,
                     $endpointProject,
                     $api,
-                    $submissionId,    // reference
-                    $submissionId     // log id
+                    $submissionId,
+                    $submissionId
                 );
 
                 if (!$ok) {
@@ -936,8 +949,8 @@ $fo = $this->forwardData(
                         $token,
                         $endpointLIB,
                         $api,
-                        $lib['lib_id'] ?? null,      // reference
-                        $submissionId                // log id
+                        $lib['lib_id'] ?? null,
+                        $submissionId
                     );
 
                     if (!$lr) {
@@ -990,34 +1003,38 @@ $fo = $this->forwardData(
 
         // Prefer proposal_code (e.g. 2025-10-B2-dummy-26007). Fallback to numeric submission id.
         $projCode = optional($submission->submissionData)->proposal_code
-                ?? (string) ($submission?->submission_id ?? $submissionId);
+            ?? (string) ($submission?->submission_id ?? $submissionId);
 
         $files = SubmissionFiles::where('submission_id', $submissionId)->get();
 
+        // Map upload_type (supplementary_id) => title
+        $supplementaryMap = DB::table('utxvj_pm_supplementaries')
+            ->whereIn('supplementary_id', $files->pluck('upload_type')->filter()->unique()->values())
+            ->pluck('title', 'supplementary_id');
+
         return $files
-            ->map(function ($f) use ($submission, $projCode) {
+            ->map(function ($f) use ($submission, $projCode, $supplementaryMap) {
                 $fileName = $f->title_orig ?: $f->title;
                 $ext      = $fileName ? strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) : null;
 
                 $fileUrl = $this->buildFileUrl($f, $fileName);
 
+                $documentType = $supplementaryMap->get((int) $f->upload_type, $f->type);
+
                 return [
-                    // 🔹 new fields for Apigility FilesMapper
-                    'project_id'        => $projCode,  // in case mapper uses project_id instead
+                    // for Apigility FilesMapper
+                    'project_id'        => $projCode,
 
                     // existing fields
-                    'proposal_type' => (string) ($submission?->proposal_type ?? ''),
-                    'doc_id' => (string) $f->file_id,
+                    'proposal_type'     => (string) ($submission?->proposal_type ?? ''),
+                    'doc_id'            => (string) $f->file_id,
                     'document_type_id'  => $f->upload_type,
-                    'document_type'     => $f->type,
+                    'document_type'     => $documentType,
                     'file_name'         => $fileName,
-                    'date_uploaded'     => $f->date_uploaded
-                                            ? (string) $f->date_uploaded
-                                            : null,
+                    'date_uploaded'     => $f->date_uploaded ? (string) $f->date_uploaded : null,
                     'file_src'          => $fileUrl,
                     'file_extension'    => $ext,
                     'bytes'             => $f->bytes ?? $f->size ?? null,
-                    
                 ];
             })
             ->filter(fn ($file) => !empty($file['file_name']) && !empty($file['file_src']))
