@@ -82,6 +82,7 @@ class DownloadController extends Controller
             'libBudgetRows'      => $payload['libBudgetRows'] ?? [],
             'libBudgetTotals'    => $payload['libBudgetTotals'] ?? [],
             'componentProjects'  => $payload['componentProjects'] ?? [],
+             'programEquipments'  => $payload['programEquipments'] ?? [],
         ];
     }
 

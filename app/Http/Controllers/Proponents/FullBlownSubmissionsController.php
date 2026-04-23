@@ -485,6 +485,7 @@ class FullBlownSubmissionsController extends Controller
         return response()->json($submissionData);
     }
 
+    
 
     
 
@@ -4531,7 +4532,9 @@ private function getLineItemBudgetSummaryData($submissionId)
         $messages = $this->getMessages($submission->submission_id);
         $projectTeamMembers = $this->getProjectTeamMembers($submission->submission_id);
         $statuses = $this->getSubmissionStatuses($submission->submission_id);
-
+        $programEquipments = in_array((int) $submission->proposal_type, [1, 3, 5])
+            ? $this->getProgramEquipmentsData((int) $submission->submission_id)
+            : collect();
         // ✅ reuse existing helper
        $componentProjects = in_array((int) $submission->proposal_type, [1, 3, 5])
         ? $this->getProgramComponentRows((int) $submission->submission_id)
@@ -4572,6 +4575,7 @@ private function getLineItemBudgetSummaryData($submissionId)
             'projectTeamMembers'    => $projectTeamMembers,
             'statuses'              => $statuses,
             'componentProjects'     => $componentProjects,
+            'programEquipments' => $programEquipments,
         ]);
     }
 
@@ -4644,9 +4648,30 @@ private function getLineItemBudgetSummaryData($submissionId)
 
 
 
+    protected function getProgramEquipmentsData($submission_id)
+    {
+        return SubmissionProgramEquipments::where('submission_id', $submission_id)
+            ->orderBy('equipment_id')
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'equipment_id' => $row->equipment_id,
+                    'submission_id' => $row->submission_id,
+                    'equipment_name' => $row->equipment_name,
+                    'existing_implementing_agency' => $row->num_existing_equipment,
+                    'existing_other_agencies' => $row->num_existing_equipment_collaborating,
+                    'to_be_purchased' => $row->num_to_purchased,
+                    'justification' => $row->justification,
+                    'updated_at' => $row->updated_at,
+                    'created_at' => $row->created_at,
+                ];
+            })
+            ->values();
+    }
+
     public function getEquipments($submission_id)
     {
-        $equipments = SubmissionProgramEquipments::where('submission_id', $submission_id)->get();
+        $equipments = $this->getProgramEquipmentsData($submission_id);
 
         return response()->json([
             'ok' => true,

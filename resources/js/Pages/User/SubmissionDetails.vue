@@ -172,7 +172,7 @@ function exportToPDF() {
     )
     return
   }
-
+const programEquipments = computed(() => page.props.programEquipments || [])  
   const payload = {
     submission: submission.value,
     pillars: pillars.value,
@@ -188,6 +188,8 @@ function exportToPDF() {
     libBudgetRows: libBudgetRows.value,
     libBudgetTotals: libBudgetTotals.value,
     componentProjects: componentProjects.value,
+      programEquipments: programEquipments.value,
+
   }
 
   const form = document.createElement('form')
@@ -372,6 +374,89 @@ function getHNRDATitle(id) {
 const details = computed(() => submission.value?.details || {});
 const six = computed(() => submission.value?.details?.six_ps || {});
 
+const hasPublications = computed(() =>
+  !!(
+    six.value?.pub_isoscopus_enabled ||
+    six.value?.pub_highimpact_enabled ||
+    six.value?.pub_industry_enabled
+  )
+)
+
+const hasPatents = computed(() =>
+  !!(
+    six.value?.pat_volume_enabled ||
+    six.value?.pat_success_enabled ||
+    six.value?.pat_globalPat_enabled ||
+    six.value?.pat_um_enabled ||
+    six.value?.pat_citations_enabled ||
+    six.value?.pat_percentCited_enabled ||
+    six.value?.pat_umFiled_enabled ||
+    six.value?.pat_umGranted_enabled ||
+    six.value?.pat_ipFiled_enabled ||
+    six.value?.pat_granted_enabled
+  )
+)
+
+const hasProductsProcesses = computed(() =>
+  !!(
+    six.value?.prod_rdIdeation_enabled ||
+    six.value?.prod_investment_enabled ||
+    six.value?.prod_rdTechtransfer_enabled ||
+    six.value?.prod_rdExtension_enabled ||
+    six.value?.prod_integrated_enabled ||
+    six.value?.prod_canvasDev_enabled ||
+    six.value?.prod_rdCommercialized_enabled ||
+    six.value?.prod_trl1 ||
+    six.value?.prod_trl2 ||
+    six.value?.prod_trl3 ||
+    six.value?.prod_trl4 ||
+    six.value?.prod_trl5 ||
+    six.value?.prod_trl6 ||
+    six.value?.prod_trl7 ||
+    six.value?.prod_trl8 ||
+    six.value?.prod_trl9
+  )
+)
+
+const hasPeopleServices = computed(() =>
+  !!(
+    six.value?.ppl_gradStudies_enabled ||
+    six.value?.ppl_profDev_enabled ||
+    six.value?.ppl_policies_enabled ||
+    six.value?.ppl_stMsmes_enabled ||
+    six.value?.ppl_stiJobs_enabled ||
+    six.value?.ppl_stStartups_enabled ||
+    six.value?.ppl_extension_enabled
+  )
+)
+
+const hasPlacesPartnerships = computed(() =>
+  !!(
+    six.value?.pp_projects_enabled ||
+    six.value?.pp_incubatees_enabled ||
+    six.value?.pp_investment_enabled ||
+    six.value?.pp_pesoValue_enabled ||
+    six.value?.pp_privateS_enabled ||
+    six.value?.pp_industryCollab_enabled ||
+    six.value?.pp_commCollab_enabled ||
+    six.value?.pp_grants_enabled ||
+    six.value?.pp_umCommercialized_enabled
+  )
+)
+
+const hasPolicies = computed(() =>
+  !!six.value?.pol_policies_enabled
+)
+
+const hasAnySixPs = computed(() =>
+  hasPublications.value ||
+  hasPatents.value ||
+  hasProductsProcesses.value ||
+  hasPeopleServices.value ||
+  hasPlacesPartnerships.value ||
+  hasPolicies.value
+)
+
 const formatCurrency = (value) => {
   if (!value) return '0.00'
   return new Intl.NumberFormat('en-PH', {
@@ -476,7 +561,8 @@ const canEdit = (status) => {
   // Allow roles 1 (Admin) and 3 (Staff)
   const allowedRoles = [1, 3, 8]
   // Only editable if not closed (optional)
-  return userRoleIds.value.some(id => allowedRoles.includes(id))}
+  return userRoleIds.value.some(id => allowedRoles.includes(id))
+}
 
 
 
@@ -1033,20 +1119,9 @@ function hasMeaningfulHtml(value) {
   const html = String(value).trim()
   if (!html) return false
 
-  // fallback if window/document is not available
-  if (typeof window === 'undefined') {
-    const textOnly = html
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .trim()
-
-    return textOnly !== ''
-  }
-
   const temp = document.createElement('div')
   temp.innerHTML = html
 
-  // if content has media/table, treat as meaningful
   const hasMedia = !!temp.querySelector('img, video, iframe, embed, object, table')
 
   const textOnly = (temp.textContent || '')
@@ -1055,7 +1130,6 @@ function hasMeaningfulHtml(value) {
 
   return hasMedia || textOnly !== ''
 }
-
 
 const isProgramSubmission = computed(() =>
   [1, 3, 5].includes(Number(submission.value?.proposal_type))
@@ -1648,29 +1722,102 @@ onMounted(() => {
                   <div class="space-y-6 text-sm leading-relaxed">
                       <h2 class="text-lg font-bold text-blue-800 mb-2">Proposal Informations</h2>
                       <div class="grid grid-cols-1  gap-x-8 gap-y-3 text-sm">
-                          <div><strong>Executive Summary:</strong><div v-html="submission.details?.executive_summary" class="mt-1"></div></div>
-                          <div><strong>Introduction:</strong><div v-html="submission.details?.introduction" class="mt-1"></div></div>
-                          <div><strong>Rationale / Significance:</strong><div v-html="submission.details?.rationale" class="mt-1"></div></div>
-                          <div><strong>Scientific Basis / Technical Framework:</strong><div v-html="submission.details?.scientific_framework" class="mt-1"></div></div>
-                          <div><strong>General Objectives:</strong><div v-html="submission.details?.objectives" class="mt-1"></div></div>
-                          <div><strong>Specific Objectives:</strong><div v-html="submission.details?.specific_objectives" class="mt-1"></div></div>
-                          <div><strong>Review of Literature:</strong><div v-html="submission.details?.literature" class="mt-1"></div></div>
-                          <div><strong>Methodology:</strong><div v-html="submission.details?.methodology" class="mt-1"></div></div>
-                          <div><strong>Expected Outcomes:</strong><div v-html="submission.details?.expected_outcome" class="mt-1"></div></div>
-                          <div><strong>Social Impact:</strong><div v-html="submission.details?.social_impact" class="mt-1"></div></div>
-                          <div><strong>Economic Impact:</strong><div v-html="submission.details?.economic_impact" class="mt-1"></div></div>
-                          <div><strong>Target Beneficiaries:</strong><div v-html="submission.details?.beneficiaries" class="mt-1"></div></div>
-                          <div><strong>Sustainability Plan:</strong><div v-html="submission.details?.sustainability" class="mt-1"></div></div>
-                          <div><strong>GAD Score:</strong> {{ submission.details?.gad_score || '—' }}</div>
-                          <div><strong>Limitations:</strong><div v-html="submission.details?.limitations" class="mt-1"></div></div>
-                          <div><strong>Risks and Assumptions:</strong><div v-html="submission.details?.risks_assumptions" class="mt-1"></div></div>
-                          <div><strong>Literature Cited:</strong><div v-html="submission.details?.literature_cited" class="mt-1"></div></div>
-                          <div><strong>Discussion of Related Projects by Leader:</strong><div v-html="submission.details?.discussions" class="mt-1"></div></div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.executive_summary)">
+                            <strong>Executive Summary:</strong>
+                            <div v-html="submission.details?.executive_summary" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.introduction)">
+                            <strong>Introduction:</strong>
+                            <div v-html="submission.details?.introduction" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.rationale)">
+                            <strong>Rationale / Significance:</strong>
+                            <div v-html="submission.details?.rationale" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.scientific_framework)">
+                            <strong>Scientific Basis / Technical Framework:</strong>
+                            <div v-html="submission.details?.scientific_framework" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.objectives)">
+                            <strong>General Objectives:</strong>
+                            <div v-html="submission.details?.objectives" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.specific_objectives)">
+                            <strong>Specific Objectives:</strong>
+                            <div v-html="submission.details?.specific_objectives" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.literature)">
+                            <strong>Review of Literature:</strong>
+                            <div v-html="submission.details?.literature" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.methodology)">
+                            <strong>Methodology:</strong>
+                            <div v-html="submission.details?.methodology" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.expected_outcome)">
+                            <strong>Expected Outcomes:</strong>
+                            <div v-html="submission.details?.expected_outcome" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.social_impact)">
+                            <strong>Social Impact:</strong>
+                            <div v-html="submission.details?.social_impact" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.economic_impact)">
+                            <strong>Economic Impact:</strong>
+                            <div v-html="submission.details?.economic_impact" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.beneficiaries)">
+                            <strong>Target Beneficiaries:</strong>
+                            <div v-html="submission.details?.beneficiaries" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.sustainability)">
+                            <strong>Sustainability Plan:</strong>
+                            <div v-html="submission.details?.sustainability" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulText(submission.details?.gad_score)">
+                            <strong>GAD Score:</strong> {{ submission.details?.gad_score }}
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.limitations)">
+                            <strong>Limitations:</strong>
+                            <div v-html="submission.details?.limitations" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.risks_assumptions)">
+                            <strong>Risks and Assumptions:</strong>
+                            <div v-html="submission.details?.risks_assumptions" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.literature_cited)">
+                            <strong>Literature Cited:</strong>
+                            <div v-html="submission.details?.literature_cited" class="mt-1"></div>
+                          </div>
+
+                          <div v-if="hasMeaningfulHtml(submission.details?.discussions)">
+                            <strong>Discussion of Related Projects by Leader:</strong>
+                            <div v-html="submission.details?.discussions" class="mt-1"></div>
+                          </div>
+
                           <!-- SECTION: EXPECTED OUTPUTS (6Ps) -->
+                          <template v-if="hasAnySixPs">
                             <h2 class="text-lg font-bold text-blue-800 mb-2">Expected Outputs (6Ps)</h2>
 
                             <!-- Publications -->
-                            <div>
+                            <div v-if="hasPublications">
                               <strong>Publications</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.pub_isoscopus_enabled">
@@ -1686,7 +1833,7 @@ onMounted(() => {
                             </div>
 
                             <!-- Patents -->
-                            <div>
+                            <div v-if="hasPatents">
                               <strong>Patents</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.pat_volume_enabled">
@@ -1723,7 +1870,7 @@ onMounted(() => {
                             </div>
 
                             <!-- Products / Processes -->
-                            <div>
+                            <div v-if="hasProductsProcesses">
                               <strong>Products / Processes</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.prod_rdIdeation_enabled">
@@ -1757,7 +1904,7 @@ onMounted(() => {
                             </div>
 
                             <!-- People Services -->
-                            <div>
+                            <div v-if="hasPeopleServices">
                               <strong>People Services</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.ppl_gradStudies_enabled">
@@ -1785,7 +1932,7 @@ onMounted(() => {
                             </div>
 
                             <!-- Places / Partnerships -->
-                            <div>
+                            <div v-if="hasPlacesPartnerships">
                               <strong>Places / Partnerships</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.pp_projects_enabled">
@@ -1819,17 +1966,16 @@ onMounted(() => {
                             </div>
 
                             <!-- Policies -->
-                            <div>
+                            <div v-if="hasPolicies">
                               <strong>Policies</strong>
                               <ul class="list-disc list-inside ml-4 text-black-700">
                                 <li v-if="six.pol_policies_enabled">
                                   Policies / Bills Developed or Passed: {{ six.pol_policies ?? '—' }}
                                 </li>
                               </ul>
-                          </div>
+                            </div>
+                          </template>
 
-
-                      
                         </div>
                   </div>
                               <!-- SECTION: REVISION HISTORY -->

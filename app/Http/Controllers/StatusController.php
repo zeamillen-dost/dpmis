@@ -172,7 +172,7 @@ class StatusController extends Controller
 
                         $update = [
                             'date_status_modified' => $payload['date_created'],
-                            'current_status'       => (int) $statusType,
+                            'current_status'       => (int) $mappedDpmis,
                         ];
 
                         if (!is_null($programId)) {
@@ -210,7 +210,7 @@ class StatusController extends Controller
                                 ->where('submission_id', $submissionId)
                                 ->update([
                                     'date_status_modified' => $payload['date_created'],
-                                    'current_status'       => (int) $statusType,
+                                     'current_status'       => (int) $mappedDpmis,
                                 ]);
                         }
                     }
@@ -238,7 +238,7 @@ class StatusController extends Controller
                         }
 
                         $updatePayload = [
-                            'current_status' => (int) $statusType,
+                             'current_status' => (int) $mappedDpmis,
                         ];
 
                         if (Schema::hasColumn($tbl, 'updated_at')) {
@@ -384,7 +384,7 @@ class StatusController extends Controller
 
                         $update = [
                             'date_status_modified' => $data['date_created'] ?? $now,
-                            'current_status'       => (int) $statusType,
+                             'current_status'       => (int) $dpmis,
                         ];
 
                         if (!is_null($programId)) {
@@ -422,7 +422,7 @@ class StatusController extends Controller
                                 ->where('submission_id', $submissionId)
                                 ->update([
                                     'date_status_modified' => $data['date_created'] ?? $now,
-                                    'current_status'       => (int) $statusType,
+                                     'current_status'       => (int) $dpmis,
                                 ]);
                         }
                     }
@@ -450,7 +450,7 @@ class StatusController extends Controller
                         }
 
                         $updatePayload = [
-                            'current_status' => (int) $statusType,
+                            'current_status' => (int) $dpmis,
                         ];
 
                         if (Schema::hasColumn($tbl, 'updated_at')) {
