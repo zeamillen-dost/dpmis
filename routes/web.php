@@ -655,7 +655,11 @@ Route::post('/admin/rdplan/save', [RdPlanController::class, 'save']);
 Route::get('/downloads', [DownloadController::class, 'index'])->name('downloads');
 Route::get('/downloads/file', [DownloadController::class, 'download'])->name('downloads.file');
 
-Route::post('/submissions/print/rd', [DownloadController::class, 'rd'])
+Route::post('/submissions/export/detailed_rd_project', [DownloadController::class, 'rd'])
     ->name('submissions.print.rd');
-Route::post('/submissions/print/nonrd', [DownloadController::class, 'nonrd'])
+
+Route::post('/submissions/export/detailed_nonrd_project', [DownloadController::class, 'nonrd'])
     ->name('submissions.print.nonrd');
+
+Route::post('/submissions/export/detailed_rd_program', [DownloadController::class, 'rdprogram'])
+    ->name('submissions.print.rdprogram');

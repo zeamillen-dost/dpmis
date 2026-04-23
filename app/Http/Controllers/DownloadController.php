@@ -79,7 +79,9 @@ class DownloadController extends Controller
             'sites'              => $payload['sites'] ?? [],
             'projectTeamMembers' => $payload['projectTeamMembers'] ?? [],
             'projectBudgetRows'  => $payload['projectBudgetRows'] ?? [],
+            'libBudgetRows'      => $payload['libBudgetRows'] ?? [],
             'libBudgetTotals'    => $payload['libBudgetTotals'] ?? [],
+            'componentProjects'  => $payload['componentProjects'] ?? [],
         ];
     }
 
@@ -105,6 +107,18 @@ class DownloadController extends Controller
         abort_unless($proposalType === 4, 404, 'This print template is for Non-RD Project only.');
 
         return view('exports.nonrd', $this->buildPrintViewData($payload));
-        
+    }
+
+    public function rdprogram(Request $request)
+    {
+        $payload = json_decode($request->input('payload', '{}'), true);
+
+        $submission = $payload['submission'] ?? [];
+        $proposalType = (int) ($submission['proposal_type'] ?? 0);
+
+        // for now this will handle program templates
+        abort_unless(in_array($proposalType, [1, 3], true), 404, 'This print template is for Program only.');
+
+        return view('exports.rdprogram', $this->buildPrintViewData($payload));
     }
 }

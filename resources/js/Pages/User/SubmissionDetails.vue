@@ -26,6 +26,7 @@ const page = usePage();
 const submission = computed(() => page.props.submission);
 const isRDProject = computed(() => Number(submission.value?.proposal_type) === 2);
 const isNonRDProject = computed(() => Number(submission.value?.proposal_type) === 4);
+const isProgram = computed(() => [1, 3].includes(Number(submission.value?.proposal_type)));
 
 //console.log("submission data: ", submission);
 const budget_summary = computed(() => page.props.budget_summary || [])
@@ -156,18 +157,17 @@ const showCouncilModal = ref(false);
 // PDF export function
 function exportToPDF() {
   let printRoute = ''
-  let templateName = ''
 
   if (isRDProject.value) {
-    printRoute = '/submissions/print/rd'
-    templateName = 'RD Project'
+    printRoute = '/submissions/export/detailed_rd_project'
   } else if (isNonRDProject.value) {
-    printRoute = '/submissions/print/nonrd'
-    templateName = 'Non-R&D Project'
+    printRoute = '/submissions/export/detailed_nonrd_project'
+  } else if (isProgram.value) {
+    printRoute = '/submissions/export/detailed_rd_program'
   } else {
     Swal.fire(
       'Template not available',
-      'This print template is currently configured only for RD Project and Non-R&D Project.',
+      'This print template is currently configured for RD Project, Non-R&D Project, and Program only.',
       'info'
     )
     return
@@ -185,7 +185,9 @@ function exportToPDF() {
     sites: displaySites.value,
     projectTeamMembers: projectTeamMembers.value,
     projectBudgetRows: projectBudgetRows.value,
+    libBudgetRows: libBudgetRows.value,
     libBudgetTotals: libBudgetTotals.value,
+    componentProjects: componentProjects.value,
   }
 
   const form = document.createElement('form')
