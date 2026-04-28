@@ -65,6 +65,50 @@ watch(
     }
   }
 )
+// ✅ Regular calls that should behave like Solicited/Directed flow
+// Add more codes here if needed in the future.
+const DIRECT_FLOW_REGULAR_CALL_CODES = ['MECO-TECO']
+
+function normalizeText(value) {
+  return String(value ?? '').trim().toUpperCase()
+}
+
+function isDirectFlowRegularCall(cfp) {
+  if (!cfp) return false
+
+  const cls = Number(cfp.cfp_classification)
+  const code = normalizeText(cfp.code)
+  const title = normalizeText(cfp.title)
+
+  return (
+    cls === 1 &&
+    DIRECT_FLOW_REGULAR_CALL_CODES.some(keyword => {
+      const key = normalizeText(keyword)
+
+      return (
+        code === key ||
+        title.includes(key)
+      )
+    })
+  )
+}
+
+function requiresConceptProposal(cfp) {
+  if (!cfp) return false
+
+  return (
+    Number(cfp.cfp_classification) === 1 &&
+    !isDirectFlowRegularCall(cfp)
+  )
+}
+
+function isSolicitedDirectedFlow(cfp) {
+  if (!cfp) return false
+
+  const cls = Number(cfp.cfp_classification)
+
+  return [2, 3].includes(cls) || isDirectFlowRegularCall(cfp)
+}
 
 // ✅ helpers for CFP rule
 const hasConcept = computed(() => {
@@ -75,13 +119,19 @@ const hasConcept = computed(() => {
 const filteredCfpList = computed(() => {
   const list = cfpList.value || []
 
-  // with concept -> ONLY Regular (1)
+  // ✅ With endorsed concept:
+  // show only true Regular Calls that require concept.
+  // Exclude MECO-TECO because it should behave like Solicited/Directed.
   if (hasConcept.value) {
-    return list.filter(c => Number(c.cfp_classification) === 1)
+    return list.filter(c =>
+      Number(c.cfp_classification) === 1 &&
+      !isDirectFlowRegularCall(c)
+    )
   }
 
-  // no concept -> ONLY Solicited/Directed (2/3)
-  return list.filter(c => [2, 3].includes(Number(c.cfp_classification)))
+  // ✅ Without concept:
+  // show Solicited/Directed calls PLUS special Regular Calls like MECO-TECO.
+  return list.filter(c => isSolicitedDirectedFlow(c))
 })
 
 const selectedCFP = computed(() => {
@@ -90,8 +140,8 @@ const selectedCFP = computed(() => {
   return cfpList.value.find(c => String(c.call_proposal_id) === String(id)) || null
 })
 
-const isRegularCallSelected = computed(() => {
-  return selectedCFP.value && Number(selectedCFP.value.cfp_classification) === 1
+const isConceptRequiredRegularCallSelected = computed(() => {
+  return selectedCFP.value && requiresConceptProposal(selectedCFP.value)
 })
 
 const conceptSelectModel = ref('')
@@ -356,9 +406,9 @@ watch(
 
     const cls = selected ? parseInt(String(selected.cfp_classification).trim(), 10) : null
 
-    if (!hasConcept.value && cls === 1) {
-      localData.value.call_proposal_id = ''
-      regularCallWarning.value = 'Regular Call requires a Concept Proposal.'
+    if (!hasConcept.value && isConceptRequiredRegularCallSelected.value) {
+      regularCallWarning.value = 'You cannot proceed: Regular Call requires a Concept Proposal.'
+      return
     }
 
     await fetchComponentRowsForConversion()
@@ -401,9 +451,9 @@ watch(
 )
 
 async function handleNext() {
-  if (!hasConcept.value && isRegularCallSelected.value) {
-    regularCallWarning.value = 'You cannot proceed: Regular Call requires a Concept Proposal.'
-    return
+  if (!hasConcept.value && selected && requiresConceptProposal(selected)) {
+    localData.value.call_proposal_id = ''
+    regularCallWarning.value = 'Regular Call requires a Concept Proposal.'
   }
 
   if (!formRef.value.checkValidity()) {

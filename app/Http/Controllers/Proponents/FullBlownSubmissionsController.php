@@ -605,37 +605,86 @@ class FullBlownSubmissionsController extends Controller
         }
     }
 
-    private function saveStep1(Request $request, $id)
-    {
-        // accept either concept_id or concept_proposal from frontend (and convert "" to null)
-        $concept = $request->input('concept_id');
-        if ($concept === null) {
-            $concept = $request->input('concept_proposal'); // if your payload uses this key
-        }
-        $request->merge([
-            'concept_id' => ($concept === '' || $concept === null) ? null : $concept,
-        ]);
+private function saveStep1(Request $request, $id)
+{
+    // accept either concept_id or concept_proposal from frontend (and convert "" to null)
+    $concept = $request->input('concept_id');
 
-        $validated = $request->validate([
-            'concept_id' => 'nullable|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
-            'proposal_type' => 'required|integer',
-            'proposal_classification' => 'required|integer',
-            'call_proposal_id' => 'required|integer',
-            'backlog' => 'nullable|integer',
-        ]);
-
-        $submission = Submissions::findOrFail($id);
-
-        $submission->update([
-            'concept_id' => $validated['concept_id'], // ✅ can be null
-            'proposal_type' => $validated['proposal_type'],
-            'proposal_classification' => $validated['proposal_classification'],
-            'call_proposal_id' => $validated['call_proposal_id'],
-            'backlog' => $validated['backlog'] ?? 0,
-            'submission_progress' => 2,
-            'last_modified' => now(),
-        ]);
+    if ($concept === null) {
+        $concept = $request->input('concept_proposal'); // if your payload uses this key
     }
+
+    $request->merge([
+        'concept_id' => ($concept === '' || $concept === null) ? null : $concept,
+    ]);
+
+    $validated = $request->validate([
+        'concept_id' => 'nullable|integer|exists:utxvj_pm_submissions_conceptproposal,concept_id',
+        'proposal_type' => 'required|integer',
+        'proposal_classification' => 'required|integer',
+        'call_proposal_id' => 'required|integer|exists:utxvj_pm_call_proposals,call_proposal_id',
+        'backlog' => 'nullable|integer',
+    ]);
+
+    $callProposal = CallProposals::where('call_proposal_id', $validated['call_proposal_id'])->firstOrFail();
+
+    /*
+        CFP Classification:
+        1 = Regular Call
+        2 = Solicited Call
+        3 = Directed Call
+
+        Normal rule:
+        Regular Call requires concept_id.
+
+        Exception:
+        MECO-TECO is classified as Regular Call,
+        but should follow Solicited/Directed process,
+        so concept_id is NOT required.
+    */
+    $cfpClassification = (int) ($callProposal->cfp_classification ?? 0);
+
+    $cfpCode = strtoupper(trim($callProposal->code ?? ''));
+    $cfpTitle = strtoupper(trim($callProposal->title ?? ''));
+
+    $isMecoTeco = $cfpCode === 'MECO-TECO' || str_contains($cfpTitle, 'MECO-TECO');
+
+    $requiresConceptProposal = $cfpClassification === 1 && !$isMecoTeco;
+
+    if ($requiresConceptProposal && empty($validated['concept_id'])) {
+        return response()->json([
+            'message' => 'Regular Call requires a Concept Proposal.',
+            'errors' => [
+                'concept_id' => ['Regular Call requires a Concept Proposal.'],
+            ],
+        ], 422);
+    }
+
+    /*
+        Optional but recommended:
+        Since MECO-TECO follows Directed/Solicited process,
+        force proposal_classification to Directed Proposal.
+        Your dropdown value:
+        1 = New proposal
+        2 = Resubmitted proposal
+        3 = Directed proposal
+    */
+    if ($isMecoTeco && empty($validated['concept_id'])) {
+        $validated['proposal_classification'] = 3;
+    }
+
+    $submission = Submissions::findOrFail($id);
+
+    $submission->update([
+        'concept_id' => $validated['concept_id'], // ✅ can be null for MECO-TECO
+        'proposal_type' => $validated['proposal_type'],
+        'proposal_classification' => $validated['proposal_classification'],
+        'call_proposal_id' => $validated['call_proposal_id'],
+        'backlog' => $validated['backlog'] ?? 0,
+        'submission_progress' => 2,
+        'last_modified' => now(),
+    ]);
+}
 
 
         private function saveStep2(Request $request, $id)
