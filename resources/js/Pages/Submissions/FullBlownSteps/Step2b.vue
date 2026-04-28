@@ -301,7 +301,7 @@ async function removeSite(index, site) {
     const result = await Swal.fire({
         icon: "warning",
         title: "Remove Site of Implementation?",
-        text: "This will delete the selected site directly from the database.",
+        text: "This will delete the selected site permanently.",
         showCancelButton: true,
         confirmButtonText: "Yes, remove it",
         cancelButtonText: "Cancel",
