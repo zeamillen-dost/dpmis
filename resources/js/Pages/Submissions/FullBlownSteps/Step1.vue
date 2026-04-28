@@ -400,14 +400,12 @@ const showEndorsedConceptHint = computed(() => {
 watch(
   () => localData.value.concept_proposal,
   async () => {
-    const selected = cfpList.value.find(
-      c => String(c.call_proposal_id) === String(localData.value.call_proposal_id)
-    )
+    const selected = selectedCFP.value
 
-    const cls = selected ? parseInt(String(selected.cfp_classification).trim(), 10) : null
-
-    if (!hasConcept.value && isConceptRequiredRegularCallSelected.value) {
-      regularCallWarning.value = 'You cannot proceed: Regular Call requires a Concept Proposal.'
+    if (!hasConcept.value && selected && requiresConceptProposal(selected)) {
+      localData.value.call_proposal_id = ''
+      regularCallWarning.value = 'Regular Call requires a Concept Proposal.'
+      await fetchComponentRowsForConversion()
       return
     }
 
@@ -451,9 +449,13 @@ watch(
 )
 
 async function handleNext() {
+  regularCallWarning.value = ''
+
+  const selected = selectedCFP.value
+
   if (!hasConcept.value && selected && requiresConceptProposal(selected)) {
-    localData.value.call_proposal_id = ''
-    regularCallWarning.value = 'Regular Call requires a Concept Proposal.'
+    regularCallWarning.value = 'You cannot proceed: Regular Call requires a Concept Proposal.'
+    return
   }
 
   if (!formRef.value.checkValidity()) {
@@ -461,6 +463,7 @@ async function handleNext() {
   }
 
   saving.value = true
+
   try {
     if (!proposalFormStore.submissionId) {
       await proposalFormStore.createSubmission()
@@ -469,6 +472,7 @@ async function handleNext() {
       await proposalFormStore.saveStep(1, 'step1')
       await fetchComponentRowsForConversion()
     }
+
     emit('next')
   } finally {
     saving.value = false
