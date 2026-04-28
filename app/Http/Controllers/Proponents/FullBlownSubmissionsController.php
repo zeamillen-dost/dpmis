@@ -695,7 +695,7 @@ private function saveStep1(Request $request, $id)
                 'proposal_type' => 'nullable|integer',
                 'revision_id' => 'nullable|integer',
                 'proposal_code' => 'nullable|string|max:255',
-                'public_title' => 'required|string|max:255',
+                'public_title' => 'required|string',
                 'scientific_title' => 'nullable|string|max:255',
                 'implementing_agency_id' => 'nullable|integer',
                 'co_implementing_agency_ids' => 'nullable|string',
