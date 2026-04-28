@@ -1404,9 +1404,19 @@ const blockTyping = (e) => {
                     <div class="p-6 space-y-4">
                         <div
                             v-for="(site, index) in sitesOfImplementation"
-                            :key="index"
-                            class="border rounded p-4"
+                            :key="site.site_id || index"
+                            class="border rounded p-4 relative"
                         >
+                        <div class="flex justify-end mb-3">
+                            <button
+                                type="button"
+                                @click="removeSite(index, site)"
+                                class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-red-600 text-white text-sm hover:bg-red-700"
+                            >
+                                <font-awesome-icon icon="fa-solid fa-trash" />
+                                Remove
+                            </button>
+                        </div>
                             <template v-if="site">
                                 <div
                                     class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
