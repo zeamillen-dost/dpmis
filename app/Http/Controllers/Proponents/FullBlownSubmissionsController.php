@@ -5280,7 +5280,33 @@ private function formatWholeNumber($value): string
 }
 
 
+public function deleteImplementationSite(Request $request, $siteId)
+{
+    $submissionId = $request->input('submission_id');
 
+    $query =SiteOfImplementation::where('site_id', $siteId);
+
+    if ($submissionId) {
+        $query->where('submission_id', $submissionId);
+    }
+
+    $site = $query->first();
+
+    if (!$site) {
+        return response()->json([
+            'message' => 'Site of Implementation not found.',
+        ], 404);
+    }
+
+    DB::table('utxvj_pm_submission_implementation_sites')
+        ->where('site_id', $siteId)
+        ->delete();
+
+    return response()->json([
+        'ok' => true,
+        'message' => 'Site of Implementation deleted successfully.',
+    ]);
+}
 
 
 

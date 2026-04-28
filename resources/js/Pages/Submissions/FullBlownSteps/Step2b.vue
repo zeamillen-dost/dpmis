@@ -195,6 +195,7 @@ const selectedPriorityAreas = computed({
 const countries = ref([]);
 const sitesOfImplementation = ref([
     {
+        site_id: null,
         country: 177,
         region: "",
         province: "",
@@ -274,6 +275,7 @@ async function onMunicipalityChange(site) {
 }
 async function addSite() {
     const newSite = {
+        site_id: null,
         country: 177,
         region: "",
         province: "",
@@ -292,10 +294,55 @@ async function addSite() {
 
     sitesOfImplementation.value.push(newSite);
 
-    // ✅ preload regions for PH so Region dropdown is immediately usable
     await ensurePhilippinesOptions(newSite);
 }
 
+async function removeSite(index, site) {
+    const result = await Swal.fire({
+        icon: "warning",
+        title: "Remove Site of Implementation?",
+        text: "This will delete the selected site directly from the database.",
+        showCancelButton: true,
+        confirmButtonText: "Yes, remove it",
+        cancelButtonText: "Cancel",
+        reverseButtons: true,
+        confirmButtonColor: "#dc2626",
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+        // If site is already saved in DB, delete it from database
+        if (site?.site_id) {
+            await axios.delete(`/submission-implementation-sites/${site.site_id}`, {
+                params: {
+                    submission_id: props.submissionId ?? proposalFormStore.submissionId,
+                },
+            });
+        }
+
+        // Remove from frontend array
+        sitesOfImplementation.value.splice(index, 1);
+
+        Swal.fire({
+            icon: "success",
+            title: "Removed",
+            text: "Site of Implementation has been removed.",
+            timer: 1500,
+            showConfirmButton: false,
+        });
+    } catch (error) {
+        console.error("Failed to remove site:", error);
+
+        Swal.fire({
+            icon: "error",
+            title: "Remove Failed",
+            text:
+                error?.response?.data?.message ||
+                "Unable to remove the selected site.",
+        });
+    }
+}
 
 async function hydrateSitesFromPayload(c) {
     const rows = c?.site_of_implementations || [];
@@ -305,7 +352,8 @@ async function hydrateSitesFromPayload(c) {
 
     for (const r of rows) {
         const site = {
-            country: r.country_id ?? 177,
+            site_id: r.site_id ?? r.id ?? null,
+            country: Number(r.country_id ?? 177),
             region: "",
             province: "",
             municipality: "",
@@ -321,7 +369,7 @@ async function hydrateSitesFromPayload(c) {
             foreign_district: r.foreign_district || "",
         };
 
-        if (site.country === 177) {
+       if (Number(site.country) === 177) {
             await onCountryChange(site);
             // Wait for options to load before assigning each value
             if (r.region_id) {

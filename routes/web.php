@@ -663,3 +663,5 @@ Route::post('/submissions/export/detailed_nonrd_project', [DownloadController::c
 
 Route::post('/submissions/export/detailed_rd_program', [DownloadController::class, 'rdprogram'])
     ->name('submissions.print.rdprogram');
+
+    Route::delete('/submission-implementation-sites/{siteId}', [FullBlownSubmissionsController::class, 'deleteImplementationSite']);
