@@ -384,7 +384,7 @@ const allComponentsHaveData = computed(() => {
                                 : 'bg-blue-600 hover:bg-blue-700'
                         "
                     >
-                        Next →
+                        Save and Next →
                     </button>
                 </div>
 
@@ -459,7 +459,7 @@ const allComponentsHaveData = computed(() => {
                                 : 'bg-blue-600 hover:bg-blue-700'
                         "
                     >
-                        Next →
+                        Save and Next →
                     </button>
                 </div>
             </div>

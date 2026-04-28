@@ -806,7 +806,7 @@ const canProceed = computed(() => {
         @click="handleNext"
         class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"
       >
-        Next →
+        Save and Next →
       </button>
 
       <button
@@ -816,7 +816,7 @@ const canProceed = computed(() => {
         class="px-4 py-2 border rounded bg-gray-300 text-gray-600 cursor-not-allowed"
         title="Please upload all mandatory files to proceed"
       >
-        Next →
+        Save and Next →
       </button>
     </div>
   </div>

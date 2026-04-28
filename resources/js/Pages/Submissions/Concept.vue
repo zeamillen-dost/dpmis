@@ -1652,14 +1652,14 @@ const blockTyping = (e) => {
                     <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50">
                       Previous Page
                     </button>
-                    <button type="button" @click="goToMainStep(4)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"> Save and Next →</button>
+                    <button type="button" @click="goToMainStep(4)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"> Save and Save and Next →</button>
                   </div> -->
                 </div>
               </div>
 
               <div class="flex justify-end gap-4 pt-6">
                 <button type="button" @click="goToMainStep(2)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
-                  Save and Next →
+                  Save and Save and Next →
                 </button>
               </div>
             </div>
@@ -2409,7 +2409,7 @@ const blockTyping = (e) => {
             <!-- Navigation Buttons -->
             <div class="flex justify-end gap-4 pt-6">
               <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50">Previous Page</button>
-              <button type="button" @click="goToMainStep(3)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">Save and Next →</button>
+              <button type="button" @click="goToMainStep(3)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">Save and Save and Next →</button>
             </div>
           </div>
 
@@ -2479,7 +2479,7 @@ const blockTyping = (e) => {
               <button type="button" @click="handlePrevious" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50">
                 Previous Page
               </button>
-              <button type="button" @click="goToMainStep(4)"  :disabled="!isSaveAndNextEnabled" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"  :class="isSaveAndNextEnabled ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 cursor-not-allowed'"> Save and Next →</button>
+              <button type="button" @click="goToMainStep(4)"  :disabled="!isSaveAndNextEnabled" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"  :class="isSaveAndNextEnabled ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 cursor-not-allowed'"> Save and Save and Next →</button>
             </div>
           </div>
 

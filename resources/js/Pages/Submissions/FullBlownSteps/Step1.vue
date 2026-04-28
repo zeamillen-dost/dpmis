@@ -676,7 +676,7 @@ const lockProposalType = computed(() => hasConcept.value)
           class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700"
         >
           <span v-if="saving">Saving...</span>
-          <span v-else>Next →</span>
+          <span v-else>Save and Next →</span>
         </button>
       </div>
     </form>

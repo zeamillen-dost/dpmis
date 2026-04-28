@@ -616,7 +616,7 @@ const resolvedComponentProposalType = computed(() => {
             class="px-4 py-2 border rounded text-white"
             :class="disableProgramNext ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
           >
-            Next →
+            Save and Next →
           </button>
         </div>
 
@@ -681,7 +681,7 @@ const resolvedComponentProposalType = computed(() => {
     class="px-4 py-2 border rounded text-white ml-auto"
     :class="(isBelowThreshold || hasZeroYearTotal) ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
   >
-    Next →
+    Save and Next →
   </button>
 
   <button

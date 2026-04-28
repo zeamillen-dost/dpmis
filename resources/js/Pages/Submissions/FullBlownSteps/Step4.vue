@@ -15,7 +15,7 @@
           Cancel
       </a>
       <button type="submit" @click="handleNext" class="px-4 py-2 border rounded bg-blue-600 text-white hover:bg-blue-700">
-          Next →
+          Save and Next →
       </button>
     </div>
   </div>

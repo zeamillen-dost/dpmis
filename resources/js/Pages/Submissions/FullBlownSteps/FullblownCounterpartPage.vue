@@ -1251,7 +1251,7 @@ const proposalType = computed(() => {
       <div class="flex items-center justify-between pt-2">
         <button @click="handlePrev" type="button" class="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700">← Back</button>
         <a href="/dashboard" class="px-4 py-2 border rounded bg-white hover:bg-gray-50">Cancel</a>
-        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Next →</button>
+        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Save and Next →</button>
       </div>
     </form>
   </div>

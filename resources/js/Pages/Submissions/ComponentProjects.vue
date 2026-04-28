@@ -1247,7 +1247,7 @@ const blockTyping = (e) => {
                 :disabled="!canProceedToNextStep"
                 class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Save and Next →
+                Save and Save and Next →
               </button>
             </div>
           </template>
@@ -1872,7 +1872,7 @@ const blockTyping = (e) => {
                       class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed"
                       :disabled=" isSavingProject"
                     >
-                      {{ isSavingProject ? 'Saving…' : 'Save Details and Next →' }}
+                      {{ isSavingProject ? 'Saving…' : 'Save Details and Save and Next →' }}
                     </button>
                   </div>
               </div>
