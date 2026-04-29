@@ -68,6 +68,7 @@ watch(
 // ✅ Regular calls that should behave like Solicited/Directed flow
 // Add more codes here if needed in the future.
 const DIRECT_FLOW_REGULAR_CALL_CODES = ['MECO-TECO']
+const REGULAR_FLOW_SOLICITED_CALL_CODES = ['MES', 'AMPD']
 
 function normalizeText(value) {
   return String(value ?? '').trim().toUpperCase()
@@ -93,12 +94,36 @@ function isDirectFlowRegularCall(cfp) {
   )
 }
 
+function isRegularFlowSolicitedCall(cfp) {
+  if (!cfp) return false
+
+  const cls = Number(cfp.cfp_classification)
+  const code = normalizeText(cfp.code)
+  const title = normalizeText(cfp.title)
+
+  return (
+    [2, 3].includes(cls) &&
+    REGULAR_FLOW_SOLICITED_CALL_CODES.some(keyword => {
+      const key = normalizeText(keyword)
+
+      return (
+        code === key ||
+        title.includes(key)
+      )
+    })
+  )
+}
+
+
 function requiresConceptProposal(cfp) {
   if (!cfp) return false
 
   return (
-    Number(cfp.cfp_classification) === 1 &&
-    !isDirectFlowRegularCall(cfp)
+    (
+      Number(cfp.cfp_classification) === 1 &&
+      !isDirectFlowRegularCall(cfp)
+    ) ||
+    isRegularFlowSolicitedCall(cfp)
   )
 }
 
@@ -107,7 +132,10 @@ function isSolicitedDirectedFlow(cfp) {
 
   const cls = Number(cfp.cfp_classification)
 
-  return [2, 3].includes(cls) || isDirectFlowRegularCall(cfp)
+  return (
+    ([2, 3].includes(cls) && !isRegularFlowSolicitedCall(cfp)) ||
+    isDirectFlowRegularCall(cfp)
+  )
 }
 
 // ✅ helpers for CFP rule
@@ -120,17 +148,21 @@ const filteredCfpList = computed(() => {
   const list = cfpList.value || []
 
   // ✅ With endorsed concept:
-  // show only true Regular Calls that require concept.
-  // Exclude MECO-TECO because it should behave like Solicited/Directed.
+  // show true Regular Calls + special Solicited calls that should behave like Regular.
+  // Exclude MECO-TECO because it behaves like Solicited/Directed.
   if (hasConcept.value) {
     return list.filter(c =>
-      Number(c.cfp_classification) === 1 &&
-      !isDirectFlowRegularCall(c)
+      (
+        Number(c.cfp_classification) === 1 &&
+        !isDirectFlowRegularCall(c)
+      ) ||
+      isRegularFlowSolicitedCall(c)
     )
   }
 
   // ✅ Without concept:
-  // show Solicited/Directed calls PLUS special Regular Calls like MECO-TECO.
+  // show Solicited/Directed calls + MECO-TECO,
+  // but exclude MES and AMPD because they require Concept Proposal.
   return list.filter(c => isSolicitedDirectedFlow(c))
 })
 
