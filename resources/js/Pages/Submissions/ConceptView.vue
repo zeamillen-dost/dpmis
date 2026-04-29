@@ -1516,7 +1516,7 @@ const latestStatusLabel = computed(() => {
                   <tr v-for="(proj, index) in componentProjects" :key="index">
                     <td class="border p-2 italic">
                       Project {{ index + 1 }}:
-                      <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
+                      <Link :href="`/concept/${proj.concept_id}/view/`" class="text-blue-600 hover:underline">
                         {{ proj.title }}
                       </Link>
                     </td>
@@ -2003,7 +2003,7 @@ const latestStatusLabel = computed(() => {
                 <tr v-for="(proj, index) in componentProjects" :key="index">
                   <td class="border p-2 italic">
                     Project {{ index + 1 }}:
-                    <Link :href="`/concept/${proj.concept_id}view/`" class="text-blue-600 hover:underline">
+                    <Link :href="`/concept/${proj.concept_id}/view/`" class="text-blue-600 hover:underline">
                       {{ proj.title }}
                     </Link>
                   </td>

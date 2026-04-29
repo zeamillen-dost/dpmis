@@ -1400,44 +1400,61 @@ public function status($statusSlug): Response
         ])->find($concept->user_id);
 
         $userInfo = [
-            'id' => $user->id,
-            'name' => $user->userData?->first_name . ' ' . $user->userData?->last_name,
-            'position' => $user->userData?->designation,
-            'institution' => $user->userData?->institution?->title,
-            'department' => $user->userData?->department,
-            'email' => $user->email,
-            'phone' => $user->userData?->mobile,
-            'userProjects' => $user->userProjects->map(function ($p) {
-                return [
-                    'title' => $p->title,
-                    'funding_agency' => ['title' => optional($p->fundingAgency)->title],
-                    'proponent_role' => ['title' => optional($p->proponentRole)->title],
-                     'project_status'     => $p->project_status,                 // e.g. 17, 22
-                    'project_status_id'  => (int) ($p->project_status ?? 0),     // optional alias
-                ];
-            }),
+            'id' => $user?->id,
+            'name' => trim(($user?->userData?->first_name ?? '') . ' ' . ($user?->userData?->last_name ?? '')),
+            'position' => $user?->userData?->designation,
+            'institution' => $user?->userData?->institution?->title,
+            'department' => $user?->userData?->department,
+            'email' => $user?->email,
+            'phone' => $user?->userData?->mobile,
+            'userProjects' => $user
+                ? $user->userProjects->map(function ($p) {
+                    return [
+                        'title' => $p->title,
+                        'funding_agency' => [
+                            'title' => optional($p->fundingAgency)->title,
+                        ],
+                        'proponent_role' => [
+                            'title' => optional($p->proponentRole)->title,
+                        ],
+                        'project_status' => $p->project_status,
+                        'project_status_id' => (int) ($p->project_status ?? 0),
+                    ];
+                })->values()
+                : collect(),
         ];
 
         $componentProjects = ConceptProposal::with(['user.userData.institution'])
             ->where('reference_id', $concept->concept_id)
             ->get()
             ->map(function ($proj) {
+                $projectUser = $proj->user;
+                $userData = $projectUser?->userData;
+
+                $leader = '—';
+
+                if ($userData) {
+                    $leader = trim(implode(' ', array_filter([
+                        optional($userData->title)->title ?? null,
+                        $userData->first_name ?? null,
+                        $userData->middle_name ?? null,
+                        $userData->last_name ?? null,
+                        $userData->suffix_name ?? null,
+                    ])));
+                } elseif ($projectUser) {
+                    $leader = $projectUser->name ?? '—';
+                }
+
                 return [
                     'proposal_type' => $proj->proposal_type,
                     'concept_id' => $proj->concept_id,
                     'title' => $proj->public_title,
-                    'leader' => $proj->user?->userData ? implode(' ', array_filter([
-                        optional($proj->user->userData->title)->title,
-                        $proj->user->userData->first_name,
-                        $proj->user->userData->middle_name,
-                        $proj->user->userData->last_name,
-                        $proj->user->userData->suffix_name,
-                    ])) : $proj->user->name,
-                    'designation' => optional($proj->user->userData)->designation,
-                    'institution' => optional($proj->user->userData->institution)->title,
-                     'amount' => EstimatedBudgetary::where('concept_id', $proj->concept_id)->sum('eb_amount'),
+                    'leader' => $leader ?: '—',
+                    'designation' => $userData?->designation ?? '—',
+                    'institution' => $userData?->institution?->title ?? '—',
+                    'amount' => EstimatedBudgetary::where('concept_id', $proj->concept_id)->sum('eb_amount'),
                 ];
-            });
+            })->values();
 
         $estimatedBudgetary = EstimatedBudgetary::where('concept_id', $concept->concept_id)
             ->orderBy('concept_id')
