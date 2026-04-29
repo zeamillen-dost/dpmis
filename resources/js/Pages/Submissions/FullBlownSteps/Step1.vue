@@ -68,6 +68,7 @@ watch(
 // ✅ Regular calls that should behave like Solicited/Directed flow
 // Add more codes here if needed in the future.
 const DIRECT_FLOW_REGULAR_CALL_CODES = ['MECO-TECO']
+const REGULAR_FLOW_SOLICITED_CALL_IDS = [467, 466]
 const REGULAR_FLOW_SOLICITED_CALL_CODES = ['MES', 'AMPD']
 
 function normalizeText(value) {
@@ -97,20 +98,24 @@ function isDirectFlowRegularCall(cfp) {
 function isRegularFlowSolicitedCall(cfp) {
   if (!cfp) return false
 
+  const id = Number(cfp.call_proposal_id)
   const cls = Number(cfp.cfp_classification)
   const code = normalizeText(cfp.code)
   const title = normalizeText(cfp.title)
 
   return (
     [2, 3].includes(cls) &&
-    REGULAR_FLOW_SOLICITED_CALL_CODES.some(keyword => {
-      const key = normalizeText(keyword)
+    (
+      REGULAR_FLOW_SOLICITED_CALL_IDS.includes(id) ||
+      REGULAR_FLOW_SOLICITED_CALL_CODES.some(keyword => {
+        const key = normalizeText(keyword)
 
-      return (
-        code === key ||
-        title.includes(key)
-      )
-    })
+        return (
+          code === key ||
+          title.includes(key)
+        )
+      })
+    )
   )
 }
 
