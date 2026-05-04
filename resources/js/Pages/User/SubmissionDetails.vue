@@ -731,7 +731,10 @@ const forward = async () => {
   }
 }
 
-const showReviseButton = computed(() => submission.value?.current_status === 11);
+const showReviseButton = computed(() => 
+  [11, 52].includes(Number(submission.value?.current_status))
+);
+
 async function goToRevisionPage() {
   const id = submission.value?.submission_id;
   if (!id) return;
