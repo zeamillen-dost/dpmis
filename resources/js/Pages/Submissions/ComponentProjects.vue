@@ -1247,7 +1247,7 @@ const blockTyping = (e) => {
                 :disabled="!canProceedToNextStep"
                 class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Save and Save and Next →
+                 Save and Next →
               </button>
             </div>
           </template>
