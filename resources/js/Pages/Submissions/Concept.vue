@@ -1525,32 +1525,141 @@ const blockTyping = (e) => {
 <template>
   <Head title="Concept Proposal Submission" />
 
-  <div class="container mx-auto p-6">
-    <div class="mb-6">
-      <h3 class="text-2xl font-bold text-gray-700">Concept Proposal Submission</h3>
-      <hr class="border-t border-gray-300 my-4" />
-    </div>
-    <form @submit.prevent="handleSubmit">
+  <div class="min-h-screen bg-slate-50 text-slate-900">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <!-- Page Header -->
+      <div class="mb-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <div class="bg-gradient-to-r from-blue-700 to-sky-700 px-6 py-7 text-white sm:px-8">
+          <p class="text-sm font-bold uppercase tracking-[0.22em] text-blue-100">
+            DPMIS
+          </p>
+
+          <h1 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+            Concept Proposal Submission
+          </h1>
+
+          <p class="mt-3 max-w-4xl text-sm leading-7 text-blue-100 sm:text-base">
+            Complete the required information step by step. Please review all entries before submitting your proposal.
+          </p>
+        </div>
+
+        <div class="border-t border-blue-100 bg-blue-50 px-6 py-4 sm:px-8">
+          <p class="text-sm leading-6 text-blue-900">
+            Fill out each section carefully. Required fields are marked with
+            <span class="font-black text-red-600">*</span>.
+          </p>
+        </div>
+      </div>
+
+      <form @submit.prevent="handleSubmit">
           <!-- Step Navigation Bar -->
-          <div class="flex justify-center mb-8 text-medium font-medium rounded-full overflow-hidden border border-gray-300 w-fit mx-auto shadow-sm">
-            <button  v-for="step in totalSteps" :key="step" @click="goToMainStep(step)" class="px-5 py-2 transition border-l first:border-l-0 border-gray-300" :class="{ 'bg-blue-600 text-white font-bold': mainStep === step,
-                'bg-white text-blue-700 hover:bg-gray-100': mainStep !== step}" >
-              Step {{ step }}
-            </button>
-          </div>
+<div class="mb-8 rounded-2xl bg-white px-5 py-6 shadow-sm ring-1 ring-slate-200">
+  <div class="mx-auto max-w-5xl">
+    <!-- Step Labels -->
+    <div
+      class="mb-3 grid gap-3"
+      :class="{
+        'grid-cols-1': totalSteps === 1,
+        'grid-cols-2': totalSteps === 2,
+        'grid-cols-3': totalSteps === 3,
+        'grid-cols-4': totalSteps === 4
+      }"
+    >
+      <button
+        v-for="step in totalSteps"
+        :key="`label-${step}`"
+        type="button"
+        @click="goToMainStep(step)"
+        class="text-center text-xs font-bold transition sm:text-sm"
+        :class="{
+          'text-blue-700': mainStep === step,
+          'text-slate-700': mainStep > step,
+          'text-slate-400': mainStep < step
+        }"
+      >
+        <span v-if="step === 1">Introduction</span>
+        <span v-else-if="step === 2">Proposal Details</span>
+        <span v-else-if="step === 3">
+          {{ isProgramType ? 'Component Projects' : 'Budget Details' }}
+        </span>
+        <span v-else>Review & Submit</span>
+      </button>
+    </div>
+
+    <!-- Step Circles with Centered Line -->
+    <div class="relative py-2">
+      <!-- Base line -->
+      <div
+        class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-slate-200"
+        :style="{
+          left: `${50 / totalSteps}%`,
+          right: `${50 / totalSteps}%`
+        }"
+      ></div>
+
+      <!-- Active progress line -->
+      <div
+        class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-blue-700 transition-all duration-300"
+        :style="{
+          left: `${50 / totalSteps}%`,
+          width: totalSteps > 1
+            ? `${((mainStep - 1) / (totalSteps - 1)) * (100 - (100 / totalSteps))}%`
+            : '0%'
+        }"
+      ></div>
+
+      <div
+        class="relative grid gap-3"
+        :class="{
+          'grid-cols-1': totalSteps === 1,
+          'grid-cols-2': totalSteps === 2,
+          'grid-cols-3': totalSteps === 3,
+          'grid-cols-4': totalSteps === 4
+        }"
+      >
+        <button
+          v-for="step in totalSteps"
+          :key="`circle-${step}`"
+          type="button"
+          @click="goToMainStep(step)"
+          class="relative z-10 flex justify-center"
+        >
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full border-2 text-sm font-black transition-all duration-300"
+            :class="{
+              'border-blue-700 bg-blue-700 text-white shadow-lg shadow-blue-700/20': mainStep === step,
+              'border-blue-700 bg-blue-50 text-blue-700': mainStep > step,
+              'border-slate-300 bg-white text-slate-400': mainStep < step
+            }"
+          >
+            <span v-if="mainStep > step">✓</span>
+            <span v-else>{{ step }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
           <!-- Step 1: Introduction -->
-          <div  v-if="mainStep === 1"  class="mb-6 border rounded shadow-lg bg-white">
-            <div
-              class="w-full text-left px-6 py-4 bg-blue-100 font-semibold text-gray-800 border-b border-blue-200 flex justify-between items-center" >
-              <span>Step 1: Introduction</span>
+          <div v-if="mainStep === 1" class="mb-8 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-100 bg-white px-6 py-5">
+              <div>
+                <p class="text-xs font-black uppercase tracking-[0.18em] text-blue-700">
+                  Step 1
+                </p>
+
+                <h2 class="mt-1 text-xl font-black text-slate-900">
+                  Introduction
+                </h2>
+              </div>
               <svg :class="{ 'rotate-180': mainStep === 1 }" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
               </svg>
             </div>
 
-            <div v-if="mainStep === 1" class="p-6 space-y-6">
-              <div class="bg-blue-100 border-l-4 border-yellow-500 text-gray-700 p-6 text-center rounded">
+            <div v-if="mainStep === 1" class="space-y-6 p-6 sm:p-8">
+              <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
 
                 <!-- Memorandum Notice -->
                 <p class="text-sm text-gray-600">
@@ -1560,7 +1669,7 @@ const blockTyping = (e) => {
                 </p>
 
                 <!-- Email Schedule Highlight -->
-                <div class="bg-yellow-100 mt-4 p-4 rounded-md inline-block">
+                <div class="mt-5 inline-block rounded-xl bg-white px-5 py-4 shadow-sm ring-1 ring-amber-200">
                   <p class="font-semibold text-gray-800">
                     📧 Email inquiries and concerns will be accommodated during office hours:
                   </p>
@@ -1577,15 +1686,15 @@ const blockTyping = (e) => {
 
               </div>
 
-              <div>
-                <h2 class="text-lg font-bold text-blue-700 mb-1">Dear Proponent: </h2>
-                <p class="text-medium text-gray-700 leading-relaxed">
+              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+                <h2 class="mb-2 text-lg font-black text-blue-700">Dear Proponent:</h2>
+                <p class="text-sm leading-7 text-slate-700">
                   Thank you for applying to the DOST-GIA Program. We value your proposal and your time for accomplishing the form and answering the following questions which will possibly take you at least half an hour. Approved projects are the government's invetsments on you and your institution. Your answers are very important to us as they may indicate your potential contributions to these public investments in research and development. We wish you all the best.
                 </p><br></br>
-                <p class="text-medium text-gray-700 leading-relaxed">
+                <p class="text-sm leading-7 text-slate-700">
                   Sincerely,
                 </p>
-                <p class="text-medium text-gray-700 leading-relaxed">
+                <p class="text-sm leading-7 text-slate-700">
                   DOST
                 </p>
                 <!-- <p class="text-medium text-red-700 font-semibold">
@@ -1596,26 +1705,26 @@ const blockTyping = (e) => {
                 </p> -->
               </div>
 
-              <hr class="border-t border-gray-300 my-4" />
+              <hr class="my-4 border-t border-slate-200" />
 
-              <div>
-                <h3 class="text-base font-semibold text-blue-700 mb-2">Choose Call Proposal</h3>
-                <div class="bg-blue-50 border border-blue-200 p-4 text-medium text-gray-800 rounded">
+              <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 class="mb-3 text-lg font-black text-slate-900">Choose Call Proposal</h3>
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-7 text-blue-900">
                   <strong class="block text-blue-800 mb-2">Note:</strong>
                   Ensure you select the correct "Call for Proposal". Submissions under the incorrect call will be <strong>DISAPPROVED</strong>. Each call has its own submission period.
-                  <a href="#" class="mt-2 inline-block bg-green-700 text-white text-xs px-4 py-1 rounded hover:bg-green-800">
+                  <a href="#" class="mt-3 inline-flex rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-800">
                     Click here for the schedule of call for proposals
                   </a>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 mt-4">
                   <div>
-                    <label class="block text-medium font-medium text-gray-700 mb-1">Call for Proposal <span class="text-red-500">*</span></label>
+                    <label class="mb-2 block text-sm font-bold text-slate-700">Call for Proposal <span class="text-red-500">*</span></label>
                     <select
                       v-model="selectedCallProposal"
-                      class="w-full border rounded p-2 focus:outline-none focus:ring focus:border-blue-300"
+                      class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
                       :disabled="isComponentConcept"
-                      :class="{ 'bg-gray-100 text-gray-500 cursor-not-allowed': isComponentConcept }"
+                      :class="{ 'cursor-not-allowed bg-slate-100 text-slate-500': isComponentConcept }"
                     >
                       <option value="">Select Call</option>
                       <option v-for="call in callProposals" :key="call.call_proposal_id" :value="call.call_proposal_id">
@@ -1629,8 +1738,8 @@ const blockTyping = (e) => {
                   </div>
 
                   <div>
-                    <label class="block text-medium font-medium text-gray-700 mb-1">Type of Proposal <span class="text-red-500">*</span></label>
-                    <select v-model="selectedProposalType" class="w-full border rounded p-2 focus:outline-none focus:ring focus:border-blue-300">
+                    <label class="mb-2 block text-sm font-bold text-slate-700">Type of Proposal <span class="text-red-500">*</span></label>
+                    <select v-model="selectedProposalType" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100">
                       <optgroup label="R&D">
                         <option value="1">R&D Program (Minimum of 2 component projects required)</option>
                         <option value="2">R&D Project</option>
@@ -1658,8 +1767,12 @@ const blockTyping = (e) => {
               </div>
 
               <div class="flex justify-end gap-4 pt-6">
-                <button type="button" @click="goToMainStep(2)" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
-                   Save and Next →
+                <button
+                  type="button"
+                  @click="goToMainStep(2)"
+                  class="inline-flex items-center justify-center rounded-xl bg-blue-700 px-7 py-3 text-sm font-black text-white shadow-lg shadow-blue-700/20 transition hover:-translate-y-0.5 hover:bg-blue-800"
+                >
+                  Save and Next →
                 </button>
               </div>
             </div>
@@ -2849,7 +2962,6 @@ const blockTyping = (e) => {
     </div>
 
   </div>
-
-
+  </div>
 
 </template>

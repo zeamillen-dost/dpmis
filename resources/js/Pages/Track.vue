@@ -1,26 +1,91 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import axios from 'axios'
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3'
 
 const proposal_code = ref('')
 const submission = ref(null)
 const loading = ref(false)
 const errorMessage = ref(null)
 
+const statuses = computed(() => {
+  return Array.isArray(submission.value?.statuses)
+    ? submission.value.statuses
+    : []
+})
+
+const canSearch = computed(() => {
+  return proposal_code.value.trim() && !loading.value
+})
+
+const formatDate = (value) => {
+  if (!value) return 'N/A'
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return 'N/A'
+
+  return date.toLocaleString('en-PH', {
+    year: 'numeric',
+    month: 'long',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+}
+
+const getReadableTextColor = (hexColor) => {
+  if (!hexColor || typeof hexColor !== 'string') return '#1F2937'
+
+  const hex = hexColor.replace('#', '')
+
+  if (!/^[0-9A-Fa-f]{6}$/.test(hex)) return '#1F2937'
+
+  const r = parseInt(hex.substring(0, 2), 16)
+  const g = parseInt(hex.substring(2, 4), 16)
+  const b = parseInt(hex.substring(4, 6), 16)
+
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000
+
+  return brightness > 160 ? '#1F2937' : '#FFFFFF'
+}
+
+const getBadgeStyle = (color) => {
+  const backgroundColor = color || '#E5E7EB'
+
+  return {
+    backgroundColor,
+    color: getReadableTextColor(backgroundColor),
+  }
+}
+
+const clearForm = () => {
+  proposal_code.value = ''
+  submission.value = null
+  errorMessage.value = null
+}
+
 const submitForm = async () => {
+  if (!proposal_code.value.trim()) {
+    errorMessage.value = 'Please enter your tracking number.'
+    return
+  }
+
   loading.value = true
   errorMessage.value = null
   submission.value = null
 
   try {
     const response = await axios.post('/getSubmissionStatuses', {
-      proposal_code: proposal_code.value,
+      proposal_code: proposal_code.value.trim(),
     })
 
     submission.value = response.data
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'An error occurred'
+    errorMessage.value =
+      error.response?.data?.message ||
+      'No submission found. Please check your tracking number and try again.'
   } finally {
     loading.value = false
   }
@@ -28,98 +93,245 @@ const submitForm = async () => {
 </script>
 
 <template>
-    <Head title="Track" />
-    <div class="container mx-auto p-6">
-      <div class="mb-6">
-        <h3 class="text-2xl font-bold text-gray-700">Track Submission Status</h3>
-        <hr class="border-t border-gray-300 my-4" />
-      </div>
+  <Head title="Track Submission Status" />
 
-      <div class="bg-blue-100 border-l-4 border-yellow-500 text-blue-700 p-4 mb-6 rounded">
-        <p class="text-lg font-semibold">
-          Note: Your Tracking ID was sent to your registered email upon acknowledging receipt of your proposal.
+  <div class="min-h-screen bg-slate-50">
+    <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <!-- Header -->
+      <div class="mb-8 text-center">
+        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
+          <svg
+            class="h-7 w-7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M9 12h6m-6 4h6M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z"
+            />
+          </svg>
+        </div>
+
+        <h1 class="text-3xl font-bold text-slate-900">
+          Track Submission Status
+        </h1>
+
+        <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+          Enter your tracking number to view the current status and history of your proposal.
         </p>
       </div>
 
-      <form @submit.prevent="submitForm" class="bg-white p-6 shadow-md rounded-lg">
-        <fieldset>
-          <legend class="text-lg font-semibold">Submission Details</legend>
+      <!-- Search Card -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="mb-5 rounded-2xl bg-indigo-50 px-5 py-4">
+          <p class="text-sm font-medium leading-6 text-indigo-800">
+            Your Tracking ID was sent to your registered email after your proposal was received.
+          </p>
+        </div>
 
-          <div class="mb-4">
-            <label for="proposal_code" class="block text-sm font-medium text-gray-700">Tracking Number</label>
+        <form @submit.prevent="submitForm">
+          <label
+            for="proposal_code"
+            class="mb-2 block text-sm font-semibold text-slate-700"
+          >
+            Tracking Number
+          </label>
+
+          <div class="flex flex-col gap-3 sm:flex-row">
             <input
               id="proposal_code"
               v-model="proposal_code"
               type="text"
-              class="mt-1 block w-full p-2 border rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+              autocomplete="off"
+              placeholder="Enter tracking number"
+              class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
             />
+
+            <button
+              type="submit"
+              :disabled="!canSearch"
+              class="rounded-2xl bg-indigo-600 px-7 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {{ loading ? 'Searching...' : 'Search' }}
+            </button>
+
+            <button
+              v-if="proposal_code || submission || errorMessage"
+              type="button"
+              class="rounded-2xl border border-slate-300 px-6 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+              @click="clearForm"
+            >
+              Clear
+            </button>
           </div>
-        </fieldset>
+        </form>
 
-        <div class="flex justify-end">
-          <button
-            type="submit"
-            class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 focus:ring focus:ring-indigo-300"
-            :disabled="loading"
-          >
-            {{ loading ? 'Searching...' : 'Search' }}
-          </button>
+        <div
+          v-if="errorMessage"
+          class="mt-5 rounded-2xl border border-red-100 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"
+        >
+          {{ errorMessage }}
         </div>
-      </form>
-
-      <div v-if="errorMessage" class="text-red-600 mt-4">
-        <p>{{ errorMessage }}</p>
       </div>
 
-      <!-- Display Submission Data -->
-      <div v-if="submission" class="mt-8">
-        <!-- Submission Details -->
-        <div class="bg-gray-100 p-4 rounded shadow-md">
-          <h4 class="text-lg font-semibold">Tracking ID: <span class="text-indigo-600">{{ submission.proposal_code }}</span></h4>
-        </div>
+      <!-- Loading -->
+      <div
+        v-if="loading"
+        class="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <div class="animate-pulse space-y-5">
+          <div class="h-5 w-44 rounded bg-slate-200"></div>
 
-        <div class="bg-white p-4 mt-4 rounded shadow-md">
-          <h4 class="text-lg font-semibold">Current Status</h4>
-          <div class="flex items-center">
-            <span
-              class="px-3 py-1 rounded"
-              :style="{ backgroundColor: submission.legend || '#ccc' }"
-            >
-              {{ submission.status || 'N/A' }}
-            </span>
-            <p class="ml-4 text-sm text-gray-500">
-              Last updated: {{ new Date(submission.date_status_modified).toLocaleString() }}
-            </p>
+          <div class="grid gap-6 lg:grid-cols-[330px_1fr]">
+            <div class="h-72 rounded-2xl bg-slate-100"></div>
+            <div class="h-72 rounded-2xl bg-slate-100"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div
+        v-if="submission && !loading"
+        class="mt-6"
+      >
+        <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div class="grid lg:grid-cols-[330px_1fr] lg:divide-x lg:divide-slate-200">
+            <!-- Left: Current Status -->
+            <div class="bg-white p-6 lg:p-8">
+              <p class="text-xs font-bold uppercase tracking-wide text-slate-400">
+                Current Status
+              </p>
+
+              <div class="mt-4">
+                <span
+                  class="inline-flex rounded-full px-5 py-2 text-sm font-bold"
+                  :style="getBadgeStyle(submission.legend)"
+                >
+                  {{ submission.status || 'N/A' }}
+                </span>
+              </div>
+
+              <div class="mt-8 space-y-7">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wide text-slate-400">
+                    Tracking ID
+                  </p>
+
+                  <h2 class="mt-2 break-all text-xl font-bold text-slate-900">
+                    {{ submission.proposal_code || 'N/A' }}
+                  </h2>
+                </div>
+
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wide text-slate-400">
+                    Last Updated
+                  </p>
+
+                  <p class="mt-2 text-sm font-semibold leading-6 text-slate-800">
+                    {{ formatDate(submission.date_status_modified) }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-8 rounded-2xl bg-indigo-50 px-5 py-4">
+                <p class="text-sm font-bold text-indigo-900">
+                  Keep this tracking number.
+                </p>
+
+                <p class="mt-1 text-sm leading-6 text-indigo-700">
+                  You can use it again to check future updates.
+                </p>
+              </div>
+            </div>
+
+            <!-- Right: Status History -->
+            <div class="bg-white p-6 lg:p-8">
+              <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h3 class="text-2xl font-bold text-slate-900">
+                    Status History
+                  </h3>
+
+                  <p class="mt-2 text-sm text-slate-500">
+                    Latest recorded updates for your submission.
+                  </p>
+                </div>
+
+                <span
+                  v-if="statuses.length"
+                  class="w-fit rounded-full bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600"
+                >
+                  {{ statuses.length }} update{{ statuses.length > 1 ? 's' : '' }}
+                </span>
+              </div>
+
+              <div
+                v-if="statuses.length === 0"
+                class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"
+              >
+                <p class="text-sm font-semibold text-slate-500">
+                  No status history available.
+                </p>
+              </div>
+
+              <div
+                v-else
+                class="relative space-y-6"
+              >
+                <div
+                  v-for="(status, index) in statuses"
+                  :key="index"
+                  class="relative flex gap-5"
+                >
+                  <!-- Timeline Dot + Line -->
+                  <div class="relative flex w-8 justify-center">
+                    <div
+                      v-if="index !== statuses.length - 1"
+                      class="absolute top-6 h-full w-px bg-slate-200"
+                    ></div>
+
+                    <div class="relative z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white ring-4 ring-slate-100">
+                      <div
+                        class="h-3 w-3 rounded-full"
+                        :style="{ backgroundColor: status.legend || '#CBD5E1' }"
+                      ></div>
+                    </div>
+                  </div>
+
+                  <!-- Timeline Card -->
+                  <div class="flex-1 rounded-2xl border border-slate-100 bg-slate-50 px-5 py-4">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p class="text-base font-bold text-slate-900">
+                          {{ status.transition || status.agency_status_name || 'N/A' }}
+                        </p>
+
+                        <p class="mt-1 text-sm font-medium text-slate-500">
+                          {{ formatDate(status.date_created) }}
+                        </p>
+                      </div>
+
+                      <span
+                        class="inline-flex w-fit rounded-full px-4 py-1.5 text-xs font-bold"
+                        :style="getBadgeStyle(status.legend)"
+                      >
+                        {{ status.status || 'N/A' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Status History Table -->
-        <div class="mt-6">
-          <table class="w-full bg-white border-collapse shadow-md rounded-lg">
-            <thead>
-              <tr class="bg-gray-100">
-                <th class="border p-3 w-1/3 text-left">Transition</th>
-                <th class="border p-3 text-left">Date Posted</th>
-                <th class="border p-3 w-1/3 text-left">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="status in submission.statuses" :key="status.status">
-                <td class="border p-3">
-                  {{ status.transition || status.agency_status_name || 'N/A' }}
-                </td>
-                <td class="border p-3">
-                  {{ new Date(status.date_created).toLocaleString() }}
-                </td>
-                <td class="border p-3">
-                  <span class="px-3 py-1 rounded" :style="{ backgroundColor: status.legend || '#ccc' }">
-                    {{ status.status }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p class="mt-4 text-center text-sm text-slate-500">
+          Please keep your Tracking ID for future status checking.
+        </p>
       </div>
     </div>
+  </div>
 </template>
