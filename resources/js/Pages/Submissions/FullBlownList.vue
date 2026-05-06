@@ -105,7 +105,7 @@ const deleteSubmission = async (item) => {
   const title = item.submission_data?.public_title ?? 'this submission'
 
   const confirmed = window.confirm(
-    `Are you sure you want to delete "${title}"?\n\nThis will delete permanently, then unlink it from the concept proposal.`
+    `Are you sure you want to delete "${title}"?\n\nThis will delete permanently.`
   )
 
   if (!confirmed) return
