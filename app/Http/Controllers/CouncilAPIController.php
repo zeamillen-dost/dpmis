@@ -3278,11 +3278,6 @@ public function fprdiApprovedProposals(Request $request)
     return response()->json([
         'success' => true,
         'message' => 'DOST-FPRDI approved proposals retrieved successfully.',
-        'filters' => [
-            'institution_id' => $institutionId,
-            'current_statuses' => $allowedStatuses,
-            'search' => $search,
-        ],
         'data' => $rows,
         'pagination' => [
             'current_page' => $page,
