@@ -182,6 +182,7 @@ Route::prefix('v1')
         Route::match(['GET','POST'], 'dpmis/projects-detailed', [CouncilAPIController::class, 'searchProjectsDetailed']);
         Route::match(['GET','POST'], 'dpmis/budget-hearing', [CouncilAPIController::class, 'budgetHearing']);
         Route::match(['GET', 'POST'], 'dpmis/project', [SPHEREController::class, 'projectList']);
+        Route::match(['GET', 'POST'], 'dpmis/fprdi/approved-proposals', [CouncilAPIController::class, 'fprdiApprovedProposals']);
 
     });
 

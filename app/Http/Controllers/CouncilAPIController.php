@@ -3198,7 +3198,102 @@ public function apisubmitPreview(Request $request)
 }
 
 
+public function fprdiApprovedProposals(Request $request)
+{
+    $institutionId = 4391;
 
+    $allowedStatuses = [16, 46, 50];
+
+    $search = $request->filled('search')
+        ? trim($request->input('search'))
+        : null;
+
+    $page = (int) $request->input('page', 1);
+    $perPage = (int) $request->input('per_page', 10);
+
+    if ($page < 1) {
+        $page = 1;
+    }
+
+    if ($perPage < 1) {
+        $perPage = 10;
+    }
+
+    if ($perPage > 100) {
+        $perPage = 100;
+    }
+
+    $offset = ($page - 1) * $perPage;
+
+    $allowedSortColumns = [
+        'proposal_code' => 'sd.proposal_code',
+        'public_title' => 'sd.public_title',
+        'full_name' => 'ud.last_name',
+        'current_status' => 'ss.title',
+        'submission_id' => 's.submission_id',
+    ];
+
+    $sortByInput = $request->input('sort_by', 'proposal_code');
+
+    $sortBy = $allowedSortColumns[$sortByInput] ?? 'sd.proposal_code';
+
+    $sort = strtolower($request->input('sort', 'asc')) === 'desc'
+        ? 'DESC'
+        : 'ASC';
+
+    $baseQuery = DB::table('utxvj_pm_submissions as s')
+        ->leftJoin('utxvj_pm_submission_data as sd', 's.submission_id', '=', 'sd.submission_id')
+        ->leftJoin('utxvj_pm_user_data as ud', 'ud.user_id', '=', 's.user_id')
+        ->leftJoin('utxvj_pm_statuses as ss', 'ss.status_id', '=', 's.current_status')
+        ->where('ud.institution_id', $institutionId)
+        ->whereIn('s.current_status', $allowedStatuses);
+
+    if ($search) {
+        $baseQuery->where(function ($query) use ($search) {
+            $query->where('sd.proposal_code', 'LIKE', '%' . $search . '%')
+                ->orWhere('sd.public_title', 'LIKE', '%' . $search . '%')
+                ->orWhere('ud.last_name', 'LIKE', '%' . $search . '%')
+                ->orWhere('ud.first_name', 'LIKE', '%' . $search . '%')
+                ->orWhere('ss.title', 'LIKE', '%' . $search . '%');
+        });
+    }
+
+    $totalRecords = (clone $baseQuery)->count();
+
+    $rows = $baseQuery
+        ->select([
+            's.submission_id',
+            DB::raw("CONCAT(ud.last_name, ', ', ud.first_name) AS full_name"),
+            'sd.proposal_code',
+            'sd.public_title',
+            'ss.title as current_status',
+        ])
+        ->orderByRaw($sortBy . ' ' . $sort)
+        ->offset($offset)
+        ->limit($perPage)
+        ->get();
+
+    $totalPages = (int) ceil($totalRecords / $perPage);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'DOST-FPRDI approved proposals retrieved successfully.',
+        'filters' => [
+            'institution_id' => $institutionId,
+            'current_statuses' => $allowedStatuses,
+            'search' => $search,
+        ],
+        'data' => $rows,
+        'pagination' => [
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'total_records' => $totalRecords,
+            'total_pages' => $totalPages,
+            'has_next_page' => $page < $totalPages,
+            'has_previous_page' => $page > 1,
+        ],
+    ]);
+}
 
 
   
