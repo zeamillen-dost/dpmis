@@ -665,3 +665,6 @@ Route::post('/submissions/export/detailed_rd_program', [DownloadController::clas
     ->name('submissions.print.rdprogram');
 
     Route::delete('/submission-implementation-sites/{siteId}', [FullBlownSubmissionsController::class, 'deleteImplementationSite']);
+
+Route::delete('/submissions/{submission}/delete', [FullBlownSubmissionsController::class, 'deleteSubmissions'])
+    ->name('submissions.deleteSubmissions');

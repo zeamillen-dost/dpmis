@@ -5323,6 +5323,54 @@ public function deleteImplementationSite(Request $request, $siteId)
     ]);
 }
 
+public function deleteSubmissions($submission_id)
+{
+    try {
+        DB::transaction(function () use ($submission_id) {
+            $submission = Submissions::where('submission_id', $submission_id)->first();
+
+            if (!$submission) {
+                abort(404, 'Submission not found.');
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | 1. Unlink concept proposal
+            |--------------------------------------------------------------------------
+            | This keeps the concept proposal record, but removes its full-blown
+            | submission connection.
+            */
+            ConceptProposal::where('submission_id', $submission_id)
+                ->update([
+                    'submission_id' => null,
+                ]);
+
+            /*
+            |--------------------------------------------------------------------------
+            | 2. Delete submission_data
+            |--------------------------------------------------------------------------
+            */
+            SubmissionData::where('submission_id', $submission_id)->delete();
+
+            /*
+            |--------------------------------------------------------------------------
+            | 3. Delete submissions
+            |--------------------------------------------------------------------------
+            */
+            Submissions::where('submission_id', $submission_id)->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Submission deleted successfully.',
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+}
 
 
 

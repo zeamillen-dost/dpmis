@@ -92,6 +92,41 @@ const statusLabel = computed(() => {
   }
 });
 
+const deletingId = ref(null)
+
+const deleteSubmission = async (item) => {
+  const submissionId = item?.submission_id
+
+  if (!submissionId) {
+    alert('No submission ID found.')
+    return
+  }
+
+  const title = item.submission_data?.public_title ?? 'this submission'
+
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${title}"?\n\nThis will delete permanently, then unlink it from the concept proposal.`
+  )
+
+  if (!confirmed) return
+
+  deletingId.value = submissionId
+
+  try {
+    await axios.delete(route('submissions.destroy', submissionId))
+
+    await fetchSubmissions()
+  } catch (error) {
+    console.error(error)
+
+    alert(
+      error.response?.data?.message ||
+      'Failed to delete submission. Please try again.'
+    )
+  } finally {
+    deletingId.value = null
+  }
+}
 
 </script>
 
@@ -303,12 +338,14 @@ const statusLabel = computed(() => {
       >
         {{ item.current_status?.status_id === 1 ? 'Resume' : 'View' }}
       </Link>
-      <Link
-        :href="`/submissions/${item.submission_id}/delete`"
-        class="text-red-500 hover:underline ml-2"
+      <button
+        type="button"
+        @click="deleteSubmission(item)"
+        :disabled="deletingId === item.submission_id"
+        class="text-red-500 hover:underline ml-2 disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        Delete
-      </Link>
+        {{ deletingId === item.submission_id ? 'Deleting...' : 'Delete' }}
+      </button>
     </td>
   </tr>
 </tbody>
