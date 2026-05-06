@@ -113,7 +113,7 @@ const deleteSubmission = async (item) => {
   deletingId.value = submissionId
 
   try {
-    await axios.delete(route('submissions.destroy', submissionId))
+    await axios.delete(route('submissions.deleteSubmissions', submissionId))
 
     await fetchSubmissions()
   } catch (error) {
