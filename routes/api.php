@@ -5,6 +5,7 @@ use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\BudgetAllocationController;
 use App\Http\Controllers\Proponents\FullBlownSubmissionsController;
 use App\Http\Controllers\Proponents\SubmissionLibController;
+use App\Http\Controllers\SPHEREController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
@@ -31,7 +32,6 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\ProjectManagerController;
-
 
 
 
@@ -158,72 +158,6 @@ Route::get('/submissions/revisions/{revision}/compare', [FullBlownSubmissionsCon
 Route::get('/cron/forward-proposals', [ForwardProposalController::class, 'autoForwardPending']);
 
 
-
-
-
-// Council API
-// Route::post('v1/auth/token', [TokenAuthController::class, 'login'])->name('api.v1.auth.token');
-
-// Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
-//     Route::post('auth/logout', [TokenAuthController::class, 'logout'])->name('api.v1.auth.logout');
-
-  
-//     Route::match(['GET', 'POST'], 'dpmis/projects', [CouncilAPIController::class, 'searchProjects'])
-//         ->name('api.v1.dpmis.projects.index');
-
-//     Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
-//         ->name('api.v1.dpmis.equipment.index');
-
-//     Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment'])
-//         ->name('api.v1.dpmis.equipment.index');
-    
-//     Route::get('dpmis/statuses', [CouncilAPIController::class, 'listAllStatuses'])
-//         ->name('api.v1.dpmis.statuses.index');
-
-//     Route::post('dpmis/submit', [CouncilAPIController::class, 'apisubmit'])
-//         ->name('api.v1.dpmis.submit');
-
-
-
-    
-//     Route::get('dpmis/debug/project-payload/{submissionId}', [CouncilAPIController::class, 'debugProjectPayload'])
-//         ->name('api.v1.dpmis.debug.project_payload');
-
-
-//     Route::get('dpmis/debug/program-payload/{submissionId}',
-//         [CouncilAPIController::class, 'debugProgramPayload']
-//     )->name('api.v1.dpmis.debug.program_payload');
-    
-
-
-//     // Route::post('projects/details', [CouncilAPIController::class, 'searchProjects']);
-// });
-
-
-// Route::post('v1/auth/token', [TokenAuthController::class, 'login']);
-
-// Route::prefix('v1')->middleware('auth:api')->group(function () { // ?? Passport here
-//     Route::post('auth/logout', [TokenAuthController::class, 'logout']);
-
-//     Route::match(['GET','POST'], 'dpmis/projects',  [CouncilAPIController::class, 'searchProjects']);
-//     Route::match(['GET','POST'], 'dpmis/equipment', [CouncilAPIController::class, 'listEquipment']);
-//     Route::get('dpmis/statuses',                    [CouncilAPIController::class, 'listAllStatuses']);
-//     Route::post('dpmis/submit',                     [CouncilAPIController::class, 'apisubmit']);
-
-//     Route::get('dpmis/debug/project-payload/{submissionId}',  [CouncilAPIController::class, 'debugProjectPayload']);
-//     Route::get('dpmis/debug/program-payload/{submissionId}',  [CouncilAPIController::class, 'debugProgramPayload']);
-
-
-
-//      // Add StatusesController endpoints:
-//     Route::post('dpmis/statuses',                      [StatusController::class, 'store']);                  // create/upsert
-//     Route::put('dpmis/statuses/{id}',                  [StatusController::class, 'update']);                 // update by PK id
-//     Route::delete('dpmis/statuses/by-submission/{id}', [StatusController::class, 'destroy']);               // delete all for a submission
-
-//     // (Optional) paginated list via StatusesController to avoid path clash:
-//     Route::get('dpmis/statuses/paged',                 [StatusController::class, 'index']);                  // paginate
-//     // ^ Postman: GET /api/v1/dpmis/statuses/paged?per_page=10
-// });
 // ===================== USER TOKENS (auth:api) =====================
 // M2M write endpoints
 // WRITE endpoints (require dpmis:write)
@@ -247,6 +181,7 @@ Route::prefix('v1')
         Route::get('/userData',[CouncilAPIController::class,'getUserData']);
         Route::match(['GET','POST'], 'dpmis/projects-detailed', [CouncilAPIController::class, 'searchProjectsDetailed']);
         Route::match(['GET','POST'], 'dpmis/budget-hearing', [CouncilAPIController::class, 'budgetHearing']);
+        Route::match(['GET', 'POST'], 'dpmis/project', [SPHEREController::class, 'projectList']);
 
     });
 
